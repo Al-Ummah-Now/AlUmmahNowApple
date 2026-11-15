@@ -45,6 +45,8 @@ public final class StudioSession {
     /// The deletions that started on this device and are not finished, of signed-in and signed-out accounts.
     public internal(set) var openDeletions: [DeletionRecord] = []
     public var notice: StudioNotice?
+    /// Files another screen hands to the upload form (the editor's export); the upload screen takes them once.
+    public var pendingUploads: [URL] = []
     /// What the account may do as a creator; nil until read (or when the server cannot say).
     public internal(set) var creator: CreatorAccess?
     /// The account and the Creator Terms (`CreatorTerms.swift`).
