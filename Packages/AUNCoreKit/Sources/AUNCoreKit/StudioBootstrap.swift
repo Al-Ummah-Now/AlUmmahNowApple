@@ -32,10 +32,16 @@ public enum StudioBootstrap {
             let off = (defaults.string(forKey: "AUNFixtureFeaturesOff") ?? "").split(separator: ",").map(String.init)
             let termsMode =
                 defaults.string(forKey: "AUNFixtureTermsMode").flatMap(FixtureStudioService.TermsMode.init) ?? .accepted
-            return .fixtures(
+            var fixtures = StudioServices.fixtures(
                 accountState: state ?? .creator, featuresOff: Set(off), termsMode: termsMode,
                 deletion: deletionMode(defaults), deletionRecord: deletionRecord(defaults), accounts: fixtureAccounts(defaults),
                 channels: defaults.string(forKey: "AUNFixtureChannels").flatMap(FixtureStudioService.Channels.init) ?? .all)
+            // Core's EDL and packaging are pure and local, so fixture runs use the real ones; whisper stays a fixture.
+            fixtures.edl = CoreEDLEditing()
+            #if os(macOS)
+                fixtures.renditionPackaging = CoreRenditionPackaging()
+            #endif
+            return fixtures
         }
         let environment = AppEnvironment.fromInfoDictionary(bundle.infoDictionary)
         do {

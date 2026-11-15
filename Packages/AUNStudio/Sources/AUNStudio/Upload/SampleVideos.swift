@@ -16,8 +16,8 @@ public enum SampleVideos {
             : ["Introduction to Tafsir", "Friday khutbah", "From the Seerah", "Tajweed basics", "Ramadan reminder"]
     }
 
-    /// Writes `count` one-second H.264 clips into the app's upload folder.
-    public static func make(count: Int, language: AppLanguage) async -> [URL] {
+    /// Writes `count` H.264 clips (`seconds` long each, one second by default) into the app's upload folder.
+    public static func make(count: Int, language: AppLanguage = .en, seconds: [Int] = []) async -> [URL] {
         let names = names(language: language)
         var urls: [URL] = []
         for index in 0..<count {
@@ -25,7 +25,8 @@ public enum SampleVideos {
                 path: "sample-\(UUID().uuidString.prefix(8))/\(names[index % names.count]).mp4")
             do {
                 try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try await write(url, shade: UInt8(40 + index * 50))
+                let length = index < seconds.count ? max(1, seconds[index]) : 1
+                try await write(url, shade: UInt8(40 + index * 50), seconds: length)
                 urls.append(url)
             } catch {
                 AUNLog.studio.error("Sample video failed: \(error)")
@@ -34,7 +35,7 @@ public enum SampleVideos {
         return urls
     }
 
-    private static func write(_ url: URL, shade: UInt8) async throws {
+    private static func write(_ url: URL, shade: UInt8, seconds: Int) async throws {
         let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         let input = AVAssetWriterInput(
             mediaType: .video,
@@ -43,14 +44,14 @@ public enum SampleVideos {
         writer.add(input)
         writer.startWriting()
         writer.startSession(atSourceTime: .zero)
-        for frame in 0..<30 {
+        for frame in 0..<(30 * seconds) {
             while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
             var buffer: CVPixelBuffer?
             CVPixelBufferCreate(nil, 320, 180, kCVPixelFormatType_32BGRA, nil, &buffer)
             guard let buffer else { continue }
             CVPixelBufferLockBaseAddress(buffer, [])
             if let base = CVPixelBufferGetBaseAddress(buffer) {
-                memset(base, Int32(shade) &+ Int32(frame), CVPixelBufferGetDataSize(buffer))
+                memset(base, Int32(shade) &+ Int32(frame % 30), CVPixelBufferGetDataSize(buffer))
             }
             CVPixelBufferUnlockBaseAddress(buffer, [])
             adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 30))
