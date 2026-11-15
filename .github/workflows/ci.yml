@@ -126,9 +126,11 @@ jobs:
         with:
           path: build/DerivedData/SourcePackages
           key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
+      # A step limit under the job's, so a hung test still leaves its logs and results below.
       - run: scripts/ci.sh ${{ matrix.job }}
+        timeout-minutes: 80
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: failure() || cancelled()
         with:
           name: results-${{ matrix.job }}
           path: build/DerivedData/Logs/Test/*.xcresult
