@@ -346,6 +346,7 @@ struct ChannelGate<Content: View>: View {
                     Group {
                         switch section ?? .home {
                         case .home: StudioHomeView(session: session)
+                        case .channels: AllChannelsView(session: session)
                         case .content:
                             ChannelGate(session: session) { ContentView(session: session, channelID: $0) }
                         case .deleted:
@@ -355,6 +356,10 @@ struct ChannelGate<Content: View>: View {
                             ChannelGate(session: session) { CaptionsView(services: session.services, channelID: $0) }
                         case .analytics:
                             ChannelGate(session: session) { AnalyticsView(session: session, channelID: $0) }
+                        case .brand:
+                            ChannelGate(session: session) { BrandKitView(services: session.services, channelID: $0) }
+                        case .assets:
+                            ChannelGate(session: session) { AssetLibraryView(services: session.services, channelID: $0) }
                         case .encode: EncodeQueueView(queue: encodes)
                         case .editor: EditorView()
                         }
@@ -409,7 +414,7 @@ struct ChannelGate<Content: View>: View {
         }
 
         /// Where Studio opens: the Dashboard, or Content when the Dashboard has nothing left.
-        static func first(_ sections: [StudioSection]) -> StudioSection { sections.first ?? .content }
+        static func first(_ sections: [StudioSection]) -> StudioSection { sections.contains(.home) ? .home : .content }
 
         static func section(for link: StudioLink.Section) -> StudioSection {
             switch link {
