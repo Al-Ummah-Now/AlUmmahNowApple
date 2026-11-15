@@ -91,7 +91,10 @@ case "${1:-}" in
     # system alert over the Mac window.
     xcrun simctl shutdown "$UDID" 2>/dev/null || true
     if [[ -n "${CI:-}" ]]; then killall UserNotificationCenter 2>/dev/null || true; fi
-    xcodebuild test "${COMMON[@]}" -scheme StudioMac -destination "platform=macOS" "${ADHOC[@]}"
+    # A UI test that hangs fails after its allowance (with a hang report) instead of using up the job.
+    xcodebuild test "${COMMON[@]}" -scheme StudioMac -destination "platform=macOS" \
+      -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
+      "${ADHOC[@]}"
     ;;
   boot)
     # CI runs this first, so the simulator settles while the job installs tools and builds.
