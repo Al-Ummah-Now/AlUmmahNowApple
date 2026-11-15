@@ -9,33 +9,35 @@ struct AnalyticsView: View {
     let session: StudioSession
     let channelID: String
     private var services: StudioServices { session.services }
-    @State private var range: AnalyticsRange = .days28
+    @State private var period = AnalyticsPeriod.preset(.days28)
     @State private var current: ChannelStats?
     @State private var previous: ChannelStats?
+    @State private var summary: AnalyticsSummary?
     @State private var phase: LoadPhase = .idle
     @State private var loadID = UUID()
     @State private var opened: VideoStats?
     @State private var metric: ChartMetric = .views
+    @State private var export: CSVExport?
+    @State private var message: StudioMessage?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
-                // The range as chips, the selected one gold (a system segmented control can't take the gradient).
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: FanousScale.spacingSm) {
-                        ForEach(AnalyticsRange.allCases, id: \.self) { item in
-                            StatusChip(
-                                title: l10n("studio.analytics.days", DisplayFormat.number(item.rawValue, l10n.language)),
-                                selected: range == item
-                            ) { range = item }
-                            .accessibilityIdentifier("range-\(item.rawValue)")
-                        }
+                HStack(alignment: .top, spacing: FanousScale.spacingMd) {
+                    AnalyticsPeriodPicker(period: $period)
+                    Spacer(minLength: FanousScale.spacingSm)
+                    Menu {
+                        Button(l10n("studio.analytics.export.daily")) { exportDaily() }
+                            .accessibilityIdentifier("analytics-export-daily")
+                        Button(l10n("studio.analytics.export.videos")) { exportVideos() }
+                            .accessibilityIdentifier("analytics-export-videos")
+                    } label: {
+                        Label(l10n("studio.analytics.export"), systemImage: "square.and.arrow.down")
                     }
-                    .padding(.vertical, 2)
+                    .fixedSize()
+                    .disabled(current == nil)
+                    .accessibilityIdentifier("analytics-export")
                 }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(l10n("studio.analytics.range"))
-                .accessibilityIdentifier("analytics-range")
                 switch phase {
                 case .loading where current == nil:
                     ThemeLoader().frame(maxWidth: .infinity, minHeight: 200)
@@ -55,6 +57,7 @@ struct AnalyticsView: View {
                                 topVideos(current)
                             }
                         }
+                        if let summary { AllTimeCard(summary: summary) }
                     }
                 }
             }
@@ -63,33 +66,44 @@ struct AnalyticsView: View {
         }
         .fanousPage()
         .navigationTitle(l10n("studio.analytics.title"))
-        .task(id: range) { await load() }
+        .task(id: period) { await load() }
+        .task { summary = try? await retryingRebuild { try await services.insights.analyticsSummary(channelID: channelID) } }
+        .csvExporter($export) { error in
+            AUNLog.studio.error("Saving the CSV failed: \(error)")
+            message = ("studio.analytics.export.failed", [])
+        }
+        .overlay(alignment: .bottom) { MessageBanner(message: $message) }
         .sheet(item: $opened) { video in
             NavigationStack {
-                Form { stats(video).studioRows() }
-                    .formStyle(.grouped)
-                    .scrollContentBackground(.hidden)
-                    .fanousPage()
-                    .navigationTitle(video.displayTitle(l10n.language))
+                VideoDeepDiveView(services: services, video: video, period: period)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button(l10n("common.dismiss")) { opened = nil } }
                     }
             }
             #if os(macOS)
-                .frame(minWidth: 420, minHeight: 360)
+                .frame(minWidth: 640, minHeight: 560)
             #endif
         }
     }
 
-    /// One video's numbers; a `feature_off` answer hides Analytics.
-    private func stats(_ video: VideoStats) -> some View {
-        VideoStatsView(services: services, videoID: video.videoID) { session.featureOff(.analytics) }
+    private func exportDaily() {
+        guard let current else { return }
+        export = CSVExport(
+            file: CSVFile(AnalyticsCSV.daily(current.daily, header: AnalyticsCSVHeaders.daily(l10n))),
+            name: "\(l10n("studio.analytics.export.dailyFile"))-\(period.fileStem()).csv")
+    }
+
+    private func exportVideos() {
+        guard let current else { return }
+        export = CSVExport(
+            file: CSVFile(AnalyticsCSV.videos(current.topVideos, header: AnalyticsCSVHeaders.videos(l10n))),
+            name: "\(l10n("studio.analytics.export.videosFile"))-\(period.fileStem()).csv")
     }
 
     /// Ends in the numbers, an error with Retry, or no Analytics at all (`feature_off`). A load replaced by a newer
     /// range leaves the phase to the newer one.
     private func load() async {
-        let periods = range.periods()
+        let periods = period.periods()
         let id = UUID()
         loadID = id
         await LoadPhase.run(from: phase, set: { if loadID == id { phase = $0 } }) {
