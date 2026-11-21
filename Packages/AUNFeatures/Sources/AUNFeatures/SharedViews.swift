@@ -36,7 +36,7 @@ struct VideoCardContent: View {
         return Group {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 0) {
-                    if let channel = video.channelName, !channel.isEmpty {
+                    if let channel = video.displayChannelName(l10n.language), !channel.isEmpty {
                         Text(DisplayFormat.meta([channel], l10n.language))
                     }
                     Text(DisplayFormat.meta([views], l10n.language))
@@ -44,7 +44,7 @@ struct VideoCardContent: View {
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(DisplayFormat.meta([video.channelName, views], l10n.language)).lineLimit(1)
+                Text(DisplayFormat.meta([video.displayChannelName(l10n.language), views], l10n.language)).lineLimit(1)
             }
         }
         .fanousFont(.caption)
