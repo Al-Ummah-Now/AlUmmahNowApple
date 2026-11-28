@@ -1,4 +1,4 @@
-"""Check private live QA output and publish only numeric test counts."""
+"""Build the public live QA report from a restricted set of xcresult fields."""
 
 import json
 import os
@@ -7,74 +7,186 @@ import re
 import subprocess
 import sys
 
-PASSWORD_FIELD = re.compile(
-    rb"""(?ix)
-    (?:"(?:[\w-]*password)"\s*:\s*"([^"\r\n]+)"
-    |\b(?:[\w-]*password)\s*=\s*([^\s"'&;,]+)
-    |password\s*(?:\[.*?\])?\s*,\s*value\s*:\s*([^\r\n]+))
-    """
+ACTIVITY_LIMIT = 12
+TEST_NAMES = {
+    "LiveQASignInTests/testSignInThroughAuthAndSignOut()",
+    "LiveQAUploadTests/testArabicFormLoadsPlaylists()",
+    "LiveQAUploadTests/testUploadOnePrivateClip()",
+    "LiveQAManageTests/testManageTestUploadsAndAnalytics()",
+}
+SOURCE_FILE = "LiveQASignInTests.swift"
+# Drop the rest of a line at a credential label. It may contain spaces, quoted
+# values or several cookies. The allowlists below also reject unlabeled values,
+# escaped URLs and any text we cannot identify as fixed XCTest or test output.
+CREDENTIAL = re.compile(
+    r"""(?ix)\b(?:[\w-]*(?:password|token|cookie|authorization|secret)|code)
+    ["']?\s*[:=]|\b(?:Bearer|Basic)\s+"""
+)
+REDACTED = "[redacted]"
+FAILURE_PREFIX = re.compile(
+    r"XCTAssert(?:True|False) failed|XCTAssert(?:Not)?Equal failed"
+    r'(?:: \("[0-9]{1,3}"\) is (?:not )?equal to \("[0-9]{1,3}"\))?'
+    r'|Failed to (?:tap|type|scroll|find|launch)|Multiple matching elements found'
+)
+TEST_MESSAGES = (
+    "The QA sign-in email field did not appear.",
+    "The QA sign-in password field did not receive focus.",
+    "The QA sign-in form was still open after submitting.",
+    "The QA sign-in password field was still empty after paste.",
+    "Studio showed a notice after the browser closed.",
+    "Studio was still signing in after the browser closed.",
+    "Studio returned to the sign-in screen after the browser closed.",
+    "Studio opened without an account button after the browser closed.",
+    "no playlist row",
+    "the upload did not finish",
+    "a load error is on screen",
+    "The upload test's E2E Native videos never appeared in the channel's content.",
+    "no live suggestion",
+)
+UI_ELEMENT = (
+    r'"(?:account-button|sign-in|sign-in-progress|Email|Password|Upload|رفع|Content|Analytics|'
+    r'upload-pattern|upload-send|upload-visibility|Private|confirm-action|content-sort)"'
+    r" (?:Any|Button|TextField|SecureTextField|ProgressIndicator|SegmentedControl|StaticText)"
+)
+ACTIVITY = re.compile(
+    rf"(?:Find the|Tap|Check for interrupting elements affecting) {UI_ELEMENT}"
+    rf"|Waiting [0-9]{{1,3}}\.[0-9]s for {UI_ELEMENT} to exist"
+    rf"|Checking existence of `{UI_ELEMENT}`"
+    r"|(?:Open|Launch|Wait for) (?:net\.alummahnow\.studio\.qa|com\.apple\.SafariViewService)(?: to idle)?"
+    r"|Set Up|Tear Down|Requesting snapshot of accessibility hierarchy|Capturing accessibility hierarchy"
 )
 
 
-def scan(data, secret):
-    if any(secret.encode(encoding) in data for encoding in ("utf-8", "utf-16le", "utf-16be")):
-        raise ValueError
-    for field in PASSWORD_FIELD.finditer(data):
-        value = next(group for group in field.groups() if group is not None).strip()
-        if not re.fullmatch(rb"(?i)(?:\*+|(?:\xe2\x80\xa2)+|<redacted>|\[redacted\]|\(null\)|null)", value):
-            raise ValueError
+def redact(value, secret):
+    if not isinstance(value, str) or len(value) > 4096:
+        return None
+    value = value.replace(secret, REDACTED)
+    credential = CREDENTIAL.search(value)
+    if credential:
+        value = value[:credential.start()].rstrip() + " " + REDACTED
+    return value
 
 
-def result_json(bundle, secret, *arguments):
-    output = subprocess.run(
-        ["xcrun", "xcresulttool", *arguments, "--path", str(bundle)],
-        check=True, capture_output=True,
-    ).stdout
-    scan(output, secret)
+def failure_message(value, secret):
+    value = redact(value, secret)
+    if value is None:
+        return None
+
+    # Keep a known assertion and a known description, if present. XCTest can
+    # append input, a UI hierarchy or other arbitrary data to either.
+    prefix = FAILURE_PREFIX.match(value)
+    message = prefix.group() if prefix else ""
+    description = value[prefix.end():].removeprefix(" - ") if prefix else value
+    for known in TEST_MESSAGES:
+        if description == known or description.startswith((known + ";", known + ":", known + " " + REDACTED)):
+            message = f"{message} - {known}" if message else known
+            break
+    if message and value != message:
+        message += " " + REDACTED
+    return message or None
+
+
+def report_field(record, key, value, secret):
+    # Check the exact value that will be serialized, including reconstructed
+    # strings (for example, the filename plus line number).
+    if value is not None and redact(value, secret) == value:
+        record[key] = value
+
+
+def result_json(bundle, endpoint, test_id=None):
+    arguments = ["xcrun", "xcresulttool", "get", "test-results", endpoint, "--path", str(bundle)]
+    if test_id is not None:
+        arguments.extend(("--test-id", test_id))
+    output = subprocess.run(arguments, check=True, capture_output=True).stdout
     return json.loads(output)
 
 
-def test_cases(nodes):
+def descendants(nodes, children_key="children"):
     for node in nodes:
-        if node["nodeType"] == "Test Case":
-            yield node["nodeIdentifier"]
-        yield from test_cases(node.get("children", []))
+        yield node
+        yield from descendants(node.get(children_key, []), children_key)
+
+
+def failure_location(node, secret):
+    for part in descendants([node]):
+        location = part.get("sourceLocation") or {}
+        path, line = location.get("filePath"), location.get("lineNumber")
+        if isinstance(path, str) and path.rsplit("/", 1)[-1] == SOURCE_FILE and redact(path, secret) == path:
+            if type(line) is int and 0 < line < 10000:
+                return f"{SOURCE_FILE}:{line}"
+    return None
+
+
+def activity_titles(activities, secret):
+    recent = []
+    for run in activities["testRuns"]:
+        for node in descendants(run["activities"], "childActivities"):
+            title = redact(node.get("title"), secret)
+            if title is not None and ACTIVITY.fullmatch(title.removesuffix(" " + REDACTED)):
+                if redact(title, secret) == title:
+                    recent.append(title)
+    return recent[-ACTIVITY_LIMIT:]
+
+
+def failed_tests(bundle, tests, secret):
+    for case in descendants(tests["testNodes"]):
+        if case["nodeType"] != "Test Case" or case.get("result") != "Failed":
+            continue
+        test_id = case.get("nodeIdentifier")
+        if not isinstance(test_id, str) or test_id not in TEST_NAMES or redact(test_id, secret) != test_id:
+            yield {}
+            continue
+
+        record = {}
+        report_field(record, "testName", test_id, secret)
+        failures = []
+        for node in descendants(case.get("children", [])):
+            if node["nodeType"] != "Failure Message":
+                continue
+            issue = {}
+            report_field(issue, "message", failure_message(node.get("name"), secret), secret)
+            report_field(issue, "location", failure_location(node, secret), secret)
+            if issue:
+                failures.append(issue)
+        if failures:
+            record["failures"] = failures
+
+        try:
+            titles = activity_titles(result_json(bundle, "activities", test_id), secret)
+        except (ValueError, KeyError, TypeError, subprocess.CalledProcessError):
+            titles = []
+        if titles:
+            record["activityTitles"] = titles
+        yield record
 
 
 def main(root, report, secret):
     if not secret:
         raise ValueError
-    scan((root / "xcodebuild.log").read_bytes(), secret)
     bundles = sorted(root.glob("DerivedData/Logs/Test/*.xcresult"))
-    if not bundles:
-        raise ValueError
-
     counts = dict(totalTestCount=0, passedTests=0, failedTests=0, skippedTests=0)
+    failures = []
     for bundle in bundles:
-        for entry in bundle.rglob("*"):
-            if entry.is_file():
-                scan(entry.read_bytes(), secret)
-        summary = result_json(bundle, secret, "get", "test-results", "summary")
+        summary = result_json(bundle, "summary")
         for name in counts:
             value = summary[name]
             if type(value) is not int or value < 0:
                 raise ValueError
             counts[name] += value
-        tests = result_json(bundle, secret, "get", "test-results", "tests")
-        for test_id in set(test_cases(tests["testNodes"])):
-            result_json(bundle, secret, "get", "test-results", "activities", "--test-id", test_id)
-            result_json(bundle, secret, "get", "test-results", "test-details", "--test-id", test_id)
+        if summary["failedTests"]:
+            failures.extend(failed_tests(bundle, result_json(bundle, "tests"), secret))
 
     if not counts["totalTestCount"]:
         raise ValueError
-    output = json.dumps(counts, indent=2) + "\n"
-    scan(output.encode(), secret)
+    output = json.dumps({**counts, "failedTestDetails": failures}, indent=2, ensure_ascii=False) + "\n"
+    if secret in output:
+        raise ValueError
     report.parent.mkdir(parents=True, exist_ok=True)
-    report.write_text(output)
+    report.write_text(output, encoding="utf-8")
 
 
 if __name__ == "__main__":
     try:
         main(Path(sys.argv[1]), Path(sys.argv[2]), os.environ["AUN_QA_PASSWORD"])
-    except (ValueError, KeyError, OSError, subprocess.CalledProcessError):
+    except (ValueError, KeyError, TypeError, OSError, subprocess.CalledProcessError, RecursionError):
         sys.exit("Live QA output could not be verified. Publication blocked.")
