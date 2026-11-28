@@ -29,7 +29,8 @@ FAILURE_PREFIX = re.compile(
     r'|failed(?= - )|Failed to (?:tap|type|scroll|find|launch)|Multiple matching elements found'
 )
 TEST_MESSAGES = (
-    "The QA sign-in email field did not appear.",
+    "The QA sign-in email field did not become tappable.",
+    "The QA sign-in email field did not receive focus.",
     "The QA sign-in password field did not receive focus.",
     "The QA sign-in form was still open after submitting.",
     "The QA sign-in password field was still empty after paste.",

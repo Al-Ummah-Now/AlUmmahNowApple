@@ -25,18 +25,19 @@ class LiveQATestCase: XCTestCase {
 
     @MainActor
     func signIn(_ app: XCUIApplication, email: String, password: String) throws {
-
         let signIn = app.buttons["sign-in"]
         XCTAssertTrue(signIn.waitForExistence(timeout: 30))
         signIn.tap()
 
         let web = XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")
-        let emailField = web.textFields["Email"]
-        guard emailField.waitForExistence(timeout: 30) else {
-            XCTFail("The QA sign-in email field did not appear.")
-            return
-        }
+        let emailField = web.textFields["Email"].firstMatch
+        XCTAssertTrue(
+            emailField.waitForExistence(timeout: 30) && emailField.wait(for: \.isHittable, toEqual: true, timeout: 10),
+            "The QA sign-in email field did not become tappable.")
         emailField.tap()
+        XCTAssertTrue(
+            emailField.wait(for: \.hasFocus, toEqual: true, timeout: 10),
+            "The QA sign-in email field did not receive focus.")
         // Return submits the form; the browser then focuses the empty required Password field, which avoids tapping
         // a secure field under the AutoFill bar.
         emailField.typeText(email + "\n")
@@ -44,15 +45,13 @@ class LiveQATestCase: XCTestCase {
         XCTAssertTrue(
             passwordField.wait(for: \.hasFocus, toEqual: true, timeout: 10),
             "The QA sign-in password field did not receive focus.")
-        let emptyValue = passwordField.value as? String
-        pastePassword(password, into: passwordField)
-        let didFillPassword = (passwordField.value as? String) != emptyValue
+        XCTAssertTrue(
+            pastePassword(password, into: passwordField, in: web),
+            "The QA sign-in password field was still empty after paste.")
         passwordField.typeText("\n")
 
         guard !app.buttons["account-button"].waitForExistence(timeout: 60) else { return }
-        if passwordField.exists, !didFillPassword {
-            XCTFail("The QA sign-in password field was still empty after paste.")
-        } else if passwordField.exists {
+        if passwordField.exists {
             XCTFail("The QA sign-in form was still open after submitting.")
         } else if app.descendants(matching: .any)["notice"].firstMatch.exists {
             XCTFail("Studio showed a notice after the browser closed.")
@@ -66,15 +65,33 @@ class LiveQATestCase: XCTestCase {
     }
 
     @MainActor
-    private func pastePassword(_ password: String, into field: XCUIElement) {
-        // XCTest records synthesized key input in its activity log. Send only the paste shortcut.
+    private func pastePassword(_ password: String, into field: XCUIElement, in web: XCUIApplication) -> Bool {
+        // Key synthesis records its input. Keep the password on the local pasteboard until Safari reads it.
+        let emptyValue = field.value as? String
+        let didPaste = NSPredicate { _, _ in
+            guard let value = field.value as? String else { return false }
+            return !value.isEmpty && value != emptyValue
+        }
         let pasteboard = UIPasteboard.general
         pasteboard.setItems(
             [["public.utf8-plain-text": password]],
-            options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(15)]
+            options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(30)]
         )
         defer { pasteboard.items = [] }
         field.typeKey("v", modifierFlags: .command)
+        if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: didPaste, object: nil)], timeout: 5) == .completed {
+            return true
+        }
+
+        // Some simulator keyboards do not deliver Command-V to the Safari web field.
+        // Scroll the focused field clear of the AutoFill accessory before opening its edit menu.
+        web.webViews.firstMatch.swipeUp()
+        guard field.isHittable else { return false }
+        field.press(forDuration: 1)
+        let paste = web.descendants(matching: .any)["Paste"].firstMatch
+        guard paste.waitForExistence(timeout: 5), paste.isHittable else { return false }
+        paste.tap()
+        return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: didPaste, object: nil)], timeout: 5) == .completed
     }
 
     @MainActor
