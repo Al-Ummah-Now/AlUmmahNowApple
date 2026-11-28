@@ -14,6 +14,7 @@ env:
   # Xcode 27.1 (27A9275) on the xcode-27 runner image, the owner's local build. Its iOS 27.1 runtime only has the
   # iPhone Duo, so simulators run iOS/tvOS 27.0.
   XCODE_VERSION: "27.1"
+  XCODEGEN_VERSION: "2.45.3"
   AUN_IOS_SIM_OS: "27.0"
   AUN_TVOS_SIM_OS: "27.0"
 jobs:
@@ -44,7 +45,8 @@ jobs:
       - uses: actions/checkout@v5
       - name: Xcode ${{ env.XCODE_VERSION }}
         run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app" && xcodebuild -version && xcrun swift --version
-      - run: brew install xcodegen && xcodegen generate
+      - run: bash scripts/install-xcodegen.sh
+      - run: xcodegen generate
       - uses: actions/cache@v4
         with:
           path: build/DerivedData/SourcePackages
