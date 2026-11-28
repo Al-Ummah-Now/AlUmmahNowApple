@@ -275,49 +275,103 @@ struct AdminShell: View {
     }
 }
 
-/// The signed-in reviewer, language, Light or Dark (no System option), and sign-out.
+/// The signed-in reviewer, language, appearance, diagnostics and sign-out.
 struct AccountMenu: View {
     @Environment(\.l10n) private var l10n
     @Environment(AppSettings.self) private var settings
+    @State private var showingSettings = false
     let session: AdminSession
     @Binding var confirmSignOut: Bool
 
-    private var diagnosticsBinding: Binding<Bool> {
-        Binding(
-            get: { settings.telemetryEnabled },
-            set: { enabled in
-                let telemetry = session.services.telemetry
-                if enabled {
-                    settings.telemetryEnabled = telemetry.setConsent(.full)
-                } else {
-                    _ = telemetry.setConsent(.off)
-                    settings.telemetryEnabled = false
+    var body: some View {
+        #if os(iOS)
+            Button {
+                showingSettings = true
+            } label: {
+                accountLabel
+            }
+            .accessibilityIdentifier("account-menu")
+            .popover(isPresented: $showingSettings) {
+                SettingsPopover {
+                    if let name = session.profile?.displayName ?? session.account?.label {
+                        SettingsPopoverRow(name)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(Fanous.textSecondary)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("admin-account-name")
+                        Divider()
+                    }
+                    ForEach(AppLanguage.allCases, id: \.self) { language in
+                        Button {
+                            settings.language = language
+                            showingSettings = false
+                        } label: {
+                            SettingsPopoverRow(
+                                l10n("language.\(language.rawValue)"),
+                                symbol: settings.language == language ? "checkmark" : nil)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(settings.language == language ? .isSelected : [])
+                    }
+                    Divider()
+                    ForEach(AppTheme.allCases, id: \.self) { theme in
+                        Button {
+                            settings.theme = theme
+                            showingSettings = false
+                        } label: {
+                            SettingsPopoverRow(
+                                l10n("theme.\(theme.rawValue)"),
+                                symbol: settings.theme == theme ? "checkmark" : nil)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(settings.theme == theme ? .isSelected : [])
+                    }
+                    Divider()
+                    DiagnosticsConsentView(telemetry: session.services.telemetry, identifier: "admin-diagnostics")
+                        .padding(.vertical, FanousScale.spacingSm)
+                    Divider()
+                    Button(role: .destructive) {
+                        showingSettings = false
+                        confirmSignOut = true
+                    } label: {
+                        SettingsPopoverRow(l10n("admin.signOut"), symbol: "rectangle.portrait.and.arrow.right")
+                            .foregroundStyle(Fanous.errorText)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("sign-out")
                 }
             }
-        )
+        #else
+            @Bindable var settings = settings
+            Menu {
+                if let name = session.profile?.displayName ?? session.account?.label { Text(name) }
+                Picker(l10n("common.language"), selection: $settings.language) {
+                    Text(l10n("language.en")).tag(AppLanguage.en)
+                    Text(l10n("language.ar")).tag(AppLanguage.ar)
+                }
+                Picker(l10n("common.theme"), selection: $settings.theme) {
+                    Text(l10n("theme.light")).tag(AppTheme.light)
+                    Text(l10n("theme.dark")).tag(AppTheme.dark)
+                }
+                Divider()
+                Button(l10n("diagnostics.toggle") + ": " + l10n(settings.telemetryEnabled ? "diagnostics.on" : "diagnostics.off"))
+                {
+                    showingSettings = true
+                }
+                Divider()
+                Button(l10n("admin.signOut"), role: .destructive) { confirmSignOut = true }
+                    .accessibilityIdentifier("sign-out")
+            } label: {
+                accountLabel
+            }
+            .accessibilityIdentifier("account-menu")
+            .sheet(isPresented: $showingSettings) {
+                DiagnosticsConsentSheet(telemetry: session.services.telemetry, identifier: "admin-diagnostics")
+            }
+        #endif
     }
 
-    var body: some View {
-        @Bindable var settings = settings
-        Menu {
-            if let name = session.profile?.displayName ?? session.account?.label { Text(name) }
-            Picker(l10n("common.language"), selection: $settings.language) {
-                Text(l10n("language.en")).tag(AppLanguage.en)
-                Text(l10n("language.ar")).tag(AppLanguage.ar)
-            }
-            Picker(l10n("common.theme"), selection: $settings.theme) {
-                Text(l10n("theme.light")).tag(AppTheme.light)
-                Text(l10n("theme.dark")).tag(AppTheme.dark)
-            }
-            Divider()
-            Toggle(l10n("diagnostics.toggle"), isOn: diagnosticsBinding)
-                .accessibilityIdentifier("admin-diagnostics")
-            Divider()
-            Button(l10n("admin.signOut"), role: .destructive) { confirmSignOut = true }
-                .accessibilityIdentifier("sign-out")
-        } label: {
-            Label(l10n("admin.account"), systemImage: "person.crop.circle")
-        }
-        .accessibilityIdentifier("account-menu")
+    private var accountLabel: some View {
+        Label(l10n("admin.account"), systemImage: "person.crop.circle")
     }
 }

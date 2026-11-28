@@ -4,68 +4,88 @@ import XCTest
 /// Captures the Diagnostics row from the presented system menu or Accounts form on the CI iPhone.
 @MainActor
 enum DiagnosticsSnapshot {
-    static func launch(_ language: String, _ theme: String) throws -> XCUIApplication {
+    static func launch(_ language: String, _ theme: String, enabled: Bool) throws -> XCUIApplication {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Diagnostics references use the CI iPhone")
         let app = XCUIApplication()
         app.launchArguments = [
             "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "YES", "-AUNLanguage", language, "-AUNTheme", theme,
-            "-AUNTelemetryEnabled", "NO", "-ApplePersistenceIgnoreState", "YES",
+            "-AUNTelemetryEnabled", enabled ? "YES" : "NO",
+            "-AppleLanguages", "(\(language))", "-AppleLocale", language, "-ApplePersistenceIgnoreState", "YES",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
         ]
         app.launch()
         return app
     }
 
     static func capture(
-        _ control: XCUIElement, app: XCUIApplication, language: String, theme: String, test: XCTestCase,
+        _ control: XCUIElement, app: XCUIApplication, language: String, theme: String, enabled: Bool, test: XCTestCase,
         file: StaticString = #filePath, line: UInt = #line
     ) throws {
         let label = title(language)
         XCTAssertTrue(control.waitForExistence(timeout: 10), file: file, line: line)
         XCTAssertTrue(control.isHittable, file: file, line: line)
         XCTAssertEqual(control.label, label, file: file, line: line)
+        XCTAssertEqual(control.value as? String, enabled ? "1" : "0", file: file, line: line)
 
-        let name = "diagnostics-\(language)-\(theme)"
+        let section = app.descendants(matching: .any)["\(control.identifier)-section"].firstMatch
+        XCTAssertTrue(section.exists, file: file, line: line)
+        XCTAssertTrue(app.staticTexts["\(control.identifier)-description"].isHittable, file: file, line: line)
+        let name = "diagnostics-\(language)-\(theme)\(enabled ? "-on" : "")"
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         test.add(attachment)
 
-        let actual = control.screenshot()
+        let actual = try normalized(section.screenshot().image, file: file, line: line)
         let directory = URL(fileURLWithPath: String(describing: file)).deletingLastPathComponent()
             .appendingPathComponent("__Snapshots__/DiagnosticsSnapshotTests", isDirectory: true)
         let reference = directory.appendingPathComponent(name + ".png")
-        if ProcessInfo.processInfo.environment["RECORD_SNAPSHOTS"] == "1"
-            || !FileManager.default.fileExists(atPath: reference.path)
-        {
+        let recording = ProcessInfo.processInfo.environment["AUN_RECORD_DIAGNOSTICS"] == "1"
+        if recording || !FileManager.default.fileExists(atPath: reference.path) {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try actual.pngRepresentation.write(to: reference)
-            XCTFail("Recorded Diagnostics reference at \(reference.path)", file: file, line: line)
+            try XCTUnwrap(actual.pngData(), file: file, line: line).write(to: reference)
+            if !recording { XCTFail("Recorded Diagnostics reference at \(reference.path)", file: file, line: line) }
             return
         }
 
         let expected = try XCTUnwrap(UIImage(contentsOfFile: reference.path)?.cgImage, file: file, line: line)
-        let captured = try XCTUnwrap(actual.image.cgImage, file: file, line: line)
-        // The native menu's fractional bounds can round the side edges differently between captures.
-        guard captured.height == expected.height, abs(captured.width - expected.width) <= 2 else {
-            XCTFail(
-                "Snapshot size changed from \(expected.width)×\(expected.height) to \(captured.width)×\(captured.height)",
-                file: file, line: line)
+        let captured = try XCTUnwrap(actual.cgImage, file: file, line: line)
+        guard captured.width == expected.width, captured.height == expected.height else {
+            XCTFail("Diagnostics reference has a different canvas size", file: file, line: line)
             return
         }
-        let width = min(captured.width, expected.width)
-        let first = try XCTUnwrap(pixels(captured, width: width), file: file, line: line)
-        let second = try XCTUnwrap(pixels(expected, width: width), file: file, line: line)
-        // Allow antialiasing and small changes in the system menu's translucent backdrop.
-        let changed = stride(from: 0, to: first.count, by: 4).count { index in
-            (index..<(index + 3)).contains { abs(Int(first[$0]) - Int(second[$0])) > 12 }
+        let first = try XCTUnwrap(pixels(captured), file: file, line: line)
+        let second = try XCTUnwrap(pixels(expected), file: file, line: line)
+        var visible = 0
+        var changed = 0
+        for index in stride(from: 0, to: first.count, by: 4) where first[index + 3] != 0 || second[index + 3] != 0 {
+            visible += 1
+            if (index..<(index + 4)).contains(where: { abs(Int(first[$0]) - Int(second[$0])) > 12 }) {
+                changed += 1
+            }
         }
-        let difference = Double(changed) / Double(width * captured.height)
+        XCTAssertGreaterThan(visible, 0, file: file, line: line)
+        let difference = Double(changed) / Double(visible)
         XCTAssertLessThanOrEqual(difference, 0.05, "\(name) changed by \(difference * 100)%", file: file, line: line)
     }
 
-    private static func pixels(_ image: CGImage, width: Int) -> [UInt8]? {
-        let bounds = CGRect(x: (image.width - width) / 2, y: 0, width: width, height: image.height)
-        guard let image = image.cropping(to: bounds), let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+    /// Keeps UIKit's fractional accessibility bounds from changing the reference dimensions.
+    private static func normalized(_ image: UIImage, file: StaticString, line: UInt) throws -> UIImage {
+        let image = try XCTUnwrap(image.cgImage, file: file, line: line)
+        let canvas = CGSize(width: 1206, height: 680)
+        XCTAssertLessThanOrEqual(image.width, Int(canvas.width), file: file, line: line)
+        XCTAssertLessThanOrEqual(image.height, Int(canvas.height), file: file, line: line)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let x = (Int(canvas.width) - image.width) / 2
+        return UIGraphicsImageRenderer(size: canvas, format: format).image { _ in
+            UIImage(cgImage: image).draw(at: CGPoint(x: x, y: 0))
+        }
+    }
+
+    private static func pixels(_ image: CGImage) -> [UInt8]? {
+        guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
         let drawn = bytes.withUnsafeMutableBytes { buffer in
             guard
@@ -85,10 +105,7 @@ enum DiagnosticsSnapshot {
         language == "ar" ? "التشخيص وتقارير الأعطال" : "Diagnostics & crash reports"
     }
 
-    static func control(_ app: XCUIApplication, identifier: String, language: String) -> XCUIElement {
-        // UIKit can expose a SwiftUI Menu action by its localized title instead of its identifier.
-        let label = title(language)
-        return app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR label == %@", identifier, label))
-            .firstMatch
+    static func control(_ app: XCUIApplication, identifier: String) -> XCUIElement {
+        app.switches[identifier].firstMatch
     }
 }

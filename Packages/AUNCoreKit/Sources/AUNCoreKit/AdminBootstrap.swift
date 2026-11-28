@@ -18,7 +18,7 @@ public enum AdminBootstrap {
             let review = FixtureReviewService(role: role)
             let account = StudioAccount(
                 id: role == .senior ? "fx-senior" : "fx-reviewer", email: "reviewer@example.org",
-                displayName: role == .senior ? "Fixture Senior" : "Fixture Reviewer")
+                displayName: role == .senior ? "Huda Karim" : "Yusuf Haddad")
             let accounts = FixtureAccountService(signedIn: defaults.bool(forKey: "AUNFixtureSignedIn") ? [account] : [])
             return AdminServices(accounts: accounts, review: review, push: review)
         }

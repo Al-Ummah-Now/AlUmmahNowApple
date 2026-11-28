@@ -16,8 +16,14 @@ final class DiagnosticsSnapshotTests: XCTestCase {
     func testArabicDark() throws { try capture("ar", "dark") }
 
     @MainActor
-    private func capture(_ language: String, _ theme: String) throws {
-        let app = try DiagnosticsSnapshot.launch(language, theme)
+    func testEnglishDarkEnabled() throws { try capture("en", "dark", enabled: true) }
+
+    @MainActor
+    func testArabicDarkEnabled() throws { try capture("ar", "dark", enabled: true) }
+
+    @MainActor
+    private func capture(_ language: String, _ theme: String, enabled: Bool = false) throws {
+        let app = try DiagnosticsSnapshot.launch(language, theme, enabled: enabled)
         let menu = app.descendants(matching: .any).matching(identifier: "account-button").firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 30))
         menu.tap()
@@ -25,9 +31,9 @@ final class DiagnosticsSnapshotTests: XCTestCase {
         XCTAssertTrue(accounts.waitForExistence(timeout: 10))
         accounts.tap()
 
-        let diagnostics = DiagnosticsSnapshot.control(app, identifier: "accounts-diagnostics", language: language)
+        let diagnostics = DiagnosticsSnapshot.control(app, identifier: "accounts-diagnostics")
         let form = app.collectionViews.firstMatch
         for _ in 0..<3 where !(diagnostics.exists && diagnostics.isHittable) { form.swipeUp() }
-        try DiagnosticsSnapshot.capture(diagnostics, app: app, language: language, theme: theme, test: self)
+        try DiagnosticsSnapshot.capture(diagnostics, app: app, language: language, theme: theme, enabled: enabled, test: self)
     }
 }
