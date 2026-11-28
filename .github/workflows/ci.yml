@@ -113,6 +113,9 @@ jobs:
       - name: Skip without the QA secret
         id: gate
         run: if [ -n "$AUN_QA_PASSWORD" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Boot the live QA simulator early
+        if: steps.gate.outputs.run == 'true'
+        run: scripts/ci.sh boot live-qa
       - if: steps.gate.outputs.run == 'true'
         run: bash scripts/install-xcodegen.sh
       - if: steps.gate.outputs.run == 'true'

@@ -63,7 +63,7 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
     /// Called when a chunk finished that nobody awaits any more (the app was relaunched in the background).
     public var onOrphanCompletion: (@Sendable () -> Void)?
 
-    /// `chunkConfiguration` is `.background(withIdentifier:)` on iOS; tests pass an ephemeral one.
+    /// Device builds use a background session; simulators use a foreground session and tests can inject their own.
     public init(chunkConfiguration: URLSessionConfiguration, control: URLSession = .shared) {
         self.control = control
         super.init()
@@ -72,11 +72,12 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
 
     /// The live transfer for this platform.
     public static func live() -> TUSTransfer {
-        #if os(iOS)
+        #if os(iOS) && !targetEnvironment(simulator)
             let configuration = URLSessionConfiguration.background(withIdentifier: backgroundIdentifier)
             configuration.sessionSendsLaunchEvents = true
             configuration.isDiscretionary = false
         #else
+            // Keep simulator uploads in the app process so the test does not depend on background scheduling.
             let configuration = URLSessionConfiguration.default
         #endif
         configuration.timeoutIntervalForRequest = 120
