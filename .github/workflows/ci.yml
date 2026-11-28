@@ -34,6 +34,7 @@ jobs:
           curl -fsSL -o /tmp/swiftlint.zip "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/portable_swiftlint.zip"
           unzip -q /tmp/swiftlint.zip -d /tmp/swiftlint
       - run: SWIFTLINT=/tmp/swiftlint/swiftlint scripts/ci.sh lint
+      - run: python3 -B -m unittest discover -s scripts -p test_scan_live_qa.py
   fanous:
     if: ${{ !inputs.record_diagnostics }}
     name: fanous registry
@@ -173,7 +174,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/aun-live-qa"
           scripts/ci.sh live-qa > "$RUNNER_TEMP/aun-live-qa/xcodebuild.log" 2>&1
-      - name: Scan live QA results before publishing counts
+      - name: Build the redacted live QA report
         id: scan
         if: ${{ !cancelled() && steps.live-tests.outcome != 'skipped' && steps.gate.outputs.run == 'true' }}
         env:

@@ -1,0 +1,117 @@
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+SPEC = importlib.util.spec_from_file_location("scan_live_qa", Path(__file__).with_name("scan-live-qa.py"))
+scanner = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(scanner)
+
+PASSWORD = 'synthetic+password&"'
+TEST_ID = "LiveQAUploadTests/testUploadOnePrivateClip()"
+
+
+class ScanLiveQATests(unittest.TestCase):
+    def test_redacts_credential_forms(self):
+        for credential in [
+            PASSWORD,
+            'Authorization: Bearer sample-value',
+            '"refreshToken": "sample-value"',
+            'Set-Cookie: session=first; other=second',
+            'code=sample-value&state=state-value',
+            'Bearer sample-value',
+        ]:
+            with self.subTest(credential=credential):
+                self.assertEqual(
+                    scanner.failure_message(f"XCTAssertTrue failed {credential}", PASSWORD),
+                    "XCTAssertTrue failed [redacted]",
+                )
+
+    def test_omits_unrecognized_text_and_redacts_arbitrary_assertion_payload(self):
+        for value in [None, {}, "unlabeledOpaqueValue", "https://qa.example/?%63ode%3Dexample", "x" * 5000]:
+            with self.subTest(value=value):
+                self.assertIsNone(scanner.failure_message(value, PASSWORD))
+        self.assertEqual(
+            scanner.failure_message("XCTAssertEqual failed: a.b.c", PASSWORD),
+            "XCTAssertEqual failed [redacted]",
+        )
+
+    def test_report_contains_only_safe_fields_of_failed_tests(self):
+        summary = dict(totalTestCount=2, passedTests=1, failedTests=1, skippedTests=0)
+        tests = {"testNodes": [
+            {"nodeType": "Test Case", "result": "Passed"},
+            {"nodeType": "Test Case", "result": "Failed", "nodeIdentifier": TEST_ID, "children": [
+                {"nodeType": "Test Case Run", "children": [
+                    {"nodeType": "Failure Message", "name": "XCTAssertTrue failed - no playlist row", "children": [
+                        {"nodeType": "Source Code Reference", "sourceLocation": {
+                            "filePath": "/private/runner/LiveQASignInTests.swift", "lineNumber": 105,
+                        }},
+                    ]},
+                    {"nodeType": "Failure Message", "name": PASSWORD, "sourceLocation": {
+                        "filePath": "/private/token=credential/LiveQASignInTests.swift", "lineNumber": 110,
+                    }},
+                ]},
+            ]},
+        ]}
+        activities = {"testRuns": [{"activities": [
+            {"title": "Set Up"},
+            {"title": "unknown", "attachments": [{"name": PASSWORD}], "childActivities": [
+                {"title": 'Tap "Password" SecureTextField Authorization: Basic credential'},
+                {"title": "Press " + PASSWORD},
+                {"title": "Requesting snapshot of accessibility hierarchy"},
+            ]},
+        ]}]}
+        outputs = {"summary": summary, "tests": tests, "activities": activities}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bundle = root / "DerivedData/Logs/Test/example.xcresult"
+            bundle.mkdir(parents=True)
+            (bundle / "private-screenshot").write_bytes(PASSWORD.encode())
+            (root / "xcodebuild.log").write_text(PASSWORD)
+            report = root / "out" / "live-qa-report.json"
+            with patch.object(scanner.subprocess, "run", side_effect=lambda args, **_: subprocess.CompletedProcess(
+                args, 0, stdout=json.dumps(outputs[args[4]]).encode(),
+            )) as run:
+                scanner.main(root, report, PASSWORD)
+            self.assertEqual(run.call_count, 3)
+            self.assertEqual(run.call_args.args[0][-2:], ["--test-id", TEST_ID])
+            self.assertEqual(json.loads(report.read_text()), {**summary, "failedTestDetails": [{
+                "testName": TEST_ID,
+                "failures": [{"message": "XCTAssertTrue failed - no playlist row",
+                              "location": "LiveQASignInTests.swift:105"}],
+                "activityTitles": [
+                    "Set Up",
+                    'Tap "Password" SecureTextField [redacted]',
+                    "Requesting snapshot of accessibility hierarchy",
+                ],
+            }]})
+
+    def test_limits_activity_titles_to_latest_entries(self):
+        titles = [f'Waiting {i}.0s for "Email" TextField to exist' for i in range(30)]
+        activities = {"testRuns": [{"activities": [{"title": title} for title in titles]}]}
+        self.assertEqual(scanner.activity_titles(activities, PASSWORD), titles[-scanner.ACTIVITY_LIMIT:])
+
+    def test_unknown_failed_test_identifier_is_never_reused_or_published(self):
+        tests = {"testNodes": [{"nodeType": "Test Case", "result": "Failed", "nodeIdentifier": "opaque-token"}]}
+        with patch.object(scanner, "result_json") as result_json:
+            self.assertEqual(list(scanner.failed_tests(None, tests, PASSWORD)), [{}])
+            result_json.assert_not_called()
+
+    def test_missing_secret_or_invalid_counts_prevent_publication(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "DerivedData/Logs/Test/example.xcresult").mkdir(parents=True)
+            report = root / "out.json"
+            with self.assertRaises(ValueError):
+                scanner.main(root, report, "")
+            with patch.object(scanner, "result_json", return_value={"totalTestCount": "opaque-token"}):
+                with self.assertRaises(ValueError):
+                    scanner.main(root, report, PASSWORD)
+            self.assertFalse(report.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

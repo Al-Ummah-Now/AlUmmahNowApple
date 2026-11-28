@@ -41,11 +41,28 @@ class LiveQATestCase: XCTestCase {
         // a secure field under the AutoFill bar.
         emailField.typeText(email + "\n")
         let passwordField = web.secureTextFields["Password"]
-        XCTAssertTrue(passwordField.wait(for: \.hasFocus, toEqual: true, timeout: 10))
+        XCTAssertTrue(
+            passwordField.wait(for: \.hasFocus, toEqual: true, timeout: 10),
+            "The QA sign-in password field did not receive focus.")
+        let emptyValue = passwordField.value as? String
         pastePassword(password, into: passwordField)
+        let didFillPassword = (passwordField.value as? String) != emptyValue
         passwordField.typeText("\n")
 
-        XCTAssertTrue(app.buttons["account-button"].waitForExistence(timeout: 60))
+        guard !app.buttons["account-button"].waitForExistence(timeout: 60) else { return }
+        if passwordField.exists, !didFillPassword {
+            XCTFail("The QA sign-in password field was still empty after paste.")
+        } else if passwordField.exists {
+            XCTFail("The QA sign-in form was still open after submitting.")
+        } else if app.descendants(matching: .any)["notice"].firstMatch.exists {
+            XCTFail("Studio showed a notice after the browser closed.")
+        } else if app.progressIndicators["sign-in-progress"].exists {
+            XCTFail("Studio was still signing in after the browser closed.")
+        } else if app.buttons["sign-in"].exists {
+            XCTFail("Studio returned to the sign-in screen after the browser closed.")
+        } else {
+            XCTFail("Studio opened without an account button after the browser closed.")
+        }
     }
 
     @MainActor
