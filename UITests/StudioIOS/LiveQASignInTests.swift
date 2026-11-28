@@ -43,11 +43,12 @@ class LiveQATestCase: XCTestCase {
             return
         }
         emailField.tap()
-        // Return submits the form; the browser then focuses the empty required Password field, which avoids tapping
-        // a secure field under the AutoFill bar.
-        emailField.typeText(email + "\n")
+        emailField.typeText(email)
         let passwordField = web.secureTextFields["Password"]
-        XCTAssertTrue(passwordField.wait(for: \.hasFocus, toEqual: true, timeout: 10))
+        XCTAssertTrue(passwordField.waitForExistence(timeout: 30))
+        if !passwordField.isHittable { web.swipeUp() }
+        passwordField.tap()
+        XCTAssertTrue(passwordField.wait(for: \.hasFocus, toEqual: true, timeout: 10), "Password field did not receive focus")
         web.typeText(password + "\n")
 
         XCTAssertTrue(app.buttons["account-button"].waitForExistence(timeout: 60))
