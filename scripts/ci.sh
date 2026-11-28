@@ -119,7 +119,8 @@ case "${1:-}" in
       ONLY=()
       for test in $tests; do ONLY+=("-only-testing:StudioIOSUITests/$test"); done
       TEST_RUNNER_AUN_EXPECT_TEST_UPLOADS=1 xcodebuild test "${COMMON[@]}" -scheme StudioIOS "${ONLY[@]}" \
-        -destination "platform=iOS Simulator,name=iPhone 17,OS=$IOS_OS" -collect-test-diagnostics never "${ADHOC[@]}"
+        -destination "platform=iOS Simulator,name=iPhone 17,OS=$IOS_OS" \
+        -parallel-testing-enabled NO -collect-test-diagnostics never "${ADHOC[@]}"
     done
     ;;
   *) echo "usage: $0 lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|diagnostics-record|live-qa|boot <job>" >&2; exit 2 ;;
