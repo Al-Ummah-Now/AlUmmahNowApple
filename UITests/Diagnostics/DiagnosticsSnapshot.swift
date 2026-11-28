@@ -16,7 +16,7 @@ enum DiagnosticsSnapshot {
         let app = XCUIApplication()
         app.launchArguments = [
             "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "YES", "-AUNLanguage", language, "-AUNTheme", configuration.theme,
-            "-AUNTelemetryEnabled", configuration.enabled ? "YES" : "NO",
+            "-AUNTelemetryEnabled", configuration.enabled ? "YES" : "NO", "-AUNSiteTheme", "fawanees",
             "-AppleLanguages", "(\(language))", "-AppleLocale", language, "-ApplePersistenceIgnoreState", "YES",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
         ]
@@ -63,6 +63,13 @@ enum DiagnosticsSnapshot {
         }
         let first = try XCTUnwrap(pixels(captured), file: file, line: line)
         let second = try XCTUnwrap(pixels(expected), file: file, line: line)
+        if configuration.enabled, configuration.theme == "dark" {
+            // A solid white switch can slip through the whole-section difference threshold.
+            let amberPixels = stride(from: 0, to: first.count, by: 4).filter { index in
+                first[index] == 0xFB && first[index + 1] == 0xC6 && first[index + 2] == 0x61 && first[index + 3] == 0xFF
+            }.count
+            XCTAssertGreaterThan(amberPixels, 1_000, "\(name) is missing the Fawanees amber switch track", file: file, line: line)
+        }
         var visible = 0
         var changed = 0
         for index in stride(from: 0, to: first.count, by: 4) where first[index + 3] != 0 || second[index + 3] != 0 {
