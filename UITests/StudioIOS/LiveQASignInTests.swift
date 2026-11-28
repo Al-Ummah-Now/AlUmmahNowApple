@@ -46,12 +46,13 @@ class LiveQATestCase: XCTestCase {
         emailField.typeText(email)
         let passwordField = web.secureTextFields["Password"]
         XCTAssertTrue(passwordField.waitForExistence(timeout: 30))
-        let autoFill = web.buttons["Passwords"].firstMatch
-        // Safari can report the field as hittable through the overlaid keyboard accessory.
-        if !passwordField.isHittable || (autoFill.exists && autoFill.frame.intersects(passwordField.frame)) {
-            web.webViews.firstMatch.swipeUp()
+        // Safari's AutoFill accessory can cover the password field even when XCTest reports it hittable.
+        let nextField = web.buttons["Next"].firstMatch
+        if nextField.exists && nextField.isHittable {
+            nextField.tap()
+        } else {
+            passwordField.tap()
         }
-        passwordField.tap()
         XCTAssertTrue(passwordField.wait(for: \.hasFocus, toEqual: true, timeout: 10), "Password field did not receive focus")
         web.typeText(password + "\n")
 
