@@ -80,10 +80,13 @@ jobs:
         run: scripts/ci.sh boot ${{ matrix.job }}
       - run: bash scripts/install-xcodegen.sh
       - run: xcodegen generate
+      - id: spmkey
+        # hashFiles walks the whole workspace (DerivedData included) and timed out at 120 s on 2026-11-28
+        run: echo "key=$(shasum Packages/*/Package.swift AlUmmahNow.xcworkspace/xcshareddata/swiftpm/Package.resolved | shasum | cut -c1-40)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
           path: build/DerivedData/SourcePackages
-          key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ hashFiles('Packages/*/Package.swift', 'AlUmmahNow.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
       - run: scripts/ci.sh ${{ matrix.job }}
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -119,10 +122,14 @@ jobs:
       - if: steps.gate.outputs.run == 'true'
         run: xcodegen generate
       - if: steps.gate.outputs.run == 'true'
+        id: spmkey
+        # hashFiles walks the whole workspace (DerivedData included) and timed out at 120 s on 2026-11-28
+        run: echo "key=$(shasum Packages/*/Package.swift AlUmmahNow.xcworkspace/xcshareddata/swiftpm/Package.resolved | shasum | cut -c1-40)" >> "$GITHUB_OUTPUT"
+      - if: steps.gate.outputs.run == 'true'
         uses: actions/cache@v4
         with:
           path: build/DerivedData/SourcePackages
-          key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ hashFiles('Packages/*/Package.swift', 'AlUmmahNow.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
       - if: steps.gate.outputs.run == 'true'
         run: scripts/ci.sh live-qa
       - uses: actions/upload-artifact@v4

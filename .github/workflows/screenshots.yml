@@ -47,10 +47,13 @@ jobs:
         run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app" && xcodebuild -version && xcrun swift --version
       - run: bash scripts/install-xcodegen.sh
       - run: xcodegen generate
+      - id: spmkey
+        # hashFiles walks the whole workspace (DerivedData included) and timed out at 120 s on 2026-11-28
+        run: echo "key=$(shasum Packages/*/Package.swift AlUmmahNow.xcworkspace/xcshareddata/swiftpm/Package.resolved | shasum | cut -c1-40)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         with:
           path: build/DerivedData/SourcePackages
-          key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ hashFiles('Packages/*/Package.swift', 'AlUmmahNow.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
       - run: scripts/screenshots.sh ${{ matrix.app }} build/screenshots
       - uses: actions/upload-artifact@v4
         with:
