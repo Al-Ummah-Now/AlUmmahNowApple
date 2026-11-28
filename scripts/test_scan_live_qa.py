@@ -39,6 +39,10 @@ class ScanLiveQATests(unittest.TestCase):
             "XCTAssertEqual failed [redacted]",
         )
 
+    def test_keeps_the_explicit_xctfail_description(self):
+        value = "failed - The QA sign-in password field was still empty after paste."
+        self.assertEqual(scanner.failure_message(value, PASSWORD), value)
+
     def test_report_contains_only_safe_fields_of_failed_tests(self):
         summary = dict(totalTestCount=2, passedTests=1, failedTests=1, skippedTests=0)
         tests = {"testNodes": [
