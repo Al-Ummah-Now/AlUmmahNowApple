@@ -33,6 +33,7 @@ public struct DiagnosticsConsentView: View {
                         .accessibilityHidden(true)
                 }
             }
+            .tint(Fanous.link)
             .accessibilityLabel(l10n("diagnostics.toggle"))
             .accessibilityIdentifier(identifier)
             Text(l10n("diagnostics.description"))
