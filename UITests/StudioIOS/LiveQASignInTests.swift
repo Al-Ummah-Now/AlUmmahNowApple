@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Real sign-in against auth.qa through the system web authentication session.
@@ -32,10 +33,7 @@ class LiveQATestCase: XCTestCase {
         let web = XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")
         let emailField = web.textFields["Email"]
         guard emailField.waitForExistence(timeout: 30) else {
-            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-            shot.lifetime = .keepAlways
-            add(shot)
-            XCTFail("No Email field.\nSafariViewService: \(web.debugDescription)\nApp: \(app.debugDescription)")
+            XCTFail("The QA sign-in email field did not appear.")
             return
         }
         emailField.tap()
@@ -44,9 +42,22 @@ class LiveQATestCase: XCTestCase {
         emailField.typeText(email + "\n")
         let passwordField = web.secureTextFields["Password"]
         XCTAssertTrue(passwordField.wait(for: \.hasFocus, toEqual: true, timeout: 10))
-        web.typeText(password + "\n")
+        pastePassword(password, into: passwordField)
+        passwordField.typeText("\n")
 
         XCTAssertTrue(app.buttons["account-button"].waitForExistence(timeout: 60))
+    }
+
+    @MainActor
+    private func pastePassword(_ password: String, into field: XCUIElement) {
+        // XCTest records synthesized key input in its activity log. Send only the paste shortcut.
+        let pasteboard = UIPasteboard.general
+        pasteboard.setItems(
+            [["public.utf8-plain-text": password]],
+            options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(15)]
+        )
+        defer { pasteboard.items = [] }
+        field.typeKey("v", modifierFlags: .command)
     }
 
     @MainActor

@@ -103,11 +103,12 @@ case "${1:-}" in
     # Real sign-in, upload and manage against auth.qa and videos.api.qa, as the QA creator. Signed to run locally
     # (ad hoc), because the Keychain needs entitlements. Upload runs first; manage then cleans up its uploads.
     : "${AUN_QA_EMAIL:?}" "${AUN_QA_PASSWORD:?}"
-    LIVE=(TEST_RUNNER_AUN_LIVE_QA=1 TEST_RUNNER_AUN_QA_EMAIL="$AUN_QA_EMAIL" TEST_RUNNER_AUN_QA_PASSWORD="$AUN_QA_PASSWORD")
+    export TEST_RUNNER_AUN_LIVE_QA=1 TEST_RUNNER_AUN_QA_EMAIL="$AUN_QA_EMAIL"
+    export TEST_RUNNER_AUN_QA_PASSWORD="$AUN_QA_PASSWORD"
     for tests in "LiveQASignInTests LiveQAUploadTests" "LiveQAManageTests"; do
       ONLY=()
       for test in $tests; do ONLY+=("-only-testing:StudioIOSUITests/$test"); done
-      env "${LIVE[@]}" TEST_RUNNER_AUN_EXPECT_TEST_UPLOADS=1 xcodebuild test "${COMMON[@]}" -scheme StudioIOS "${ONLY[@]}" \
+      TEST_RUNNER_AUN_EXPECT_TEST_UPLOADS=1 xcodebuild test "${COMMON[@]}" -scheme StudioIOS "${ONLY[@]}" \
         -destination "platform=iOS Simulator,name=iPhone 17,OS=$IOS_OS" "${ADHOC[@]}"
     done
     ;;
