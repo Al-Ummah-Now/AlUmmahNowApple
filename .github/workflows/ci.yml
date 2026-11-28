@@ -109,13 +109,14 @@ jobs:
     timeout-minutes: 45
     env:
       AUN_QA_EMAIL: qa-creator@delivered.resend.dev
-      AUN_QA_PASSWORD: ${{ secrets.QA_SEED_PASSWORD }}
     steps:
       - uses: actions/checkout@v5
       - name: Xcode ${{ env.XCODE_VERSION }}
         run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app" && xcodebuild -version && xcrun swift --version
       - name: Skip without the QA secret
         id: gate
+        env:
+          AUN_QA_PASSWORD: ${{ secrets.QA_SEED_PASSWORD }}
         run: if [ -n "$AUN_QA_PASSWORD" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
       - if: steps.gate.outputs.run == 'true'
         run: bash scripts/install-xcodegen.sh
@@ -128,13 +129,33 @@ jobs:
       - if: steps.gate.outputs.run == 'true'
         uses: actions/cache@v4
         with:
-          path: build/DerivedData/SourcePackages
+          path: ${{ runner.temp }}/aun-live-qa/DerivedData/SourcePackages
           key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
-      - if: steps.gate.outputs.run == 'true'
-        run: scripts/ci.sh live-qa
+      - name: Run live QA with private test output
+        id: live-tests
+        if: steps.gate.outputs.run == 'true'
+        env:
+          AUN_QA_PASSWORD: ${{ secrets.QA_SEED_PASSWORD }}
+          AUN_DERIVED_DATA: ${{ runner.temp }}/aun-live-qa/DerivedData
+        run: |
+          mkdir -p "$RUNNER_TEMP/aun-live-qa"
+          scripts/ci.sh live-qa > "$RUNNER_TEMP/aun-live-qa/xcodebuild.log" 2>&1
+      - name: Scan live QA results before publishing counts
+        id: scan
+        if: ${{ !cancelled() && steps.live-tests.outcome != 'skipped' && steps.gate.outputs.run == 'true' }}
+        env:
+          AUN_QA_PASSWORD: ${{ secrets.QA_SEED_PASSWORD }}
+        run: python3 scripts/scan-live-qa.py "$RUNNER_TEMP/aun-live-qa" build/live-qa-report.json
+      - name: Remove private test results
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/aun-live-qa/xcodebuild.log"
+          python3 -c 'import shutil, sys; shutil.rmtree(sys.argv[1], ignore_errors=True)' \
+            "$RUNNER_TEMP/aun-live-qa/DerivedData/Logs/Test"
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: ${{ !cancelled() && steps.scan.outcome == 'success' }}
         with:
           name: results-live-qa
-          path: build/DerivedData/Logs/Test/*.xcresult
+          path: build/live-qa-report.json
+          if-no-files-found: error
           retention-days: 7
