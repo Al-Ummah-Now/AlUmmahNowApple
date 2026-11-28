@@ -26,7 +26,7 @@ REDACTED = "[redacted]"
 FAILURE_PREFIX = re.compile(
     r"XCTAssert(?:True|False) failed|XCTAssert(?:Not)?Equal failed"
     r'(?:: \("[0-9]{1,3}"\) is (?:not )?equal to \("[0-9]{1,3}"\))?'
-    r'|Failed to (?:tap|type|scroll|find|launch)|Multiple matching elements found'
+    r'|failed(?= - )|Failed to (?:tap|type|scroll|find|launch)|Multiple matching elements found'
 )
 TEST_MESSAGES = (
     "The QA sign-in email field did not appear.",
