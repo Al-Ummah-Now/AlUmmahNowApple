@@ -593,7 +593,7 @@
 
 "player.quranCredit.accessibility" = "Source: Quran Foundation, opens in browser";
 "diagnostics.toggle" = "Diagnostics & crash reports";
-"diagnostics.description" = "Off by default. Shares scrubbed crash reports and basic usage metrics to help fix bugs. Never includes personal data or viewing history.";
+"diagnostics.description" = "Off by default. Shares scrubbed crash reports and basic usage metrics to help fix bugs. Never includes personal data or viewing history. Turning it off also deletes any reports still stored on this device.";
 "diagnostics.on" = "On";
 "diagnostics.off" = "Off";
 "diagnostics.purgeWarning" = "Diagnostics turned off, but cached diagnostic files could not be removed from disk.";
