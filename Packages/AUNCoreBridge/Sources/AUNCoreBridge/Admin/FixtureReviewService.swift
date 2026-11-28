@@ -55,7 +55,7 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
             channelName: "Hope Relief", risk: 0.2, holdCause: .risk, topCategory: "spam", slaDueAt: due(-60))
         earlier.decision = "approve"
         earlier.decidedAt = due(-50)
-        earlier.decidedByName = "Fixture Reviewer"
+        earlier.decidedByName = "Yusuf Haddad"
         decided = [earlier]
     }
 
@@ -67,8 +67,8 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
         try online()
         switch role {
         case .viewer: throw ReviewError.notStaff
-        case .reviewer: return StaffProfile(userID: "fx-reviewer", displayName: "Fixture Reviewer", roles: ["content_reviewer"])
-        case .senior: return StaffProfile(userID: "fx-senior", displayName: "Fixture Senior", roles: ["senior_reviewer"])
+        case .reviewer: return StaffProfile(userID: "fx-reviewer", displayName: "Yusuf Haddad", roles: ["content_reviewer"])
+        case .senior: return StaffProfile(userID: "fx-senior", displayName: "Huda Karim", roles: ["senior_reviewer"])
         }
     }
 
@@ -160,7 +160,7 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
         item.status = decision == .approve ? "approved" : decision == .requestChanges ? "changes_requested" : "rejected"
         item.decision = decision.rawValue
         item.decidedAt = now()
-        item.decidedByName = role == .senior ? "Fixture Senior" : "Fixture Reviewer"
+        item.decidedByName = role == .senior ? "Huda Karim" : "Yusuf Haddad"
         item.undoUntil = now().addingTimeInterval(600)
         item.version = (item.version ?? 1) + 1
         decided.append(item)

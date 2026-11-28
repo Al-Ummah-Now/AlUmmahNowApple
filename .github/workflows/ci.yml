@@ -3,8 +3,13 @@ on:
   pull_request:
   push: {branches: [main]}
   workflow_dispatch:
+    inputs:
+      record_diagnostics:
+        description: Record iPhone Diagnostics snapshot references and review frames
+        type: boolean
+        default: false
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ inputs.record_diagnostics && 'diagnostics' || 'verify' }}
   cancel-in-progress: true
 permissions: {contents: read}
 env:
@@ -17,6 +22,7 @@ env:
   AUN_TVOS_SIM_OS: "27.0"
 jobs:
   lint:
+    if: ${{ !inputs.record_diagnostics }}
     runs-on: xcode-27
     timeout-minutes: 15
     steps:
@@ -29,6 +35,7 @@ jobs:
           unzip -q /tmp/swiftlint.zip -d /tmp/swiftlint
       - run: SWIFTLINT=/tmp/swiftlint/swiftlint scripts/ci.sh lint
   fanous:
+    if: ${{ !inputs.record_diagnostics }}
     name: fanous registry
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -37,6 +44,7 @@ jobs:
       - name: Vendored theme registry matches the pinned monorepo commit
         run: scripts/sync-fanous.sh --check
   store:
+    if: ${{ !inputs.record_diagnostics }}
     name: store listings and release tools
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -62,8 +70,26 @@ jobs:
       # Xcode moves Info.plist keys into INFOPLIST_KEY_* build settings when it edits a generated project. Those
       # settings are lost on the next generate, so a stripped Info.plist must never be committed.
       - name: make generate and a package resolve leave committed files unchanged
+        if: ${{ !inputs.record_diagnostics }}
         run: make check-generate
+      - name: Record Diagnostics on the CI iPhone 17
+        if: inputs.record_diagnostics
+        run: |
+          scripts/ci.sh boot ios
+          xcodegen generate
+          scripts/ci.sh diagnostics-record
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.record_diagnostics
+        with:
+          name: diagnostics-references
+          path: UITests/*/__Snapshots__/DiagnosticsSnapshotTests
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.record_diagnostics
+        with:
+          name: diagnostics-review-results
+          path: build/diagnostics/*.xcresult
   test:
+    if: ${{ !inputs.record_diagnostics }}
     name: ${{ matrix.job }}
     runs-on: xcode-27
     # studio took 46-60 min on main on 2026-11-26/28 and was cancelled at 60 min mid-tests
@@ -106,7 +132,7 @@ jobs:
 
   # Real sign-in through auth.qa with the seeded QA creator. Runs on main and by hand, never on fork PRs.
   live-qa:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !inputs.record_diagnostics
     runs-on: xcode-27
     timeout-minutes: 45
     env:

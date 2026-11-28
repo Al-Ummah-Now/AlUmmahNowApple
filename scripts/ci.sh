@@ -61,6 +61,16 @@ case "${1:-}" in
     UDID=$(settled "$IPHONE")
     xcodebuild test "${COMMON[@]}" -scheme ViewerIOS -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}"
     ;;
+  diagnostics-record)
+    UDID=$(settled "$IPHONE")
+    mkdir -p build/diagnostics
+    for scheme in ViewerIOS StudioIOS AdminIOS; do
+      TEST_RUNNER_AUN_RECORD_DIAGNOSTICS=1 xcodebuild test "${COMMON[@]}" -scheme "$scheme" \
+        -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}" \
+        -parallel-testing-enabled NO -collect-test-diagnostics never \
+        -only-testing:"${scheme}UITests/DiagnosticsSnapshotTests" -resultBundlePath "build/diagnostics/$scheme.xcresult"
+    done
+    ;;
   ipad)
     UDID=$(settled "$IPAD")
     xcodebuild test "${COMMON[@]}" -scheme ViewerIOS -only-testing:ViewerIOSUITests \

@@ -152,29 +152,34 @@
         var telemetry: any TelemetryServicing = NullTelemetryService.shared
 
         var body: some View {
-            HStack(spacing: 24) {
-                Button("\(l10n("common.language")): \(l10n("language.\(settings.language.rawValue)"))") {
-                    settings.language = settings.language == .ar ? .en : .ar
-                }
-                .accessibilityIdentifier("language-toggle")
-                Button("\(l10n("common.theme")): \(l10n("theme.\(settings.theme.rawValue)"))") {
-                    let all = AppTheme.allCases
-                    let next = ((all.firstIndex(of: settings.theme) ?? 0) + 1) % all.count
-                    settings.theme = all[next]
-                }
-                Button(
-                    "\(l10n("diagnostics.toggle")): \(l10n(settings.telemetryEnabled ? "diagnostics.on" : "diagnostics.off"))"
-                ) {
-                    if settings.telemetryEnabled {
-                        _ = telemetry.setConsent(.off)
-                        settings.telemetryEnabled = false
-                    } else if telemetry.setConsent(.full) {
-                        settings.telemetryEnabled = true
-                    } else {
-                        settings.telemetryEnabled = false
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 24) {
+                    Button("\(l10n("common.language")): \(l10n("language.\(settings.language.rawValue)"))") {
+                        settings.language = settings.language == .ar ? .en : .ar
                     }
+                    .accessibilityIdentifier("language-toggle")
+                    Button("\(l10n("common.theme")): \(l10n("theme.\(settings.theme.rawValue)"))") {
+                        let all = AppTheme.allCases
+                        let next = ((all.firstIndex(of: settings.theme) ?? 0) + 1) % all.count
+                        settings.theme = all[next]
+                    }
+                    Button(
+                        "\(l10n("diagnostics.toggle")): \(l10n(settings.telemetryEnabled ? "diagnostics.on" : "diagnostics.off"))"
+                    ) {
+                        if settings.telemetryEnabled {
+                            _ = telemetry.setConsent(.off)
+                            settings.telemetryEnabled = false
+                        } else if telemetry.setConsent(.full) {
+                            settings.telemetryEnabled = true
+                        } else {
+                            settings.telemetryEnabled = false
+                        }
+                    }
+                    .accessibilityIdentifier("diagnostics-toggle")
                 }
-                .accessibilityIdentifier("diagnostics-toggle")
+                Text(l10n("diagnostics.description"))
+                    .foregroundStyle(Fanous.textSecondary)
+                    .frame(maxWidth: 1040, alignment: .leading)
             }
             .padding(.bottom, 40)
         }

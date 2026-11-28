@@ -20,7 +20,7 @@ struct AdminSessionTests {
 
     func session(role: FixtureReviewService.Role = .reviewer, signedIn: Bool = true, passcode: Bool = true) -> AdminSession {
         let review = FixtureReviewService(role: role)
-        let account = StudioAccount(id: "fx-reviewer", displayName: "Fixture Reviewer")
+        let account = StudioAccount(id: "fx-reviewer", displayName: "Yusuf Haddad")
         let services = AdminServices(
             accounts: FixtureAccountService(signedIn: signedIn ? [account] : []), review: review, push: review)
         let clock = clock

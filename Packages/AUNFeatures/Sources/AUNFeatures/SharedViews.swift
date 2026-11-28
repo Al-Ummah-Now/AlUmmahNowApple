@@ -75,89 +75,143 @@ struct RailHeader: View {
     }
 }
 
-/// Language and light or dark choice, available wherever the app has a top bar. The site theme is set by an admin.
+/// Language, appearance, diagnostics and support, available from the viewer header.
 struct SettingsMenu: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.l10n) private var l10n
+    @State private var showingSettings = false
     let environment: AppEnvironment
     var telemetry: any TelemetryServicing = NullTelemetryService.shared
     var onOpenBlockedList: (() -> Void)?
 
-    private var diagnosticsBinding: Binding<Bool> {
-        Binding(
-            get: { settings.telemetryEnabled },
-            set: { enabled in
-                if enabled {
-                    if telemetry.setConsent(.full) {
-                        settings.telemetryEnabled = true
-                    } else {
-                        settings.telemetryEnabled = false
+    var body: some View {
+        #if os(iOS)
+            Button {
+                showingSettings = true
+            } label: {
+                settingsLabel
+            }
+            .accessibilityIdentifier("settings-menu")
+            .popover(isPresented: $showingSettings) {
+                SettingsPopover {
+                    ForEach(AppLanguage.allCases, id: \.self) { language in
+                        Button {
+                            settings.language = language
+                            showingSettings = false
+                        } label: {
+                            SettingsPopoverRow(
+                                l10n("language.\(language.rawValue)"),
+                                symbol: settings.language == language ? "checkmark" : nil)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(settings.language == language ? .isSelected : [])
                     }
-                } else {
-                    _ = telemetry.setConsent(.off)
-                    settings.telemetryEnabled = false
+                    Divider()
+                    ForEach(AppTheme.allCases, id: \.self) { theme in
+                        Button {
+                            settings.theme = theme
+                            showingSettings = false
+                        } label: {
+                            SettingsPopoverRow(
+                                l10n("theme.\(theme.rawValue)"),
+                                symbol: settings.theme == theme ? "checkmark" : nil)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(settings.theme == theme ? .isSelected : [])
+                    }
+                    Divider()
+                    DiagnosticsConsentView(telemetry: telemetry, identifier: "settings-diagnostics")
+                        .padding(.vertical, FanousScale.spacingSm)
+                    supportLinks
                 }
             }
-        )
+        #else
+            @Bindable var settings = settings
+            Menu {
+                Picker(l10n("common.language"), selection: $settings.language) {
+                    ForEach(AppLanguage.allCases, id: \.self) { language in
+                        Text(l10n("language.\(language.rawValue)")).tag(language)
+                    }
+                }
+                Picker(l10n("common.theme"), selection: $settings.theme) {
+                    ForEach(AppTheme.allCases, id: \.self) { theme in
+                        Text(l10n("theme.\(theme.rawValue)")).tag(theme)
+                    }
+                }
+                Divider()
+                Button {
+                    showingSettings = true
+                } label: {
+                    Label(
+                        l10n("diagnostics.toggle") + ": "
+                            + l10n(settings.telemetryEnabled ? "diagnostics.on" : "diagnostics.off"),
+                        systemImage: "waveform.path.ecg")
+                }
+                supportLinks
+            } label: {
+                settingsLabel
+            }
+            .accessibilityIdentifier("settings-menu")
+            .sheet(isPresented: $showingSettings) {
+                DiagnosticsConsentSheet(telemetry: telemetry, identifier: "settings-diagnostics")
+            }
+        #endif
     }
 
-    var body: some View {
-        Menu {
-            Picker(l10n("common.language"), selection: Binding(get: { settings.language }, set: { settings.language = $0 })) {
-                ForEach(AppLanguage.allCases, id: \.self) { language in
-                    Text(l10n("language.\(language.rawValue)")).tag(language)
-                }
-            }
-            Picker(l10n("common.theme"), selection: Binding(get: { settings.theme }, set: { settings.theme = $0 })) {
-                ForEach(AppTheme.allCases, id: \.self) { theme in
-                    Text(l10n("theme.\(theme.rawValue)")).tag(theme)
-                }
-            }
-            Divider()
-            Toggle(isOn: diagnosticsBinding) {
-                Label(l10n("diagnostics.toggle"), systemImage: "waveform.path.ecg")
-            }
-            .accessibilityIdentifier("settings-diagnostics")
-            #if os(iOS) || os(macOS)
-                if let onOpenBlockedList {
-                    Divider()
-                    Button {
-                        onOpenBlockedList()
-                    } label: {
-                        Label(l10n("safety.blockedList.title"), systemImage: "hand.raised.slash")
-                    }
-                    .accessibilityIdentifier("settings-blocked-list")
-                }
+    private var settingsLabel: some View {
+        Image(systemName: "gearshape")
+            .font(.system(size: 17, weight: .medium))
+            #if os(macOS)
+                .foregroundStyle(Fanous.textPrimary)
+            #else
+                .foregroundStyle(Fanous.part(\.navIcon))
             #endif
+            .accessibilityLabel(l10n("common.settings"))
+    }
+
+    @ViewBuilder private var supportLinks: some View {
+        if let onOpenBlockedList {
             Divider()
-            Link(destination: AUNSupportLinks.help(language: l10n.language.rawValue, environment: environment)) {
-                Label(l10n("common.help"), systemImage: "questionmark.circle")
-            }
-            .accessibilityIdentifier("settings-help")
-            Link(destination: AUNSupportLinks.contact(language: l10n.language.rawValue, environment: environment)) {
-                Label(l10n("common.contact"), systemImage: "envelope")
-            }
-            .accessibilityIdentifier("settings-contact")
-            Link(destination: AUNSupportLinks.privacy(language: l10n.language.rawValue, environment: environment)) {
-                Label(l10n("common.privacyPolicy"), systemImage: "hand.raised")
-            }
-            .accessibilityIdentifier("settings-privacy")
-            Link(destination: AUNSupportLinks.terms(language: l10n.language.rawValue, environment: environment)) {
-                Label(l10n("common.termsOfService"), systemImage: "doc.text")
-            }
-            .accessibilityIdentifier("settings-terms")
-        } label: {
-            Image(systemName: "gearshape")
-                .font(.system(size: 17, weight: .medium))
-                // The Mac's toolbar is the page's colour, not the navy header
-                #if os(macOS)
-                    .foregroundStyle(Fanous.textPrimary)
-                #else
-                    .foregroundStyle(Fanous.part(\.navIcon))
+            Button {
+                #if os(iOS)
+                    showingSettings = false
                 #endif
-                .accessibilityLabel(l10n("common.settings"))
+                onOpenBlockedList()
+            } label: {
+                menuLabel("safety.blockedList.title", symbol: "hand.raised.slash")
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("settings-blocked-list")
         }
-        .accessibilityIdentifier("settings-menu")
+        Divider()
+        Link(destination: AUNSupportLinks.help(language: l10n.language.rawValue, environment: environment)) {
+            menuLabel("common.help", symbol: "questionmark.circle")
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("settings-help")
+        Link(destination: AUNSupportLinks.contact(language: l10n.language.rawValue, environment: environment)) {
+            menuLabel("common.contact", symbol: "envelope")
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("settings-contact")
+        Link(destination: AUNSupportLinks.privacy(language: l10n.language.rawValue, environment: environment)) {
+            menuLabel("common.privacyPolicy", symbol: "hand.raised")
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("settings-privacy")
+        Link(destination: AUNSupportLinks.terms(language: l10n.language.rawValue, environment: environment)) {
+            menuLabel("common.termsOfService", symbol: "doc.text")
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("settings-terms")
+    }
+
+    @ViewBuilder private func menuLabel(_ key: String, symbol: String) -> some View {
+        #if os(iOS)
+            SettingsPopoverRow(l10n(key), symbol: symbol)
+        #else
+            Label(l10n(key), systemImage: symbol)
+        #endif
     }
 }
 
