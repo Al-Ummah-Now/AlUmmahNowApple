@@ -7,6 +7,10 @@ import XCTest
 class LiveQATestCase: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
+    var uploadMarker: String {
+        ProcessInfo.processInfo.environment["AUN_LIVE_QA_MARKER"] ?? "E2E Native"
+    }
+
     /// Launches the QA build signed in as the QA creator (signing in through auth.qa when needed).
     @MainActor
     func launchSignedIn(language: String = "en", extra: [String] = []) throws -> XCUIApplication {
@@ -112,7 +116,7 @@ final class LiveQAUploadTests: LiveQATestCase {
         pattern.tap()
         pattern.press(forDuration: 1.2)
         if app.menuItems["Select All"].waitForExistence(timeout: 3) { app.menuItems["Select All"].tap() }
-        pattern.typeText("E2E Native upload {{date}} {{n}}\n")
+        pattern.typeText("\(uploadMarker) upload {{date}} {{n}}\n")
         app.swipeUp()
         keep("upload-form-en")
         app.segmentedControls["upload-visibility"].buttons["Private"].tap()
@@ -148,8 +152,6 @@ final class LiveQAUploadTests: LiveQATestCase {
 /// Manage against QA on the creator's own test uploads ("E2E Native …"): find them, bulk edit, delete, then
 /// queue them for permanent deletion, which also cleans up after the upload test. Then analytics.
 final class LiveQAManageTests: LiveQATestCase {
-    private let marker = "E2E Native"
-
     @MainActor
     private func noLoadError(_ app: XCUIApplication) {
         XCTAssertEqual(
@@ -160,7 +162,7 @@ final class LiveQAManageTests: LiveQATestCase {
     @MainActor
     private func testRows(_ app: XCUIApplication) -> XCUIElementQuery {
         app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier BEGINSWITH 'video-' AND label CONTAINS %@", marker))
+            NSPredicate(format: "identifier BEGINSWITH 'video-' AND label CONTAINS %@", uploadMarker))
     }
 
     /// Opens the status tab that holds this test's uploads; false when none appears within about three minutes
@@ -191,18 +193,18 @@ final class LiveQAManageTests: LiveQATestCase {
         guard openTabWithTestUploads(app) else {
             // Right after the upload test (ci.sh live-qa) the uploads must be there; on their own, skip.
             if ProcessInfo.processInfo.environment["AUN_EXPECT_TEST_UPLOADS"] == "1" {
-                XCTFail("The upload test's \(marker) videos never appeared in the channel's content.")
+                XCTFail("The upload test's \(uploadMarker) videos never appeared in the channel's content.")
                 return
             }
-            throw XCTSkip("No \(marker) uploads on QA; run LiveQAUploadTests first.")
+            throw XCTSkip("No \(uploadMarker) uploads on QA; run LiveQAUploadTests first.")
         }
         // Search narrows the tab to this test's uploads (and shows live suggestions).
         let field = app.searchFields.firstMatch
         if !field.waitForExistence(timeout: 3) { app.swipeDown() }
         field.tap()
-        field.typeText(marker)
+        field.typeText(uploadMarker)
         let suggestion = app.buttons.matching(
-            NSPredicate(format: "identifier BEGINSWITH 'suggestion-' AND label CONTAINS %@", marker))
+            NSPredicate(format: "identifier BEGINSWITH 'suggestion-' AND label CONTAINS %@", uploadMarker))
         XCTAssertTrue(suggestion.firstMatch.waitForExistence(timeout: 20), "no live suggestion")
         keep("search-live-en")
         // Submitting closes the suggestions and shows the filtered list.
@@ -241,7 +243,7 @@ final class LiveQAManageTests: LiveQATestCase {
         if app.buttons["Done"].exists { app.buttons["Done"].tap() }
         app.buttons["open-deleted"].tap()
         let deleted = app.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier BEGINSWITH 'deleted-' AND label CONTAINS %@", marker))
+            NSPredicate(format: "identifier BEGINSWITH 'deleted-' AND label CONTAINS %@", uploadMarker))
         XCTAssertTrue(deleted.firstMatch.waitForExistence(timeout: 30))
         noLoadError(app)
         keep("recently-deleted-live-en")

@@ -81,7 +81,7 @@ case "${1:-}" in
   boot)
     # CI runs this first, so the simulator settles while the job installs tools and builds.
     case "${2:-}" in
-      ios | studio | admin) boot_early "$IPHONE" ;;
+      ios | studio | admin | live-qa) boot_early "$IPHONE" ;;
       ipad | admin-ipad) boot_early "$IPAD" ;;
       *) echo "boot: nothing to boot early for ${2:-}" ;;
     esac
@@ -103,12 +103,14 @@ case "${1:-}" in
     # Real sign-in, upload and manage against auth.qa and videos.api.qa, as the QA creator. Signed to run locally
     # (ad hoc), because the Keychain needs entitlements. Upload runs first; manage then cleans up its uploads.
     : "${AUN_QA_EMAIL:?}" "${AUN_QA_PASSWORD:?}"
-    LIVE=(TEST_RUNNER_AUN_LIVE_QA=1 TEST_RUNNER_AUN_QA_EMAIL="$AUN_QA_EMAIL" TEST_RUNNER_AUN_QA_PASSWORD="$AUN_QA_PASSWORD")
+    UDID=$(settled "$IPHONE")
+    LIVE=(TEST_RUNNER_AUN_LIVE_QA=1 TEST_RUNNER_AUN_QA_EMAIL="$AUN_QA_EMAIL" TEST_RUNNER_AUN_QA_PASSWORD="$AUN_QA_PASSWORD"
+          TEST_RUNNER_AUN_LIVE_QA_MARKER="E2E Native $(uuidgen)")
     for tests in "LiveQASignInTests LiveQAUploadTests" "LiveQAManageTests"; do
       ONLY=()
       for test in $tests; do ONLY+=("-only-testing:StudioIOSUITests/$test"); done
       env "${LIVE[@]}" TEST_RUNNER_AUN_EXPECT_TEST_UPLOADS=1 xcodebuild test "${COMMON[@]}" -scheme StudioIOS "${ONLY[@]}" \
-        -destination "platform=iOS Simulator,name=iPhone 17,OS=$IOS_OS" "${ADHOC[@]}"
+        -destination "platform=iOS Simulator,id=$UDID" -parallel-testing-enabled NO "${ADHOC[@]}"
     done
     ;;
   *) echo "usage: $0 lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|live-qa|boot <job>" >&2; exit 2 ;;
