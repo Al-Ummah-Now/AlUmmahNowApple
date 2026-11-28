@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One entry point shared by CI and local runs:
-# scripts/ci.sh lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|live-qa|boot <job>
+# scripts/ci.sh lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|diagnostics-record|live-qa|boot <job>
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -122,5 +122,5 @@ case "${1:-}" in
         -destination "platform=iOS Simulator,name=iPhone 17,OS=$IOS_OS" "${ADHOC[@]}"
     done
     ;;
-  *) echo "usage: $0 lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|live-qa|boot <job>" >&2; exit 2 ;;
+  *) echo "usage: $0 lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|diagnostics-record|live-qa|boot <job>" >&2; exit 2 ;;
 esac

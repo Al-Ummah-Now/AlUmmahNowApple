@@ -61,7 +61,7 @@ jobs:
   generate:
     name: project.yml is the full source
     runs-on: xcode-27
-    timeout-minutes: 10
+    timeout-minutes: ${{ inputs.record_diagnostics && 30 || 10 }}
     steps:
       - uses: actions/checkout@v5
       - name: Xcode ${{ env.XCODE_VERSION }}
@@ -72,6 +72,11 @@ jobs:
       - name: make generate and a package resolve leave committed files unchanged
         if: ${{ !inputs.record_diagnostics }}
         run: make check-generate
+      - uses: actions/cache@v4
+        if: inputs.record_diagnostics
+        with:
+          path: build/DerivedData/SourcePackages
+          key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ hashFiles('Packages/*/Package.swift', 'AlUmmahNow.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Record Diagnostics on the CI iPhone 17
         if: inputs.record_diagnostics
         run: |

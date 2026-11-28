@@ -182,7 +182,6 @@ struct AdminShell: View {
     @State private var queue: QueueModel
     @State private var toasts = ToastCenter()
     @State private var selection: String?
-    @State private var confirmSignOut = false
 
     init(session: AdminSession, capture: CaptureMonitor, push: AdminPush) {
         self.session = session
@@ -206,13 +205,6 @@ struct AdminShell: View {
         }
         .overlay(alignment: .bottom) { ToastView(center: toasts) }
         .onAppear { LaunchClock.mark("shell appeared") }
-        .sheet(isPresented: $confirmSignOut) {
-            ConfirmSheet(
-                title: l10n("admin.signOut.title"), message: l10n("admin.signOut.message"),
-                actionTitle: l10n("admin.signOut")
-            ) { Task { await session.signOut() } }
-            .adminPrivacy(capture)
-        }
         .onAppear {
             let review = session.services.review
             let install = session.installID
@@ -257,7 +249,7 @@ struct AdminShell: View {
                 Label(l10n("admin.queue.refresh"), systemImage: "arrow.clockwise")
             }
             .keyboardShortcut("r", modifiers: .command)
-            AccountMenu(session: session, confirmSignOut: $confirmSignOut)
+            AccountMenu(session: session, capture: capture)
         }
     }
 
@@ -280,65 +272,72 @@ struct AccountMenu: View {
     @Environment(\.l10n) private var l10n
     @Environment(AppSettings.self) private var settings
     @State private var showingSettings = false
+    @State private var confirmSignOut = false
     let session: AdminSession
-    @Binding var confirmSignOut: Bool
+    let capture: CaptureMonitor
 
     var body: some View {
         #if os(iOS)
             Button {
+                confirmSignOut = false
                 showingSettings = true
             } label: {
                 accountLabel
             }
             .accessibilityIdentifier("account-menu")
             .popover(isPresented: $showingSettings) {
-                SettingsPopover {
-                    if let name = session.profile?.displayName ?? session.account?.label {
-                        SettingsPopoverRow(name)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(Fanous.textSecondary)
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier("admin-account-name")
+                if confirmSignOut {
+                    signOutConfirmation
+                        .frame(idealWidth: 320, maxWidth: 320, idealHeight: 280, maxHeight: 280)
+                        .presentationCompactAdaptation(.popover)
+                } else {
+                    SettingsPopover {
+                        if let name = session.profile?.displayName ?? session.account?.label {
+                            SettingsPopoverRow(name)
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Fanous.textSecondary)
+                                .accessibilityAddTraits(.isHeader)
+                                .accessibilityIdentifier("admin-account-name")
+                            Divider()
+                        }
+                        ForEach(AppLanguage.allCases, id: \.self) { language in
+                            Button {
+                                settings.language = language
+                                showingSettings = false
+                            } label: {
+                                SettingsPopoverRow(
+                                    l10n("language.\(language.rawValue)"),
+                                    symbol: settings.language == language ? "checkmark" : nil)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(settings.language == language ? .isSelected : [])
+                        }
                         Divider()
-                    }
-                    ForEach(AppLanguage.allCases, id: \.self) { language in
-                        Button {
-                            settings.language = language
-                            showingSettings = false
+                        ForEach(AppTheme.allCases, id: \.self) { theme in
+                            Button {
+                                settings.theme = theme
+                                showingSettings = false
+                            } label: {
+                                SettingsPopoverRow(
+                                    l10n("theme.\(theme.rawValue)"),
+                                    symbol: settings.theme == theme ? "checkmark" : nil)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(settings.theme == theme ? .isSelected : [])
+                        }
+                        Divider()
+                        DiagnosticsConsentView(telemetry: session.services.telemetry, identifier: "admin-diagnostics")
+                            .padding(.vertical, FanousScale.spacingSm)
+                        Divider()
+                        Button(role: .destructive) {
+                            confirmSignOut = true
                         } label: {
-                            SettingsPopoverRow(
-                                l10n("language.\(language.rawValue)"),
-                                symbol: settings.language == language ? "checkmark" : nil)
+                            SettingsPopoverRow(l10n("admin.signOut"), symbol: "rectangle.portrait.and.arrow.right")
+                                .foregroundStyle(Fanous.errorText)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityAddTraits(settings.language == language ? .isSelected : [])
+                        .accessibilityIdentifier("sign-out")
                     }
-                    Divider()
-                    ForEach(AppTheme.allCases, id: \.self) { theme in
-                        Button {
-                            settings.theme = theme
-                            showingSettings = false
-                        } label: {
-                            SettingsPopoverRow(
-                                l10n("theme.\(theme.rawValue)"),
-                                symbol: settings.theme == theme ? "checkmark" : nil)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(settings.theme == theme ? .isSelected : [])
-                    }
-                    Divider()
-                    DiagnosticsConsentView(telemetry: session.services.telemetry, identifier: "admin-diagnostics")
-                        .padding(.vertical, FanousScale.spacingSm)
-                    Divider()
-                    Button(role: .destructive) {
-                        showingSettings = false
-                        confirmSignOut = true
-                    } label: {
-                        SettingsPopoverRow(l10n("admin.signOut"), symbol: "rectangle.portrait.and.arrow.right")
-                            .foregroundStyle(Fanous.errorText)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("sign-out")
                 }
             }
         #else
@@ -368,7 +367,16 @@ struct AccountMenu: View {
             .sheet(isPresented: $showingSettings) {
                 DiagnosticsConsentSheet(telemetry: session.services.telemetry, identifier: "admin-diagnostics")
             }
+            .sheet(isPresented: $confirmSignOut) { signOutConfirmation }
         #endif
+    }
+
+    private var signOutConfirmation: some View {
+        ConfirmSheet(
+            title: l10n("admin.signOut.title"), message: l10n("admin.signOut.message"),
+            actionTitle: l10n("admin.signOut")
+        ) { Task { await session.signOut() } }
+        .adminPrivacy(capture)
     }
 
     private var accountLabel: some View {

@@ -23,13 +23,14 @@ final class DiagnosticsSnapshotTests: XCTestCase {
 
     @MainActor
     private func capture(_ language: String, _ theme: String, enabled: Bool = false) throws {
-        let app = try DiagnosticsSnapshot.launch(language, theme, enabled: enabled)
+        let configuration = DiagnosticsSnapshot.Configuration(language: language, theme: theme, enabled: enabled)
+        let app = try DiagnosticsSnapshot.launch(configuration)
         let menu = app.descendants(matching: .any).matching(identifier: "account-menu").firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 30))
         menu.tap()
 
         let diagnostics = DiagnosticsSnapshot.control(app, identifier: "admin-diagnostics")
         XCTAssertTrue(app.staticTexts["Yusuf Haddad"].isHittable)
-        try DiagnosticsSnapshot.capture(diagnostics, app: app, language: language, theme: theme, enabled: enabled, test: self)
+        try DiagnosticsSnapshot.capture(diagnostics, app: app, configuration: configuration, test: self)
     }
 }

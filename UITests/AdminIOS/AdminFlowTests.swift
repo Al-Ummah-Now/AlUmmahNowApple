@@ -89,6 +89,19 @@ final class AdminFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testAccountPopoverOpensSignOutConfirmation() {
+        let app = launch()
+        let account = app.buttons["account-menu"]
+        XCTAssertTrue(account.waitForExistence(timeout: 30))
+        account.tap()
+        app.buttons["sign-out"].tap()
+        let cancel = app.buttons["confirm-cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10))
+        cancel.tap()
+        XCTAssertTrue(row(app, "fx-risk").waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     func testSomeoneWithoutAStaffRoleIsTurnedAway() {
         let app = launch(role: "viewer")
         XCTAssertTrue(app.staticTexts["This app is for Al Ummah Now staff"].waitForExistence(timeout: 30))

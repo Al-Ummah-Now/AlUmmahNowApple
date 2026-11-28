@@ -80,6 +80,7 @@ struct SettingsMenu: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.l10n) private var l10n
     @State private var showingSettings = false
+    @State private var openBlockedListAfterDismissal = false
     let environment: AppEnvironment
     var telemetry: any TelemetryServicing = NullTelemetryService.shared
     var onOpenBlockedList: (() -> Void)?
@@ -123,6 +124,12 @@ struct SettingsMenu: View {
                     DiagnosticsConsentView(telemetry: telemetry, identifier: "settings-diagnostics")
                         .padding(.vertical, FanousScale.spacingSm)
                     supportLinks
+                }
+                .onDisappear {
+                    if openBlockedListAfterDismissal {
+                        openBlockedListAfterDismissal = false
+                        onOpenBlockedList?()
+                    }
                 }
             }
         #else
@@ -174,9 +181,12 @@ struct SettingsMenu: View {
             Divider()
             Button {
                 #if os(iOS)
+                    // The root owns the sheet so rebuilding Home during an unblock does not dismiss it.
+                    openBlockedListAfterDismissal = true
                     showingSettings = false
+                #else
+                    onOpenBlockedList()
                 #endif
-                onOpenBlockedList()
             } label: {
                 menuLabel("safety.blockedList.title", symbol: "hand.raised.slash")
             }

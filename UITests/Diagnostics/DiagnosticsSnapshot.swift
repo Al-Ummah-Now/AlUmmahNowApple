@@ -4,12 +4,19 @@ import XCTest
 /// Captures the Diagnostics row from the presented system menu or Accounts form on the CI iPhone.
 @MainActor
 enum DiagnosticsSnapshot {
-    static func launch(_ language: String, _ theme: String, enabled: Bool) throws -> XCUIApplication {
+    struct Configuration {
+        let language: String
+        let theme: String
+        let enabled: Bool
+    }
+
+    static func launch(_ configuration: Configuration) throws -> XCUIApplication {
+        let language = configuration.language
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "Diagnostics references use the CI iPhone")
         let app = XCUIApplication()
         app.launchArguments = [
-            "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "YES", "-AUNLanguage", language, "-AUNTheme", theme,
-            "-AUNTelemetryEnabled", enabled ? "YES" : "NO",
+            "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "YES", "-AUNLanguage", language, "-AUNTheme", configuration.theme,
+            "-AUNTelemetryEnabled", configuration.enabled ? "YES" : "NO",
             "-AppleLanguages", "(\(language))", "-AppleLocale", language, "-ApplePersistenceIgnoreState", "YES",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
         ]
@@ -18,19 +25,19 @@ enum DiagnosticsSnapshot {
     }
 
     static func capture(
-        _ control: XCUIElement, app: XCUIApplication, language: String, theme: String, enabled: Bool, test: XCTestCase,
+        _ control: XCUIElement, app: XCUIApplication, configuration: Configuration, test: XCTestCase,
         file: StaticString = #filePath, line: UInt = #line
     ) throws {
-        let label = title(language)
+        let label = title(configuration.language)
         XCTAssertTrue(control.waitForExistence(timeout: 10), file: file, line: line)
         XCTAssertTrue(control.isHittable, file: file, line: line)
         XCTAssertEqual(control.label, label, file: file, line: line)
-        XCTAssertEqual(control.value as? String, enabled ? "1" : "0", file: file, line: line)
+        XCTAssertEqual(control.value as? String, configuration.enabled ? "1" : "0", file: file, line: line)
 
         let section = app.descendants(matching: .any)["\(control.identifier)-section"].firstMatch
         XCTAssertTrue(section.exists, file: file, line: line)
         XCTAssertTrue(app.staticTexts["\(control.identifier)-description"].isHittable, file: file, line: line)
-        let name = "diagnostics-\(language)-\(theme)\(enabled ? "-on" : "")"
+        let name = "diagnostics-\(configuration.language)-\(configuration.theme)\(configuration.enabled ? "-on" : "")"
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
