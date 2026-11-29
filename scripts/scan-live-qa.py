@@ -9,7 +9,7 @@ import sys
 
 ACTIVITY_LIMIT = 12
 TEST_NAMES = {
-    "LiveQASignInTests/testSignInThroughAuthAndSignOut()",
+    "LiveQASignInTests/testSignInThroughAuth()",
     "LiveQAUploadTests/testArabicFormLoadsPlaylists()",
     "LiveQAUploadTests/testUploadOnePrivateClip()",
     "LiveQAManageTests/testManageTestUploadsAndAnalytics()",
@@ -39,6 +39,7 @@ TEST_MESSAGES = (
     "Studio was still signing in after the browser closed.",
     "Studio returned to the sign-in screen after the browser closed.",
     "Studio opened without an account button after the browser closed.",
+    "Studio did not return to sign-in after sign-out.",
     "no playlist row",
     "the upload did not finish",
     "a load error is on screen",
