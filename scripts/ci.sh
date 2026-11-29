@@ -117,7 +117,7 @@ case "${1:-}" in
     export TEST_RUNNER_AUN_LIVE_QA=1 TEST_RUNNER_AUN_QA_EMAIL="$AUN_QA_EMAIL"
     export TEST_RUNNER_AUN_QA_PASSWORD="$AUN_QA_PASSWORD"
     # Xcode may rotate its default bundles. Keep one explicit private result per stage for the report.
-    RESULTS="${AUN_LIVE_QA_RESULTS:-$DERIVED/LiveQAResults}"
+    RESULTS="${AUN_LIVE_QA_RESULTS:-$DERIVED/LiveQAResults/$(uuidgen)}"
     mkdir -p "$RESULTS"
     for tests in LiveQASignInTests LiveQAUploadTests LiveQAManageTests; do
       TEST_RUNNER_AUN_EXPECT_TEST_UPLOADS=1 xcodebuild test "${COMMON[@]}" -scheme StudioIOS \
