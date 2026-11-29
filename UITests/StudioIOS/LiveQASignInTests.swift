@@ -31,15 +31,17 @@ class LiveQATestCase: XCTestCase {
 
         let web = XCUIApplication(bundleIdentifier: "com.apple.SafariViewService")
         let emailField = web.textFields["Email"].firstMatch
-        XCTAssertTrue(
-            emailField.waitForExistence(timeout: 30) && emailField.wait(for: \.isHittable, toEqual: true, timeout: 10),
-            "The QA sign-in email field did not become tappable.")
-        emailField.tap()
+        XCTAssertTrue(emailField.waitForExistence(timeout: 30), "The QA sign-in email field did not appear.")
+        if !emailField.hasFocus {
+            XCTAssertTrue(
+                emailField.wait(for: \.isHittable, toEqual: true, timeout: 10),
+                "The QA sign-in email field did not become tappable.")
+            emailField.tap()
+        }
         XCTAssertTrue(
             emailField.wait(for: \.hasFocus, toEqual: true, timeout: 10),
             "The QA sign-in email field did not receive focus.")
-        // Return submits the form; the browser then focuses the empty required Password field, which avoids tapping
-        // a secure field under the AutoFill bar.
+        // Returning from the email field focuses the required password field without tapping through AutoFill.
         emailField.typeText(email + "\n")
         let passwordField = web.secureTextFields["Password"]
         XCTAssertTrue(
@@ -65,6 +67,19 @@ class LiveQATestCase: XCTestCase {
     }
 
     @MainActor
+    private func scrollPasswordClearOfKeyboard(_ field: XCUIElement, in web: XCUIApplication) {
+        // On iOS 27 the form navigation accessory can cover a focused field. Drag the form
+        // above it without scrolling the field under the sheet's top toolbar.
+        let keyboardDone = web.buttons["Done"].firstMatch
+        if keyboardDone.exists && field.frame.maxY >= keyboardDone.frame.minY {
+            let fieldTop = field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+            let start = fieldTop.withOffset(CGVector(dx: 0, dy: -60))
+            let end = start.withOffset(CGVector(dx: 0, dy: -135))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0)
+        }
+    }
+
+    @MainActor
     private func pastePassword(_ password: String, into field: XCUIElement, in web: XCUIApplication) -> Bool {
         // Key synthesis records its input. Keep the password on the local pasteboard until Safari reads it.
         let emptyValue = field.value as? String
@@ -78,19 +93,14 @@ class LiveQATestCase: XCTestCase {
             options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(30)]
         )
         defer { pasteboard.items = [] }
-        field.typeKey("v", modifierFlags: .command)
-        if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: didPaste, object: nil)], timeout: 5) == .completed {
-            return true
+        scrollPasswordClearOfKeyboard(field, in: web)
+        field.press(forDuration: 0.65)
+        let paste = web.menuItems["Paste"].firstMatch
+        if paste.waitForExistence(timeout: 5) && paste.isHittable {
+            paste.tap()
+        } else {
+            field.typeKey("v", modifierFlags: .command)
         }
-
-        // Some simulator keyboards do not deliver Command-V to the Safari web field.
-        // Scroll the focused field clear of the AutoFill accessory before opening its edit menu.
-        web.webViews.firstMatch.swipeUp()
-        guard field.isHittable else { return false }
-        field.press(forDuration: 1)
-        let paste = web.descendants(matching: .any)["Paste"].firstMatch
-        guard paste.waitForExistence(timeout: 5), paste.isHittable else { return false }
-        paste.tap()
         return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: didPaste, object: nil)], timeout: 5) == .completed
     }
 
@@ -151,7 +161,7 @@ final class LiveQAUploadTests: LiveQATestCase {
     @MainActor
     func testUploadOnePrivateClip() throws {
         let app = try launchSignedIn(extra: ["-AUNSampleVideos", "1"])
-        app.tabBars.buttons["Upload"].tap()
+        app.openStudioTab(named: "Upload")
         let pattern = app.textFields["upload-pattern"]
         XCTAssertTrue(pattern.waitForExistence(timeout: 30))
         pattern.tap()
@@ -182,7 +192,7 @@ final class LiveQAUploadTests: LiveQATestCase {
     @MainActor
     func testArabicFormLoadsPlaylists() throws {
         let app = try launchSignedIn(language: "ar", extra: ["-AUNSampleVideos", "1"])
-        app.tabBars.buttons["رفع"].tap()
+        app.openStudioTab(named: "رفع")
         XCTAssertTrue(app.textFields["upload-pattern"].waitForExistence(timeout: 30))
         app.swipeUp()
         keep("upload-form-ar")
@@ -228,7 +238,7 @@ final class LiveQAManageTests: LiveQATestCase {
     @MainActor
     func testManageTestUploadsAndAnalytics() throws {
         let app = try launchSignedIn()
-        app.tabBars.buttons["Content"].tap()
+        app.openStudioTab(named: "Content")
         XCTAssertTrue(app.buttons["content-sort"].waitForExistence(timeout: 30))
         noLoadError(app)
         keep("content-live-en")
@@ -299,7 +309,7 @@ final class LiveQAManageTests: LiveQATestCase {
                 .firstMatch.waitForExistence(timeout: 30))
         keep("purged-live-en")
 
-        app.tabBars.buttons["Analytics"].tap()
+        app.openStudioTab(named: "Analytics")
         XCTAssertTrue(app.descendants(matching: .any)["analytics-range"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.staticTexts["Top videos"].waitForExistence(timeout: 30))
         noLoadError(app)

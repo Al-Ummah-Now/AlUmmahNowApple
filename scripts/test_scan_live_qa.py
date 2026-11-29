@@ -73,8 +73,8 @@ class ScanLiveQATests(unittest.TestCase):
             root = Path(directory)
             bundle = root / "DerivedData/Logs/Test/example.xcresult"
             bundle.mkdir(parents=True)
-            (bundle / "private-screenshot").write_bytes(PASSWORD.encode())
-            (root / "xcodebuild.log").write_text(PASSWORD)
+            (bundle / "private-screenshot").write_bytes(b"only in the private screenshot")
+            (root / "xcodebuild.log").write_text("only in the private log")
             report = root / "out" / "live-qa-report.json"
             with patch.object(scanner.subprocess, "run", side_effect=lambda args, **_: subprocess.CompletedProcess(
                 args, 0, stdout=json.dumps(outputs[args[4]]).encode(),
