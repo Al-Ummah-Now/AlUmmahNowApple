@@ -173,7 +173,7 @@ def failed_tests(bundle, tests, secret):
 def main(root, report, secret):
     if not secret:
         raise ValueError
-    bundles = sorted(root.glob("DerivedData/Logs/Test/*.xcresult"))
+    bundles = sorted(root.glob("Results/*.xcresult"))
     counts = dict(totalTestCount=0, passedTests=0, failedTests=0, skippedTests=0)
     failures = []
     for bundle in bundles:

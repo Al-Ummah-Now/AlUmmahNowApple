@@ -71,7 +71,7 @@ class ScanLiveQATests(unittest.TestCase):
         outputs = {"summary": summary, "tests": tests, "activities": activities}
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            bundle = root / "DerivedData/Logs/Test/example.xcresult"
+            bundle = root / "Results/example.xcresult"
             bundle.mkdir(parents=True)
             (bundle / "private-screenshot").write_bytes(b"only in the private screenshot")
             (root / "xcodebuild.log").write_text("only in the private log")
@@ -115,10 +115,29 @@ class ScanLiveQATests(unittest.TestCase):
         with patch.object(scanner, "result_json", return_value={"testRuns": []}):
             self.assertEqual(list(scanner.failed_tests(None, tests, PASSWORD)), [{"testName": TEST_ID}])
 
+    def test_adds_counts_across_all_private_stage_bundles(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            stages = {"LiveQASignInTests": 1, "LiveQAUploadTests": 2, "LiveQAManageTests": 1}
+            for stage in stages:
+                (root / "Results" / f"{stage}.xcresult").mkdir(parents=True)
+
+            def summary(bundle, endpoint):
+                self.assertEqual(endpoint, "summary")
+                count = stages[bundle.stem]
+                return dict(totalTestCount=count, passedTests=count, failedTests=0, skippedTests=0)
+
+            report = root / "report.json"
+            with patch.object(scanner, "result_json", side_effect=summary):
+                scanner.main(root, report, PASSWORD)
+            self.assertEqual(json.loads(report.read_text()), dict(
+                totalTestCount=4, passedTests=4, failedTests=0, skippedTests=0, failedTestDetails=[],
+            ))
+
     def test_missing_secret_or_invalid_counts_prevent_publication(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "DerivedData/Logs/Test/example.xcresult").mkdir(parents=True)
+            (root / "Results/example.xcresult").mkdir(parents=True)
             report = root / "out.json"
             with self.assertRaises(ValueError):
                 scanner.main(root, report, "")

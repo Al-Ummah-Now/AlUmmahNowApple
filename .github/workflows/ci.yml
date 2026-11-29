@@ -171,6 +171,7 @@ jobs:
         env:
           AUN_QA_PASSWORD: ${{ secrets.QA_SEED_PASSWORD }}
           AUN_DERIVED_DATA: ${{ runner.temp }}/aun-live-qa/DerivedData
+          AUN_LIVE_QA_RESULTS: ${{ runner.temp }}/aun-live-qa/Results
         run: |
           mkdir -p "$RUNNER_TEMP/aun-live-qa"
           scripts/ci.sh live-qa > "$RUNNER_TEMP/aun-live-qa/xcodebuild.log" 2>&1
@@ -186,6 +187,8 @@ jobs:
           rm -f "$RUNNER_TEMP/aun-live-qa/xcodebuild.log"
           python3 -c 'import shutil, sys; shutil.rmtree(sys.argv[1], ignore_errors=True)' \
             "$RUNNER_TEMP/aun-live-qa/DerivedData/Logs/Test"
+          python3 -c 'import shutil, sys; shutil.rmtree(sys.argv[1], ignore_errors=True)' \
+            "$RUNNER_TEMP/aun-live-qa/Results"
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && steps.scan.outcome == 'success' }}
         with:
