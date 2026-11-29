@@ -29,6 +29,7 @@ FAILURE_PREFIX = re.compile(
     r'|failed(?= - )|Failed to (?:tap|type|scroll|find|launch)|Multiple matching elements found'
 )
 TEST_MESSAGES = (
+    "The QA sign-in email field did not appear.",
     "The QA sign-in email field did not become tappable.",
     "The QA sign-in email field did not receive focus.",
     "The QA sign-in password field did not receive focus.",
@@ -43,11 +44,15 @@ TEST_MESSAGES = (
     "a load error is on screen",
     "The upload test's E2E Native videos never appeared in the channel's content.",
     "no live suggestion",
+    "Expected visible tab or sidebar item: Upload",
+    "Expected visible tab or sidebar item: رفع",
+    "Expected visible tab or sidebar item: Content",
+    "Expected visible tab or sidebar item: Analytics",
 )
 UI_ELEMENT = (
     r'"(?:account-button|sign-in|sign-in-progress|Email|Password|Upload|رفع|Content|Analytics|'
-    r'upload-pattern|upload-send|upload-visibility|Private|confirm-action|content-sort)"'
-    r" (?:Any|Button|TextField|SecureTextField|ProgressIndicator|SegmentedControl|StaticText)"
+    r'upload-pattern|upload-send|upload-visibility|Private|confirm-action|content-sort|Paste|Done)"'
+    r" (?:Any|Button|TextField|SecureTextField|ProgressIndicator|SegmentedControl|StaticText|MenuItem)"
 )
 ACTIVITY = re.compile(
     rf"(?:Find the|Tap|Check for interrupting elements affecting) {UI_ELEMENT}"
