@@ -26,7 +26,9 @@ REDACTED = "[redacted]"
 FAILURE_PREFIX = re.compile(
     r"XCTAssert(?:True|False) failed|XCTAssert(?:Not)?Equal failed"
     r'(?:: \("[0-9]{1,3}"\) is (?:not )?equal to \("[0-9]{1,3}"\))?'
-    r'|failed(?= - )|Failed to (?:tap|type|scroll|find|launch)|Multiple matching elements found'
+    r"|failed(?= - )|Failed to (?:tap|type|scroll|find|launch|install|get matching snapshot)"
+    r"|Multiple matching elements found|Early unexpected exit|Lost connection to test runner"
+    r"|(?:The )?[Tt]est runner exited"
 )
 TEST_MESSAGES = (
     "The QA sign-in email field did not appear.",
@@ -140,12 +142,12 @@ def failed_tests(bundle, tests, secret):
         if case["nodeType"] != "Test Case" or case.get("result") != "Failed":
             continue
         test_id = case.get("nodeIdentifier")
-        if not isinstance(test_id, str) or test_id not in TEST_NAMES or redact(test_id, secret) != test_id:
-            yield {}
-            continue
+        if isinstance(test_id, str) and test_id + "()" in TEST_NAMES:
+            test_id += "()"
 
         record = {}
-        report_field(record, "testName", test_id, secret)
+        if isinstance(test_id, str) and test_id in TEST_NAMES:
+            report_field(record, "testName", test_id, secret)
         failures = []
         for node in descendants(case.get("children", [])):
             if node["nodeType"] != "Failure Message":
@@ -158,12 +160,13 @@ def failed_tests(bundle, tests, secret):
         if failures:
             record["failures"] = failures
 
-        try:
-            titles = activity_titles(result_json(bundle, "activities", test_id), secret)
-        except (ValueError, KeyError, TypeError, subprocess.CalledProcessError):
-            titles = []
-        if titles:
-            record["activityTitles"] = titles
+        if "testName" in record:
+            try:
+                titles = activity_titles(result_json(bundle, "activities", test_id), secret)
+            except (ValueError, KeyError, TypeError, subprocess.CalledProcessError):
+                titles = []
+            if titles:
+                record["activityTitles"] = titles
         yield record
 
 
