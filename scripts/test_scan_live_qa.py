@@ -99,10 +99,21 @@ class ScanLiveQATests(unittest.TestCase):
         self.assertEqual(scanner.activity_titles(activities, PASSWORD), titles[-scanner.ACTIVITY_LIMIT:])
 
     def test_unknown_failed_test_identifier_is_never_reused_or_published(self):
-        tests = {"testNodes": [{"nodeType": "Test Case", "result": "Failed", "nodeIdentifier": "opaque-token"}]}
+        tests = {"testNodes": [{
+            "nodeType": "Test Case", "result": "Failed", "nodeIdentifier": "opaque-token", "children": [
+                {"nodeType": "Failure Message", "name": "The test runner exited after reading an opaque value"},
+            ],
+        }]}
         with patch.object(scanner, "result_json") as result_json:
-            self.assertEqual(list(scanner.failed_tests(None, tests, PASSWORD)), [{}])
+            self.assertEqual(list(scanner.failed_tests(None, tests, PASSWORD)), [
+                {"failures": [{"message": "The test runner exited [redacted]"}]},
+            ])
             result_json.assert_not_called()
+
+    def test_normalizes_allowlisted_case_identifier_without_parentheses(self):
+        tests = {"testNodes": [{"nodeType": "Test Case", "result": "Failed", "nodeIdentifier": TEST_ID[:-2]}]}
+        with patch.object(scanner, "result_json", return_value={"testRuns": []}):
+            self.assertEqual(list(scanner.failed_tests(None, tests, PASSWORD)), [{"testName": TEST_ID}])
 
     def test_missing_secret_or_invalid_counts_prevent_publication(self):
         with tempfile.TemporaryDirectory() as directory:
