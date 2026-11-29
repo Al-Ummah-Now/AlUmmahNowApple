@@ -51,7 +51,7 @@ TEST_MESSAGES = (
 )
 UI_ELEMENT = (
     r'"(?:account-button|sign-in|sign-in-progress|Email|Password|Upload|رفع|Content|Analytics|'
-    r'upload-pattern|upload-send|upload-visibility|Private|confirm-action|content-sort|Paste|Done)"'
+    r'upload-pattern|upload-send|upload-visibility|Private|confirm-action|content-sort|Paste|Done|Allow Paste)"'
     r" (?:Any|Button|TextField|SecureTextField|ProgressIndicator|SegmentedControl|StaticText|MenuItem)"
 )
 ACTIVITY = re.compile(
