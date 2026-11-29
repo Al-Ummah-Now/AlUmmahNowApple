@@ -88,20 +88,29 @@ class LiveQATestCase: XCTestCase {
             return !value.isEmpty && value != emptyValue
         }
         let pasteboard = UIPasteboard.general
-        pasteboard.setItems(
-            [["public.utf8-plain-text": password]],
-            options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(30)]
-        )
         defer { pasteboard.items = [] }
-        scrollPasswordClearOfKeyboard(field, in: web)
-        field.press(forDuration: 0.65)
-        let paste = web.menuItems["Paste"].firstMatch
-        if paste.waitForExistence(timeout: 5) && paste.isHittable {
-            paste.tap()
-        } else {
-            field.typeKey("v", modifierFlags: .command)
+
+        // If the first paste is interrupted, retry the input only. The form has not been submitted.
+        for _ in 0..<2 {
+            pasteboard.setItems(
+                [["public.utf8-plain-text": password]],
+                options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(30)]
+            )
+            scrollPasswordClearOfKeyboard(field, in: web)
+            field.press(forDuration: 0.65)
+            let paste = web.menuItems["Paste"].firstMatch
+            if paste.waitForExistence(timeout: 5) && paste.isHittable {
+                paste.tap()
+            } else {
+                field.typeKey("v", modifierFlags: .command)
+            }
+            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            let allowPaste = springboard.alerts.buttons["Allow Paste"].firstMatch
+            if allowPaste.exists && allowPaste.isHittable { allowPaste.tap() }
+            let filled = XCTNSPredicateExpectation(predicate: didPaste, object: nil)
+            if XCTWaiter.wait(for: [filled], timeout: 5) == .completed { return true }
         }
-        return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: didPaste, object: nil)], timeout: 5) == .completed
+        return false
     }
 
     @MainActor
