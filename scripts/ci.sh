@@ -116,11 +116,15 @@ case "${1:-}" in
     : "${AUN_QA_EMAIL:?}" "${AUN_QA_PASSWORD:?}"
     export TEST_RUNNER_AUN_LIVE_QA=1 TEST_RUNNER_AUN_QA_EMAIL="$AUN_QA_EMAIL"
     export TEST_RUNNER_AUN_QA_PASSWORD="$AUN_QA_PASSWORD"
+    # Xcode may rotate its default bundles. Keep one explicit private result per stage for the report.
+    RESULTS="${AUN_LIVE_QA_RESULTS:-$DERIVED/LiveQAResults}"
+    mkdir -p "$RESULTS"
     for tests in LiveQASignInTests LiveQAUploadTests LiveQAManageTests; do
       TEST_RUNNER_AUN_EXPECT_TEST_UPLOADS=1 xcodebuild test "${COMMON[@]}" -scheme StudioIOS \
         "-only-testing:StudioIOSUITests/$tests" \
         -destination "platform=iOS Simulator,name=iPhone 17,OS=$IOS_OS" \
-        -parallel-testing-enabled NO -collect-test-diagnostics never "${ADHOC[@]}"
+        -parallel-testing-enabled NO -collect-test-diagnostics never \
+        -resultBundlePath "$RESULTS/$tests.xcresult" "${ADHOC[@]}"
     done
     ;;
   *) echo "usage: $0 lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|diagnostics-record|live-qa|boot <job>" >&2; exit 2 ;;
