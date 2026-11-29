@@ -137,7 +137,7 @@ class LiveQATestCase: XCTestCase {
 
 final class LiveQASignInTests: LiveQATestCase {
     @MainActor
-    func testSignInThroughAuthAndSignOut() throws {
+    func testSignInThroughAuth() throws {
         let app = try launchSignedIn()
         let identity = app.buttons["account-button"]
         XCTAssertTrue(identity.waitForExistence(timeout: 60))
@@ -145,8 +145,6 @@ final class LiveQASignInTests: LiveQATestCase {
         identity.tap()
         keep("identity-menu")
         app.tap()
-        signOutAll(app)
-        XCTAssertTrue(app.buttons["sign-in"].waitForExistence(timeout: 30))
     }
 }
 
@@ -323,5 +321,9 @@ final class LiveQAManageTests: LiveQATestCase {
         XCTAssertTrue(app.staticTexts["Top videos"].waitForExistence(timeout: 30))
         noLoadError(app)
         keep("analytics-live-en")
+
+        // Sign out after the upload and manage tests have used the same real QA session.
+        signOutAll(app)
+        XCTAssertTrue(app.buttons["sign-in"].waitForExistence(timeout: 30), "Studio did not return to sign-in after sign-out.")
     }
 }

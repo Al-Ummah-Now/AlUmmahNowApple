@@ -111,14 +111,14 @@ case "${1:-}" in
     ;;
   live-qa)
     # Real sign-in, upload and manage against auth.qa and videos.api.qa, as the QA creator. Signed to run locally
-    # (ad hoc), because the Keychain needs entitlements. Upload runs first; manage then cleans up its uploads.
+    # (ad hoc), because the Keychain needs entitlements. Keep the same simulator and session through sign-in,
+    # upload, and manage. The last test cleans up the uploads and signs out.
     : "${AUN_QA_EMAIL:?}" "${AUN_QA_PASSWORD:?}"
     export TEST_RUNNER_AUN_LIVE_QA=1 TEST_RUNNER_AUN_QA_EMAIL="$AUN_QA_EMAIL"
     export TEST_RUNNER_AUN_QA_PASSWORD="$AUN_QA_PASSWORD"
-    for tests in "LiveQASignInTests LiveQAUploadTests" "LiveQAManageTests"; do
-      ONLY=()
-      for test in $tests; do ONLY+=("-only-testing:StudioIOSUITests/$test"); done
-      TEST_RUNNER_AUN_EXPECT_TEST_UPLOADS=1 xcodebuild test "${COMMON[@]}" -scheme StudioIOS "${ONLY[@]}" \
+    for tests in LiveQASignInTests LiveQAUploadTests LiveQAManageTests; do
+      TEST_RUNNER_AUN_EXPECT_TEST_UPLOADS=1 xcodebuild test "${COMMON[@]}" -scheme StudioIOS \
+        "-only-testing:StudioIOSUITests/$tests" \
         -destination "platform=iOS Simulator,name=iPhone 17,OS=$IOS_OS" \
         -parallel-testing-enabled NO -collect-test-diagnostics never "${ADHOC[@]}"
     done
