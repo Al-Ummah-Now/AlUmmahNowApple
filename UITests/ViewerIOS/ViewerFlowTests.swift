@@ -230,7 +230,9 @@ final class ViewerFlowTests: XCTestCase {
                     headings[size] = title.frame.height
                     cards[size] = card.frame.height
                     if size == large {
-                        let channel = card.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Al Ummah Now"))
+                        // The fixtures name the channel in both languages, and the card shows the one in use.
+                        let channelName = language == "ar" ? "الأمة الآن" : "Al Ummah Now"
+                        let channel = card.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", channelName))
                             .firstMatch
                         let views = card.staticTexts.containing(
                             NSPredicate(format: "label CONTAINS %@", language == "ar" ? "مشاهدة" : "1.2K views")
