@@ -18,7 +18,7 @@ IPAD="iPad Pro 11-inch (M5)"
 sim_udid() {
   python3 - "$1" "${2:-iOS}" "${3:-$IOS_OS}" <<'PY'
 import json, subprocess, sys
-name, version = sys.argv[1], sys.argv[2]
+name, platform, version = sys.argv[1:]
 runtimes = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "-j", "runtimes"]))["runtimes"]
 ids = [r["identifier"] for r in runtimes if r["identifier"].startswith(f"com.apple.CoreSimulator.SimRuntime.{platform}-") and r.get("version") == version and r.get("isAvailable", True)]
 devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "-j", "devices", "available"]))["devices"]
@@ -50,7 +50,7 @@ dyld_cache() {
   done
   echo "dyld shared cache for $runtime: ready after ${waited} s"
 }
-settled() { local udid; udid=$(sim_udid "$@"); xcrun simctl bootstatus "$udid" -b >/dev/null; echo "$udid"; }
+settled() { local udid; udid=$(sim_udid "$@") || return; xcrun simctl bootstatus "$udid" -b >/dev/null || return; echo "$udid"; }
 
 case "${1:-}" in
   lint)
