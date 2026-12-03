@@ -14,19 +14,19 @@ ADHOC=(CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM=)
 IPHONE="iPhone 17"
 IPAD="iPad Pro 11-inch (M5)"
 
-# The simulator xcodebuild would pick for a name on $IOS_OS, by UDID.
+# Resolve an available simulator by device name, platform and runtime version.
 sim_udid() {
-  python3 - "$1" "$IOS_OS" <<'PY'
+  python3 - "$1" "${2:-iOS}" "${3:-$IOS_OS}" <<'PY'
 import json, subprocess, sys
 name, version = sys.argv[1], sys.argv[2]
 runtimes = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "-j", "runtimes"]))["runtimes"]
-ids = [r["identifier"] for r in runtimes if r.get("version") == version and r.get("isAvailable", True)]
+ids = [r["identifier"] for r in runtimes if r["identifier"].startswith(f"com.apple.CoreSimulator.SimRuntime.{platform}-") and r.get("version") == version and r.get("isAvailable", True)]
 devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "-j", "devices", "available"]))["devices"]
 for rid in ids:
     for d in devices.get(rid, []):
         if d["name"] == name:
             print(d["udid"]); sys.exit(0)
-sys.exit(f"no {name} simulator on iOS {version}")
+sys.exit(f"no {name} simulator on {platform} {version}")
 PY
 }
 
@@ -50,7 +50,7 @@ dyld_cache() {
   done
   echo "dyld shared cache for $runtime: ready after ${waited} s"
 }
-settled() { local udid; udid=$(sim_udid "$1"); xcrun simctl bootstatus "$udid" -b >/dev/null; echo "$udid"; }
+settled() { local udid; udid=$(sim_udid "$@"); xcrun simctl bootstatus "$udid" -b >/dev/null; echo "$udid"; }
 
 case "${1:-}" in
   lint)
@@ -77,15 +77,16 @@ case "${1:-}" in
       -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}"
     ;;
   tvos)
-    xcodebuild test "${COMMON[@]}" -scheme ViewerTV \
-      -destination "platform=tvOS Simulator,name=Apple TV 4K (3rd generation),OS=$TVOS_OS" "${UNSIGNED[@]}"
+    UDID=$(settled "Apple TV 4K (3rd generation)" tvOS "$TVOS_OS")
+    xcodebuild test "${COMMON[@]}" -scheme ViewerTV -parallel-testing-enabled NO \
+      -destination "platform=tvOS Simulator,id=$UDID" "${UNSIGNED[@]}"
     ;;
   mac)
     xcodebuild test "${COMMON[@]}" -scheme ViewerMac -destination "platform=macOS" "${ADHOC[@]}"
     ;;
   studio)
     UDID=$(settled "$IPHONE")
-    xcodebuild test "${COMMON[@]}" -scheme StudioIOS -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}"
+    xcodebuild test "${COMMON[@]}" -scheme StudioIOS -parallel-testing-enabled NO -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}"
     xcodebuild test "${COMMON[@]}" -scheme StudioMac -destination "platform=macOS" "${ADHOC[@]}"
     ;;
   boot)
