@@ -225,6 +225,37 @@ final class LiveQAManageTests: LiveQATestCase {
             NSPredicate(format: "identifier BEGINSWITH 'video-' AND label CONTAINS %@", marker))
     }
 
+    /// Selects every matching row in a lazily virtualized SwiftUI `List`, even when rows are off-screen or a reload
+    /// changes the visible cells mid-pass.
+    @MainActor
+    private func selectAllRows(matching query: XCUIElementQuery, in app: XCUIApplication, listIdentifier: String? = nil) {
+        XCTAssertTrue(query.firstMatch.waitForExistence(timeout: 20))
+        var tapped: Set<String> = []
+        var swipes = 0
+        while true {
+            let candidates = query.allElementsBoundByIndex
+            if let next = candidates.first(where: { !$0.identifier.isEmpty && !tapped.contains($0.identifier) }) {
+                let id = next.identifier
+                let target = query.matching(identifier: id).firstMatch
+                if target.exists {
+                    target.tap()
+                    tapped.insert(id)
+                }
+                continue
+            }
+            guard tapped.count >= 4, swipes < 6 else { break }
+            let container =
+                listIdentifier.map { app.descendants(matching: .any)[$0].firstMatch } ?? app.collectionViews.firstMatch
+            guard container.exists else { break }
+            container.swipeUp()
+            swipes += 1
+            let hasMore = query.allElementsBoundByIndex.contains {
+                !$0.identifier.isEmpty && !tapped.contains($0.identifier)
+            }
+            if !hasMore { break }
+        }
+    }
+
     /// Opens the status tab that holds this test's uploads; false when none appears within about three minutes
     /// (a fresh upload takes a moment to reach the channel's content index).
     @MainActor
@@ -270,11 +301,10 @@ final class LiveQAManageTests: LiveQATestCase {
         // Submitting closes the suggestions and shows the filtered list.
         app.keyboards.buttons["search"].firstMatch.tap()
         XCTAssertTrue(testRows(app).firstMatch.waitForExistence(timeout: 20))
-        let count = testRows(app).count
 
         // Bulk edit: tag them.
         app.buttons["content-select"].tap()
-        for index in 0..<count { testRows(app).element(boundBy: index).tap() }
+        selectAllRows(matching: testRows(app), in: app, listIdentifier: "content-list")
         app.buttons["bulk-edit"].tap()
         let addTags = app.textFields["bulk-add-tags"]
         XCTAssertTrue(addTags.waitForExistence(timeout: 10))
@@ -285,13 +315,18 @@ final class LiveQAManageTests: LiveQATestCase {
         XCTAssertTrue(
             app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "updated")).firstMatch
                 .waitForExistence(timeout: 30))
+        // Let the transient banner clear and the post-edit reload settle before tapping rows again.
+        _ = app.descendants(matching: .any)["message"].firstMatch.waitForNonExistence(timeout: 8)
 
         // Soft delete.
-        if !app.buttons["bulk-delete"].exists {
-            if app.buttons["Done"].exists { app.buttons["Done"].tap() }
-            app.buttons["content-select"].tap()
+        if !testRows(app).firstMatch.waitForExistence(timeout: 5) {
+            // A clip that was still processing during bulk edit may have finished and moved to Published.
+            XCTAssertTrue(openTabWithTestUploads(app), "The upload test's \(marker) videos disappeared after bulk edit.")
         }
-        for index in 0..<testRows(app).count { testRows(app).element(boundBy: index).tap() }
+        if !app.buttons["bulk-delete"].exists {
+            if !app.buttons["Done"].exists { app.buttons["content-select"].tap() }
+            selectAllRows(matching: testRows(app), in: app, listIdentifier: "content-list")
+        }
         app.buttons["bulk-delete"].tap()
         XCTAssertTrue(app.buttons["confirm-cancel"].waitForExistence(timeout: 10))
         app.buttons["confirm-action"].tap()
@@ -307,7 +342,7 @@ final class LiveQAManageTests: LiveQATestCase {
         XCTAssertTrue(deleted.firstMatch.waitForExistence(timeout: 30))
         noLoadError(app)
         keep("recently-deleted-live-en")
-        for index in 0..<deleted.count { deleted.element(boundBy: index).tap() }
+        selectAllRows(matching: deleted, in: app)
         app.buttons["deleted-purge"].tap()
         XCTAssertTrue(app.buttons["confirm-cancel"].waitForExistence(timeout: 10))
         app.buttons["confirm-action"].tap()

@@ -96,7 +96,7 @@ case "${1:-}" in
   boot)
     # CI runs this first, so the simulator settles while the job installs tools and builds.
     case "${2:-}" in
-      ios | studio | admin) boot_early "$IPHONE" ;;
+      ios | studio | admin | live-qa) boot_early "$IPHONE" ;;
       ipad | admin-ipad) boot_early "$IPAD" ;;
       *) echo "boot: nothing to boot early for ${2:-}" ;;
     esac
@@ -121,13 +121,14 @@ case "${1:-}" in
     : "${AUN_QA_EMAIL:?}" "${AUN_QA_PASSWORD:?}"
     export TEST_RUNNER_AUN_LIVE_QA=1 TEST_RUNNER_AUN_QA_EMAIL="$AUN_QA_EMAIL"
     export TEST_RUNNER_AUN_QA_PASSWORD="$AUN_QA_PASSWORD"
+    UDID=$(settled "$IPHONE")
     # Xcode may rotate its default bundles. Keep one explicit private result per stage for the report.
     RESULTS="${AUN_LIVE_QA_RESULTS:-$DERIVED/LiveQAResults/$(uuidgen)}"
     mkdir -p "$RESULTS"
     for tests in LiveQASignInTests LiveQAUploadTests LiveQAManageTests; do
       TEST_RUNNER_AUN_EXPECT_TEST_UPLOADS=1 xcodebuild test "${COMMON[@]}" -scheme StudioIOS \
         "-only-testing:StudioIOSUITests/$tests" \
-        -destination "platform=iOS Simulator,name=iPhone 17,OS=$IOS_OS" \
+        -destination "platform=iOS Simulator,id=$UDID" \
         -parallel-testing-enabled NO -collect-test-diagnostics never \
         -resultBundlePath "$RESULTS/$tests.xcresult" "${ADHOC[@]}"
     done

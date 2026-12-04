@@ -167,6 +167,9 @@ jobs:
           AUN_QA_PASSWORD: ${{ secrets.QA_SEED_PASSWORD }}
         run: if [ -n "$AUN_QA_PASSWORD" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
       - if: steps.gate.outputs.run == 'true'
+        name: Boot the simulator early, so it settles while the job builds
+        run: scripts/ci.sh boot live-qa
+      - if: steps.gate.outputs.run == 'true'
         run: bash scripts/install-xcodegen.sh
       - if: steps.gate.outputs.run == 'true'
         run: xcodegen generate
