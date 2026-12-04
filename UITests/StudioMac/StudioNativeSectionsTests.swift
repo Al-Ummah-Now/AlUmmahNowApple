@@ -266,7 +266,10 @@ final class StudioNativeSectionsTests: XCTestCase {
     func testPreEncodeAtUploadInEveryLanguageAndTheme() {
         for language in ["en", "ar"] {
             for theme in ["dark", "light"] {
-                let app = launch("upload", language, theme, extra: ["-AUNSampleVideos", "1"])
+                let app = launch("home", language, theme, extra: ["-AUNSampleVideos", "1"])
+                let upload = element(app, "section-upload")
+                XCTAssertTrue(upload.waitForExistence(timeout: 30))
+                upload.click()
                 let toggle = element(app, "upload-preencode")
                 XCTAssertTrue(toggle.waitForExistence(timeout: 60))
                 XCTAssertEqual(toggle.value as? Int, 0)
