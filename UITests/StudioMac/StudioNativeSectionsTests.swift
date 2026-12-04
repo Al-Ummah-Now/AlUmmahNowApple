@@ -3,7 +3,23 @@ import XCTest
 /// Studio for Mac sections added for desktop Studio (E19): each opens on fixtures in English and Arabic, dark and light,
 /// and keeps a window screenshot for review.
 final class StudioNativeSectionsTests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
+    override func setUp() {
+        continueAfterFailure = false
+        // Dismiss stray macOS system crash alerts (e.g. simulator daemons via UserNotificationCenter) if one ever
+        // appears over the window.
+        addUIInterruptionMonitor(withDescription: "System alert") { alert in
+            MainActor.assumeIsolated {
+                for label in ["Ignore", "OK", "Close"] {
+                    let button = alert.buttons[label]
+                    if button.exists {
+                        button.click()
+                        return true
+                    }
+                }
+                return false
+            }
+        }
+    }
 
     @MainActor
     private func launch(_ section: String, _ language: String, _ theme: String) -> XCUIApplication {

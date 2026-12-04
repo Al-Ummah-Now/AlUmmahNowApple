@@ -108,6 +108,13 @@ jobs:
       - uses: actions/checkout@v5
       - name: Xcode ${{ env.XCODE_VERSION }}
         run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app" && xcodebuild -version && xcrun swift --version
+      - name: Suppress macOS CrashReporter dialogs
+        # Simulator background daemons (e.g. MobileCal on iOS 27.0) can crash and pop a UserNotificationCenter alert
+        # right over Mac UI test windows, blocking clicks and covering screenshots.
+        run: |
+          defaults write com.apple.CrashReporter DialogType -string none
+          defaults write com.apple.CrashReporter UseUNC 0
+          killall UserNotificationCenter 2>/dev/null || true
       - name: Boot the simulator early, so it settles while the job builds
         run: scripts/ci.sh boot ${{ matrix.job }}
       - run: bash scripts/install-xcodegen.sh
