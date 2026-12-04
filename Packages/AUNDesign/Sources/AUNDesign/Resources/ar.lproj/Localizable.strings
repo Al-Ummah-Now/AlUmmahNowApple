@@ -869,8 +869,8 @@
 "studio.upload.preEncode" = "ترميز النسخ مسبقًا على هذا الحاسوب";
 "studio.upload.preEncode.help" = "يرمّز هذا الحاسوب نسخ البث أثناء رفع المرئي. يتحقق الخادم منها قبل استخدامها، ويرمّز المرئي بنفسه إن تعذّر استخدامها.";
 "studio.upload.preEncode.starting" = "التحضير للترميز المسبق";
-"studio.upload.preEncode.encoding" = "ترميز مسبق %1$@ · %2$@";
-"studio.upload.preEncode.sending" = "إرسال النسخ · %@";
+"studio.upload.preEncode.encoding" = "ترميز مسبق %1$@ • %2$@";
+"studio.upload.preEncode.sending" = "إرسال النسخ • %@";
 "studio.upload.preEncode.waiting" = "بانتظار انتهاء الترميز المسبق";
 "studio.upload.preEncode.skip" = "تخطّي الترميز المسبق";
 "studio.upload.preEncode.ready" = "أُرسلت النسخ. يتحقق الخادم منها قبل استخدامها.";
@@ -899,5 +899,5 @@
 "studio.editor.titles.endAtPlayhead" = "انتهِ عند مؤشر التشغيل";
 "studio.editor.titles.styledByKit" = "تستخدم العناوين الجديدة ألوان هوية قناتك، وتستخدم الأشرطة السفلية قالبها وجهتها وشعارها.";
 "studio.editor.titles.error.room" = "لا مكان لعنوان هنا. انقل مؤشر التشغيل إلى موضع فيه مرئي ولا عنوان فيه.";
-"studio.editor.titles.error.length" = "يحتاج العنوان إلى 0.1 ثانية على الأقل من المرئي.";
+"studio.editor.titles.error.length" = "يحتاج العنوان إلى ٠٫١ ثانية على الأقل من المرئي.";
 "studio.editor.titles.error.overlap" = "لا يمكن أن تتداخل العناوين. انقله إلى مكان فارغ.";

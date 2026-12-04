@@ -185,7 +185,7 @@
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
                 l10n(
-                    "studio.editor.clip.label", (index + 1).formatted(.number.locale(l10n.language.locale)), name,
+                    "studio.editor.clip.label", DisplayFormat.number(index + 1, l10n.language), name,
                     clock(clip.timelineStartMs), clock(clip.timelineDurationMs))
             )
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
@@ -321,8 +321,9 @@
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
                 l10n(
-                    "studio.editor.titles.label", kind, (index + 1).formatted(.number.locale(l10n.language.locale)),
-                    title.lines.map(\.text).joined(separator: " · "), clock(title.startMs), clock(title.durationMs))
+                    "studio.editor.titles.label", kind, DisplayFormat.number(index + 1, l10n.language),
+                    title.lines.map(\.text).joined(separator: DisplayFormat.separator(l10n.language)),
+                    clock(title.startMs), clock(title.durationMs))
             )
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { model.selection = title.titleID }

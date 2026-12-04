@@ -28,10 +28,9 @@
 
     /// Time as m:ss.t in the app's language.
     struct EditorClock {
-        let locale: Locale
+        let language: AppLanguage
         func callAsFunction(_ ms: Int) -> String {
-            Duration.milliseconds(max(0, ms)).formatted(
-                .time(pattern: .minuteSecond(padMinuteToLength: 1, fractionalSecondsLength: 1)).locale(locale))
+            DisplayFormat.timecode(milliseconds: ms, language)
         }
     }
 
@@ -63,7 +62,7 @@
             self.onUpload = onUpload
         }
 
-        private var clock: EditorClock { EditorClock(locale: l10n.language.locale) }
+        private var clock: EditorClock { EditorClock(language: l10n.language) }
 
         var body: some View {
             VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
@@ -184,8 +183,10 @@
         }
 
         private var summary: String {
-            let count = model.clips.count.formatted(.number.locale(l10n.language.locale))
-            return "\(l10n("studio.editor.clips", count)) · \(l10n("studio.editor.total", clock(model.timeline.durationMs)))"
+            let count = DisplayFormat.number(model.clips.count, l10n.language)
+            return DisplayFormat.meta(
+                [l10n("studio.editor.clips", count), l10n("studio.editor.total", clock(model.timeline.durationMs))],
+                l10n.language)
         }
 
         private var isExporting: Bool {
@@ -274,7 +275,7 @@
             case .idle:
                 EmptyView()
             case .exporting(let fraction):
-                let percent = fraction.formatted(.percent.precision(.fractionLength(0)).locale(l10n.language.locale))
+                let percent = DisplayFormat.percent(fraction, l10n.language)
                 HStack(spacing: FanousScale.spacingSm) {
                     Text(l10n("studio.editor.exportingProgress", percent)).foregroundStyle(Fanous.textSecondary)
                     ProgressView(value: fraction).tint(Fanous.accent).accessibilityLabel(l10n("studio.editor.export"))
