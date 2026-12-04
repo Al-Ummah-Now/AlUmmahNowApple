@@ -87,6 +87,10 @@ case "${1:-}" in
   studio)
     UDID=$(settled "$IPHONE")
     xcodebuild test "${COMMON[@]}" -scheme StudioIOS -parallel-testing-enabled NO -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}"
+    # Shut down the iOS simulator before Mac UI tests so simulator daemons (e.g. MobileCal) cannot crash and pop a
+    # system alert over the Mac window.
+    xcrun simctl shutdown "$UDID" 2>/dev/null || true
+    if [[ -n "${CI:-}" ]]; then killall UserNotificationCenter 2>/dev/null || true; fi
     xcodebuild test "${COMMON[@]}" -scheme StudioMac -destination "platform=macOS" "${ADHOC[@]}"
     ;;
   boot)
