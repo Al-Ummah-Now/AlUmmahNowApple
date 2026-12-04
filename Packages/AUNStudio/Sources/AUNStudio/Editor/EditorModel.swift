@@ -318,7 +318,7 @@ public final class EditorModel {
 
     /// Where exports go by default: the folder the encode queue also uses.
     public static func defaultExportURL(now: Date = Date()) -> URL {
-        let stamp = now.formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false))
+        let stamp = now.ISO8601Format(.iso8601.year().month().day().time(includingFractionalSeconds: false))
             .replacingOccurrences(of: ":", with: "-")
         return URL.moviesDirectory.appending(path: "Al Ummah Now Studio/Edit \(stamp).mp4")
     }
