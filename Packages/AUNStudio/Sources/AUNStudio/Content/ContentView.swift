@@ -39,7 +39,10 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 0) {
             statusPicker
-            list
+            ZStack(alignment: .bottom) {
+                list
+                MessageBanner(message: $model.message)
+            }
             if !model.selection.isEmpty { bulkBar }
         }
         .fanousPage()
@@ -87,7 +90,6 @@ struct ContentView: View {
                 Task { await model.delete(ids) }
             }
         }
-        .overlay(alignment: .bottom) { MessageBanner(message: $model.message) }
     }
 
     /// On a phone the search field stays in view, rather than hiding until the list is pulled down.

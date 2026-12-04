@@ -46,6 +46,7 @@ TEST_MESSAGES = (
     "the upload did not finish",
     "a load error is on screen",
     "The upload test's E2E Native videos never appeared in the channel's content.",
+    "The upload test's E2E Native videos disappeared after bulk edit.",
     "no live suggestion",
     "Expected visible tab or sidebar item: Upload",
     "Expected visible tab or sidebar item: رفع",
