@@ -92,7 +92,15 @@ package_mac() { # app name-without-extension with-dmg
   ditto -c -k --keepParent "$pretty" "$OUT/$2.zip"
   if [[ "$3" == dmg ]]; then
     ln -s /Applications "$WORK/pkg/Applications"
-    hdiutil create -volname "$TITLE" -srcfolder "$WORK/pkg" -ov -format UDZO "$OUT/$2.dmg" >/dev/null
+    rm -rf "$DERIVED/Build"
+    rm -f "$OUT/$2.dmg"
+    # On macOS 26/27 runners, `hdiutil create -srcfolder` is deprecated and fails with ENOSPC when auto-sizing
+    # the staging image; `diskutil image create from` builds the same compressed UDZO .dmg cleanly.
+    if diskutil image create from --help >/dev/null 2>&1; then
+      diskutil image create from --format UDZO --volumeName "$TITLE" "$WORK/pkg" "$OUT/$2.dmg" >/dev/null
+    else
+      hdiutil create -volname "$TITLE" -srcfolder "$WORK/pkg" -ov -format UDZO "$OUT/$2.dmg" >/dev/null
+    fi
   fi
 }
 
