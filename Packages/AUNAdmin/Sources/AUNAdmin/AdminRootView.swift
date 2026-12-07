@@ -39,6 +39,10 @@ public struct AdminRootView: View {
         }
         .fanousPage()
         .adminPrivacy(capture)
+        .sheet(item: $session.passkeyDialog) { dialog in
+            PasskeyDialogSheet(dialog: dialog) { action in Task { await session.perform(action) } }
+                .adminPrivacy(capture)
+        }
         .task {
             await session.start()
             await session.services.telemetry.flush()
@@ -80,13 +84,11 @@ struct AdminSignInView: View {
             if session.isSigningIn {
                 ProgressView(l10n("admin.signIn.progress")).accessibilityIdentifier("sign-in-progress")
             } else {
-                Button {
+                PasskeySignInButtons {
+                    Task { await session.signInWithPasskey() }
+                } onAnotherWay: {
                     Task { await session.signIn() }
-                } label: {
-                    Label(l10n("admin.signIn.button"), systemImage: "person.badge.key").frame(maxWidth: 280)
                 }
-                .buttonStyle(FanousButtonStyle(.primary))
-                .accessibilityIdentifier("sign-in")
             }
             NoticeLine(key: session.notice)
         }
@@ -326,6 +328,16 @@ struct AccountMenu: View {
                             .accessibilityAddTraits(settings.theme == theme ? .isSelected : [])
                         }
                         Divider()
+                        Button {
+                            showingSettings = false
+                            Task { await session.addPasskey() }
+                        } label: {
+                            SettingsPopoverRow(l10n("passkey.add"), symbol: "person.badge.key")
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(session.isAddingPasskey)
+                        .accessibilityIdentifier("account-add-passkey")
+                        Divider()
                         DiagnosticsConsentView(telemetry: session.services.telemetry, identifier: "admin-diagnostics")
                             .padding(.vertical, FanousScale.spacingSm)
                         Divider()
@@ -352,6 +364,14 @@ struct AccountMenu: View {
                     Text(l10n("theme.light")).tag(AppTheme.light)
                     Text(l10n("theme.dark")).tag(AppTheme.dark)
                 }
+                Divider()
+                Button {
+                    Task { await session.addPasskey() }
+                } label: {
+                    Label(l10n("passkey.add"), systemImage: "person.badge.key")
+                }
+                .disabled(session.isAddingPasskey)
+                .accessibilityIdentifier("account-add-passkey")
                 Divider()
                 Button(l10n("diagnostics.toggle") + ": " + l10n(settings.telemetryEnabled ? "diagnostics.on" : "diagnostics.off"))
                 {

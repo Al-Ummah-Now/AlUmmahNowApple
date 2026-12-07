@@ -24,12 +24,15 @@ public struct StudioServices: Sendable {
     public var deletionRecords: any DeletionRecordStoring = MemoryDeletionRecords()
     /// Opt-in telemetry & crash reporting (off by default).
     public var telemetry: any TelemetryServicing = NullTelemetryService.shared
+    /// The auth server's native passkey endpoints (sign-in with a passkey, add a passkey).
+    public var passkeys: any PasskeyServicing
     /// False for fixtures: their upload queue lives in a temporary file.
     public var persistsUploads = true
 
     public init(
         environment: AppEnvironment, accounts: any AccountServicing, studio: any StudioServicing,
-        transfer: any TUSTransferring, search: any SearchSuggesting
+        transfer: any TUSTransferring, search: any SearchSuggesting,
+        passkeys: any PasskeyServicing = NativePasskeyService()
     ) {
         self.environment = environment
         self.accounts = accounts
@@ -42,6 +45,7 @@ public struct StudioServices: Sendable {
         institution = studio as? any InstitutionServicing ?? fallback
         insights = studio as? any InsightsServicing ?? fallback
         renditions = studio as? any RenditionsServicing ?? fallback
+        self.passkeys = passkeys
     }
 
     /// Hermetic services. `signedIn` starts with the fixture creator already signed in, in `accountState`, with
@@ -50,7 +54,7 @@ public struct StudioServices: Sendable {
         signedIn: Bool = false, accountState: FixtureStudioService.AccountState = .creator, featuresOff: Set<String> = [],
         termsMode: FixtureStudioService.TermsMode = .accepted, deletion: FixtureDeletionService.Mode = .succeed,
         deletionRecord: DeletionRecord? = nil, accounts: FixtureAccountService? = nil,
-        channels: FixtureStudioService.Channels = .all
+        channels: FixtureStudioService.Channels = .all, passkey: FixturePasskeyService.Outcome = .success
     ) -> StudioServices {
         var services = StudioServices(
             environment: .qa,
@@ -58,7 +62,7 @@ public struct StudioServices: Sendable {
             studio: FixtureStudioService(
                 accountState: accountState, featuresOff: featuresOff, termsMode: termsMode, channels: channels),
             transfer: FixtureTUSTransfer(stalls: UserDefaults.standard.bool(forKey: "AUNFixtureStalledUploads")),
-            search: FixtureSearchService())
+            search: FixtureSearchService(), passkeys: FixturePasskeyService(outcome: passkey))
         services.persistsUploads = false
         services.deletion = FixtureDeletionService(mode: deletion)
         services.deletionRecords = MemoryDeletionRecords(deletionRecord.map { [$0] } ?? [])

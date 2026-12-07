@@ -22,8 +22,9 @@ public enum StudioBootstrap {
     /// `-AUNFixtureSignedIn YES` starts them signed in, and `-AUNFixtureAccountState invitation|pendingDeletion` starts
     /// the account without a creator tier or with its videos data pending deletion. `-AUNFixtureFeaturesOff upload,analytics`
     /// switches features off. `-AUNFixtureDeleteMode` says how deleting the account goes (also `stepUp` and `wrongAccount`:
-    /// a fresh sign-in is asked for first, and comes back as someone else), and `-AUNFixtureDeletionStage erasing` starts
-    /// with a deletion that got that far (`unsettled`: with nothing left to ask with).
+    /// a fresh sign-in is asked for first, and comes back as someone else), `-AUNFixtureDeletionStage erasing` starts
+    /// with a deletion that got that far (`unsettled`: with nothing left to ask with), and
+    /// `-AUNFixturePasskey success|cancel|noCredential|stepUp|rateLimited` picks how passkey calls answer.
     public static func services(
         defaults: UserDefaults = .standard, bundle: Bundle = .main
     ) -> StudioServices {
@@ -32,10 +33,12 @@ public enum StudioBootstrap {
             let off = (defaults.string(forKey: "AUNFixtureFeaturesOff") ?? "").split(separator: ",").map(String.init)
             let termsMode =
                 defaults.string(forKey: "AUNFixtureTermsMode").flatMap(FixtureStudioService.TermsMode.init) ?? .accepted
+            let passkey = defaults.string(forKey: "AUNFixturePasskey").flatMap(FixturePasskeyService.Outcome.init)
             var fixtures = StudioServices.fixtures(
                 accountState: state ?? .creator, featuresOff: Set(off), termsMode: termsMode,
                 deletion: deletionMode(defaults), deletionRecord: deletionRecord(defaults), accounts: fixtureAccounts(defaults),
-                channels: defaults.string(forKey: "AUNFixtureChannels").flatMap(FixtureStudioService.Channels.init) ?? .all)
+                channels: defaults.string(forKey: "AUNFixtureChannels").flatMap(FixtureStudioService.Channels.init) ?? .all,
+                passkey: passkey ?? .success)
             // Core's EDL and packaging are pure and local, so fixture runs use the real ones; whisper stays a fixture.
             fixtures.edl = CoreEDLEditing()
             #if os(macOS)

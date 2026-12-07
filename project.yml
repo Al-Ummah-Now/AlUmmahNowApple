@@ -182,7 +182,8 @@ targets:
         AUN_APP_NAME_AR: الاستوديو
         AUN_OAUTH_CLIENT_ID: $(AUN_STUDIO_CLIENT_ID_IOS)
         TARGETED_DEVICE_FAMILY: "1,2"
-        # Universal links and App Attest only in the signed QA and Release builds; Debug carries no entitlements.
+        # Universal links, native passkeys (webcredentials:) and App Attest only in the signed QA and Release builds;
+        # Debug carries no entitlements.
         CODE_SIGN_ENTITLEMENTS: Apps/StudioIOS/StudioIOS.entitlements
       configs:
         Debug: {CODE_SIGN_ENTITLEMENTS: ""}
@@ -217,8 +218,9 @@ targets:
         AUN_APP_NAME: Studio
         AUN_APP_NAME_AR: الاستوديو
         AUN_OAUTH_CLIENT_ID: $(AUN_STUDIO_CLIENT_ID_MAC)
-        # Universal links only in the signed QA and Release builds (ad hoc Debug and unsigned releases cannot carry them).
-        # `.debug` (sandbox only) for Debug; scripts/release.sh also picks it for ad hoc and certificate-only builds.
+        # Universal links and native passkeys (webcredentials:) only in the signed QA and Release builds
+        # (ad hoc Debug and unsigned releases cannot carry them). `.debug` (sandbox only) for Debug;
+        # scripts/release.sh also picks it for ad hoc and certificate-only builds.
         CODE_SIGN_ENTITLEMENTS: Apps/StudioMac/StudioMac$(AUN_ENTITLEMENTS_VARIANT).entitlements
       configs:
         Debug: {AUN_ENTITLEMENTS_VARIANT: .debug}

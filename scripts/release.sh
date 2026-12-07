@@ -108,7 +108,9 @@ case "$KIND" in
   developer-id)
     NAME="$FILE$SUFFIX-$VERSION-macOS"
     if [[ $SIGNED == 1 && -n "${DEVELOPER_ID_P12:-}" ]]; then
-      # A Developer ID Application certificate exported by the account holder, in a throwaway keychain.
+      # A Developer ID Application certificate exported by the account holder, in a throwaway keychain. Manual
+      # signing has no provisioning profile, so this build leaves out Associated Domains (no native passkeys; the
+      # "Sign in another way" browser flow still works). The cloud-managed path below keeps them.
       printf '%s' "$DEVELOPER_ID_P12" | base64 --decode > "$WORK/developer-id.p12"
       KEYCHAIN_PASSWORD=$(uuidgen)
       security create-keychain -p "$KEYCHAIN_PASSWORD" "$WORK/release.keychain-db"
@@ -118,7 +120,7 @@ case "$KIND" in
         -T /usr/bin/codesign
       security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$WORK/release.keychain-db" >/dev/null
       security list-keychains -d user -s "$WORK/release.keychain-db" $(security list-keychains -d user | tr -d '"')
-      echo "::notice title=$SCHEME $CONFIG::Signed with the DEVELOPER_ID_P12 certificate (no profile): universal links are left out of this build."
+      echo "::notice title=$SCHEME $CONFIG::Signed with the DEVELOPER_ID_P12 certificate (no profile): universal links and passkey associated domains are left out of this build."
       xcodebuild archive "${COMMON[@]}" -scheme "$SCHEME" -destination "$DEST" \
         -archivePath "$ARCHIVE" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Manual "$PLAIN_ENTITLEMENTS" \
         CODE_SIGN_IDENTITY="Developer ID Application" OTHER_CODE_SIGN_FLAGS="--timestamp" ENABLE_HARDENED_RUNTIME=YES

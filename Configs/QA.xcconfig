@@ -18,3 +18,5 @@ AUN_BUNDLE_SUFFIX = .qa
 EMPTY =
 SPACE = $(EMPTY) $(EMPTY)
 AUN_DISPLAY_SUFFIX = $(SPACE)QA
+// WebAuthn relying party for native passkeys: the issuer host without "auth." (Associated Domains webcredentials:).
+AUN_PASSKEY_RP_DOMAIN = qa.alummahnow.net
