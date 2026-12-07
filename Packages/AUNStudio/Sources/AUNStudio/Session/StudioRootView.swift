@@ -164,12 +164,22 @@ struct ChannelGate<Content: View>: View {
                 .task(id: session.linkSerial) {
                     guard let section = session.linkedSection else { return }
                     let linked = Self.tab(for: section)
-                    tab = visible.contains(linked) ? linked : Self.first(visible)
+                    tab =
+                        session.channelsState == .loaded
+                        ? (visible.contains(linked) ? linked : Self.first(visible))
+                        : linked
                     session.consumeLink()
                 }
-                // A tab that disappears (a feature switched off) never stays selected.
-                .onChange(of: visible) { _, shown in if !shown.contains(tab) { tab = Self.first(shown) } }
-                .onAppear { if !visible.contains(tab) { tab = Self.first(visible) } }
+                // A tab that disappears (a feature switched off) never stays selected once channels have loaded.
+                .onChange(of: visible) { _, shown in
+                    if session.channelsState == .loaded, !shown.contains(tab) { tab = Self.first(shown) }
+                }
+                .onChange(of: session.channelsState) { _, state in
+                    if state == .loaded, !visible.contains(tab) { tab = Self.first(visible) }
+                }
+                .onAppear {
+                    if session.channelsState == .loaded, !visible.contains(tab) { tab = Self.first(visible) }
+                }
         }
 
         private var visible: Set<Tab> { Self.visibleTabs(for: session) }
@@ -397,16 +407,28 @@ struct ChannelGate<Content: View>: View {
             .task(id: session.linkSerial) {
                 guard let linked = session.linkedSection else { return }
                 let target = Self.section(for: linked)
-                section = sections.contains(target) ? target : Self.first(sections)
+                section =
+                    session.channelsState == .loaded
+                    ? (sections.contains(target) ? target : Self.first(sections))
+                    : target
                 session.consumeLink()
             }
-            // A section that disappears (a feature switched off) never stays selected.
+            // A section that disappears (a feature switched off) never stays selected once channels have loaded.
             .onChange(of: sections) { _, shown in
-                if let section, !shown.contains(section) { self.section = Self.first(shown) }
+                if session.channelsState == .loaded, let section, !shown.contains(section) {
+                    self.section = Self.first(shown)
+                }
+            }
+            .onChange(of: session.channelsState) { _, state in
+                if state == .loaded, let section, !sections.contains(section) {
+                    self.section = Self.first(sections)
+                }
             }
             .onAppear {
                 FixtureSnapshots.installIfFixtures()
-                if let section, !sections.contains(section) { self.section = Self.first(sections) }
+                if session.channelsState == .loaded, let section, !sections.contains(section) {
+                    self.section = Self.first(sections)
+                }
             }
         }
 

@@ -35,6 +35,7 @@ final class CaptionsVideoListModel {
     func load(debounce: Bool = true) async {
         generation += 1
         let expected = generation
+        cursor = nil
         loadingMore = false
         loadMoreFailed = false
         if debounce && !search.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
