@@ -19,29 +19,35 @@
 
         public var body: some View {
             NavigationSplitView {
-                List(selection: $selection) {
-                    Label(l10n("home.title"), systemImage: "house").tag("home")
-                        .listRowBackground(
-                            selection == "home"
-                                ? FanousSurfaceKind(kind: .active, shape: .rounded(8)).padding(.horizontal, 6) : nil)
+                List {
+                    FanousSidebarRow(l10n("home.title"), icon: "house", selected: selection == "home") {
+                        selection = "home"
+                    }
+                    .accessibilityIdentifier("section-home")
                     if hasLive || selection == "live" {
-                        Label(l10n("live.title"), systemImage: "dot.radiowaves.left.and.right").tag("live")
-                            .listRowBackground(
-                                selection == "live"
-                                    ? FanousSurfaceKind(kind: .active, shape: .rounded(8)).padding(.horizontal, 6) : nil)
+                        FanousSidebarRow(
+                            l10n("live.title"), icon: "dot.radiowaves.left.and.right", selected: selection == "live"
+                        ) {
+                            selection = "live"
+                        }
+                        .accessibilityIdentifier("section-live")
                     }
                 }
                 .scrollContentBackground(.hidden)
                 .fanousMaterial(.rail)
+                .toolbar(removing: .sidebarToggle)
                 .navigationSplitViewColumnWidth(min: 160, ideal: 200)
             } detail: {
                 detail
                     .toolbar {
-                        ToolbarItem {
+                        FanousSidebarToggle()
+                        ToolbarItem(placement: .primaryAction) {
                             SettingsMenu(environment: core.environment, telemetry: core.telemetry) { showingBlocked = true }
                         }
                     }
                     .navigationTitle(l10n("app.name"))
+                    // The web header's colours on the window toolbar, as on iPhone and iPad, so its icons show in light.
+                    .fanousNavigationBar()
             }
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)
@@ -51,7 +57,9 @@
                 if phase == .background { core.telemetry.persist() }
                 if phase == .active { Task { await core.telemetry.flush() } }
             }
-            .frame(minWidth: 900, minHeight: 560)
+            // The content's minimum, under the 52-point toolbar: low enough for the review frames' 614-point window
+            // (AutomationWindow), which a higher minimum would stretch.
+            .frame(minWidth: 900, minHeight: 520)
             // A universal link reuses this window (instead of a new one) and opens the video in its own window.
             .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
             .onOpenURL { url in
@@ -80,6 +88,7 @@
     /// One video window. Space plays or pauses, and arrow keys skip in the reading direction.
     public struct WatchWindow: View {
         @Environment(\.l10n) private var l10n
+        @Environment(\.openWindow) private var openWindow
         private let destination: ViewerDestination
         private let core: CoreBridge
 
@@ -94,7 +103,8 @@
                 case .video(let id):
                     WatchView(
                         videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL,
-                        siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads, auth: core.auth)
+                        siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads, auth: core.auth,
+                        openVideo: { openWindow(id: ViewerRootView.watchWindowID, value: ViewerDestination.video($0)) })
                 case .live(let id): LiveWatchView(streamID: id, core: core)
                 case .liveList: EmptyView()
                 }
@@ -102,6 +112,7 @@
             .frame(minWidth: 860, minHeight: 480)
             // The window title in the app's language («الأمة الآن»), not the system's bundle name.
             .navigationTitle(l10n("app.name"))
+            .fanousNavigationBar()
         }
     }
 

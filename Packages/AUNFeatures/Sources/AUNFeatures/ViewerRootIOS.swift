@@ -22,6 +22,9 @@
             _path = State(initialValue: initial.map { [$0] } ?? [])
         }
 
+        /// Room for iPadOS's window resize corner under scrolled content.
+        private static var corner: CGFloat { UIDevice.current.userInterfaceIdiom == .pad ? 12 : 0 }
+
         public var body: some View {
             NavigationStack(path: $path) {
                 HomeView(core: core) { path.append($0) }
@@ -49,8 +52,12 @@
                         }
                     }
                     .fanousNavigationBar()
+                    .fanousBottomEdge(corner: Self.corner)
                     .navigationDestination(for: ViewerDestination.self) { destination in
-                        screen(destination).navigationBarTitleDisplayMode(.inline).fanousNavigationBar()
+                        screen(destination)
+                            .navigationBarTitleDisplayMode(.inline)
+                            .fanousNavigationBar()
+                            .fanousBottomEdge(corner: Self.corner)
                     }
             }
             .sheet(isPresented: $showingBlocked) {
@@ -90,7 +97,8 @@
             case .video(let id):
                 WatchView(
                     videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL,
-                    siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads, auth: core.auth)
+                    siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads, auth: core.auth,
+                    openVideo: { path.append(.video($0)) })
             case .live(let id): LiveWatchView(streamID: id, core: core)
             case .liveList: LiveListView(live: core.live) { path.append(.live($0.id)) }
             }

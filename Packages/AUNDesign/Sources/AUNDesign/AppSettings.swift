@@ -154,6 +154,8 @@ extension View {
             .environment(\.layoutDirection, settings.language.isRTL ? .rightToLeft : .leftToRight)
             .modifier(ColorSchemeChoice(scheme: settings.themeChosen ? settings.theme.colorScheme : nil))
             .modifier(UIKitDirection(language: settings.language))
+            // `.never`, not `.hidden`: macOS keeps showing `.hidden` indicators when a mouse is connected.
+            .scrollIndicators(AutomationScrollIndicators.hidden ? .never : .automatic)
     }
 
     /// The window theme for previews and snapshots, without a store.

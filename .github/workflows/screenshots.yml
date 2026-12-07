@@ -17,6 +17,8 @@ env:
   XCODEGEN_VERSION: "2.45.3"
   AUN_IOS_SIM_OS: "27.0"
   AUN_TVOS_SIM_OS: "27.0"
+  # The simulator status bar clock at 09:41 in English and Arabic alike (scripts/screenshots.sh, freeze_clock).
+  AUN_FREEZE_CLOCK: "1"
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -55,7 +57,9 @@ jobs:
           path: build/DerivedData/SourcePackages
           key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
       - run: scripts/screenshots.sh ${{ matrix.app }} build/screenshots
+      # Also when a frame failed the edge check, so the frames can be looked at.
       - uses: actions/upload-artifact@v4
+        if: success() || failure()
         with:
           name: store-screenshots-${{ matrix.app }}
           path: build/screenshots/${{ matrix.app }}

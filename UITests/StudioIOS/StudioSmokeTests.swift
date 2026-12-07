@@ -25,7 +25,7 @@ final class StudioSignInTests: XCTestCase {
     @MainActor
     func testContentSearchInBothLanguages() throws {
         for (language, tab, prompt) in [
-            ("en", "Content", "Search this channel's videos"),
+            ("en", "Content", "Search this channel’s videos"),
             ("ar", "المحتوى", "ابحث في مرئيات هذه القناة"),
         ] {
             let app = launch(language, signedIn: true)

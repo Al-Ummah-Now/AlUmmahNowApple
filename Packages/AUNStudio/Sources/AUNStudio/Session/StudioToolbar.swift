@@ -31,6 +31,8 @@ struct StudioToolbar: ToolbarContent {
         private var identity: some ToolbarContent {
             ToolbarItem(placement: .topBarTrailing) { IdentityMenu(session: session, showingAccounts: $showingAccounts) }
         }
+    #else
+        private var macTitle: some ToolbarContent { ToolbarItem(placement: .navigation) { FanousHeaderTitle(title) } }
     #endif
 
     @ViewBuilder private func navigationButtons(_ actions: StudioNavigationActions) -> some View {
@@ -76,16 +78,22 @@ struct StudioToolbar: ToolbarContent {
                     navigationButtons(navigation)
                 }
             }
-            ToolbarItem(placement: .navigation) { FanousHeaderTitle(title) }
+            // The title is text on the header, not a control: no glass capsule behind it on macOS 26.
+            if #available(macOS 26, *) {
+                macTitle.sharedBackgroundVisibility(.hidden)
+            } else {
+                macTitle
+            }
         #endif
     }
 }
 
 extension View {
-    /// The web header on the bar (opaque), so content never shows through the bar's controls as it scrolls.
-    func studioNavigationBar() -> some View {
+    /// The web header on the bar (opaque), so content never shows through the bar's controls as it scrolls. `large`
+    /// is the large leading title; iPad's tab roots turn it off, their tabs taking the middle of the bar instead.
+    func studioNavigationBar(large: Bool = true) -> some View {
         #if os(iOS)
-            modifier(SolidNavigationBar())
+            modifier(SolidNavigationBar(large: large))
         #else
             self
         #endif
@@ -94,10 +102,12 @@ extension View {
 
 #if os(iOS)
     private struct SolidNavigationBar: ViewModifier {
+        let large: Bool
+
         func body(content: Content) -> some View {
             // Every Studio screen, pushed ones included, uses the same large leading title (a pushed screen left on the
-            // automatic mode drew no visible title on the iOS 26 header).
-            let solid = content.toolbarTitleDisplayMode(.inlineLarge).fanousHeaderBar()
+            // automatic mode drew no visible title on the iOS 26 header). A large title leaves no room for a middle item.
+            let solid = content.toolbarTitleDisplayMode(large ? .inlineLarge : .inline).fanousHeaderBar()
             if #available(iOS 26, *) {
                 // Hard edges: scrolled text never shows through the header or the glass tab bar.
                 solid.scrollEdgeEffectStyle(.hard, for: [.top, .bottom])

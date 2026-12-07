@@ -55,6 +55,9 @@ struct ContentView: View {
         .searchable(
             text: $model.searchText, placement: Self.searchPlacement, prompt: Text(l10n("studio.content.search"))
         )
+        #if os(iOS)
+            .fanousSearchField()
+        #endif
         .searchSuggestions {
             ForEach(model.suggestions) { suggestion in
                 suggestionRow(suggestion)
@@ -119,26 +122,17 @@ struct ContentView: View {
     private var statusPicker: some View {
         VStack(spacing: FanousScale.spacingXs) {
             // Status chips: the selected one in the gold primary material, the rest outlined (a system segmented
-            // control can't take the gradient).
-            // A row wider than the screen fades at both edges (so a cut chip reads as "more"), and the chosen chip
-            // scrolls fully into view.
-            ScrollViewReader { proxy in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: FanousScale.spacingSm) {
-                        ForEach(model.visibleStatuses, id: \.self) { status in
-                            StatusChip(title: label(for: status), selected: model.status == status) { model.status = status }
-                                .id(status)
-                                .accessibilityIdentifier("status-\(status.rawValue)")
-                        }
-                    }
-                    .padding(.horizontal, FanousScale.spacingLg)
-                    .padding(.vertical, 2)
-                }
-                .mask(EdgeFade(width: FanousScale.spacingLg))
-                .onChange(of: model.status) { _, status in
-                    withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(status, anchor: .center) }
+            // control can't take the gradient). They wrap onto a second line rather than run off the edge, spread evenly
+            // so English and Arabic break at the same chip.
+            FlowLayout(balanced: true) {
+                ForEach(model.visibleStatuses, id: \.self) { status in
+                    StatusChip(title: label(for: status), selected: model.status == status) { model.status = status }
+                        .accessibilityIdentifier("status-\(status.rawValue)")
                 }
             }
+            .padding(.horizontal, FanousScale.spacingLg)
+            .padding(.vertical, 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(l10n("studio.content.status"))
             .accessibilityIdentifier("content-status")
@@ -257,9 +251,14 @@ struct ContentView: View {
     #endif
 
     private func label(for status: StudioStatus) -> String {
-        let name = l10n("studio.tab.\(status.rawValue)")
-        guard let count = model.counts[status] else { return name }
-        return "\(name) \(DisplayFormat.number(count, l10n.language))"
+        Self.chipTitle(l10n("studio.tab.\(status.rawValue)"), status: status, counts: model.counts, language: l10n.language)
+    }
+
+    /// A status chip's title with its count. The counts leave out empty statuses, so once they have loaded a missing
+    /// one is 0, shown like the others ("Failed 0", «فشلت ٠»); before they load the chip shows its name alone.
+    static func chipTitle(_ name: String, status: StudioStatus, counts: ContentCounts, language: AppLanguage) -> String {
+        guard !counts.isEmpty else { return name }
+        return "\(name) \(DisplayFormat.number(counts[status] ?? 0, language))"
     }
 
     @ViewBuilder private var list: some View {
@@ -287,6 +286,10 @@ struct ContentView: View {
                                     .accessibilityIdentifier("edit-\(video.id)")
                             }
                         }
+                        // The card as one element around the row and its Edit button, for the review frames' edge
+                        // check (UITests/Shared/FrameEdges.swift): the card is 6 points beyond it at the top and bottom.
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("content-card-\(video.id)")
                         .contentShape(Rectangle())
                         .onTapGesture(count: 1, perform: { editing = video }, when: opensOnTap && model.canEdit())
                         .swipeActions(edge: .trailing) {
@@ -321,6 +324,9 @@ struct ContentView: View {
                 }
                 .scrollContentBackground(.hidden)
                 #if os(iOS)
+                    // The grouped list's own top margin left a band of empty page above the first card; the first card
+                    // sits a small gap under the sort row instead.
+                    .contentMargins(.top, FanousScale.spacingXs, for: .scrollContent)
                     .environment(\.editMode, $editMode)
                 #else
                     .contextMenu(forSelectionType: String.self) { ids in
@@ -367,6 +373,8 @@ struct ContentView: View {
         return ViewThatFits {
             HStack(spacing: FanousScale.spacingMd) { bulkButtons(count) }
             ScrollView(.horizontal) { HStack(spacing: FanousScale.spacingMd) { bulkButtons(count) } }
+                // Not the page's bottom margin for the iPad resize corner: this bar is one row high.
+                .contentMargins(.bottom, 0, for: .scrollContent)
         }
         .padding(FanousScale.spacingMd)
         .frame(maxWidth: .infinity)
@@ -440,19 +448,15 @@ struct VideoRow: View {
                 VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
                     thumbnail(width: 160)
                     titleAndDetails.fixedSize(horizontal: false, vertical: true)
-                    date
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                HStack(spacing: FanousScale.spacingMd) {
+                HStack(alignment: .top, spacing: FanousScale.spacingMd) {
                     thumbnail(width: 96)
                     titleAndDetails
-                        // Its own height, not the thumbnail's: the title and details wrap instead of truncating to one line.
+                        // Its own height, not the thumbnail's: the title wraps instead of truncating to one line.
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: FanousScale.spacingSm)
-                    date
-                        .lineLimit(1).fixedSize()
-                        .frame(maxHeight: .infinity, alignment: .top)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
@@ -470,31 +474,47 @@ struct VideoRow: View {
 
     private var titleAndDetails: some View {
         VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-            // Three lines before truncating: long Arabic titles otherwise lose the part that tells them apart ("…الجزء").
+            // Two lines before truncating (up to 6 at accessibility sizes); the date is in the details so the title has full width.
             Text(video.displayTitle(l10n.language)).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 6 : 3)
-            // Up to two lines: narrow cards (the Mac Dashboard's half-width column) wrap rather than cut the
-            // status and views. The date has its own column, so it never wraps ("Nov / 6, 2026").
-            Text(details).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 6 : 2)
+            // The details on one line when they fit; otherwise status and visibility on one line and the count
+            // (or the publish date) on the next, so no line ends on a separator and a number never leaves its noun.
+            if dynamicTypeSize.isAccessibilitySize {
+                Text(DisplayFormat.meta(parts, l10n.language))
+                    .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                    .lineLimit(4)
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    detailLine(parts)
+                    VStack(alignment: .leading, spacing: 2) {
+                        detailLine(Array(parts.dropLast()))
+                        detailLine(Array(parts.suffix(1)))
+                    }
+                    VStack(alignment: .leading, spacing: 2) { ForEach(parts, id: \.self) { detailLine([$0]) } }
+                }
+            }
         }
     }
 
-    @ViewBuilder private var date: some View {
-        if let date = video.dateCreated {
-            Text(DisplayFormat.shortDay(date, l10n.language)).fanousFont(.caption).foregroundStyle(Fanous.textMuted)
-        }
+    private func detailLine(_ parts: [String]) -> some View {
+        Text(DisplayFormat.meta(parts, l10n.language))
+            .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+            .lineLimit(1).fixedSize(horizontal: true, vertical: false)
     }
 
-    private var details: String {
+    /// Status (on the Dashboard, which lists mixed statuses), visibility, the upload date, then views or the publish
+    /// date. Each part keeps its words together (no break inside «٨ آلاف مشاهدة»). The status names this one video
+    /// ("Draft" / «مسودة»), not its list ("Drafts").
+    private var parts: [String] {
         var parts = [l10n(video.isPublic ? "visibility.public" : "visibility.private")]
-        if showsStatus, let status = video.studioStatus { parts.insert(l10n("studio.tab.\(status.rawValue)"), at: 0) }
+        if showsStatus, let status = video.studioStatus { parts.insert(l10n("studio.status.\(status.rawValue)"), at: 0) }
+        if let date = video.dateCreated { parts.append(DisplayFormat.shortDay(date, l10n.language)) }
         if let date = video.scheduledPublishDate, video.studioStatus == .scheduled {
             parts.append(l10n("studio.content.publishes", DisplayFormat.shortDay(date, l10n.language)))
         } else {
             parts.append(DisplayFormat.views(video.views, l10n))
         }
-        return DisplayFormat.meta(parts, l10n.language)
+        return parts.map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }
     }
 }
 
@@ -547,48 +567,5 @@ extension View {
     @ViewBuilder
     func onTapGesture(count: Int, perform action: @escaping () -> Void, when active: Bool) -> some View {
         if active { onTapGesture(count: count, perform: action) } else { self }
-    }
-}
-
-/// A status filter chip: the selected one in the gold primary material, the others outlined.
-struct StatusChip: View {
-    @Environment(\.fanous) private var theme
-    let title: String
-    let selected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .fanousFont(.label)
-                .fontWeight(selected ? .semibold : .regular)
-                .foregroundStyle(selected ? Color(theme.parts.buttonPrimaryText) : Color(theme.colors.textSecondary))
-                .lineLimit(1)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 36)
-                .background {
-                    if selected {
-                        FanousSurfaceKind(kind: .primary, shape: .capsule)
-                    } else {
-                        Capsule().strokeBorder(Color(theme.colors.outline), lineWidth: 1)
-                    }
-                }
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-/// A horizontal mask that fades both edges of a scrolling row over `width` points.
-private struct EdgeFade: View {
-    let width: CGFloat
-
-    var body: some View {
-        HStack(spacing: 0) {
-            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: width)
-            Rectangle().fill(.black)
-            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: width)
-        }
     }
 }

@@ -3,6 +3,7 @@ import AUNDesign
 import SwiftUI
 
 /// Card content shared by phone, tablet, desktop and TV: the web's `.video-card`, a lifted thumbnail over plain text.
+/// The title and meta lines sit in fixed line boxes, so a card is the same height in English and Arabic.
 struct VideoCardContent: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -18,12 +19,20 @@ struct VideoCardContent: View {
                     }
                 }
             VStack(alignment: .leading, spacing: 3) {
-                Text(video.displayTitle(l10n.language))
-                    .fanousFont(.label)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Fanous.part(\.cardVideoTitle))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
+                if dynamicTypeSize.isAccessibilitySize {
+                    Text(video.displayTitle(l10n.language))
+                        .fanousFont(.label)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Fanous.part(\.cardVideoTitle))
+                        .multilineTextAlignment(.leading)
+                } else {
+                    Text(video.displayTitle(l10n.language))
+                        .fanousFont(.label)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Fanous.part(\.cardVideoTitle))
+                        .multilineTextAlignment(.leading)
+                        .fanousLineBox(.label, lines: 2)
+                }
                 metadata
             }
             .padding(.horizontal, 2)
@@ -70,7 +79,7 @@ struct RailHeader: View {
             .fanousFont(.title)
             .fontWeight(.bold)
             .foregroundStyle(Fanous.textPrimary)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .fanousLineBox(.title)
             .accessibilityAddTraits(.isHeader)
     }
 }
@@ -233,5 +242,12 @@ extension View {
         #else
             fanousHeaderBar()
         #endif
+    }
+}
+
+extension [HomeRail] {
+    /// The cards a rail shows under the hero: the hero is the first rail's first video, so that rail starts with the next.
+    func cards(of rail: HomeRail) -> [Video] {
+        rail.id == first?.id ? [Video](rail.videos.dropFirst()) : rail.videos
     }
 }
