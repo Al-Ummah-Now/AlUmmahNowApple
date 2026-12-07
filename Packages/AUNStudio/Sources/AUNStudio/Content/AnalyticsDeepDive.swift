@@ -15,7 +15,7 @@ struct AnalyticsPeriodPicker: View {
                 HStack(spacing: FanousScale.spacingSm) {
                     ForEach(AnalyticsRange.allCases, id: \.self) { item in
                         StatusChip(
-                            title: l10n("studio.analytics.days", DisplayFormat.number(item.rawValue, l10n.language)),
+                            title: DisplayFormat.days(item.rawValue, l10n),
                             selected: period.preset == item
                         ) { period = .preset(item) }
                         .accessibilityIdentifier("range-\(item.rawValue)")
