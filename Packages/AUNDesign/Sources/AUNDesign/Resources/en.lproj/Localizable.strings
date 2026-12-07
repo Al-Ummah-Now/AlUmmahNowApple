@@ -1004,6 +1004,10 @@
 "notifications.item.channelMoveCancelled.msg" = "The offer to take over %@ is no longer open.";
 "notifications.item.channelMoveStopped" = "Channel move stopped";
 "notifications.item.channelMoveStopped.msg" = "The Al Ummah Now team stopped the move of %@.";
+"notifications.item.newPost" = "New post";
+"notifications.item.newPost.msg" = "%@ posted: %@";
+"notifications.item.channelDesignResetByTeam" = "Your channel design was reset";
+"notifications.item.channelDesignResetByTeam.msg" = "The Al Ummah Now team reset the design of %@ to the site design. Reason: %@. Your draft and history are kept in Studio.";
 "notifications.quiet.title" = "Quiet hours";
 "notifications.quiet.daily" = "Daily quiet window";
 "notifications.quiet.start" = "From";
@@ -1057,3 +1061,5 @@
 "notification.channelMoveDeclined" = "Your channel move was declined.";
 "notification.channelMoveCancelled" = "A channel move offer was withdrawn.";
 "notification.channelMoveStopped" = "The Al Ummah Now team stopped a channel move.";
+"notification.newPost" = "A channel you follow published a new post.";
+"notification.channelDesignResetByTeam" = "The Al Ummah Now team reset your channel design to the site design.";

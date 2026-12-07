@@ -118,6 +118,7 @@
             var actor: String
             var reason: String
             var handle: String
+            var post: String
 
             init(item: NotificationEntry, language: AppLanguage) {
                 func param(_ key: String) -> String {
@@ -147,6 +148,7 @@
                 actor = iso(localizedParam("actorName"))
                 reason = iso(param("reason"))
                 handle = iso(param("handle"))
+                post = iso(param("postExcerpt"))
             }
         }
 
@@ -160,6 +162,8 @@
             switch key {
             case "newVideo" where !p.channel.isEmpty && !p.video.isEmpty:
                 l10n("notifications.item.newVideo.msg", p.channel, p.video)
+            case "newPost" where !p.channel.isEmpty && !p.post.isEmpty:
+                l10n("notifications.item.newPost.msg", p.channel, p.post)
             case "liveStarted" where !p.channel.isEmpty && !p.stream.isEmpty:
                 l10n("notifications.item.liveStarted.msg", p.channel, p.stream)
             case "liveSoon" where !p.channel.isEmpty && !p.stream.isEmpty:
@@ -207,6 +211,8 @@
                 l10n("notifications.item.channelMovedOutByTeamWithReason.msg", p.channel, p.reason)
             case "channelHandleChangedByTeam" where !p.channel.isEmpty && !p.handle.isEmpty:
                 l10n("notifications.item.channelHandleChangedByTeam.msg", p.channel, p.handle)
+            case "channelDesignResetByTeam" where !p.channel.isEmpty && !p.reason.isEmpty:
+                l10n("notifications.item.channelDesignResetByTeam.msg", p.channel, p.reason)
             case "channelMoveOffered" where !p.owner.isEmpty && !p.channel.isEmpty:
                 l10n("notifications.item.channelMoveOffered.msg", p.owner, p.channel)
             case "channelMoveAccepted" where !p.member.isEmpty && !p.channel.isEmpty:
@@ -354,7 +360,10 @@
                                 saveQuietHours(next)
                             })
                     ) {
-                        ForEach(Self.availableStartMinutes(excluding: quietHours.endMinute), id: \.self) { minute in
+                        ForEach(
+                            Self.availableStartMinutes(excluding: quietHours.endMinute, current: quietHours.startMinute),
+                            id: \.self
+                        ) { minute in
                             Text(DisplayFormat.minuteOfDay(minute, l10n.language)).tag(minute)
                         }
                     }
@@ -369,7 +378,10 @@
                                 saveQuietHours(next)
                             })
                     ) {
-                        ForEach(Self.availableEndMinutes(excluding: quietHours.startMinute), id: \.self) { minute in
+                        ForEach(
+                            Self.availableEndMinutes(excluding: quietHours.startMinute, current: quietHours.endMinute),
+                            id: \.self
+                        ) { minute in
                             Text(DisplayFormat.minuteOfDay(minute, l10n.language)).tag(minute)
                         }
                     }
@@ -434,13 +446,21 @@
             loaded = true
         }
 
-        /// Half-hour options excluding the opposite boundary so start == end (rejected with 400 by the server) cannot be chosen.
-        public static func availableStartMinutes(excluding endMinute: Int) -> [Int] {
-            halfHours.filter { $0 != endMinute }
+        /// Half-hour options plus any stored off-grid minute (web's `buildQuietMinuteOptions(extra)`), sorted.
+        public static func quietMinuteOptions(including extra: [Int] = []) -> [Int] {
+            var set = Set(halfHours)
+            for minute in extra where (0..<1440).contains(minute) { set.insert(minute) }
+            return set.sorted()
         }
 
-        public static func availableEndMinutes(excluding startMinute: Int) -> [Int] {
-            halfHours.filter { $0 != startMinute }
+        /// Options for the start, keeping the stored `current` value even off the half-hour grid, and excluding the
+        /// opposite boundary so start == end (rejected with 400 by the server) cannot be chosen.
+        public static func availableStartMinutes(excluding endMinute: Int, current: Int? = nil) -> [Int] {
+            quietMinuteOptions(including: current.map { [$0] } ?? []).filter { $0 != endMinute }
+        }
+
+        public static func availableEndMinutes(excluding startMinute: Int, current: Int? = nil) -> [Int] {
+            quietMinuteOptions(including: current.map { [$0] } ?? []).filter { $0 != startMinute }
         }
 
         private func saveQuietHours(_ next: NotificationQuietHours) {

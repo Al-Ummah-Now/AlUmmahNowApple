@@ -1004,6 +1004,10 @@
 "notifications.item.channelMoveCancelled.msg" = "سُحب عرض نقل القناة %@ إليك.";
 "notifications.item.channelMoveStopped" = "أُوقف نقل القناة";
 "notifications.item.channelMoveStopped.msg" = "أوقف فريق الأمة الآن نقل القناة %@.";
+"notifications.item.newPost" = "منشور جديد";
+"notifications.item.newPost.msg" = "نشرت %@: %@";
+"notifications.item.channelDesignResetByTeam" = "أُعيد تصميم قناتك إلى تصميم الموقع";
+"notifications.item.channelDesignResetByTeam.msg" = "أعاد فريق الأمة الآن تصميم القناة %@ إلى تصميم الموقع. السبب: %@. مسودتك وسجلّك محفوظان في الاستوديو.";
 "notifications.quiet.title" = "ساعات الهدوء";
 "notifications.quiet.daily" = "فترة هدوء يومية";
 "notifications.quiet.start" = "من";
@@ -1057,3 +1061,5 @@
 "notification.channelMoveDeclined" = "رُفض عرض نقل قناتك.";
 "notification.channelMoveCancelled" = "سُحب عرض نقل القناة.";
 "notification.channelMoveStopped" = "أوقف فريق الأمة الآن نقل القناة.";
+"notification.newPost" = "نشرت قناة تتابعها منشورًا جديدًا.";
+"notification.channelDesignResetByTeam" = "أعاد فريق الأمة الآن تصميم قناتك إلى تصميم الموقع.";
