@@ -13,7 +13,7 @@ struct ViewerIOSApp: App {
     @State private var settings = AppSettings()
     @State private var siteTheme = SiteThemeStore.live()
     private let core: CoreBridge
-    private let downloadStore: CoreOfflineDownloadStore?
+    private let downloadSync: CoreOfflineDownloadSyncCoordinator?
 
     init() {
         let fixtures = UserDefaults.standard.bool(forKey: "AUNUseFixtures")
@@ -24,16 +24,19 @@ struct ViewerIOSApp: App {
         if !fixtures { CrashTelemetryHook.install(service: telemetry) }
         let builtCore = ViewerBootstrap.makeCore(telemetry: telemetry)
         self.core = builtCore
-        if !fixtures,
-            let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-        {
-            let downloadsDir = appSupport.appendingPathComponent("OfflineDownloads", isDirectory: true)
-            self.downloadStore = try? CoreOfflineDownloadStore(rootURL: downloadsDir)
+        if !fixtures {
+            let coordinator = CoreOfflineDownloadSyncCoordinator(
+                rootURLProvider: {
+                    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+                        .appendingPathComponent("OfflineDownloads", isDirectory: true)
+                },
+                service: builtCore.offlineDownloads,
+                auth: builtCore.auth)
+            self.downloadSync = coordinator
+            Self.registerRevocationsBackgroundTask(coordinator: coordinator)
+            coordinator.warmUpInBackground()
         } else {
-            self.downloadStore = nil
-        }
-        if !fixtures, let store = self.downloadStore {
-            Self.registerRevocationsBackgroundTask(service: builtCore.offlineDownloads, auth: builtCore.auth, store: store)
+            self.downloadSync = nil
         }
     }
 
@@ -46,22 +49,14 @@ struct ViewerIOSApp: App {
                     guard !UserDefaults.standard.bool(forKey: "AUNUseFixtures") else { return }
                     if phase == .background {
                         Self.scheduleRevocationsRefresh()
-                    } else if phase == .active, let store = downloadStore {
-                        Task {
-                            guard (try? await core.auth.accessToken()) != nil else { return }
-                            _ = try? await store.syncRevocationsAndAvailability(
-                                using: core.offlineDownloads, videoIDs: [])
-                        }
+                    } else if phase == .active, let downloadSync {
+                        Task { _ = await downloadSync.syncForegroundIfNeeded() }
                     }
                 }
         }
     }
 
-    private static func registerRevocationsBackgroundTask(
-        service: any OfflineDownloadsServicing,
-        auth: any AuthSessionProviding,
-        store: CoreOfflineDownloadStore
-    ) {
+    private static func registerRevocationsBackgroundTask(coordinator: CoreOfflineDownloadSyncCoordinator) {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: revocationsRefreshTaskID, using: nil) { task in
             guard let refreshTask = task as? BGAppRefreshTask else {
                 task.setTaskCompleted(success: false)
@@ -69,16 +64,8 @@ struct ViewerIOSApp: App {
             }
             scheduleRevocationsRefresh()
             let work = Task {
-                guard (try? await auth.accessToken()) != nil else {
-                    refreshTask.setTaskCompleted(success: true)
-                    return
-                }
-                do {
-                    _ = try await store.syncRevocationsAndAvailability(using: service, videoIDs: [])
-                    refreshTask.setTaskCompleted(success: true)
-                } catch {
-                    refreshTask.setTaskCompleted(success: false)
-                }
+                let report = await coordinator.syncBackground()
+                refreshTask.setTaskCompleted(success: report.succeeded)
             }
             refreshTask.expirationHandler = { work.cancel() }
         }
