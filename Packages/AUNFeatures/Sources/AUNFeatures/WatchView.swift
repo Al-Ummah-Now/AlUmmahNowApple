@@ -177,13 +177,21 @@
             @Environment(\.horizontalSizeClass) private var sizeClass
         #endif
         @State private var model: WatchViewModel
+        @State private var listenMode = ListenModeManager()
         private let webBaseURL: URL
         private let siteOrigin: URL
+        private let offlineDownloads: (any OfflineDownloadsServicing)?
+        private let auth: (any AuthSessionProviding)?
 
-        public init(videoID: String, catalog: any CatalogServicing, webBaseURL: URL, siteOrigin: URL? = nil) {
+        public init(
+            videoID: String, catalog: any CatalogServicing, webBaseURL: URL, siteOrigin: URL? = nil,
+            offlineDownloads: (any OfflineDownloadsServicing)? = nil, auth: (any AuthSessionProviding)? = nil
+        ) {
             _model = State(initialValue: WatchViewModel(videoID: videoID, catalog: catalog))
             self.webBaseURL = webBaseURL
             self.siteOrigin = siteOrigin ?? webBaseURL
+            self.offlineDownloads = offlineDownloads
+            self.auth = auth
         }
 
         private var blockStore: ViewerBlockStore { .shared }
@@ -222,14 +230,37 @@
                 }
             }
             .fanousPage()
-            .task { await model.load(language: l10n.language) }
+            .toolbar {
+                if listenMode.canUseListenMode, case .loaded(let content) = model.state,
+                    !isChannelBlocked(content), content.video.isPlayable
+                {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            Task { await toggleListenMode(for: content) }
+                        } label: {
+                            Image(systemName: listenMode.isAudioOnly ? "play.rectangle" : "headphones")
+                                .accessibilityLabel(
+                                    l10n(listenMode.isAudioOnly ? "listen.toggle.off" : "listen.toggle.on"))
+                        }
+                        .accessibilityIdentifier("watch-listen-toggle")
+                    }
+                }
+            }
+            .task {
+                listenMode.attach(controller: model.player)
+                await model.load(language: l10n.language)
+                await refreshListenContext()
+            }
             .onChange(of: blocked, initial: true) { _, nowBlocked in
                 if nowBlocked { model.holdBack() }
             }
             .onChange(of: model.isHeldBack && !blocked, initial: true) { _, isFree in
                 if isFree { Task { await model.load(language: l10n.language) } }
             }
-            .onDisappear { model.player.stop() }
+            .onDisappear {
+                listenMode.cancelSleepTimer()
+                model.player.stop()
+            }
             #if os(macOS)
                 .focusable()
                 .focusEffectDisabled()
@@ -342,6 +373,29 @@
             let video = content.video
             let share: (() -> URL?)? = video.isPlayable && !video.isPrivate ? { shareURL(for: video) } : nil
             return WatchDetails(content: content, webBaseURL: webBaseURL, share: share) { model.player.seek(to: $0.startTime) }
+        }
+
+        private func refreshListenContext() async {
+            guard let offlineDownloads, let auth else { return }
+            let isSignedIn = ((try? await auth.accessToken()) ?? nil) != nil
+            guard isSignedIn else {
+                listenMode.applyContext(features: .none, isSignedIn: false, controller: model.player)
+                return
+            }
+            let features = (try? await offlineDownloads.viewerFeatures()) ?? .none
+            listenMode.applyContext(features: features, isSignedIn: true, controller: model.player)
+        }
+
+        private func toggleListenMode(for content: WatchContent) async {
+            let enable = !listenMode.isAudioOnly
+            if enable, let item = model.player.item {
+                let audioURL = try? await offlineDownloads?.fetchAudioStream(videoId: content.video.id).url
+                listenMode.setNowPlaying(
+                    QueueEntry(
+                        videoId: content.video.id, playbackItem: item, audioURL: audioURL,
+                        durationSeconds: content.video.durationSeconds))
+            }
+            listenMode.setAudioOnly(enable, controller: model.player)
         }
 
         private func shareURL(for video: Video) -> URL? {

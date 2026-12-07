@@ -910,3 +910,9 @@
 "studio.nav.back.help" = "الانتقال إلى الشاشة السابقة";
 "studio.nav.forward" = "للأمام";
 "studio.nav.forward.help" = "الانتقال إلى الشاشة التالية";
+"carplay.tab.continue" = "متابعة الاستماع";
+"carplay.tab.downloads" = "التنزيلات";
+"carplay.tab.subscriptions" = "الاشتراكات";
+"carplay.tab.recitation" = "التلاوة";
+"listen.toggle.on" = "الاستماع للصوت فقط";
+"listen.toggle.off" = "العودة إلى المرئي";

@@ -94,7 +94,7 @@
                 case .video(let id):
                     WatchView(
                         videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL,
-                        siteOrigin: core.environment.apiBaseURL)
+                        siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads, auth: core.auth)
                 case .live(let id): LiveWatchView(streamID: id, core: core)
                 case .liveList: EmptyView()
                 }

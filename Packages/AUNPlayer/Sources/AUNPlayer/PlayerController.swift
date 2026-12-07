@@ -67,11 +67,14 @@ public final class PlayerController {
     public private(set) var duration: Double = 0
     public private(set) var quality: PlayerQuality = .auto
     public private(set) var speed: Float = 1
+    public private(set) var isAudioOnly = false
     /// A seek is on its way: the player still reports where it was.
     public private(set) var isSeeking = false
     @ObservationIgnored private(set) var seekCount = 0
     public private(set) var selectedSubtitleID: String?
     public private(set) var currentCue: SubtitleCue?
+    /// Invoked on the main actor when the current player item finishes playing.
+    @ObservationIgnored public var onItemEnded: (@MainActor () -> Void)?
 
     public var qualityOptions: [PlayerQuality] { PlayerQuality.options(from: item?.resolutions ?? []) }
     public var currentChapter: Chapter? { item?.chapters.last { $0.startTime <= currentTime } }
@@ -127,6 +130,7 @@ public final class PlayerController {
 
         let playerItem = AVPlayerItem(url: newItem.url)
         playerItem.audioTimePitchAlgorithm = .timeDomain
+        applyAudioOnlyPolicy(to: playerItem)
         player.defaultRate = speed
         isResuming = currentTime > 0
         if isResuming {
@@ -196,7 +200,19 @@ public final class PlayerController {
 
     public func setQuality(_ newQuality: PlayerQuality) {
         quality = newQuality
-        player.currentItem?.preferredMaximumResolution = newQuality.preferredMaximumResolution
+        if !isAudioOnly {
+            player.currentItem?.preferredMaximumResolution = newQuality.preferredMaximumResolution
+        }
+    }
+
+    /// Toggles audio-first Listen mode on the active player item (E14-D5):
+    /// deselects video tracks, caps bitrate on single-track streams, and uses `.spokenAudio` mode.
+    public func setAudioOnly(_ enabled: Bool) {
+        isAudioOnly = enabled
+        if let currentItem = player.currentItem {
+            applyAudioOnlyPolicy(to: currentItem)
+        }
+        configureAudioSession()
     }
 
     public func setSpeed(_ newSpeed: Float) {
@@ -259,6 +275,12 @@ public final class PlayerController {
                 MainActor.assumeIsolated { self?.handle(timeControl: status) }
             }
             .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime, object: playerItem)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.onItemEnded?() }
+            }
+            .store(in: &cancellables)
         let interval = CMTime(seconds: 0.25, preferredTimescale: 600)
         timeObserver = player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.applyTime(time.seconds) }
@@ -269,6 +291,9 @@ public final class PlayerController {
         switch status {
         case .readyToPlay:
             phase = .ready
+            if let currentItem = player.currentItem {
+                applyAudioOnlyPolicy(to: currentItem)
+            }
         case .failed:
             phase = .failed
             AUNLog.player.error("Playback failed: \(String(describing: error))")
@@ -307,11 +332,24 @@ public final class PlayerController {
         timeObserver = nil
     }
 
+    private func applyAudioOnlyPolicy(to playerItem: AVPlayerItem) {
+        if isAudioOnly {
+            playerItem.preferredPeakBitRate = 128_000
+            playerItem.preferredMaximumResolution = CGSize(width: 1, height: 1)
+        } else {
+            playerItem.preferredPeakBitRate = 0
+            playerItem.preferredMaximumResolution = quality.preferredMaximumResolution
+        }
+        for track in playerItem.tracks where track.assetTrack?.mediaType == .video {
+            track.isEnabled = !isAudioOnly
+        }
+    }
+
     private func configureAudioSession() {
         #if os(iOS) || os(tvOS)
             do {
                 let session = AVAudioSession.sharedInstance()
-                try session.setCategory(.playback, mode: .moviePlayback)
+                try session.setCategory(.playback, mode: isAudioOnly ? .spokenAudio : .moviePlayback)
                 try session.setActive(true)
             } catch {
                 AUNLog.player.error("Audio session failed: \(error)")
