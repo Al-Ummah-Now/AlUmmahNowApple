@@ -906,3 +906,7 @@
 "studio.editor.titles.error.room" = "لا مكان لعنوان هنا. انقل مؤشر التشغيل إلى موضع فيه مرئي ولا عنوان فيه.";
 "studio.editor.titles.error.length" = "يحتاج العنوان إلى ٠٫١ ثانية على الأقل من المرئي.";
 "studio.editor.titles.error.overlap" = "لا يمكن أن تتداخل العناوين. انقله إلى مكان فارغ.";
+"studio.nav.back" = "رجوع";
+"studio.nav.back.help" = "الانتقال إلى الشاشة السابقة";
+"studio.nav.forward" = "للأمام";
+"studio.nav.forward.help" = "الانتقال إلى الشاشة التالية";

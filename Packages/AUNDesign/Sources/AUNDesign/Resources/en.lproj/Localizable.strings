@@ -906,3 +906,7 @@
 "studio.editor.titles.error.room" = "There's no room for a title here. Move the playhead to where there's video and no title.";
 "studio.editor.titles.error.length" = "A title needs at least 0.1 seconds of video.";
 "studio.editor.titles.error.overlap" = "Titles can't overlap. Move it to a free spot.";
+"studio.nav.back" = "Back";
+"studio.nav.back.help" = "Go to the previous screen";
+"studio.nav.forward" = "Forward";
+"studio.nav.forward.help" = "Go to the next screen";
