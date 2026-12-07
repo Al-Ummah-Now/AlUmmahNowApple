@@ -221,4 +221,47 @@ struct ManageServiceTests {
         #expect(old.periodViews == 900)
         #expect(old.daily.isEmpty)
     }
+
+    @Test func studioStatusDecodesReviewStatesAndCountsPreserveThem() async throws {
+        let countsBody = """
+            {"success":true,"result":{"counts":{"published":4,"scheduled":1,"drafts":2,"processing":0,
+            "in_review":3,"not_approved":1,"failed":0}}}
+            """
+        let counts = try await service { _ in (200, [:], Data(countsBody.utf8)) }.contentCounts(channelID: "c1")
+        #expect(counts[.published] == 4)
+        #expect(counts[.inReview] == 3)
+        #expect(counts[.notApproved] == 1)
+
+        let videoJSON = """
+            {"id":"v-rev","title":"Reviewing","studioStatus":"in_review"}
+            """
+        let reviewing = try JSONDecoder().decode(StudioVideo.self, from: Data(videoJSON.utf8))
+        #expect(reviewing.studioStatus == .inReview)
+
+        let rejectedJSON = """
+            {"id":"v-rej","title":"Rejected","studioStatus":"not_approved"}
+            """
+        let rejected = try JSONDecoder().decode(StudioVideo.self, from: Data(rejectedJSON.utf8))
+        #expect(rejected.studioStatus == .notApproved)
+    }
+
+    @Test func mismatchedAccountIDCancelsBeforeSendingOverTheWire() async throws {
+        let other = StudioAccount(id: "other-account")
+        let accounts = FixtureAccountService(signedIn: [FixtureAccountService.creator, other])
+        _ = try await accounts.switchAccount(to: other.id)
+        let studio = NativeStudioService(
+            baseURL: base, accounts: accounts,
+            session: StubURLProtocol.session { _ in
+                Issue.record("Cross-account request should never leave the client")
+                return (200, [:], Data())
+            })
+        await #expect(throws: CoreError.cancelled) {
+            try await studio.updateVideo(
+                "v1", VideoEdit(title: "Stale"), channelID: "c1", accountID: FixtureAccountService.creator.id)
+        }
+        await #expect(throws: CoreError.cancelled) {
+            _ = try await studio.content(
+                channelID: "c1", query: ContentQuery(), cursor: nil, accountID: FixtureAccountService.creator.id)
+        }
+    }
 }

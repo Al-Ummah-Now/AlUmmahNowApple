@@ -39,6 +39,7 @@ struct CaptionEditorView: View {
         }
         .frame(minWidth: 860, minHeight: 560)
         .fanousPage()
+        .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         .task { await model.load() }
         // Saves two seconds after the last edit, as the web editor does.
         .task(id: model.editCount) {

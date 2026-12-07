@@ -163,6 +163,7 @@
             .padding(FanousScale.spacingLg)
             .frame(width: 460)
             .background(Fanous.surface)
+            .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         }
 
         private func field(_ label: String, _ text: Binding<String>, alignment: TextAlignment, id: String) -> some View {

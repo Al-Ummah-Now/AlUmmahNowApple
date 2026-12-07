@@ -2,23 +2,111 @@ import AUNCoreBridge
 import AUNDesign
 import SwiftUI
 
+/// Paginated, filterable video list for the Captions sidebar so channels with >50 videos or unpublished drafts can be reached.
+@MainActor @Observable
+final class CaptionsVideoListModel {
+    static let statuses: [StudioStatus] = [.published, .scheduled, .drafts, .processing, .inReview]
+    static let pageSize = 50
+
+    let services: StudioServices
+    let channelID: String
+    let accountID: String?
+
+    var status: StudioStatus = .published
+    var search = ""
+    var selected: StudioVideo.ID?
+    private(set) var videos: [StudioVideo] = []
+    private(set) var cursor: String?
+    private(set) var failed = false
+    private(set) var loaded = false
+    private(set) var loadingMore = false
+    private(set) var loadMoreFailed = false
+
+    private var generation = 0
+
+    init(services: StudioServices, channelID: String, accountID: String? = nil) {
+        self.services = services
+        self.channelID = channelID
+        self.accountID = accountID
+    }
+
+    var loadKey: String { "\(status.rawValue)|\(search)" }
+
+    func load(debounce: Bool = true) async {
+        generation += 1
+        let expected = generation
+        loadingMore = false
+        loadMoreFailed = false
+        if debounce && !search.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
+        guard !Task.isCancelled, generation == expected else { return }
+        do {
+            let page = try await services.studio.content(
+                channelID: channelID, query: ContentQuery(status: status, text: search, limit: Self.pageSize), cursor: nil,
+                accountID: accountID)
+            guard !Task.isCancelled, generation == expected else { return }
+            videos = page.items
+            cursor = page.cursor
+            if selected == nil || !videos.contains(where: { $0.id == selected }) {
+                selected = videos.first?.id
+            }
+            failed = false
+        } catch is CancellationError {
+            return
+        } catch let error as CoreError where error == .cancelled {
+            return
+        } catch {
+            guard !Task.isCancelled, generation == expected else { return }
+            AUNLog.studio.error("Captions videos failed: \(error)")
+            failed = true
+        }
+        if generation == expected { loaded = true }
+    }
+
+    func loadMore() async {
+        guard let nextCursor = cursor, !loadingMore else { return }
+        let expected = generation
+        loadingMore = true
+        loadMoreFailed = false
+        defer { if generation == expected { loadingMore = false } }
+        do {
+            let page = try await services.studio.content(
+                channelID: channelID, query: ContentQuery(status: status, text: search, limit: Self.pageSize),
+                cursor: nextCursor, accountID: accountID)
+            guard !Task.isCancelled, generation == expected else { return }
+            let seen = Set(videos.map(\.id))
+            videos += page.items.filter { !seen.contains($0.id) }
+            cursor = page.cursor
+        } catch is CancellationError {
+            return
+        } catch let error as CoreError where error == .cancelled {
+            return
+        } catch {
+            guard !Task.isCancelled, generation == expected else { return }
+            AUNLog.studio.error("Captions load more failed: \(error)")
+            loadMoreFailed = true
+        }
+    }
+}
+
 /// Captions: pick a video of the channel, then its drafts, transcription and the cue editor.
 struct CaptionsView: View {
     @Environment(\.l10n) private var l10n
     let services: StudioServices
     let channelID: String
-    @State private var videos: [StudioVideo] = []
-    @State private var search = ""
-    @State private var selected: StudioVideo.ID?
-    @State private var failed = false
-    @State private var loaded = false
+    @State private var list: CaptionsVideoListModel
+
+    init(services: StudioServices, channelID: String, accountID: String? = nil) {
+        self.services = services
+        self.channelID = channelID
+        _list = State(initialValue: CaptionsVideoListModel(services: services, channelID: channelID, accountID: accountID))
+    }
 
     var body: some View {
         HStack(spacing: 0) {
             videoList.frame(width: 280)
             Divider()
             Group {
-                if let video = videos.first(where: { $0.id == selected }) {
+                if let video = list.videos.first(where: { $0.id == list.selected }) {
                     CaptionsPanel(services: services, channelID: channelID, video: video).id(video.id)
                 } else {
                     EmptyStateView(title: l10n("studio.captions.pick"), message: l10n("studio.captions.pickMessage"))
@@ -28,55 +116,69 @@ struct CaptionsView: View {
         }
         .fanousPage()
         .navigationTitle(l10n("studio.captions.title"))
-        .task(id: search) { await load() }
+        .task(id: list.loadKey) { await list.load() }
     }
 
     private var videoList: some View {
         VStack(spacing: 0) {
-            TextField(l10n("studio.content.search"), text: $search)
-                .textFieldStyle(.roundedBorder)
-                .padding(FanousScale.spacingMd)
-                .accessibilityIdentifier("captions-search")
-            if failed && videos.isEmpty {
-                ErrorStateView { Task { await load() } }
-            } else if !loaded {
-                ThemeLoader().frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if videos.isEmpty {
-                EmptyStateView(title: l10n("studio.captions.noVideos"), message: "")
-            } else {
-                List(videos, selection: $selected) { video in
-                    VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-                        Text(video.displayTitle(l10n.language)).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
-                            .lineLimit(2)
-                        if let duration = video.durationSeconds {
-                            Text(DisplayFormat.duration(duration, l10n.language)).fanousFont(.caption)
-                                .foregroundStyle(Fanous.textSecondary)
-                        }
+            VStack(spacing: FanousScale.spacingSm) {
+                TextField(l10n("studio.content.search"), text: $list.search)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("captions-search")
+                Picker(l10n("studio.content.status"), selection: $list.status) {
+                    ForEach(CaptionsVideoListModel.statuses, id: \.self) { status in
+                        Text(l10n("studio.tab.\(status.rawValue)")).tag(status)
                     }
-                    .tag(video.id)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("captions-video-\(video.id)")
+                }
+                .labelsHidden()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel(l10n("studio.content.status"))
+                .accessibilityIdentifier("captions-status")
+            }
+            .padding(FanousScale.spacingMd)
+            if list.failed && list.videos.isEmpty {
+                ErrorStateView { Task { await list.load(debounce: false) } }
+            } else if !list.loaded {
+                ThemeLoader().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if list.videos.isEmpty {
+                EmptyStateView(
+                    title: l10n(list.status == .published ? "studio.captions.noVideos" : "studio.content.empty"),
+                    message: "")
+            } else {
+                List(selection: $list.selected) {
+                    ForEach(list.videos) { video in
+                        VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
+                            Text(video.displayTitle(l10n.language)).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
+                                .lineLimit(2)
+                            if let duration = video.durationSeconds {
+                                Text(DisplayFormat.duration(duration, l10n.language)).fanousFont(.caption)
+                                    .foregroundStyle(Fanous.textSecondary)
+                            }
+                        }
+                        .tag(video.id)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("captions-video-\(video.id)")
+                    }
+                    if list.cursor != nil {
+                        HStack {
+                            Spacer()
+                            if list.loadingMore {
+                                ProgressView().accessibilityLabel(l10n("common.loading"))
+                            } else {
+                                Button(l10n(list.loadMoreFailed ? "common.retry" : "studio.captions.loadMore")) {
+                                    Task { await list.loadMore() }
+                                }
+                                .buttonStyle(FanousButtonStyle(.secondary))
+                                .accessibilityIdentifier("captions-load-more")
+                            }
+                            Spacer()
+                        }
+                        .listRowBackground(Color.clear)
+                    }
                 }
                 .scrollContentBackground(.hidden)
             }
         }
-    }
-
-    private func load() async {
-        if !search.isEmpty { try? await Task.sleep(for: .milliseconds(300)) }
-        do {
-            let page = try await services.studio.content(
-                channelID: channelID, query: ContentQuery(status: .published, text: search, limit: 50), cursor: nil)
-            videos = page.items
-            if selected == nil { selected = videos.first?.id }
-            failed = false
-        } catch is CancellationError {
-            return
-        } catch {
-            AUNLog.studio.error("Captions videos failed: \(error)")
-            failed = true
-        }
-        loaded = true
     }
 }
 

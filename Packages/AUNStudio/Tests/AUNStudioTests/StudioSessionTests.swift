@@ -35,14 +35,14 @@ struct StudioSessionTests {
         #expect(session.channel == nil)
     }
 
-    @Test func signInLoadsUploadableChannelsAndPicksTheMainOne() async {
+    @Test func signInLoadsAllAccessibleChannelsAndPicksTheMainOne() async {
         let session = session()
         await session.start()
         await session.signIn()
         #expect(session.phase == .signedIn)
         #expect(session.account?.id == FixtureAccountService.creator.id)
         #expect(session.allChannels.count == 3)
-        #expect(session.channels.map(\.id) == ["fixture-channel", "fixture-channel-2"])
+        #expect(session.channels.map(\.id) == ["fixture-channel", "fixture-channel-2", "fixture-channel-3"])
         #expect(session.channel?.id == "fixture-channel")
     }
 
@@ -76,11 +76,17 @@ struct StudioSessionTests {
         session.consumeLink()
         #expect(session.linkedSection == nil)
 
-        // A channel the account cannot upload to keeps the current one; the section still opens.
-        await session.open(StudioLink(channelID: "fixture-channel-3", section: .content))
-        #expect(session.channel?.id == "fixture-channel-2")
-        #expect(session.linkedSection == .content)
+        // A moderator channel is accessible and can be opened directly.
+        await session.open(StudioLink(channelID: "fixture-channel-3", section: .home))
+        #expect(session.channel?.id == "fixture-channel-3")
+        #expect(session.linkedSection == .home)
         #expect(session.linkSerial == serial + 1)
+
+        // A channel that does not belong to the signed-in account keeps the current one; the section still opens.
+        await session.open(StudioLink(channelID: "other-account-channel", section: .content))
+        #expect(session.channel?.id == "fixture-channel-3")
+        #expect(session.linkedSection == .content)
+        #expect(session.linkSerial == serial + 2)
     }
 
     @Test func aLinkBeforeTheChannelsLoadAppliesOnceTheyDo() async {

@@ -34,6 +34,9 @@ actor FixtureContentStore {
         let text = query.text.lowercased()
         return videos.filter { video in
             video.studioStatus == query.status
+                && (query.visibility == .all
+                    || (query.visibility == .public && video.isPublic)
+                    || (query.visibility == .private && !video.isPublic))
                 && (text.isEmpty || video.title.lowercased().contains(text)
                     || (video.titleLocalized?.ar ?? "").contains(query.text))
         }

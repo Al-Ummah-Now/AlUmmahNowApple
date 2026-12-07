@@ -129,6 +129,7 @@ struct OnDeviceTranscribeView: View {
         .padding(FanousScale.spacingXl)
         .frame(width: 560)
         .fanousPage()
+        .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         .onAppear {
             guard model == nil, let engine = captions.services.transcription else { return }
             let created = OnDeviceTranscriptionModel(engine: engine)

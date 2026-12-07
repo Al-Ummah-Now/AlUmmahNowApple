@@ -80,6 +80,7 @@ struct AnalyticsView: View {
                         ToolbarItem(placement: .cancellationAction) { Button(l10n("common.dismiss")) { opened = nil } }
                     }
             }
+            .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
             #if os(macOS)
                 .frame(minWidth: 640, minHeight: 560)
             #endif
@@ -104,14 +105,15 @@ struct AnalyticsView: View {
     /// range leaves the phase to the newer one.
     private func load() async {
         let periods = period.periods()
+        let accountID = session.account?.id
         let id = UUID()
         loadID = id
         await LoadPhase.run(from: phase, set: { if loadID == id { phase = $0 } }) {
             async let now = retryingRebuild {
-                try await services.studio.channelStats(channelID: channelID, period: periods.current)
+                try await services.studio.channelStats(channelID: channelID, period: periods.current, accountID: accountID)
             }
             async let before = retryingRebuild {
-                try await services.studio.channelStats(channelID: channelID, period: periods.previous)
+                try await services.studio.channelStats(channelID: channelID, period: periods.previous, accountID: accountID)
             }
             current = try await now
             previous = try? await before

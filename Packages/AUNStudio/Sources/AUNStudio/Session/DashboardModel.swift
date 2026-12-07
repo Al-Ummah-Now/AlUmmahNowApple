@@ -43,6 +43,9 @@ final class DashboardModel {
         self.accountID = accountID
         self.channel = channel
         self.services = services
+        let canViewVideos = channel.can("video.view_private") || channel.canUpload
+        recentPhase = canViewVideos ? .idle : .hidden
+        queuePhase = canViewVideos ? .idle : .hidden
         // Comments are reviewed by the channel's owner, admins and moderators only.
         heldPhase = channel.can("comment.moderate") ? .idle : .hidden
     }
@@ -60,17 +63,28 @@ final class DashboardModel {
 
     /// The newest uploads still processing, failed or published, newest first.
     func loadRecent() async {
+        guard await isActiveAccount(), recentPhase != .hidden else { return }
         await LoadPhase.run(from: recentPhase, set: { recentPhase = $0 }) {
             let studio = services.studio
             let id = channel.id
-            async let processing = studio.content(channelID: id, query: Self.query(.processing), cursor: nil)
-            async let failed = studio.content(channelID: id, query: Self.query(.failed), cursor: nil)
-            async let published = studio.content(channelID: id, query: Self.query(.published), cursor: nil)
-            let all = try await processing.items + failed.items + published.items
+            let account = accountID
+            let all: [StudioVideo]
+            do {
+                async let processing = studio.content(
+                    channelID: id, query: Self.query(.processing), cursor: nil, accountID: account)
+                async let failed = studio.content(channelID: id, query: Self.query(.failed), cursor: nil, accountID: account)
+                async let published = studio.content(
+                    channelID: id, query: Self.query(.published), cursor: nil, accountID: account)
+                all = try await processing.items + failed.items + published.items
+            } catch {
+                guard await isActiveAccount() else { throw CancellationError() }
+                throw error
+            }
+            guard await isActiveAccount() else { throw CancellationError() }
             recent = Array(all.sorted { ($0.dateCreated ?? .distantPast) > ($1.dateCreated ?? .distantPast) }.prefix(Self.rows))
             return recent.isEmpty
         }
-        reportOff(recentPhase)
+        if await isActiveAccount() { reportOff(recentPhase) }
     }
 
     func loadHeld() async {
@@ -87,7 +101,7 @@ final class DashboardModel {
             held = page
             return held.total == 0 && held.items.isEmpty
         }
-        reportOff(heldPhase)
+        if await isActiveAccount() { reportOff(heldPhase) }
     }
 
     func actOnHeldComment(_ comment: HeldComment, action: CommentAction) async {
@@ -167,18 +181,33 @@ final class DashboardModel {
     }
 
     func loadQueue() async {
+        guard await isActiveAccount(), queuePhase != .hidden else { return }
         await LoadPhase.run(from: queuePhase, set: { queuePhase = $0 }) {
             let studio = services.studio
             let id = channel.id
-            async let drafts = studio.content(channelID: id, query: Self.query(.drafts), cursor: nil)
-            async let scheduled = studio.content(channelID: id, query: Self.query(.scheduled), cursor: nil)
-            async let counts = studio.contentCounts(channelID: id)
-            self.drafts = try await drafts.items
-            self.scheduled = try await scheduled.items
-            self.counts = (try? await counts) ?? [:]
+            let account = accountID
+            let nextDrafts: [StudioVideo]
+            let nextScheduled: [StudioVideo]
+            let nextCounts: ContentCounts
+            do {
+                async let drafts = studio.content(channelID: id, query: Self.query(.drafts), cursor: nil, accountID: account)
+                async let scheduled = studio.content(
+                    channelID: id, query: Self.query(.scheduled), cursor: nil, accountID: account)
+                async let counts = studio.contentCounts(channelID: id, accountID: account)
+                nextDrafts = try await drafts.items
+                nextScheduled = try await scheduled.items
+                nextCounts = (try? await counts) ?? [:]
+            } catch {
+                guard await isActiveAccount() else { throw CancellationError() }
+                throw error
+            }
+            guard await isActiveAccount() else { throw CancellationError() }
+            self.drafts = nextDrafts
+            self.scheduled = nextScheduled
+            self.counts = nextCounts
             return self.drafts.isEmpty && self.scheduled.isEmpty
         }
-        reportOff(queuePhase)
+        if await isActiveAccount() { reportOff(queuePhase) }
     }
 
     private func reportOff(_ phase: LoadPhase) {

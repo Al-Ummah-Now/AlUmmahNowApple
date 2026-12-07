@@ -62,15 +62,50 @@ public final class UploadComposer {
 
     /// The account that is picking now.
     var accountID: String?
+    /// Picked files stashed per account so switching accounts never leaks staged uploads across accounts.
+    private var stashedFiles: [String: [PickedVideo]] = [:]
+    private var playlistsTask: Task<Void, Never>?
+    private var playlistsGeneration = 0
+    private var playlistsChannelID: String?
     /// Every form of this process, to tell a picked copy from one nobody has any more.
     private static let forms = NSHashTable<UploadComposer>.weakObjects()
-    static var pickedFiles: [URL] { forms.allObjects.flatMap { $0.files.map(\.file) } }
+    static var pickedFiles: [URL] { forms.allObjects.flatMap { $0.allFiles.map(\.file) } }
+
+    private var allFiles: [PickedVideo] { files + stashedFiles.values.flatMap { $0 } }
 
     public init() { Self.forms.add(self) }
 
+    /// Isolates staged files and resets channel-scoped playlists when the active account changes.
+    func switchAccount(to nextAccountID: String?) {
+        guard nextAccountID != accountID else { return }
+        if let previous = accountID {
+            if files.isEmpty {
+                stashedFiles.removeValue(forKey: previous)
+            } else {
+                stashedFiles[previous] = files
+            }
+        }
+        accountID = nextAccountID
+        files = nextAccountID.flatMap { stashedFiles.removeValue(forKey: $0) } ?? []
+        resetPlaylists()
+    }
+
+    private func resetPlaylists() {
+        playlistsTask?.cancel()
+        playlistsTask = nil
+        playlistsGeneration += 1
+        playlistsChannelID = nil
+        playlists = []
+        playlistsFailed = false
+        playlistsLoading = false
+        settings.playlistIDs = []
+    }
+
     /// Drops what an account that left this device had picked and not sent, with its copies.
     func discard(of accountID: String) {
-        for file in files where file.accountID == accountID && file.ownsFile {
+        let removedFromActive = files.filter { $0.accountID == accountID }
+        let removedFromStash = stashedFiles.removeValue(forKey: accountID) ?? []
+        for file in removedFromActive + removedFromStash where file.ownsFile {
             do {
                 try FileManager.default.removeItem(at: file.file)
             } catch {
@@ -78,6 +113,7 @@ public final class UploadComposer {
             }
         }
         files.removeAll { $0.accountID == accountID }
+        if self.accountID == accountID { resetPlaylists() }
     }
 
     public static func earliestSchedule(from now: Date = Date()) -> Date {
@@ -101,14 +137,46 @@ public final class UploadComposer {
     }
 
     public func loadPlaylists(channelID: String, studio: any StudioServicing) async {
+        playlistsTask?.cancel()
+        playlistsGeneration += 1
+        let generation = playlistsGeneration
+        let expectedAccount = accountID
+        if playlistsChannelID != channelID {
+            playlists = []
+            settings.playlistIDs = []
+            playlistsChannelID = channelID
+        }
         playlistsLoading = true
-        defer { playlistsLoading = false }
-        do {
-            playlists = try await studio.playlists(channelID: channelID)
-            playlistsFailed = false
-            settings.playlistIDs = settings.playlistIDs.filter { id in playlists.contains { $0.id == id } }
-        } catch {
-            playlistsFailed = true
+        playlistsFailed = false
+        let task = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let fetched = try await studio.playlists(channelID: channelID, accountID: expectedAccount)
+                guard !Task.isCancelled, self.playlistsGeneration == generation, self.accountID == expectedAccount,
+                    self.playlistsChannelID == channelID
+                else { return }
+                self.playlists = fetched
+                self.playlistsFailed = false
+                self.settings.playlistIDs = self.settings.playlistIDs.filter { id in fetched.contains { $0.id == id } }
+            } catch is CancellationError {
+                return
+            } catch let error as CoreError where error == .cancelled {
+                return
+            } catch {
+                guard !Task.isCancelled, self.playlistsGeneration == generation, self.accountID == expectedAccount,
+                    self.playlistsChannelID == channelID
+                else { return }
+                self.playlistsFailed = true
+            }
+            if self.playlistsGeneration == generation, self.accountID == expectedAccount, self.playlistsChannelID == channelID {
+                self.playlistsLoading = false
+            }
+        }
+        playlistsTask = task
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
         }
     }
 

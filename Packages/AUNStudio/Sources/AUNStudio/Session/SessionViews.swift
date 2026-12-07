@@ -478,7 +478,8 @@ struct DashboardContent: View {
     }
 
     private var kpis: some View {
-        let tiles = ForEach(StudioStatus.allCases, id: \.self) { status in
+        let statuses = StudioStatus.allCases.filter { !$0.isReviewStatus || (model.counts[$0] ?? 0) > 0 }
+        let tiles = ForEach(statuses, id: \.self) { status in
             KPITile(label: l10n("studio.tab.\(status.rawValue)"), value: model.counts[status] ?? 0, alert: status == .failed)
         }
         return ViewThatFits(in: .horizontal) {

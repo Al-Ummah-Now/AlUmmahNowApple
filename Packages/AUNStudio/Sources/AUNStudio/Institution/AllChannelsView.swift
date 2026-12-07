@@ -25,7 +25,9 @@ struct AllChannelsView: View {
         }
         .fanousPage()
         .navigationTitle(l10n("studio.channels.title"))
-        .task(id: session.allChannels.map(\.id)) { await loadStats() }
+        .task(id: "\(session.account?.id ?? ""):\(session.allChannels.map(\.id).joined(separator: ","))") {
+            await loadStats()
+        }
     }
 
     private func row(_ channel: StudioChannel) -> some View {
@@ -53,7 +55,6 @@ struct AllChannelsView: View {
             } else {
                 Button(l10n("studio.channels.switch")) { Task { await session.select(channel) } }
                     .buttonStyle(FanousButtonStyle(.secondary))
-                    .disabled(!channel.canUpload)
                     .accessibilityLabel(l10n("studio.channels.switchNamed", channel.displayName(language)))
                     .accessibilityIdentifier("channels-switch-\(channel.id)")
             }
@@ -84,18 +85,30 @@ struct AllChannelsView: View {
 
     /// The last 28 days of each channel, a few at a time; a channel whose numbers the role cannot read shows none.
     private func loadStats() async {
+        let accountID = session.account?.id
+        let channels = session.allChannels
+        stats = [:]
+        unavailable = []
+        guard let accountID else { return }
         let period = AnalyticsRange.days28.periods().current
         let studio = session.services.studio
         await withTaskGroup(of: (String, ChannelStats?).self) { group in
-            for channel in session.allChannels {
+            for channel in channels {
+                guard channel.can("analytics.view") else {
+                    unavailable.insert(channel.id)
+                    continue
+                }
                 group.addTask {
                     (
                         channel.id,
-                        try? await retryingRebuild { try await studio.channelStats(channelID: channel.id, period: period) }
+                        try? await retryingRebuild {
+                            try await studio.channelStats(channelID: channel.id, period: period, accountID: accountID)
+                        }
                     )
                 }
             }
             for await (id, result) in group {
+                guard !Task.isCancelled, session.account?.id == accountID else { return }
                 if let result { stats[id] = result } else { unavailable.insert(id) }
             }
         }

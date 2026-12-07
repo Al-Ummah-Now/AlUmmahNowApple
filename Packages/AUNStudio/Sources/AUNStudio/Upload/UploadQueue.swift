@@ -254,20 +254,21 @@ public final class UploadQueue {
         update(id) { $0.state = .preparing }
         guard var job = job(id) else { throw CancellationError() }
         if job.ticket == nil {
-            let ticket = try await studio.initiateUpload(job.initiation, channelID: job.channelID)
+            let ticket = try await studio.initiateUpload(job.initiation, channelID: job.channelID, accountID: job.accountID)
             update(id) { $0.ticket = ticket }
             job.ticket = ticket
         }
         try checkHeld(id)
         guard let ticket = job.ticket else { throw CancellationError() }
         if let language = job.settings.language, !job.languageSet {
-            try await studio.setLanguage(language, videoID: ticket.videoID, channelID: job.channelID)
+            try await studio.setLanguage(language, videoID: ticket.videoID, channelID: job.channelID, accountID: job.accountID)
             update(id) { $0.languageSet = true }
         }
         try checkHeld(id)
         if !job.settings.playlistIDs.isEmpty, !job.playlistsQueued {
             try await studio.addToPlaylists(
-                job.settings.playlistIDs, videoID: ticket.videoID, orderKey: job.orderKey, channelID: job.channelID)
+                job.settings.playlistIDs, videoID: ticket.videoID, orderKey: job.orderKey, channelID: job.channelID,
+                accountID: job.accountID)
             update(id) { $0.playlistsQueued = true }
         }
         try checkHeld(id)
@@ -283,7 +284,8 @@ public final class UploadQueue {
         // The renditions must be complete before the original is, or the server has already encoded.
         await waitForPreEncode(id)
         try checkHeld(id)
-        try await studio.completeUpload(videoID: ticket.videoID, fileSize: job.fileSize, channelID: job.channelID)
+        try await studio.completeUpload(
+            videoID: ticket.videoID, fileSize: job.fileSize, channelID: job.channelID, accountID: job.accountID)
         update(id) { $0.completed = true }
     }
 
@@ -351,7 +353,8 @@ public final class UploadQueue {
     private func publish(_ id: UUID, ticket: UploadTicket) async throws {
         guard let job = job(id), let date = job.scheduleDate, !job.scheduled else { return }
         try checkHeld(id)
-        try await studio.schedule(videoID: ticket.videoID, at: date, timeZone: .current, channelID: job.channelID)
+        try await studio.schedule(
+            videoID: ticket.videoID, at: date, timeZone: .current, channelID: job.channelID, accountID: job.accountID)
         update(id) { $0.scheduled = true }
     }
 
@@ -368,7 +371,8 @@ public final class UploadQueue {
                 )
             } catch CoreError.notFound {
                 // The proxy session expired: ask for a new one and start a new TUS upload.
-                ticket = try await studio.resumeUpload(videoID: ticket.videoID, channelID: job.channelID)
+                ticket = try await studio.resumeUpload(
+                    videoID: ticket.videoID, channelID: job.channelID, accountID: job.accountID)
                 let fresh = ticket
                 update(id) {
                     $0.ticket = fresh

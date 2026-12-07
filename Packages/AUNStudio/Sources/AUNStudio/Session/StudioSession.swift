@@ -71,6 +71,10 @@ public final class StudioSession {
     public private(set) var linkSerial = 0
     /// A link's channel that arrived before the channels were read.
     private var linkedChannelID: String?
+    /// Monotonic generation counters that drop stale async completions across account/channel switches.
+    private var channelsGeneration = 0
+    private var selectionGeneration = 0
+    private var featuresGeneration = 0
 
     public let services: StudioServices
     /// Uploads of every account on this device; only the active account's run.
@@ -97,8 +101,8 @@ public final class StudioSession {
         removals = observeRemovedAccounts()
     }
 
-    /// Channels the person may upload to: the picker's list.
-    public var channels: [StudioChannel] { allChannels.filter(\.canUpload) }
+    /// Every accessible channel returned by `/api/channels/access`, including non-upload roles such as moderators.
+    public var channels: [StudioChannel] { allChannels }
 
     public func start() async {
         // Before anyone is shown: what an earlier run of the app left of a deletion.
@@ -107,7 +111,7 @@ public final class StudioSession {
         account = await nextActiveAccount()
         phase = account == nil ? .signedOut : .signedIn
         uploads.accountID = account?.id
-        composer.accountID = account?.id
+        composer.switchAccount(to: account?.id)
         if account != nil { await loadChannels() }
     }
 
@@ -161,9 +165,13 @@ public final class StudioSession {
     }
 
     func resetSignedOut() {
+        channelsGeneration += 1
+        selectionGeneration += 1
+        featuresGeneration += 1
         account = nil
         uploads.accountID = nil
-        composer.accountID = nil
+        composer.switchAccount(to: nil)
+        pendingUploads = []
         creator = nil
         forgetTerms()
         features = nil
@@ -192,14 +200,21 @@ public final class StudioSession {
     public func consumeLink() { linkedSection = nil }
 
     public func select(_ channel: StudioChannel) async {
+        guard let accountID = account?.id else { return }
         let changed = channel.id != self.channel?.id
         self.channel = channel
+        selectionGeneration += 1
+        let selection = selectionGeneration
         if changed {
             hiddenSections = []
-            await refreshFeatures()
-            await probeAnalytics()
+            async let channelFeatures: Void = refreshFeatures()
+            async let analyticsProbe: Void = probeAnalytics(generation: selection)
+            _ = await (channelFeatures, analyticsProbe)
+            guard selectionGeneration == selection, account?.id == accountID, self.channel?.id == channel.id else {
+                return
+            }
         }
-        if let account { defaults.set(channel.id, forKey: Self.channelKey(account.id)) }
+        defaults.set(channel.id, forKey: Self.channelKey(accountID))
         do {
             try await services.accounts.setActiveChannel(channel.id)
         } catch {
@@ -210,9 +225,14 @@ public final class StudioSession {
     /// Reads `GET /api/me/features` for the current channel, at the same moments as `refreshCreatorAccess`. A failed
     /// read keeps the last answer; with none, every gated entry stays hidden.
     public func refreshFeatures() async {
-        guard account != nil else { return }
+        guard let accountID = account?.id else { return }
+        let channelID = channel?.id
+        featuresGeneration += 1
+        let generation = featuresGeneration
         do {
-            features = try await services.studio.features(channelID: channel?.id)
+            let fetched = try await services.studio.features(channelID: channelID, accountID: accountID)
+            guard generation == featuresGeneration, account?.id == accountID, channel?.id == channelID else { return }
+            features = fetched
         } catch {
             AUNLog.studio.error("Reading features failed: \(error)")
         }
@@ -221,23 +241,34 @@ public final class StudioSession {
     /// Whether a gated feature is on for the account in the current channel.
     public func shows(_ feature: UserFeature) -> Bool { features?.isOn(feature) ?? false }
 
-    /// The Upload tab (iPhone, iPad) and section (Mac): only with the `upload` feature.
-    public var showsUpload: Bool { shows(.upload) }
+    /// The Upload tab (iPhone, iPad) and section (Mac): only when the channel allows upload and the `upload` feature is on.
+    public var showsUpload: Bool { channel?.canUpload == true && shows(.upload) }
+    /// The Content tab/section: requires `video.view_private` (or `canUpload` for legacy fixtures) when a channel is active.
+    public var showsContent: Bool { channel.map { $0.can("video.view_private") || $0.canUpload } ?? true }
+    /// Recently deleted: only for roles that can delete videos.
+    public var showsDeleted: Bool { channel?.can("video.delete") == true }
     /// The Dashboard, unless every one of its sections is hidden; Studio then opens on Content.
-    public var showsDashboard: Bool { !hiddenSections.contains(.home) }
-    /// The Analytics tab and section, until its API answers `feature_off`.
-    public var showsAnalytics: Bool { !hiddenSections.contains(.analytics) }
+    public var showsDashboard: Bool {
+        guard !hiddenSections.contains(.home) else { return false }
+        guard let channel else { return true }
+        return channel.can("video.view_private") || channel.canUpload || channel.can("comment.moderate")
+    }
+    /// The Analytics tab and section: only when the role can view analytics and its API has not hidden it.
+    public var showsAnalytics: Bool { channel?.can("analytics.view") == true && !hiddenSections.contains(.analytics) }
 
     /// Analytics has no key in `/api/me/features`: ask its API once per channel (a one-day range) so an Analytics tab
     /// that is off never shows, not only after someone opens it. Other failures leave the tab to its own screen.
-    func probeAnalytics() async {
-        guard let id = channel?.id else { return }
+    func probeAnalytics(generation: Int? = nil) async {
+        guard let accountID = account?.id, let current = channel, current.can("analytics.view") else { return }
+        let id = current.id
+        let expectedSelection = generation ?? selectionGeneration
         let end = Date()
         do {
             _ = try await services.studio.channelStats(
-                channelID: id, period: DateInterval(start: end.addingTimeInterval(-86_400), end: end))
-        } catch let error as CoreError where error == .featureOff {
-            if channel?.id == id { hiddenSections.insert(.analytics) }
+                channelID: id, period: DateInterval(start: end.addingTimeInterval(-86_400), end: end), accountID: accountID)
+        } catch let error as CoreError where error == .featureOff || error == .forbidden {
+            guard account?.id == accountID, channel?.id == id, selectionGeneration == expectedSelection else { return }
+            hiddenSections.insert(.analytics)
         } catch {
             AUNLog.studio.error("Checking Analytics failed: \(error)")
         }
@@ -258,19 +289,31 @@ public final class StudioSession {
     }
 
     public func loadChannels() async {
+        guard let accountID = account?.id else { return }
+        channelsGeneration += 1
+        let generation = channelsGeneration
+        selectionGeneration += 1
+        let selection = selectionGeneration
         channelsState = .loading
         do {
-            allChannels = try await services.studio.channels()
-            channelsState = .loaded
-            channel = preferredChannel()
+            let fetched = try await services.studio.channels(accountID: accountID)
+            guard generation == channelsGeneration, account?.id == accountID else { return }
+            allChannels = fetched
+            var chosen = preferredChannel()
             if let id = linkedChannelID {
                 linkedChannelID = nil
-                if let match = channels.first(where: { $0.id == id }) { channel = match }
+                if let match = channels.first(where: { $0.id == id }) { chosen = match }
             }
-            await refreshCreatorAccess()
-            await refreshFeatures()
-            await probeAnalytics()
+            channel = chosen
+            hiddenSections = []
+            async let creatorAccess: Void = refreshCreatorAccess()
+            async let channelFeatures: Void = refreshFeatures()
+            async let analyticsProbe: Void = probeAnalytics(generation: selection)
+            _ = await (creatorAccess, channelFeatures, analyticsProbe)
+            guard generation == channelsGeneration, account?.id == accountID else { return }
+            channelsState = .loaded
         } catch {
+            guard generation == channelsGeneration, account?.id == accountID else { return }
             AUNLog.studio.error("Loading channels failed: \(error)")
             channelsState = .failed
             if (error as? CoreError) == .signInRequired { notice = StudioNotice("studio.error.signIn") }
@@ -278,10 +321,14 @@ public final class StudioSession {
     }
 
     func adopt(_ next: StudioAccount) async {
+        channelsGeneration += 1
+        selectionGeneration += 1
+        featuresGeneration += 1
         account = next
         uploads.clearPendingPurge(for: next.id)
         uploads.accountID = next.id
-        composer.accountID = next.id
+        composer.switchAccount(to: next.id)
+        pendingUploads = []
         await refreshAccounts()
         if !accounts.contains(where: { $0.id == next.id }) { accounts.append(next) }
         phase = .signedIn
@@ -296,14 +343,15 @@ public final class StudioSession {
         await loadChannels()
     }
 
-    /// The last channel picked on this device, then the account's active channel, the main channel, the first one.
+    /// The last channel picked on this device, then the account's active channel, the main channel, an uploadable one,
+    /// then the first accessible channel.
     private func preferredChannel() -> StudioChannel? {
         let eligible = channels
         let remembered = account.flatMap { defaults.string(forKey: Self.channelKey($0.id)) }
         for id in [remembered, account?.activeChannelID].compactMap({ $0 }) {
             if let match = eligible.first(where: { $0.id == id }) { return match }
         }
-        return eligible.first(where: \.isMain) ?? eligible.first
+        return eligible.first(where: \.isMain) ?? eligible.first(where: \.canUpload) ?? eligible.first
     }
 
     static func channelKey(_ accountID: String) -> String { "AUNStudioChannel.\(accountID)" }
