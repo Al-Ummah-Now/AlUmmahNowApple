@@ -111,6 +111,9 @@ targets:
         AUNAdminAPIBaseURL: "$(AUN_ADMIN_API_BASE_URL)"
         AUNEnvironment: "$(AUN_ENVIRONMENT)"
         UILaunchScreen: {}
+        # The header is dark in every theme (FanousHeader), so the status bar always draws light content.
+        UIViewControllerBasedStatusBarAppearance: false
+        UIStatusBarStyle: UIStatusBarStyleLightContent
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes: [audio, fetch]
         BGTaskSchedulerPermittedIdentifiers: [net.alummahnow.viewer.downloads.revocations]
@@ -232,6 +235,9 @@ targets:
     info:
       path: Apps/StudioIOS/Info.plist
       properties:
+        # The header is dark in every theme (FanousHeader), so the status bar always draws light content.
+        UIViewControllerBasedStatusBarAppearance: false
+        UIStatusBarStyle: UIStatusBarStyleLightContent
         ITSAppUsesNonExemptEncryption: false
         UTImportedTypeDeclarations: &matroskaTypes
           - UTTypeIdentifier: org.matroska.mkv

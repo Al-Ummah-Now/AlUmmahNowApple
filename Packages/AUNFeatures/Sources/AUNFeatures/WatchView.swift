@@ -18,6 +18,8 @@
         let content: WatchContent
         let webBaseURL: URL
         var share: (() -> URL?)?
+        /// Off where the page shows the chapters elsewhere (under the player, beside these details).
+        var showsChapters = true
         let seek: (Chapter) -> Void
 
         private var blockStore: ViewerBlockStore { .shared }
@@ -104,7 +106,7 @@
                         .fanousMaterial(.card) { .rounded($0.lg) }
                         .accessibilityIdentifier("watch-description")
                 }
-                if !content.chapters.isEmpty { chapters }
+                if showsChapters, !content.chapters.isEmpty { ChapterList(chapters: content.chapters, seek: seek) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .alert(l10n("watch.linkCopied"), isPresented: $linkCopied) {
@@ -122,25 +124,46 @@
             }
         }
 
-        private var chapters: some View {
+        private var metadata: String {
+            let views = DisplayFormat.views(content.video.views, l10n)
+            return DisplayFormat.meta([content.video.displayChannelName(l10n.language), views], l10n.language)
+        }
+    }
+
+    /// The chapters card: each row starts with its time (the leading edge, the right in Arabic) and seeks there.
+    struct ChapterList: View {
+        @Environment(\.l10n) private var l10n
+        @Environment(\.fanous) private var theme
+        let chapters: [Chapter]
+        let seek: (Chapter) -> Void
+
+        private var widestStart: String {
+            chapters.map { DisplayFormat.duration($0.startTime, l10n.language) }.max { $0.count < $1.count } ?? ""
+        }
+
+        var body: some View {
             VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
                 Text(l10n("watch.chapters")).fanousFont(.label).fontWeight(.bold).foregroundStyle(Fanous.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 VStack(spacing: 0) {
-                    ForEach(Array(content.chapters.enumerated()), id: \.element.id) { index, chapter in
+                    ForEach(Array(chapters.enumerated()), id: \.element.id) { index, chapter in
                         if index > 0 { Rectangle().fill(Fanous.divider).frame(height: 1).padding(.horizontal, 12) }
                         Button {
                             seek(chapter)
                         } label: {
                             HStack(spacing: FanousScale.spacingMd) {
-                                Text(DisplayFormat.duration(chapter.startTime, l10n.language))
-                                    .fanousFont(.caption)
-                                    .monospacedDigit()
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(Fanous.link)
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .fanousMaterial(.control) { .rounded($0.sm) }
+                                // Every badge is as wide as the longest start time, so the titles form one column.
+                                ZStack {
+                                    Text(widestStart).hidden()
+                                    Text(DisplayFormat.duration(chapter.startTime, l10n.language))
+                                }
+                                .fanousFont(.caption)
+                                .monospacedDigit()
+                                .fontWeight(.semibold)
+                                .foregroundStyle(Fanous.link)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .fanousMaterial(.control) { .rounded($0.sm) }
                                 Text(chapter.displayTitle(l10n.language)).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
                                 Spacer(minLength: 0)
                             }
@@ -155,11 +178,7 @@
                 .clipShape(FanousShape.rounded(theme.radius.lg))
                 .fanousMaterial(.card) { .rounded($0.lg) }
             }
-        }
-
-        private var metadata: String {
-            let views = DisplayFormat.views(content.video.views, l10n)
-            return DisplayFormat.meta([content.video.displayChannelName(l10n.language), views], l10n.language)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -167,6 +186,36 @@
     private struct ChapterRowStyle: ButtonStyle {
         func makeBody(configuration: Configuration) -> some View {
             configuration.label.background { if configuration.isPressed { FanousSurfaceKind(kind: .hover, shape: .rect) } }
+        }
+    }
+
+    /// "Up next": other videos as cards, as many columns as fit, each opening its own watch page.
+    struct UpNextSection: View {
+        @Environment(\.l10n) private var l10n
+        let videos: [Video]
+        let open: (Video) -> Void
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
+                Text(l10n("watch.upNext")).fanousFont(.title).fontWeight(.bold).foregroundStyle(Fanous.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 220), spacing: FanousScale.spacingLg, alignment: .top)],
+                    alignment: .leading, spacing: FanousScale.spacingLg
+                ) {
+                    ForEach(videos) { video in
+                        Button {
+                            open(video)
+                        } label: {
+                            VideoCardContent(video: video)
+                        }
+                        .buttonStyle(VideoCardButtonStyle())
+                        .accessibilityIdentifier("up-next-\(video.id)")
+                    }
+                }
+            }
+            .accessibilityIdentifier("watch-up-next")
         }
     }
 
@@ -189,11 +238,13 @@
         private let offlineDownloads: (any OfflineDownloadsServicing)?
         private let auth: (any AuthSessionProviding)?
         private let isKidsModeOverride: Bool
+        private let openVideo: (String) -> Void
 
+        /// `openVideo` shows another video's page, from "Up next".
         public init(
             videoID: String, catalog: any CatalogServicing, webBaseURL: URL, siteOrigin: URL? = nil,
             offlineDownloads: (any OfflineDownloadsServicing)? = nil, auth: (any AuthSessionProviding)? = nil,
-            isKidsMode: Bool = false
+            isKidsMode: Bool = false, openVideo: @escaping (String) -> Void = { _ in }
         ) {
             _model = State(initialValue: WatchViewModel(videoID: videoID, catalog: catalog))
             self.webBaseURL = webBaseURL
@@ -201,6 +252,7 @@
             self.offlineDownloads = offlineDownloads
             self.auth = auth
             self.isKidsModeOverride = isKidsMode
+            self.openVideo = openVideo
         }
 
         private var effectiveKidsMode: Bool { isKidsModeOverride || envKidsMode }
@@ -211,13 +263,21 @@
             blockStore.isChannelBlocked(id: content.video.channelID, name: content.video.channelName)
         }
 
-        private var usesTwoPanes: Bool {
+        /// The player beside the details when both fit side by side. iPad: only in landscape (an 11-inch iPad in
+        /// portrait is 1032 points wide, so width alone is not enough), so portrait stacks them and the page below the
+        /// player is never left empty. Mac: whenever the 340-point details column leaves the player a usable width, so
+        /// the title, the channel row and the chapters are on screen beside the player, never under the fold.
+        private func usesTwoPanes(_ size: CGSize) -> Bool {
             #if os(iOS)
-                sizeClass == .regular && !dynamicTypeSize.isAccessibilitySize
+                return sizeClass == .regular && !dynamicTypeSize.isAccessibilitySize
+                    && size.width >= 1000 && size.width > size.height
             #else
-                true
+                return size.width >= 720
             #endif
         }
+
+        /// Store screenshots (`-AUNFixturePlayable YES`) open the page before playback, on the video's poster.
+        private static let opensOnPoster = UserDefaults.standard.bool(forKey: "AUNFixturePlayable")
 
         public var body: some View {
             let blocked: Bool = {
@@ -233,10 +293,16 @@
                 case .loaded(let content):
                     if isChannelBlocked(content) {
                         blockedPage(content)
-                    } else if usesTwoPanes {
-                        twoPanes(content)
                     } else {
-                        singleColumn(content)
+                        GeometryReader { geometry in
+                            if usesTwoPanes(geometry.size) {
+                                twoPanes(content)
+                            } else if sizeIsCompact {
+                                singleColumn(content)
+                            } else {
+                                stacked(content)
+                            }
+                        }
                     }
                 }
             }
@@ -266,14 +332,14 @@
             }
             .task {
                 listenMode.attach(controller: model.player)
-                await model.load(language: l10n.language)
+                await model.load(language: l10n.language, autoplay: !Self.opensOnPoster)
                 await refreshListenContext()
             }
             .onChange(of: blocked, initial: true) { _, nowBlocked in
                 if nowBlocked { model.holdBack() }
             }
             .onChange(of: model.isHeldBack && !blocked, initial: true) { _, isFree in
-                if isFree { Task { await model.load(language: l10n.language) } }
+                if isFree { Task { await model.load(language: l10n.language, autoplay: !Self.opensOnPoster) } }
             }
             .onChange(of: effectiveKidsMode) { _, nowKidsMode in
                 listenMode.setKidsMode(nowKidsMode, controller: model.player)
@@ -361,12 +427,14 @@
                 if content.video.isPlayable {
                     PlayerSurface(controller: model.player)
                         .aspectRatio(16 / 9, contentMode: .fit)
+                        .overlay { if showsPoster { poster(content.video) } }
                         .accessibilityIdentifier("player")
                     if model.player.phase == .failed {
                         Text(l10n("player.error")).font(.footnote).foregroundStyle(Fanous.errorText)
                             .accessibilityIdentifier("player-error")
                     }
-                    PlayerControlsBar(controller: model.player).padding(.horizontal)
+                    PlayerControlsBar(controller: model.player, knownDuration: content.video.durationSeconds)
+                        .padding(.horizontal)
                 } else {
                     Group {
                         if dynamicTypeSize.isAccessibilitySize {
@@ -393,10 +461,43 @@
             .frame(maxWidth: .infinity)
         }
 
-        private func details(_ content: WatchContent) -> some View {
+        /// Until playback starts the player shows the video's thumbnail, never an empty rectangle.
+        private var showsPoster: Bool {
+            !model.player.isPlaying && model.player.currentTime < 0.05 && model.player.phase != .failed
+        }
+
+        private func poster(_ video: Video) -> some View {
+            Button {
+                model.player.togglePlayback()
+            } label: {
+                ThumbnailImage(url: video.thumbnailURL, corners: 0)
+                    .overlay {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 28, weight: .semibold))
+                            .foregroundStyle(Fanous.onPrimary)
+                            .frame(width: 72, height: 72)
+                            .fanousMaterial(.primary, .circle)
+                    }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(l10n("player.play"))
+            .accessibilityIdentifier("player-poster")
+        }
+
+        private var sizeIsCompact: Bool {
+            #if os(iOS)
+                sizeClass != .regular
+            #else
+                false
+            #endif
+        }
+
+        private func details(_ content: WatchContent, showsChapters: Bool = true) -> some View {
             let video = content.video
             let share: (() -> URL?)? = video.isPlayable && !video.isPrivate ? { shareURL(for: video) } : nil
-            return WatchDetails(content: content, webBaseURL: webBaseURL, share: share) { model.player.seek(to: $0.startTime) }
+            return WatchDetails(content: content, webBaseURL: webBaseURL, share: share, showsChapters: showsChapters) {
+                model.player.seek(to: $0.startTime)
+            }
         }
 
         private func refreshListenContext() async {
@@ -438,17 +539,63 @@
                 isPrivate: video.isPrivate, startSeconds: time)
         }
 
+        @ViewBuilder
+        private func upNext(_ content: WatchContent) -> some View {
+            if !content.upNext.isEmpty { UpNextSection(videos: content.upNext) { openVideo($0.id) } }
+        }
+
         private func singleColumn(_ content: WatchContent) -> some View {
             VStack(spacing: 0) {
                 playerArea(content)
-                ScrollView { details(content).padding() }
+                ScrollView {
+                    VStack(spacing: FanousScale.spacingXl) {
+                        details(content)
+                        upNext(content)
+                    }
+                    .padding()
+                }
             }
         }
 
+        /// iPad in portrait: the player right under the header, then the details and "Up next", in one scrolling page.
+        private func stacked(_ content: WatchContent) -> some View {
+            ScrollView {
+                VStack(spacing: FanousScale.spacingMd) {
+                    playerArea(content)
+                    VStack(spacing: FanousScale.spacingXl) {
+                        details(content)
+                        upNext(content)
+                    }
+                    .padding(.horizontal)
+                }
+                .padding(.bottom)
+            }
+        }
+
+        /// Mac and iPad in landscape: the player with its chapters under it, and beside them the title, description and
+        /// "Up next". Both columns reach the bottom of the window, and the title, channel row, description and chapters
+        /// are all on screen without scrolling.
         private func twoPanes(_ content: WatchContent) -> some View {
             HStack(alignment: .top, spacing: 0) {
-                playerArea(content).frame(maxWidth: .infinity).padding(.top, 8)
-                ScrollView { details(content).padding() }.frame(width: 340)
+                ScrollView {
+                    VStack(spacing: FanousScale.spacingLg) {
+                        playerArea(content)
+                        if !content.chapters.isEmpty {
+                            ChapterList(chapters: content.chapters) { model.player.seek(to: $0.startTime) }
+                                .padding(.horizontal)
+                        }
+                    }
+                    .padding(.bottom)
+                }
+                .frame(maxWidth: .infinity)
+                ScrollView {
+                    VStack(spacing: FanousScale.spacingXl) {
+                        details(content, showsChapters: false)
+                        upNext(content)
+                    }
+                    .padding()
+                }
+                .frame(width: 340)
             }
         }
     }

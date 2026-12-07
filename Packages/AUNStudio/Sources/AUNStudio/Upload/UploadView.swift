@@ -209,13 +209,13 @@ struct UploadView: View {
                 #endif
             }
         } header: {
-            Text(l10n("studio.upload.files")).fanousSectionText()
+            FormHeader(l10n("studio.upload.files"))
         } footer: {
             if composer.files.isEmpty {
                 #if os(macOS)
-                    Text(l10n("studio.upload.empty")).fanousSectionText()
+                    FormFooter(l10n("studio.upload.empty"))
                 #else
-                    Text(l10n("studio.upload.emptyMobile")).fanousSectionText()
+                    FormFooter(l10n("studio.upload.emptyMobile"))
                 #endif
             }
         }
@@ -404,9 +404,9 @@ private struct SetForAllSection: View {
                 label: l10n("studio.upload.tags"), text: $composer.tagsText, prompt: l10n("studio.upload.tagsHint"),
                 identifier: "upload-tags")
         } header: {
-            Text(l10n(composer.files.count > 1 ? "studio.upload.setForAll" : "studio.upload.details")).fanousSectionText()
+            FormHeader(l10n(composer.files.count > 1 ? "studio.upload.setForAll" : "studio.upload.details"))
         } footer: {
-            Text(l10n("studio.upload.tokensHelp")).fanousSectionText()
+            FormFooter(l10n("studio.upload.tokensHelp"))
         }
         .studioRows()
         playlistsSection.studioRows()
@@ -493,7 +493,7 @@ struct UploadQueueSection: View {
                 }
             } header: {
                 HStack {
-                    Text(l10n("studio.upload.queue")).fanousSectionText()
+                    FormHeader(l10n("studio.upload.queue"))
                     Spacer()
                     if jobs.contains(where: { $0.state == .done }) {
                         Button(l10n("studio.upload.clearDone")) { session.uploads.clearFinished() }
