@@ -1031,8 +1031,6 @@
 /* نصوص إشعارات APNs (apns.ts: notification.<key>) */
 "notification.newVideo" = "نشرت قناة تتابعها مرئيًا جديدًا.";
 "notification.liveStarted" = "قناة تتابعها تبث مباشرة الآن.";
-"notification.liveSoon" = "بث طلبت التذكير به يبدأ قريبًا.";
-"notification.premiereCancelled" = "أُلغي عرضك الأول.";
 "notification.commentReply" = "ردّ أحدهم على تعليقك.";
 "notification.newComment" = "تعليق جديد على مرئيك.";
 "notification.newSubscriber" = "لديك مشترك جديد.";

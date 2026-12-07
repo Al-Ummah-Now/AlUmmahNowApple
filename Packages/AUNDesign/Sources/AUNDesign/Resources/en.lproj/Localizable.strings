@@ -1031,8 +1031,6 @@
 /* APNs loc-key strings (apns.ts: notification.<key>) */
 "notification.newVideo" = "A channel you follow posted a new video.";
 "notification.liveStarted" = "A channel you follow is live now.";
-"notification.liveSoon" = "A stream you asked to be reminded of starts soon.";
-"notification.premiereCancelled" = "Your premiere was canceled.";
 "notification.commentReply" = "Someone replied to your comment.";
 "notification.newComment" = "New comment on your video.";
 "notification.newSubscriber" = "You have a new subscriber.";
