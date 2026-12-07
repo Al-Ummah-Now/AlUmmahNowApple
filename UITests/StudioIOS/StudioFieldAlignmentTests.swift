@@ -112,8 +112,8 @@ final class StudioFieldAlignmentTests: XCTestCase {
         let accounts = app.accountsMenuItem
         XCTAssertTrue(accounts.waitForExistence(timeout: 10))
         accounts.tap()
-        let delete = app.buttons["account-delete"]
-        XCTAssertTrue(delete.waitForExistence(timeout: 10))
+        let delete = app.accountDeleteButton()
+        XCTAssertTrue(delete.exists)
         delete.tap()
 
         let input = app.textFields["delete-account-confirm-input"]

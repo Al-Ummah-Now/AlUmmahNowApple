@@ -212,6 +212,39 @@ struct PasskeyFlowTests {
         await session.addPasskey()
         #expect(session.passkeyDialog?.messageKey == "passkey.exists")
     }
+
+    @Test func firstPasskeyOnTheWebOffersTheSetupPage() async {
+        let session = session(signedIn: true, service: FixturePasskeyService(outcome: .emailCode))
+        await session.start()
+        await session.addPasskey()
+        #expect(session.passkeyDialog?.messageKey == "passkey.emailCode")
+        guard case .openSetupPage(let url) = session.passkeyDialog?.action else {
+            Issue.record("no setup page offered")
+            return
+        }
+        #expect(url.path() == "/passkeys/setup")
+        #expect(session.canAddPasskey)
+    }
+
+    @Test func featureOffHidesAddingAPasskey() async {
+        let session = session(signedIn: true, service: FixturePasskeyService(outcome: .featureOff))
+        await session.start()
+        #expect(session.canAddPasskey)
+        await session.addPasskey()
+        #expect(!session.canAddPasskey)
+        #expect(session.passkeyDialog?.messageKey == "passkey.unavailable")
+        #expect(session.passkeyDialog?.action == nil)
+    }
+
+    @Test func noPasskeySignInWhileAnAccountIsBeingDeleted() async {
+        let service = RecordingPasskeyService()
+        let session = session(service: service)
+        await session.start()
+        session.isDeletingAccount = true
+        await session.signInWithPasskey(addingAccount: true)
+        #expect(await service.calls.isEmpty)
+        #expect(session.phase == .signedOut)
+    }
 }
 
 struct PasskeyDialogTests {
@@ -233,6 +266,12 @@ struct PasskeyDialogTests {
         #expect(PasskeyDialog.registerFailure(PasskeyError.signInRequired)?.action == .signInAgain)
         #expect(PasskeyDialog.registerFailure(PasskeyError.notAssociated)?.messageKey == "passkey.notAssociated.add")
         #expect(PasskeyDialog.registerFailure(CoreError.offline)?.messageKey == "passkey.offline")
+        let setup = URL(string: "https://auth.qa.alummahnow.net/passkeys/setup")!
+        #expect(PasskeyDialog.registerFailure(PasskeyError.emailCodeRequired(setupURL: setup))?.action == .openSetupPage(setup))
+        #expect(PasskeyDialog.registerFailure(PasskeyError.emailCodeRequired(setupURL: nil))?.action == nil)
+        #expect(PasskeyDialog.registerFailure(PasskeyError.emailCodeRequired(setupURL: nil))?.messageKey == "passkey.emailCode")
+        #expect(PasskeyDialog.registerFailure(PasskeyError.featureOff)?.messageKey == "passkey.unavailable")
+        #expect(PasskeyDialog.registerFailure(PasskeyError.featureOff)?.action == nil)
     }
 }
 

@@ -19,8 +19,19 @@ final class StudioPasskeyTests: XCTestCase {
     }
 
     @MainActor
-    private func channelCard(_ app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: "channel-card").firstMatch
+    /// The identity button of the signed-in shell; its value names the active channel.
+    private func identity(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "account-button").firstMatch
+    }
+
+    @MainActor
+    private func openAccounts(_ app: XCUIApplication) {
+        let account = identity(app)
+        XCTAssertTrue(account.waitForExistence(timeout: 30))
+        account.tap()
+        let accounts = app.accountsMenuItem
+        XCTAssertTrue(accounts.waitForExistence(timeout: 10))
+        accounts.tap()
     }
 
     @MainActor
@@ -49,7 +60,7 @@ final class StudioPasskeyTests: XCTestCase {
         let passkey = app.buttons["sign-in-passkey"]
         XCTAssertTrue(passkey.waitForExistence(timeout: 30))
         passkey.tap()
-        XCTAssertTrue(channelCard(app).waitForExistence(timeout: 20))
+        XCTAssertTrue(identity(app).waitForExistence(timeout: 20))
     }
 
     @MainActor
@@ -74,7 +85,7 @@ final class StudioPasskeyTests: XCTestCase {
         let another = app.buttons["passkey-dialog-action"]
         XCTAssertEqual(another.label, "Sign in another way")
         another.tap()
-        XCTAssertTrue(channelCard(app).waitForExistence(timeout: 20))
+        XCTAssertTrue(identity(app).waitForExistence(timeout: 20))
     }
 
     @MainActor
@@ -85,17 +96,16 @@ final class StudioPasskeyTests: XCTestCase {
         XCTAssertEqual(passkey.label, "الدخول بمفتاح المرور")
         XCTAssertEqual(app.buttons["sign-in"].label, "تسجيل الدخول بطريقة أخرى")
         passkey.tap()
-        let card = channelCard(app)
+        let card = identity(app)
         XCTAssertTrue(card.waitForExistence(timeout: 20))
-        XCTAssertTrue(card.label.hasPrefix("الأمة الآن"), card.label)
+        let value = card.value as? String ?? ""
+        XCTAssertTrue(value.contains("الأمة الآن"), value)
     }
 
     @MainActor
     func testAddAPasskeyFromAccounts() {
         let app = launch(signedIn: true)
-        let account = app.buttons["account-button"]
-        XCTAssertTrue(account.waitForExistence(timeout: 30))
-        account.tap()
+        openAccounts(app)
         let add = app.buttons["account-add-passkey"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
         add.tap()
@@ -108,9 +118,7 @@ final class StudioPasskeyTests: XCTestCase {
     @MainActor
     func testAnOldSignInSignsInAgainThenAddsThePasskey() {
         let app = launch("ar", signedIn: true, passkey: "stepUp")
-        let account = app.buttons["account-button"]
-        XCTAssertTrue(account.waitForExistence(timeout: 30))
-        account.tap()
+        openAccounts(app)
         let add = app.buttons["account-add-passkey"]
         XCTAssertTrue(add.waitForExistence(timeout: 10))
         add.tap()

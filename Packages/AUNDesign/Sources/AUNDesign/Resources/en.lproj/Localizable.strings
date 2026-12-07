@@ -937,3 +937,6 @@
 "passkey.stale" = "For your security, sign in again before adding a passkey.";
 "passkey.signInAgain" = "Sign in again";
 "passkey.otherAccount" = "You signed in with another account. To add a passkey to %@, sign in with that account.";
+"passkey.emailCode" = "Add your first passkey on the web. It asks for a code we email you.";
+"passkey.emailCode.open" = "Continue on the web";
+"passkey.unavailable" = "Passkeys can't be added to this account right now.";

@@ -22,6 +22,8 @@ public final class AdminSession {
     public private(set) var queue: QueueModel?
     public private(set) var isSigningIn = false
     public private(set) var isAddingPasskey = false
+    /// False once Auth said adding a passkey is not offered (`feature_off`): the entry point is hidden.
+    public private(set) var canAddPasskey = true
     /// An in-app message about a passkey sign-in or "Add a passkey".
     public var passkeyDialog: PasskeyDialog?
     /// An L10n key to show on the current screen.
@@ -152,6 +154,7 @@ public final class AdminSession {
             passkeyDialog = .added
         } catch {
             AUNLog.admin.error("Adding a passkey failed: \(error)")
+            if (error as? PasskeyError) == .featureOff { canAddPasskey = false }
             passkeyDialog = PasskeyDialog.registerFailure(error)
         }
     }
@@ -165,6 +168,8 @@ public final class AdminSession {
             guard await requireRecentSignIn(force: true) else { return }
             await addPasskey()
             if passkeyDialog?.action == .signInAgain { passkeyDialog = PasskeyDialog.registerFailure(PasskeyError.failed(nil)) }
+        // Opened by the dialog itself, in the browser.
+        case .openSetupPage: break
         }
     }
 

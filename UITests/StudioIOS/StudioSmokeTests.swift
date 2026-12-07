@@ -223,8 +223,8 @@ final class StudioSignInTests: XCTestCase {
         XCTAssertTrue(account.waitForExistence(timeout: 30))
         account.tap()
         app.accountsMenuItem.tap()
-        let delete = app.buttons["account-delete"]
-        XCTAssertTrue(delete.waitForExistence(timeout: 10))
+        let delete = app.accountDeleteButton()
+        XCTAssertTrue(delete.exists)
         delete.tap()
         XCTAssertTrue(app.buttons["delete-account-cancel"].waitForExistence(timeout: 10))
         return delete

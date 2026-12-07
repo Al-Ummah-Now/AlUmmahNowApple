@@ -328,19 +328,22 @@ struct AccountMenu: View {
                             .accessibilityAddTraits(settings.theme == theme ? .isSelected : [])
                         }
                         Divider()
-                        Button {
-                            showingSettings = false
-                            Task { await session.addPasskey() }
-                        } label: {
-                            SettingsPopoverRow(l10n("passkey.add"), symbol: "person.badge.key")
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(session.isAddingPasskey)
-                        .accessibilityIdentifier("account-add-passkey")
-                        Divider()
                         DiagnosticsConsentView(telemetry: session.services.telemetry, identifier: "admin-diagnostics")
                             .padding(.vertical, FanousScale.spacingSm)
                         Divider()
+                        // Below Diagnostics, with the other account action, so the rows above keep their place.
+                        if session.canAddPasskey {
+                            Button {
+                                showingSettings = false
+                                Task { await session.addPasskey() }
+                            } label: {
+                                SettingsPopoverRow(l10n("passkey.add"), symbol: "person.badge.key")
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(session.isAddingPasskey)
+                            .accessibilityIdentifier("account-add-passkey")
+                            Divider()
+                        }
                         Button(role: .destructive) {
                             confirmSignOut = true
                         } label: {
@@ -364,14 +367,16 @@ struct AccountMenu: View {
                     Text(l10n("theme.light")).tag(AppTheme.light)
                     Text(l10n("theme.dark")).tag(AppTheme.dark)
                 }
-                Divider()
-                Button {
-                    Task { await session.addPasskey() }
-                } label: {
-                    Label(l10n("passkey.add"), systemImage: "person.badge.key")
+                if session.canAddPasskey {
+                    Divider()
+                    Button {
+                        Task { await session.addPasskey() }
+                    } label: {
+                        Label(l10n("passkey.add"), systemImage: "person.badge.key")
+                    }
+                    .disabled(session.isAddingPasskey)
+                    .accessibilityIdentifier("account-add-passkey")
                 }
-                .disabled(session.isAddingPasskey)
-                .accessibilityIdentifier("account-add-passkey")
                 Divider()
                 Button(l10n("diagnostics.toggle") + ": " + l10n(settings.telemetryEnabled ? "diagnostics.on" : "diagnostics.off"))
                 {
