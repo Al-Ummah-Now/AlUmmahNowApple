@@ -21,39 +21,47 @@ import Foundation
         }
 
         public func load() -> [PendingPushUnregister] {
-            lock.withLock {
-                let query: [String: Any] = [
-                    kSecClass as String: kSecClassGenericPassword,
-                    kSecAttrService as String: service,
-                    kSecAttrAccount as String: account,
-                    kSecReturnData as String: true,
-                    kSecMatchLimit as String: kSecMatchLimitOne,
-                ]
-                var item: CFTypeRef?
-                let status = SecItemCopyMatching(query as CFDictionary, &item)
-                guard status == errSecSuccess, let data = item as? Data else { return [] }
-                return (try? JSONDecoder().decode([PendingPushUnregister].self, from: data)) ?? []
-            }
+            lock.withLock { loadUnlocked() }
         }
 
         public func save(_ items: [PendingPushUnregister]) {
-            lock.withLock {
-                let base: [String: Any] = [
-                    kSecClass as String: kSecClassGenericPassword,
-                    kSecAttrService as String: service,
-                    kSecAttrAccount as String: account,
-                ]
-                if items.isEmpty {
-                    SecItemDelete(base as CFDictionary)
-                    return
-                }
-                guard let data = try? JSONEncoder().encode(items) else { return }
+            lock.withLock { saveUnlocked(items) }
+        }
+
+        public func update(_ transform: ([PendingPushUnregister]) -> [PendingPushUnregister]) {
+            lock.withLock { saveUnlocked(transform(loadUnlocked())) }
+        }
+
+        private func loadUnlocked() -> [PendingPushUnregister] {
+            let query: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account,
+                kSecReturnData as String: true,
+                kSecMatchLimit as String: kSecMatchLimitOne,
+            ]
+            var item: CFTypeRef?
+            let status = SecItemCopyMatching(query as CFDictionary, &item)
+            guard status == errSecSuccess, let data = item as? Data else { return [] }
+            return (try? JSONDecoder().decode([PendingPushUnregister].self, from: data)) ?? []
+        }
+
+        private func saveUnlocked(_ items: [PendingPushUnregister]) {
+            let base: [String: Any] = [
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+                kSecAttrAccount as String: account,
+            ]
+            if items.isEmpty {
                 SecItemDelete(base as CFDictionary)
-                var add = base
-                add[kSecValueData as String] = data
-                add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-                SecItemAdd(add as CFDictionary, nil)
+                return
             }
+            guard let data = try? JSONEncoder().encode(items) else { return }
+            SecItemDelete(base as CFDictionary)
+            var add = base
+            add[kSecValueData as String] = data
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            SecItemAdd(add as CFDictionary, nil)
         }
     }
 
@@ -67,6 +75,7 @@ import Foundation
         private let pendingStore: any PendingPushUnregisterStoring
         private let defaults: UserDefaults
         private var hexToken: String?
+        private var isFlushing = false
         @ObservationIgnored private var pathMonitor: NWPathMonitor?
 
         public init(
@@ -157,10 +166,10 @@ import Foundation
             } catch {
                 AUNLog.network.error("Device push unregister failed: \(error)")
                 if let bearerToken, !bearerToken.isEmpty, Self.shouldRetryUnregister(error) {
-                    var pending = pendingStore.load()
-                    if !pending.contains(where: { $0.installID == currentInstallID }) {
-                        pending.append(PendingPushUnregister(installID: currentInstallID, bearerToken: bearerToken))
-                        pendingStore.save(Array(pending.suffix(10)))
+                    let item = PendingPushUnregister(installID: currentInstallID, bearerToken: bearerToken)
+                    pendingStore.update { pending in
+                        guard !pending.contains(where: { $0.installID == currentInstallID }) else { return pending }
+                        return Array((pending + [item]).suffix(10))
                     }
                 }
                 // Rotate installID if server DELETE failed offline so a subsequent account never hits 409.
@@ -172,19 +181,24 @@ import Foundation
         }
 
         public func flushPendingUnregisters() async {
+            // One flush at a time (network monitor, foreground and registration can all ask at once).
+            guard !isFlushing else { return }
+            isFlushing = true
+            defer { isFlushing = false }
             let pending = pendingStore.load()
             guard !pending.isEmpty else { return }
-            var remaining: [PendingPushUnregister] = []
+            var settled: [PendingPushUnregister] = []
             for item in pending {
                 do {
                     try await service.unregister(installID: item.installID, bearerToken: item.bearerToken)
+                    settled.append(item)
                 } catch {
-                    if Self.shouldRetryUnregister(error) {
-                        remaining.append(item)
-                    }
+                    if !Self.shouldRetryUnregister(error) { settled.append(item) }
                 }
             }
-            pendingStore.save(remaining)
+            guard !settled.isEmpty else { return }
+            // Remove only what this flush settled from the latest queue: items appended meanwhile stay.
+            pendingStore.update { latest in latest.filter { !settled.contains($0) } }
         }
 
         private static func shouldRetryUnregister(_ error: any Error) -> Bool {

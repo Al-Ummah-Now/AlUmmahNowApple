@@ -138,4 +138,18 @@ struct StudioSessionTests {
         #expect(session.accounts.isEmpty)
         #expect(session.channel == nil)
     }
+
+    @Test func signingOutANonActiveAccountLeavesTheActivePushRegistrationAlone() async {
+        let session = session(signedIn: true)
+        var unregistered: [String] = []
+        session.onBeforeSignOut = { id, _ in unregistered.append(id) }
+        await session.start()
+        await session.signIn(addingAccount: true)
+        #expect(session.account?.id == "fixture-account-1")
+        await session.signOut(FixtureAccountService.creator.id)
+        #expect(unregistered.isEmpty)
+        #expect(session.account?.id == "fixture-account-1")
+        await session.signOut("fixture-account-1")
+        #expect(unregistered == ["fixture-account-1"])
+    }
 }

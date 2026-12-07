@@ -7,7 +7,7 @@ public struct StudioRootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var session: StudioSession
     private let onActiveAccountChanged: ((String) async -> Void)?
-    private let onForeground: (() async -> Void)?
+    private let onForeground: ((_ activeAccountID: String?) async -> Void)?
 
     /// `preferences` holds per-device choices such as the last channel per account. `passkeyAuthenticator` runs the
     /// platform passkey sheet (nil: the system one).
@@ -18,7 +18,7 @@ public struct StudioRootView: View {
         preferences: UserDefaults = .standard,
         onActiveAccountChanged: ((String) async -> Void)? = nil,
         onBeforeSignOut: ((_ accountID: String, _ bearerToken: String?) async -> Void)? = nil,
-        onForeground: (() async -> Void)? = nil
+        onForeground: ((_ activeAccountID: String?) async -> Void)? = nil
     ) {
         let created = StudioSession(
             services: services, authenticator: authenticator,
@@ -52,9 +52,10 @@ public struct StudioRootView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { session.services.telemetry.persist() }
             guard phase == .active else { return }
+            let activeAccountID = session.account?.id
             Task {
                 await session.services.telemetry.flush()
-                await onForeground?()
+                await onForeground?(activeAccountID)
             }
             if session.openDeletions.contains(where: { $0.stage == .deleteSent }) {
                 Task { await session.checkDeletions() }

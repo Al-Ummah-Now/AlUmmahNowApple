@@ -207,6 +207,15 @@ public struct PendingPushUnregister: Codable, Equatable, Sendable {
 public protocol PendingPushUnregisterStoring: Sendable {
     func load() -> [PendingPushUnregister]
     func save(_ items: [PendingPushUnregister])
+    /// Reads the latest stored queue, transforms it and saves the result as one step, so a concurrent append
+    /// (a sign-out while a flush's network DELETE is in flight) is never overwritten.
+    func update(_ transform: ([PendingPushUnregister]) -> [PendingPushUnregister])
+}
+
+extension PendingPushUnregisterStoring {
+    public func update(_ transform: ([PendingPushUnregister]) -> [PendingPushUnregister]) {
+        save(transform(load()))
+    }
 }
 
 public struct NoopPendingPushUnregisterStore: PendingPushUnregisterStoring {

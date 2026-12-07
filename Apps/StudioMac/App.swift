@@ -80,9 +80,14 @@ struct StudioMacApp: App {
                     guard !StudioBootstrap.usesFixtures() else { return }
                     await push.unregisterOnSignOut(bearerToken: bearerToken)
                 },
-                onForeground: {
+                onForeground: { activeAccountID in
                     guard !StudioBootstrap.usesFixtures() else { return }
-                    await push.flushPendingUnregisters()
+                    // Signed in: re-sync the active account's registration (it flushes pending unregisters first).
+                    if activeAccountID != nil {
+                        await push.syncRegistration(language: settings.language)
+                    } else {
+                        await push.flushPendingUnregisters()
+                    }
                 }
             )
             .fanousRoot(settings, siteTheme: siteTheme)

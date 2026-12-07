@@ -90,7 +90,8 @@ public final class StudioSession {
     let composer = UploadComposer()
     var isCheckingDeletions = false
     @ObservationIgnored var lastDeletionCheck: ContinuousClock.Instant?
-    /// Invoked right before an account's refresh token is revoked on sign-out, receiving that account's ID and own bearer token.
+    /// Invoked right before the active account's refresh token is revoked on sign-out, with its ID and bearer token.
+    /// Never invoked for a non-active account: the device's push registration belongs to the active one.
     public var onBeforeSignOut: ((_ accountID: String, _ bearerToken: String?) async -> Void)?
     let authenticator: any WebAuthenticating
     private let passkeyAuthenticator: any PasskeyAuthenticating
@@ -242,13 +243,10 @@ public final class StudioSession {
         guard !isDeletingAccount else { return }
         uploads.discardJobs(of: id)
         composer.discard(of: id)
-        if let onBeforeSignOut {
-            let bearer: String?
-            if account?.id == id {
-                bearer = try? await services.accounts.accessToken()
-            } else {
-                bearer = nil
-            }
+        // The device's push registration belongs to the active account: only signing that one out unregisters it
+        // (and clears delivered notifications). A background account leaving must not touch the active one's push.
+        if account?.id == id, let onBeforeSignOut {
+            let bearer = try? await services.accounts.accessToken()
             await onBeforeSignOut(id, bearer)
         }
         do {

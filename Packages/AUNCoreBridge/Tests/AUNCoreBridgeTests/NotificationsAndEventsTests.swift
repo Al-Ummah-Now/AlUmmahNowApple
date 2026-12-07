@@ -146,5 +146,35 @@ struct NotificationsAndEventsTests {
             #expect(recorded.first?.0 == "inst_old")
             #expect(recorded.first?.1 == "tok_user_a")
         }
+
+        @MainActor
+        @Test func flushKeepsItemsQueuedWhileADeleteIsInFlight() async {
+            final class MemoryPendingStore: PendingPushUnregisterStoring, @unchecked Sendable {
+                private let lock = NSLock()
+                private var items: [PendingPushUnregister] = []
+                func load() -> [PendingPushUnregister] { lock.withLock { items } }
+                func save(_ newItems: [PendingPushUnregister]) { lock.withLock { items = newItems } }
+            }
+            /// Appends a new pending item (a sign-out that went offline) while the first DELETE is in flight.
+            final class RacingPushService: AppPushRegistering, @unchecked Sendable {
+                let store: MemoryPendingStore
+                let late = PendingPushUnregister(installID: "inst_late", bearerToken: "tok_b")
+                init(store: MemoryPendingStore) { self.store = store }
+                func register(_ registration: AppPushRegistration) async throws {}
+                func unregister(installID: String, bearerToken: String?) async throws {
+                    if installID == "inst_old" { store.save(store.load() + [late]) }
+                }
+            }
+
+            let store = MemoryPendingStore()
+            store.save([PendingPushUnregister(installID: "inst_old", bearerToken: "tok_a")])
+            let svc = RacingPushService(store: store)
+            let suite = UserDefaults(suiteName: "AUNPushTest.\(UUID().uuidString)")!
+            let controller = AppPushController(
+                appRole: "studio", installID: "inst_now", service: svc, pendingStore: store, defaults: suite)
+
+            await controller.flushPendingUnregisters()
+            #expect(store.load() == [svc.late])
+        }
     #endif
 }
