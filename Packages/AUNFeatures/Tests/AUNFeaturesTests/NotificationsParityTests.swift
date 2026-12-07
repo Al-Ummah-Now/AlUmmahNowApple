@@ -30,8 +30,10 @@ struct NotificationsParityTests {
             for key in Self.allServerNotificationKeys {
                 let inboxKey = "notifications.item.\(key)"
                 let pushKey = "notification.\(key)"
-                #expect(l10n(inboxKey) != inboxKey, "Missing \(inboxKey) in \(language.rawValue)")
-                #expect(l10n(pushKey) != pushKey, "Missing \(pushKey) in \(language.rawValue)")
+                let inboxValue = l10n(inboxKey)
+                let pushValue = l10n(pushKey)
+                #expect(!inboxValue.hasPrefix("⟦") && inboxValue != inboxKey, "Missing \(inboxKey) in \(language.rawValue)")
+                #expect(!pushValue.hasPrefix("⟦") && pushValue != pushKey, "Missing \(pushKey) in \(language.rawValue)")
             }
         }
     }
