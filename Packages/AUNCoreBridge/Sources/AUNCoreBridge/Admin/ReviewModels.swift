@@ -416,15 +416,21 @@ public struct AdminServices: Sendable {
     public var review: any ReviewServicing
     public var push: any PushRegistering
     public var telemetry: any TelemetryServicing
+    /// The auth server's native passkey endpoints, and the issuer they live on.
+    public var passkeys: any PasskeyServicing
+    public var authIssuer: URL
 
     public init(
         accounts: any AccountServicing, review: any ReviewServicing, push: any PushRegistering,
-        telemetry: any TelemetryServicing = NullTelemetryService.shared
+        telemetry: any TelemetryServicing = NullTelemetryService.shared,
+        passkeys: any PasskeyServicing = NativePasskeyService(), authIssuer: URL = AppEnvironment.qaAuthIssuer
     ) {
         self.accounts = accounts
         self.review = review
         self.push = push
         self.telemetry = telemetry
+        self.passkeys = passkeys
+        self.authIssuer = authIssuer
     }
 }
 

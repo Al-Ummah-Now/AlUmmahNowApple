@@ -14,3 +14,5 @@ AUN_LINK_HOST = videos.alummahnow.net
 AUN_ENVIRONMENT = prod
 AUN_BUNDLE_SUFFIX =
 AUN_DISPLAY_SUFFIX =
+// WebAuthn relying party for native passkeys: the issuer host without "auth." (Associated Domains webcredentials:).
+AUN_PASSKEY_RP_DOMAIN = alummahnow.net

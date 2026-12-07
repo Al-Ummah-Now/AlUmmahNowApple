@@ -18,14 +18,11 @@ struct SignInView: View {
                 if session.isSigningIn {
                     ProgressView(l10n("studio.signIn.progress")).accessibilityIdentifier("sign-in-progress")
                 } else {
-                    Button {
+                    PasskeySignInButtons {
+                        Task { await session.signInWithPasskey() }
+                    } onAnotherWay: {
                         Task { await session.signIn() }
-                    } label: {
-                        Label(l10n("studio.signIn.button"), systemImage: "person.crop.circle.badge.checkmark")
-                            .frame(maxWidth: 280)
                     }
-                    .buttonStyle(FanousButtonStyle(.primary))
-                    .accessibilityIdentifier("sign-in")
                 }
                 NoticeView(session: session)
                 SignedOutDeletions(session: session)
@@ -129,7 +126,21 @@ struct AccountsView: View {
                     ForEach(session.accounts) { account in row(account) }
                 }
                 .studioRows()
+                Section(l10n("passkey.heading")) {
+                    AddPasskeyRow(isBusy: session.isAddingPasskey) { Task { await session.addPasskey() } }
+                }
+                .studioRows()
                 Section {
+                    Button {
+                        Task {
+                            await session.signInWithPasskey(addingAccount: true)
+                            if session.notice == nil, session.passkeyDialog == nil { dismiss() }
+                        }
+                    } label: {
+                        Label(l10n("passkey.addAccount"), systemImage: "person.badge.key")
+                    }
+                    .disabled(session.isSigningIn)
+                    .accessibilityIdentifier("account-add-with-passkey")
                     Button {
                         Task {
                             await session.signIn(addingAccount: true)
@@ -185,6 +196,9 @@ struct AccountsView: View {
             }
         }
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
+        .passkeyDialog(session: session, host: .accounts)
+        .onAppear { session.accountsOpen = true }
+        .onDisappear { session.accountsOpen = false }
         .sheet(item: $leaving) { account in
             ConfirmSheet(
                 title: l10n("studio.signOut.title", account.label), message: l10n("studio.signOut.message"),
@@ -560,30 +574,5 @@ struct DashboardSection<Rows: View>: View {
                 EmptyView()
             }
         }
-    }
-}
-
-/// A count tile: the number large, the status under it, in the card material.
-struct KPITile: View {
-    @Environment(\.l10n) private var l10n
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .title) private var countSize: CGFloat = 26
-    let label: String
-    let value: Int
-    var alert = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(DisplayFormat.number(value, l10n.language))
-                .font(.system(size: countSize, weight: .bold)).monospacedDigit()
-                .foregroundStyle(alert && value > 0 ? Fanous.errorText : Fanous.textPrimary)
-            Text(label).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-                .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
-        }
-        .padding(FanousScale.spacingMd)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .fanousMaterial(.card) { .rounded($0.lg) }
-        .accessibilityElement(children: .combine)
     }
 }
