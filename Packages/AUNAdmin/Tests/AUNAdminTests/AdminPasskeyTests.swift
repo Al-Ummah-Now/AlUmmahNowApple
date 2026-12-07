@@ -65,4 +65,19 @@ struct AdminPasskeyTests {
         #expect(session.passkeyDialog == .added)
         #expect(session.stepUpIsFresh)
     }
+
+    @Test func featureOffHidesAddingAPasskeyAndEmailCodeOffersTheWeb() async {
+        let off = session(signedIn: true, passkey: .featureOff)
+        await off.start()
+        await off.addPasskey()
+        #expect(!off.canAddPasskey)
+        #expect(off.passkeyDialog?.messageKey == "passkey.unavailable")
+
+        let email = session(signedIn: true, passkey: .emailCode)
+        await email.start()
+        await email.addPasskey()
+        #expect(email.canAddPasskey)
+        #expect(email.passkeyDialog?.messageKey == "passkey.emailCode")
+        if case .openSetupPage = email.passkeyDialog?.action {} else { Issue.record("no setup page offered") }
+    }
 }

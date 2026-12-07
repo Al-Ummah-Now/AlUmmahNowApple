@@ -198,12 +198,26 @@ public struct PasskeyRegistration: Hashable, Sendable {
 public struct PasskeyRecord: Hashable, Sendable {
     public var id: String
     public var name: String?
-    public var createdAt: String?
+    public var createdAt: Date?
 
-    public init(id: String, name: String? = nil, createdAt: String? = nil) {
+    public init(id: String, name: String? = nil, createdAt: Date? = nil) {
         self.id = id
         self.name = name
         self.createdAt = createdAt
+    }
+
+    /// Auth sends `created_at` as epoch milliseconds; an ISO 8601 string is read too.
+    static func date(_ value: Any?) -> Date? {
+        switch value {
+        case let number as NSNumber where !(number === kCFBooleanTrue || number === kCFBooleanFalse):
+            return Date(timeIntervalSince1970: number.doubleValue / 1000)
+        case let text as String:
+            let iso = ISO8601DateFormatter()
+            if let date = iso.date(from: text) { return date }
+            iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            return iso.date(from: text)
+        default: return nil
+        }
     }
 }
 
@@ -227,12 +241,26 @@ public enum PasskeyError: Error, Equatable, Sendable {
     case offline
     /// The token was refused: the account has to sign in again.
     case signInRequired
+    /// The account's first passkey is added on the web with a code sent by email. `setupURL` is the auth site's
+    /// setup page (HTTPS on the issuer's host), nil when the server sent none that passed that check.
+    case emailCodeRequired(setupURL: URL?)
+    /// Adding a passkey is not offered to this account (for example Auth cannot send email): hide the entry point.
+    case featureOff
     /// Anything else, with the server's `error` code when there was one.
     case failed(String?)
 
-    /// Maps an error answer of the native passkey endpoints.
-    public static func from(status: Int, code: String?, retryAfter: String?) -> PasskeyError {
+    /// Maps an error answer of the native passkey endpoints. `body` and `issuer` let `email_code_required` carry its
+    /// `setup_url`, kept only when it is HTTPS on the issuer's host.
+    public static func from(
+        status: Int, code: String?, retryAfter: String?, body: [String: Any]? = nil, issuer: URL? = nil
+    ) -> PasskeyError {
         switch code {
+        case "email_code_required":
+            return .emailCodeRequired(setupURL: setupURL(body?["setup_url"] as? String, issuer: issuer))
+        case "feature_off": return .featureOff
+        // `/native/passkey/verify` answers every refused assertion with the same 401 (no user enumeration): most
+        // often the passkey was removed from the account.
+        case "invalid_credential" where status == 401: return .noCredential
         case "step_up_required", "stale_sign_in": return .stepUpRequired
         case "unknown_credential", "credential_not_found", "passkey_not_found", "no_passkey": return .noCredential
         case "exists", "credential_exists", "already_registered": return .alreadyRegistered
@@ -244,6 +272,16 @@ public enum PasskeyError: Error, Equatable, Sendable {
         case 401: return .signInRequired
         default: return .failed(code)
         }
+    }
+
+    /// `value` when it is an HTTPS URL on the issuer's host with no user info; nil otherwise.
+    static func setupURL(_ value: String?, issuer: URL?) -> URL? {
+        guard let value, let url = URL(string: value), let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+            parts.scheme?.lowercased() == "https", let host = parts.host?.lowercased(), !host.isEmpty,
+            parts.user == nil, parts.password == nil,
+            let issuerHost = issuer?.host()?.lowercased(), host == issuerHost
+        else { return nil }
+        return url
     }
 }
 
@@ -299,7 +337,7 @@ public struct NativePasskeyService: PasskeyServicing {
         if let name { body["name"] = name }
         let json = try await post(issuer, "native/passkey/register/verify", body: body, token: accessToken)
         guard let id = json["id"] as? String else { throw PasskeyError.failed("no_id") }
-        return PasskeyRecord(id: id, name: json["name"] as? String, createdAt: json["created_at"] as? String)
+        return PasskeyRecord(id: id, name: json["name"] as? String, createdAt: PasskeyRecord.date(json["created_at"]))
     }
 
     private func post(_ issuer: URL, _ path: String, body: [String: Any], token: String?) async throws
@@ -324,7 +362,8 @@ public struct NativePasskeyService: PasskeyServicing {
         let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         guard (200..<300).contains(status) else {
             let retryAfter = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After")
-            throw PasskeyError.from(status: status, code: json?["error"] as? String, retryAfter: retryAfter)
+            throw PasskeyError.from(
+                status: status, code: json?["error"] as? String, retryAfter: retryAfter, body: json, issuer: issuer)
         }
         guard let json else { throw PasskeyError.failed("decoding") }
         return json
@@ -371,7 +410,7 @@ public struct NativePasskeyService: PasskeyServicing {
 /// Passkey endpoints in memory, for UI tests and previews. `stepUp` asks for a fresh sign-in once, then succeeds.
 public actor FixturePasskeyService: PasskeyServicing {
     public enum Outcome: String, Sendable {
-        case success, noCredential, stepUp, rateLimited
+        case success, noCredential, stepUp, rateLimited, emailCode, featureOff
     }
 
     public let outcome: Outcome
@@ -395,6 +434,8 @@ public actor FixturePasskeyService: PasskeyServicing {
     }
 
     public func registrationOptions(issuer: URL, accessToken: String) async throws -> PasskeyCreationOptions {
+        if outcome == .emailCode { throw PasskeyError.emailCodeRequired(setupURL: issuer.appending(path: "passkeys/setup")) }
+        if outcome == .featureOff { throw PasskeyError.featureOff }
         if outcome == .stepUp, stepUpsLeft > 0 {
             stepUpsLeft -= 1
             throw PasskeyError.stepUpRequired

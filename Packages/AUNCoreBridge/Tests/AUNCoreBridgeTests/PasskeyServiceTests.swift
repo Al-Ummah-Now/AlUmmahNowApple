@@ -73,6 +73,32 @@ struct PasskeyErrorMappingTests {
         #expect(PasskeyError.from(status: 401, code: "invalid_token", retryAfter: nil) == .signInRequired)
         #expect(PasskeyError.from(status: 400, code: "invalid_request", retryAfter: nil) == .failed("invalid_request"))
         #expect(PasskeyError.from(status: 500, code: nil, retryAfter: nil) == .failed(nil))
+        // `/native/passkey/verify` refuses every unknown or removed passkey with one 401; registration's is a 400.
+        #expect(PasskeyError.from(status: 401, code: "invalid_credential", retryAfter: nil) == .noCredential)
+        #expect(PasskeyError.from(status: 400, code: "invalid_credential", retryAfter: nil) == .failed("invalid_credential"))
+        #expect(PasskeyError.from(status: 404, code: "feature_off", retryAfter: nil) == .featureOff)
+        #expect(
+            PasskeyError.from(status: 403, code: "email_code_required", retryAfter: nil) == .emailCodeRequired(setupURL: nil))
+    }
+
+    @Test func keepsOnlyASetupURLOnTheIssuersHostOverHTTPS() {
+        let issuer = URL(string: "https://auth.qa.alummahnow.net")!
+        func mapped(_ setup: Any) -> PasskeyError {
+            PasskeyError.from(
+                status: 403, code: "email_code_required", retryAfter: nil, body: ["setup_url": setup], issuer: issuer)
+        }
+        let good = URL(string: "https://auth.qa.alummahnow.net/passkeys/setup")!
+        #expect(mapped(good.absoluteString) == .emailCodeRequired(setupURL: good))
+        #expect(mapped("https://AUTH.qa.alummahnow.net/passkeys/setup") != .emailCodeRequired(setupURL: nil))
+        #expect(mapped("http://auth.qa.alummahnow.net/passkeys/setup") == .emailCodeRequired(setupURL: nil))
+        #expect(mapped("https://evil.example/passkeys/setup") == .emailCodeRequired(setupURL: nil))
+        #expect(mapped("https://auth.qa.alummahnow.net.evil.example/x") == .emailCodeRequired(setupURL: nil))
+        #expect(mapped("https://me@auth.qa.alummahnow.net/x") == .emailCodeRequired(setupURL: nil))
+        #expect(mapped("javascript:alert(1)") == .emailCodeRequired(setupURL: nil))
+        #expect(mapped(42) == .emailCodeRequired(setupURL: nil))
+        #expect(
+            PasskeyError.from(status: 403, code: "email_code_required", retryAfter: nil, body: ["setup_url": good.absoluteString])
+                == .emailCodeRequired(setupURL: nil))
     }
 }
 
@@ -191,11 +217,66 @@ struct NativePasskeyServiceTests {
                 let response = try #require(credential["response"] as? [String: Any])
                 #expect(response["attestationObject"] as? String == "Aw")
                 #expect(response["transports"] as? [String] == ["internal", "hybrid"])
-                return reply(200, #"{"id":"p1","name":"My iPhone","created_at":"2026-11-13T10:00:00Z"}"#)
+                // Auth's `created_at` is epoch milliseconds (Date.now()).
+                return reply(200, #"{"id":"p1","name":"My iPhone","created_at":1794564000000}"#)
             })
         let record = try await service.verifyRegistration(
             issuer: issuer, accessToken: "t1", challengeID: "k2", registration: registration, name: "My iPhone")
-        #expect(record == PasskeyRecord(id: "p1", name: "My iPhone", createdAt: "2026-11-13T10:00:00Z"))
+        #expect(
+            record
+                == PasskeyRecord(id: "p1", name: "My iPhone", createdAt: Date(timeIntervalSince1970: 1_794_564_000)))
+    }
+
+    @Test func createdAtReadsEpochMillisecondsAndISOStrings() {
+        #expect(PasskeyRecord.date(1_794_564_000_000 as Int64) == Date(timeIntervalSince1970: 1_794_564_000))
+        #expect(PasskeyRecord.date(1_794_564_000_500.0) == Date(timeIntervalSince1970: 1_794_564_000.5))
+        #expect(PasskeyRecord.date("2026-11-13T10:00:00Z") == Date(timeIntervalSince1970: 1_794_564_000))
+        #expect(PasskeyRecord.date("2026-11-13T10:00:00.250Z") == Date(timeIntervalSince1970: 1_794_564_000.25))
+        #expect(PasskeyRecord.date("yesterday") == nil)
+        #expect(PasskeyRecord.date(true) == nil)
+        #expect(PasskeyRecord.date(nil) == nil)
+    }
+
+    @Test func firstPasskeyOnTheWebCarriesTheSetupPage() async {
+        let service = NativePasskeyService(
+            session: StubURLProtocol.session { _ in
+                reply(
+                    403,
+                    #"{"error":"email_code_required","error_description":"Add your first passkey on the web.","#
+                        + #""setup_url":"https://auth.qa.alummahnow.net/passkeys/setup"}"#)
+            })
+        await #expect(
+            throws: PasskeyError.emailCodeRequired(setupURL: URL(string: "https://auth.qa.alummahnow.net/passkeys/setup"))
+        ) {
+            _ = try await service.registrationOptions(issuer: issuer, accessToken: "t1")
+        }
+        let elsewhere = NativePasskeyService(
+            session: StubURLProtocol.session { _ in
+                reply(403, #"{"error":"email_code_required","setup_url":"https://evil.example/passkeys/setup"}"#)
+            })
+        await #expect(throws: PasskeyError.emailCodeRequired(setupURL: nil)) {
+            _ = try await elsewhere.registrationOptions(issuer: issuer, accessToken: "t1")
+        }
+    }
+
+    @Test func featureOffIsItsOwnError() async {
+        let service = NativePasskeyService(
+            session: StubURLProtocol.session { _ in reply(404, #"{"error":"feature_off","error_description":"Not found."}"#) })
+        await #expect(throws: PasskeyError.featureOff) {
+            _ = try await service.registrationOptions(issuer: issuer, accessToken: "t1")
+        }
+    }
+
+    @Test func aRefusedAssertionIsNoCredential() async {
+        let service = NativePasskeyService(
+            session: StubURLProtocol.session { _ in
+                reply(401, #"{"error":"invalid_credential","error_description":"The passkey was not accepted."}"#)
+            })
+        let assertion = PasskeyAssertion(
+            credentialID: Data([1]), clientDataJSON: Data(), authenticatorData: Data(), signature: Data())
+        await #expect(throws: PasskeyError.noCredential) {
+            _ = try await service.verifySignIn(issuer: issuer, challengeID: "k", clientID: "c", assertion: assertion)
+        }
     }
 
     @Test func tooManyTriesCarryRetryAfter() async {

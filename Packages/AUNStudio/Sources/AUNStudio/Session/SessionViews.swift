@@ -126,10 +126,12 @@ struct AccountsView: View {
                     ForEach(session.accounts) { account in row(account) }
                 }
                 .studioRows()
-                Section(l10n("passkey.heading")) {
-                    AddPasskeyRow(isBusy: session.isAddingPasskey) { Task { await session.addPasskey() } }
+                if session.canAddPasskey {
+                    Section(l10n("passkey.heading")) {
+                        AddPasskeyRow(isBusy: session.isAddingPasskey) { Task { await session.addPasskey() } }
+                    }
+                    .studioRows()
                 }
-                .studioRows()
                 Section {
                     Button {
                         Task {
@@ -139,7 +141,7 @@ struct AccountsView: View {
                     } label: {
                         Label(l10n("passkey.addAccount"), systemImage: "person.badge.key")
                     }
-                    .disabled(session.isSigningIn)
+                    .disabled(session.isSigningIn || session.isDeletingAccount)
                     .accessibilityIdentifier("account-add-with-passkey")
                     Button {
                         Task {

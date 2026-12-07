@@ -38,6 +38,7 @@ public struct PasskeySignInButtons: View {
 public struct PasskeyDialogSheet: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @AccessibilityFocusState private var titleSpoken: Bool
 
     let dialog: PasskeyDialog
@@ -66,7 +67,7 @@ public struct PasskeyDialogSheet: View {
                     if let action = dialog.action {
                         Button {
                             dismiss()
-                            onAction(action)
+                            if case .openSetupPage(let url) = action { openURL(url) } else { onAction(action) }
                         } label: {
                             Text(l10n(actionKey(action))).frame(maxWidth: .infinity)
                         }
@@ -110,6 +111,7 @@ public struct PasskeyDialogSheet: View {
         switch action {
         case .signInAnotherWay: "passkey.signInAnotherWay"
         case .signInAgain: "passkey.signInAgain"
+        case .openSetupPage: "passkey.emailCode.open"
         }
     }
 }

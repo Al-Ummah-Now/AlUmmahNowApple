@@ -159,16 +159,29 @@ public final class AuthorizationControllerPresenter: NSObject, PasskeyController
         continuation.resume(with: result)
     }
 
+    private func isCurrent(_ sender: ObjectIdentifier) -> Bool {
+        controller.map(ObjectIdentifier.init) == sender
+    }
+
     nonisolated public func authorizationController(
         controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization
     ) {
-        MainActor.assumeIsolated { finish(.success(authorization)) }
+        // A cancelled earlier sheet may still report; only the current controller finishes the ceremony.
+        let sender = ObjectIdentifier(controller)
+        MainActor.assumeIsolated {
+            guard isCurrent(sender) else { return }
+            finish(.success(authorization))
+        }
     }
 
     nonisolated public func authorizationController(
         controller: ASAuthorizationController, didCompleteWithError error: any Error
     ) {
-        MainActor.assumeIsolated { finish(.failure(error)) }
+        let sender = ObjectIdentifier(controller)
+        MainActor.assumeIsolated {
+            guard isCurrent(sender) else { return }
+            finish(.failure(error))
+        }
     }
 
     nonisolated public func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {

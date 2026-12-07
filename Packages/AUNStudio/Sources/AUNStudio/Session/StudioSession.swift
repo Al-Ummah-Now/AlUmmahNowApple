@@ -41,6 +41,8 @@ public final class StudioSession {
     public private(set) var channel: StudioChannel?
     public internal(set) var isSigningIn = false
     public private(set) var isAddingPasskey = false
+    /// False once Auth said adding a passkey is not offered (`feature_off`): the entry point is hidden.
+    public private(set) var canAddPasskey = true
     /// A deletion is running: accounts can't be switched, added or signed out meanwhile.
     public internal(set) var isDeletingAccount = false
     /// The deletions that started on this device and are not finished, of signed-in and signed-out accounts.
@@ -150,11 +152,13 @@ public final class StudioSession {
 
     /// Signs in with a passkey from this device, a password manager, a phone or a security key (no browser).
     public func signInWithPasskey(addingAccount: Bool = false) async {
-        guard !isSigningIn else { return }
+        guard !isSigningIn, !isDeletingAccount else { return }
         isSigningIn = true
         defer { isSigningIn = false }
         do {
-            await adopt(try await passkeys.signIn(addingAccount ? .addAccount : .standard))
+            let signedIn = try await passkeys.signIn(addingAccount ? .addAccount : .standard)
+            accountIsLive(signedIn.id)
+            await adopt(signedIn)
         } catch {
             AUNLog.studio.error("Passkey sign-in failed: \(error)")
             passkeyDialog = PasskeyDialog.signInFailure(error, addingAccount: addingAccount)
@@ -171,7 +175,7 @@ public final class StudioSession {
             passkeyDialog = .added
         } catch {
             AUNLog.studio.error("Adding a passkey failed: \(error)")
-            passkeyDialog = PasskeyDialog.registerFailure(error)
+            noteRegisterFailure(error)
         }
     }
 
@@ -181,25 +185,44 @@ public final class StudioSession {
         switch action {
         case .signInAnotherWay(let adding): await signIn(addingAccount: adding)
         case .signInAgain: await reauthenticateAndAddPasskey()
+        // Opened by the dialog itself, in the browser.
+        case .openSetupPage: break
         }
     }
 
+    private func noteRegisterFailure(_ error: any Error) {
+        if (error as? PasskeyError) == .featureOff { canAddPasskey = false }
+        passkeyDialog = PasskeyDialog.registerFailure(error)
+    }
+
     private func reauthenticateAndAddPasskey() async {
-        guard let current = account, !isAddingPasskey else { return }
+        guard let current = account, !isAddingPasskey, !isDeletingAccount else { return }
         isAddingPasskey = true
         defer { isAddingPasskey = false }
+        // As in `stepUp(for:)`: uploads stand still while the browser sign-in may make another account active, so
+        // none of theirs asks for a token meanwhile.
+        do {
+            try await uploads.hold(current.id)
+        } catch {
+            AUNLog.studio.error("Uploads not held, so no sign-in before adding a passkey: \(error)")
+            passkeyDialog = PasskeyDialog.registerFailure(PasskeyError.failed("hold"))
+            return
+        }
+        defer { if openDeletion(of: current.id)?.stage != .deleteSent { uploads.release(current.id) } }
         do {
             switch try await passkeys.reauthenticateAndRegister(accountID: current.id) {
             case .added:
+                accountIsLive(current.id)
                 accounts = (try? await services.accounts.accounts()) ?? accounts
                 passkeyDialog = .added
             case .otherAccount(let other):
+                accountIsLive(other.id)
                 await adopt(other)
                 passkeyDialog = .otherAccount(current.label)
             }
         } catch {
             AUNLog.studio.error("Adding a passkey after signing in again failed: \(error)")
-            passkeyDialog = PasskeyDialog.registerFailure(error)
+            noteRegisterFailure(error)
         }
     }
 

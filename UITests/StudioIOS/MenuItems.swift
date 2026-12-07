@@ -8,6 +8,17 @@ extension XCUIApplication {
             .firstMatch
     }
 
+    /// The Accounts sheet's "Delete account" row, scrolled into the list's rendered rows (it is the last section).
+    @MainActor
+    func accountDeleteButton(timeout: TimeInterval = 10) -> XCUIElement {
+        let delete = buttons["account-delete"]
+        guard !delete.waitForExistence(timeout: timeout) else { return delete }
+        for _ in 0..<6 where !delete.exists {
+            swipeUp()
+        }
+        return delete
+    }
+
     @MainActor
     func openStudioTab(named name: String) {
         let candidates = [

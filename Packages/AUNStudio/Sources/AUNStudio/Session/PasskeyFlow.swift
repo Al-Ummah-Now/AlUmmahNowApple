@@ -80,6 +80,8 @@ public struct PasskeyDialog: Identifiable, Equatable, Sendable {
         case signInAnotherWay(addingAccount: Bool)
         /// Re-authenticate, then add the passkey.
         case signInAgain
+        /// Open the auth site's passkey setup page (first passkey, with an emailed code) in the browser.
+        case openSetupPage(URL)
     }
 
     public let id = UUID()
@@ -147,6 +149,8 @@ public struct PasskeyDialog: Identifiable, Equatable, Sendable {
         switch error as? PasskeyError ?? .failed(nil) {
         case .cancelled: return nil
         case .stepUpRequired, .signInRequired: return dialog("passkey.stale", .signInAgain)
+        case .emailCodeRequired(let url): return dialog("passkey.emailCode", url.map(Action.openSetupPage))
+        case .featureOff: return dialog("passkey.unavailable")
         case .alreadyRegistered: return dialog("passkey.exists")
         case .limit: return dialog("passkey.limit")
         case .notAssociated: return dialog("passkey.notAssociated.add")

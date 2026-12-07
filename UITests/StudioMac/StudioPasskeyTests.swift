@@ -22,8 +22,8 @@ final class StudioPasskeyTests: XCTestCase {
         XCTAssertTrue(passkey.waitForExistence(timeout: 30))
         XCTAssertTrue(app.buttons["sign-in"].exists)
         passkey.click()
-        let card = app.descendants(matching: .any).matching(identifier: "channel-card").firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        let identity = app.descendants(matching: .any).matching(identifier: "account-button").firstMatch
+        XCTAssertTrue(identity.waitForExistence(timeout: 20))
     }
 
     @MainActor
@@ -35,7 +35,7 @@ final class StudioPasskeyTests: XCTestCase {
         let another = app.buttons["passkey-dialog-action"]
         XCTAssertTrue(another.waitForExistence(timeout: 10))
         another.click()
-        let card = app.descendants(matching: .any).matching(identifier: "channel-card").firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        let identity = app.descendants(matching: .any).matching(identifier: "account-button").firstMatch
+        XCTAssertTrue(identity.waitForExistence(timeout: 20))
     }
 }
