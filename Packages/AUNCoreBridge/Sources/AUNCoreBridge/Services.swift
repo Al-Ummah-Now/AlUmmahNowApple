@@ -120,6 +120,15 @@ public protocol CatalogServicing: Sendable {
 /// Sign-in state. `aun-auth` (OAuth 2 + PKCE, device flow) replaces `GuestAuthSession`.
 public protocol AuthSessionProviding: Sendable {
     func accessToken() async throws -> String?
+    /// The signed-in viewer's account id (`properties.id`), or nil when signed out.
+    func currentUserID() async throws -> String?
+}
+
+extension AuthSessionProviding {
+    public func currentUserID() async throws -> String? {
+        guard let token = try await accessToken(), !token.isEmpty else { return nil }
+        return DeletionToken.accountID(of: token)
+    }
 }
 
 public struct GuestAuthSession: AuthSessionProviding {

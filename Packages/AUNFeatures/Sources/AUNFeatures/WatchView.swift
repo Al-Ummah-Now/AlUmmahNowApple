@@ -170,9 +170,15 @@
         }
     }
 
+    extension EnvironmentValues {
+        /// True while Kids Mode (E20) is active; disables Listen mode and offline downloads.
+        @Entry public var isKidsMode = false
+    }
+
     public struct WatchView: View {
         @Environment(\.l10n) private var l10n
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+        @Environment(\.isKidsMode) private var envKidsMode
         #if os(iOS)
             @Environment(\.horizontalSizeClass) private var sizeClass
         #endif
@@ -182,17 +188,22 @@
         private let siteOrigin: URL
         private let offlineDownloads: (any OfflineDownloadsServicing)?
         private let auth: (any AuthSessionProviding)?
+        private let isKidsModeOverride: Bool
 
         public init(
             videoID: String, catalog: any CatalogServicing, webBaseURL: URL, siteOrigin: URL? = nil,
-            offlineDownloads: (any OfflineDownloadsServicing)? = nil, auth: (any AuthSessionProviding)? = nil
+            offlineDownloads: (any OfflineDownloadsServicing)? = nil, auth: (any AuthSessionProviding)? = nil,
+            isKidsMode: Bool = false
         ) {
             _model = State(initialValue: WatchViewModel(videoID: videoID, catalog: catalog))
             self.webBaseURL = webBaseURL
             self.siteOrigin = siteOrigin ?? webBaseURL
             self.offlineDownloads = offlineDownloads
             self.auth = auth
+            self.isKidsModeOverride = isKidsMode
         }
+
+        private var effectiveKidsMode: Bool { isKidsModeOverride || envKidsMode }
 
         private var blockStore: ViewerBlockStore { .shared }
 
@@ -256,6 +267,12 @@
             }
             .onChange(of: model.isHeldBack && !blocked, initial: true) { _, isFree in
                 if isFree { Task { await model.load(language: l10n.language) } }
+            }
+            .onChange(of: effectiveKidsMode) { _, nowKidsMode in
+                listenMode.setKidsMode(nowKidsMode, controller: model.player)
+                if !nowKidsMode {
+                    Task { await refreshListenContext() }
+                }
             }
             .onDisappear {
                 listenMode.cancelSleepTimer()
@@ -379,11 +396,13 @@
             guard let offlineDownloads, let auth else { return }
             let isSignedIn = ((try? await auth.accessToken()) ?? nil) != nil
             guard isSignedIn else {
-                listenMode.applyContext(features: .none, isSignedIn: false, controller: model.player)
+                listenMode.applyContext(
+                    features: .none, isSignedIn: false, isKidsMode: effectiveKidsMode, controller: model.player)
                 return
             }
             let features = (try? await offlineDownloads.viewerFeatures()) ?? .none
-            listenMode.applyContext(features: features, isSignedIn: true, controller: model.player)
+            listenMode.applyContext(
+                features: features, isSignedIn: true, isKidsMode: effectiveKidsMode, controller: model.player)
         }
 
         private func toggleListenMode(for content: WatchContent) async {

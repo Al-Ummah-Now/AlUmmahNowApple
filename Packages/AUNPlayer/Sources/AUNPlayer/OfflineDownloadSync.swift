@@ -26,26 +26,52 @@ public actor OfflineDownloadSyncCoordinator {
     }
 
     /// Runs revocations pagination + availability sync in one pass.
+    /// Availability sync still runs even if revocations throws so hygiene cleanup is not blocked.
     @discardableResult
-    public func runRevocationsAndSync(maxPages: Int = 20) async throws -> SyncSummary {
+    public func runRevocationsAndSync(forUser userId: String? = nil, maxPages: Int = 20) async throws -> SyncSummary {
         _ = await store.retryPendingRemovals()
         var revokedTotal = 0
-        var pages = 0
-        while pages < maxPages {
-            let cursor = await store.revocationsCursor
-            let page = try await service.fetchRevocations(since: cursor)
-            revokedTotal += try await store.applyRevocations(page.entries, newCursor: page.cursor)
-            pages += 1
-            if !page.hasMore || page.entries.isEmpty || page.cursor <= cursor {
-                break
+        var firstError: (any Error)?
+
+        do {
+            var pages = 0
+            while pages < maxPages {
+                try Task.checkCancellation()
+                let cursor = await store.revocationsCursor
+                let page = try await service.fetchRevocations(since: cursor)
+                revokedTotal += try await store.applyRevocations(page.entries, newCursor: page.cursor)
+                pages += 1
+                if !page.hasMore || page.entries.isEmpty || page.cursor <= cursor {
+                    break
+                }
             }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            firstError = firstError ?? error
         }
 
-        let videoIDs = await store.allVideoIDsForSync()
         var syncRemoved = 0
-        if !videoIDs.isEmpty {
-            let decisions = try await service.syncAvailability(videoIds: videoIDs)
-            syncRemoved = try await store.applyAvailabilitySync(decisions)
+        do {
+            try Task.checkCancellation()
+            let videoIDs: [String] =
+                if let userId {
+                    Array(Set(await store.allDownloads(userId: userId).map(\.videoId))).sorted()
+                } else {
+                    await store.allVideoIDsForSync()
+                }
+            if !videoIDs.isEmpty {
+                let decisions = try await service.syncAvailability(videoIds: videoIDs)
+                syncRemoved = try await store.applyAvailabilitySync(decisions)
+            }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            firstError = firstError ?? error
+        }
+
+        if let firstError {
+            throw firstError
         }
         return SyncSummary(
             revokedRemoved: revokedTotal, syncRemoved: syncRemoved, finalCursor: await store.revocationsCursor)

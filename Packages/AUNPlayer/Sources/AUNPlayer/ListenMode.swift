@@ -133,6 +133,17 @@ public final class ListenModeManager {
         listenModeEnabled = enabled
     }
 
+    /// Updates Kids Mode state (E20); enabling Kids Mode immediately reverts active audio-only playback.
+    public func setKidsMode(_ enabled: Bool, controller: PlayerController? = nil) {
+        isKidsMode = enabled
+        if enabled {
+            if isAudioOnly {
+                setAudioOnly(false, controller: controller ?? attachedController)
+            }
+            cancelSleepTimer()
+        }
+    }
+
     /// Wires `listenMode` from `GET /api/me/features` (keeps existing sign-in & Kids Mode state).
     public func applyFeatures(_ features: UserFeatures, controller: PlayerController? = nil) {
         setFeatureEnabled(features.isOn(.listenMode), controller: controller)

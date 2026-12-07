@@ -146,11 +146,48 @@ struct OfflineAndListenTests {
         let store2 = try OfflineDownloadStore(rootURL: dir, offlineDownloadsEnabled: true)
         #expect(await store2.playableDownloads(userId: "u1").count == 1)
 
-        // Corrupt manifest deletes unlisted files on load so revoked media cannot hide on disk.
+        // Corrupt manifest deletes unlisted files (including dot-prefixed staging files) on load.
+        let stagingDir = dir.appendingPathComponent("users/7531/7631", isDirectory: true)
+        try FileManager.default.createDirectory(at: stagingDir, withIntermediateDirectories: true)
+        let dotStaged = stagingDir.appendingPathComponent(".tmp.crashed.mp4")
+        try Data("staged".utf8).write(to: dotStaged)
         try Data("not-valid-json".utf8).write(to: dir.appendingPathComponent("manifest.json"))
         let store3 = try OfflineDownloadStore(rootURL: dir, offlineDownloadsEnabled: true)
         #expect(await store3.playableDownloads(userId: "u1").isEmpty)
         #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent(rec.relativeFilePath).path))
+        #expect(!FileManager.default.fileExists(atPath: dotStaged.path))
+    }
+
+    @Test func syncCoordinatorStillRunsAvailabilitySyncWhenRevocationsThrows() async throws {
+        let dir = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        struct FailingRevocationsService: OfflineDownloadsServicing {
+            func viewerFeatures() async throws -> UserFeatures { .none }
+            func createDownload(videoId: String) async throws -> OfflineDownloadMedia { throw CoreError.featureOff }
+            func fetchRevocations(since: UInt64) async throws -> DownloadRevocationsPage {
+                throw CoreError.http(status: 500)
+            }
+            func syncAvailability(videoIds: [String]) async throws -> [AvailabilitySyncDecision] {
+                videoIds.map { AvailabilitySyncDecision(videoId: $0, available: $0 != "v_private", reason: "private") }
+            }
+            func fetchAudioStream(videoId: String, trackId: String?) async throws -> ListenAudioStream {
+                throw CoreError.featureOff
+            }
+        }
+
+        let store = try OfflineDownloadStore(rootURL: dir, offlineDownloadsEnabled: true)
+        for id in ["v_private", "v_ok"] {
+            let src = try writeTempFile(Data(id.utf8), dir: dir, name: "\(id).mp4")
+            _ = try await store.saveFromFile(
+                OfflineDownloadRequest(userId: "u1", videoId: id, title: id), sourceURL: src)
+        }
+
+        let coordinator = OfflineDownloadSyncCoordinator(service: FailingRevocationsService(), store: store)
+        await #expect(throws: CoreError.http(status: 500)) {
+            _ = try await coordinator.runRevocationsAndSync(forUser: "u1")
+        }
+        #expect(await store.allDownloads(userId: "u1").map(\.videoId) == ["v_ok"])
     }
 
     @Test func syncCoordinatorPurgesRevokedAndUnavailableEvenWhenFeatureOff() async throws {
@@ -223,6 +260,17 @@ struct OfflineAndListenTests {
 
         manager.setSleepTimer(.endOfEpisode)
         #expect(manager.handleEpisodeEnded())
+        #expect(!manager.sleepTimer.isActive)
+
+        // Enabling Kids Mode immediately reverts active audio-only playback and cancels sleep timer.
+        manager.setAudioOnly(true)
+        manager.setSleepTimer(.minutes(30), scheduleClock: false)
+        #expect(manager.isAudioOnly)
+        #expect(controller.isAudioOnly)
+        manager.setKidsMode(true)
+        #expect(!manager.canUseListenMode)
+        #expect(!manager.isAudioOnly)
+        #expect(!controller.isAudioOnly)
         #expect(!manager.sleepTimer.isActive)
     }
 

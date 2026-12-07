@@ -505,9 +505,11 @@ public actor OfflineDownloadStore {
                 knownPaths.insert(rootURL.appendingPathComponent(thumbRel).standardizedFileURL.path)
             }
         }
+        // Do NOT pass `.skipsHiddenFiles`: crashed dot-prefixed staging files (`.tmp.<uuid>.mp4`, `.tmp.thumb.<uuid>`)
+        // must be swept so they can never survive a revocation purge or corrupt-manifest cleanup.
         guard
             let enumerator = FileManager.default.enumerator(
-                at: usersRootURL, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles])
+                at: usersRootURL, includingPropertiesForKeys: [.isRegularFileKey], options: [])
         else { return }
         for case let fileURL as URL in enumerator {
             let isFile = (try? fileURL.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) ?? false
