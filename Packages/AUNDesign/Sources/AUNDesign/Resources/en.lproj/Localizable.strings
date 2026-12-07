@@ -343,7 +343,6 @@
 "studio.status.scheduled" = "Scheduled";
 "studio.status.drafts" = "Draft";
 "studio.status.processing" = "Processing";
-"studio.status.failed" = "Failed";
 "studio.edit.title" = "Title";
 "studio.edit.heading" = "Edit video";
 "studio.edit.save" = "Save";
