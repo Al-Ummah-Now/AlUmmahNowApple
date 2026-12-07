@@ -28,11 +28,16 @@ struct ContentView: View {
     /// The model's errors belong to the account it was made for, also when another one is active by then.
     static func model(for session: StudioSession, channelID: String) -> ContentModel {
         let ownerAccountID = session.account?.id
-        let model = ContentModel(channelID: channelID, services: session.services)
+        let model = ContentModel(channelID: channelID, services: session.services, accountID: ownerAccountID)
         model.onError = { [weak session] in session?.note($0, forAccount: ownerAccountID) }
         model.showsStats = { [weak session] in session?.showsAnalytics ?? false }
         model.onStatsOff = { [weak session] in session?.featureOff(.analytics) }
-        model.showsBulkSchedule = { [weak session] in session?.shows(.bulkSchedule) ?? false }
+        model.showsBulkSchedule = { [weak session] in
+            session?.channel?.can("video.schedule") == true && session?.shows(.bulkSchedule) == true
+        }
+        model.canEdit = { [weak session] in session?.channel?.can("video.edit") == true }
+        model.canDelete = { [weak session] in session?.channel?.can("video.delete") == true }
+        model.canManagePlaylists = { [weak session] in session?.channel?.can("playlist.manage") == true }
         return model
     }
 
@@ -120,7 +125,7 @@ struct ContentView: View {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: FanousScale.spacingSm) {
-                        ForEach(StudioStatus.allCases, id: \.self) { status in
+                        ForEach(model.visibleStatuses, id: \.self) { status in
                             StatusChip(title: label(for: status), selected: model.status == status) { model.status = status }
                                 .id(status)
                                 .accessibilityIdentifier("status-\(status.rawValue)")
@@ -148,13 +153,25 @@ struct ContentView: View {
         #if os(iOS)
             if dynamicTypeSize.isAccessibilitySize {
                 ViewThatFits(in: .horizontal) {
-                    HStack {
+                    HStack(spacing: FanousScale.spacingMd) {
                         sortPicker.fixedSize()
+                        visibilityPicker.fixedSize()
                         Spacer()
                         contentActions.fixedSize()
                     }
                     VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+                        HStack(spacing: FanousScale.spacingMd) {
+                            sortPicker.fixedSize()
+                            visibilityPicker.fixedSize()
+                        }
+                        HStack {
+                            Spacer()
+                            contentActions
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
                         sortPicker.fixedSize(horizontal: false, vertical: true)
+                        visibilityPicker.fixedSize(horizontal: false, vertical: true)
                         HStack {
                             Spacer()
                             contentActions
@@ -162,15 +179,17 @@ struct ContentView: View {
                     }
                 }
             } else {
-                HStack {
+                HStack(spacing: FanousScale.spacingMd) {
                     sortPicker
+                    visibilityPicker
                     Spacer()
                     contentActions
                 }
             }
         #else
-            HStack {
+            HStack(spacing: FanousScale.spacingMd) {
                 sortPicker
+                visibilityPicker
                 Spacer()
             }
         #endif
@@ -189,24 +208,50 @@ struct ContentView: View {
         .accessibilityIdentifier("content-sort")
     }
 
+    private var visibilityPicker: some View {
+        Menu {
+            Picker(l10n("studio.content.visibility"), selection: $model.visibility) {
+                ForEach(ContentVisibility.allCases, id: \.self) { Text(visibilityLabel($0)).tag($0) }
+            }
+        } label: {
+            Label(visibilityLabel(model.visibility), systemImage: "eye")
+        }
+        .accessibilityLabel(l10n("studio.content.visibility"))
+        .accessibilityValue(visibilityLabel(model.visibility))
+        .accessibilityIdentifier("content-visibility")
+    }
+
+    private func visibilityLabel(_ visibility: ContentVisibility) -> String {
+        switch visibility {
+        case .all: l10n("studio.visibility.all")
+        case .public: l10n("visibility.public")
+        case .private: l10n("visibility.private")
+        }
+    }
+
     #if os(iOS)
         private var contentActions: some View {
             HStack {
-                NavigationLink {
-                    RecentlyDeletedView(services: model.services, channelID: model.channelID).studioNavigationBar()
-                } label: {
-                    Label(l10n("studio.deleted.title"), systemImage: "trash").labelStyle(.iconOnly)
-                }
-                .accessibilityLabel(l10n("studio.deleted.title"))
-                .accessibilityIdentifier("open-deleted")
-                .padding(.trailing, FanousScale.spacingMd)
-                Button(l10n(editMode.isEditing ? "common.done" : "studio.content.select")) {
-                    withAnimation {
-                        editMode = editMode.isEditing ? .inactive : .active
-                        if !editMode.isEditing { model.selection = [] }
+                if model.canDelete() {
+                    NavigationLink {
+                        RecentlyDeletedView(services: model.services, channelID: model.channelID, accountID: model.accountID)
+                            .studioNavigationBar()
+                    } label: {
+                        Label(l10n("studio.deleted.title"), systemImage: "trash").labelStyle(.iconOnly)
                     }
+                    .accessibilityLabel(l10n("studio.deleted.title"))
+                    .accessibilityIdentifier("open-deleted")
+                    .padding(.trailing, FanousScale.spacingMd)
                 }
-                .accessibilityIdentifier("content-select")
+                if model.canEdit() || model.canDelete() || model.canManagePlaylists() || model.showsBulkSchedule() {
+                    Button(l10n(editMode.isEditing ? "common.done" : "studio.content.select")) {
+                        withAnimation {
+                            editMode = editMode.isEditing ? .inactive : .active
+                            if !editMode.isEditing { model.selection = [] }
+                        }
+                    }
+                    .accessibilityIdentifier("content-select")
+                }
             }
         }
     #endif
@@ -226,7 +271,8 @@ struct ContentView: View {
         default:
             if model.items.isEmpty {
                 EmptyStateView(
-                    title: l10n(model.searchText.isEmpty ? "studio.content.empty" : "studio.content.noMatch"),
+                    title: l10n(
+                        model.searchText.isEmpty && model.visibility == .all ? "studio.content.empty" : "studio.content.noMatch"),
                     message: l10n("studio.content.emptyMessage"))
             } else {
                 List(selection: $model.selection) {
@@ -234,7 +280,7 @@ struct ContentView: View {
                         VideoRowWithAction {
                             VideoRow(video: video)
                         } action: {
-                            if opensOnTap {
+                            if opensOnTap && model.canEdit() {
                                 // The card's action at its trailing end (owner rule); a tap anywhere also opens it.
                                 Button(l10n("studio.content.edit")) { editing = video }
                                     .buttonStyle(FanousButtonStyle(.secondary))
@@ -242,14 +288,20 @@ struct ContentView: View {
                             }
                         }
                         .contentShape(Rectangle())
-                        .onTapGesture(count: 1, perform: { editing = video }, when: opensOnTap)
+                        .onTapGesture(count: 1, perform: { editing = video }, when: opensOnTap && model.canEdit())
                         .swipeActions(edge: .trailing) {
-                            Button(l10n("studio.content.delete"), role: .destructive) { confirmingDelete = [video.id] }
+                            if model.canDelete() {
+                                Button(l10n("studio.content.delete"), role: .destructive) { confirmingDelete = [video.id] }
+                            }
                         }
                         #if os(iOS)
                             .contextMenu {
-                                Button(l10n("studio.content.edit")) { editing = video }
-                                Button(l10n("studio.content.delete"), role: .destructive) { confirmingDelete = [video.id] }
+                                if model.canEdit() {
+                                    Button(l10n("studio.content.edit")) { editing = video }
+                                }
+                                if model.canDelete() {
+                                    Button(l10n("studio.content.delete"), role: .destructive) { confirmingDelete = [video.id] }
+                                }
                             }
                         #endif
                         // Each video on its own card: the card material, spaced, no separators.
@@ -272,14 +324,16 @@ struct ContentView: View {
                     .environment(\.editMode, $editMode)
                 #else
                     .contextMenu(forSelectionType: String.self) { ids in
-                        if ids.count == 1, let video = model.items.first(where: { ids.contains($0.id) }) {
+                        if model.canEdit(), ids.count == 1, let video = model.items.first(where: { ids.contains($0.id) }) {
                             Button(l10n("studio.content.edit")) { editing = video }
                         }
-                        if !ids.isEmpty {
+                        if model.canDelete(), !ids.isEmpty {
                             Button(l10n("studio.content.delete"), role: .destructive) { confirmingDelete = Array(ids) }
                         }
                     } primaryAction: { ids in
-                        if ids.count == 1, let video = model.items.first(where: { ids.contains($0.id) }) { editing = video }
+                        if model.canEdit(), ids.count == 1, let video = model.items.first(where: { ids.contains($0.id) }) {
+                            editing = video
+                        }
                     }
                 #endif
                 .accessibilityIdentifier("content-list")
@@ -330,13 +384,19 @@ struct ContentView: View {
             Button(l10n("studio.content.bulkSchedule")) { sheet = .schedule }
                 .buttonStyle(FanousButtonStyle(.secondary)).accessibilityIdentifier("bulk-schedule")
         }
-        Button(l10n("studio.content.bulkPlaylist")) { sheet = .playlist }
-            .buttonStyle(FanousButtonStyle(.secondary)).accessibilityIdentifier("bulk-playlist")
-        Button(l10n("studio.content.delete"), role: .destructive) { confirmingDelete = Array(model.selection) }
-            .buttonStyle(FanousButtonStyle(.ghost)).foregroundStyle(Fanous.errorText).accessibilityIdentifier("bulk-delete")
-        // Gold only for the primary action, at the trailing end.
-        Button(l10n("studio.content.bulkEdit")) { sheet = .edit }
-            .buttonStyle(FanousButtonStyle(.primary)).accessibilityIdentifier("bulk-edit")
+        if model.canManagePlaylists() {
+            Button(l10n("studio.content.bulkPlaylist")) { sheet = .playlist }
+                .buttonStyle(FanousButtonStyle(.secondary)).accessibilityIdentifier("bulk-playlist")
+        }
+        if model.canDelete() {
+            Button(l10n("studio.content.delete"), role: .destructive) { confirmingDelete = Array(model.selection) }
+                .buttonStyle(FanousButtonStyle(.ghost)).foregroundStyle(Fanous.errorText).accessibilityIdentifier("bulk-delete")
+        }
+        if model.canEdit() {
+            // Gold only for the primary action, at the trailing end.
+            Button(l10n("studio.content.bulkEdit")) { sheet = .edit }
+                .buttonStyle(FanousButtonStyle(.primary)).accessibilityIdentifier("bulk-edit")
+        }
     }
 }
 

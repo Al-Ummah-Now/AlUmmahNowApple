@@ -288,6 +288,8 @@
 "studio.content.title" = "Content";
 "studio.content.search" = "Search this channel's videos";
 "studio.content.sort" = "Sort";
+"studio.content.visibility" = "Visibility";
+"studio.visibility.all" = "All";
 "studio.content.select" = "Select";
 "studio.content.status" = "Status";
 "studio.content.empty" = "No videos here";
@@ -317,6 +319,8 @@
 "studio.tab.scheduled" = "Scheduled";
 "studio.tab.drafts" = "Drafts";
 "studio.tab.processing" = "Processing";
+"studio.tab.in_review" = "In review";
+"studio.tab.not_approved" = "Not approved";
 "studio.tab.failed" = "Failed";
 "studio.edit.title" = "Title";
 "studio.edit.heading" = "Edit video";
@@ -603,6 +607,7 @@
 "studio.captions.pick" = "Choose a video";
 "studio.captions.pickMessage" = "Pick a video to see its caption drafts.";
 "studio.captions.noVideos" = "No published videos found.";
+"studio.captions.loadMore" = "Load more";
 "studio.captions.draftsTitle" = "Caption drafts";
 "studio.captions.draftsHint" = "Only you and your channel team see a draft. Viewers see it once you publish it.";
 "studio.captions.noDrafts" = "This video has no caption drafts yet.";

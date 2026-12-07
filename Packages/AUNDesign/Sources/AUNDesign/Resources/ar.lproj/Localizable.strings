@@ -288,6 +288,8 @@
 "studio.content.title" = "المحتوى";
 "studio.content.search" = "ابحث في مرئيات هذه القناة";
 "studio.content.sort" = "الترتيب";
+"studio.content.visibility" = "الظهور";
+"studio.visibility.all" = "الكل";
 "studio.content.select" = "تحديد";
 "studio.content.status" = "الحالة";
 "studio.content.empty" = "لا توجد مرئيات هنا";
@@ -317,6 +319,8 @@
 "studio.tab.scheduled" = "مجدولة";
 "studio.tab.drafts" = "مسودات";
 "studio.tab.processing" = "قيد المعالجة";
+"studio.tab.in_review" = "قيد المراجعة";
+"studio.tab.not_approved" = "لم تتم الموافقة";
 "studio.tab.failed" = "فشلت";
 "studio.edit.title" = "العنوان";
 "studio.edit.heading" = "تعديل المرئي";
@@ -339,7 +343,7 @@
 "studio.deleted.purgeMessage" = "تُمحى في التنظيف التالي الذي يجري كل ساعة، مع مشاهداتها وتعليقاتها. لا يمكن التراجع بعد أن يبدأ.";
 "studio.deleted.restored" = "تمت استعادة %@";
 "studio.deleted.purged" = "أُضيف %@ إلى قائمة الحذف النهائي";
-"studio.analytics.title" = "الإحصاءات";
+"studio.analytics.title" = "التحليلات";
 "studio.analytics.range" = "الفترة";
 "studio.analytics.days" = "%@ يومًا";
 "studio.analytics.views" = "المشاهدات";
@@ -603,6 +607,7 @@
 "studio.captions.pick" = "اختر مرئيًا";
 "studio.captions.pickMessage" = "اختر مرئيًا لعرض مسودات ترجمته.";
 "studio.captions.noVideos" = "لا توجد مرئيات منشورة.";
+"studio.captions.loadMore" = "تحميل المزيد";
 "studio.captions.draftsTitle" = "مسودات الترجمة";
 "studio.captions.draftsHint" = "لا يرى المسودة إلا أنت وفريق قناتك، ويراها المشاهدون بعد نشرها.";
 "studio.captions.noDrafts" = "لا توجد مسودات ترجمة لهذا المرئي بعد.";
@@ -750,7 +755,7 @@
 
 /* Studio: institution mode (E19 19.9) */
 "studio.channels.title" = "كل القنوات";
-"studio.channels.hint" = "كل قناة تملكها أو تساعد في إدارتها. انتقل إلى قناة للعمل فيها؛ الرفع والمحتوى والإحصاءات تتبع القناة التي تختارها.";
+"studio.channels.hint" = "كل قناة تملكها أو تساعد في إدارتها. انتقل إلى قناة للعمل فيها؛ الرفع والمحتوى والتحليلات تتبع القناة التي تختارها.";
 "studio.channels.current" = "تعمل في هذه القناة";
 "studio.channels.switch" = "الانتقال إلى هذه القناة";
 "studio.channels.switchNamed" = "الانتقال إلى %@";

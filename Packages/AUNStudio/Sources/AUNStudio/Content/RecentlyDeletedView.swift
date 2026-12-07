@@ -8,8 +8,8 @@ struct RecentlyDeletedView: View {
     @State private var model: DeletedModel
     @State private var confirmingPurge: [String]?
 
-    init(services: StudioServices, channelID: String) {
-        _model = State(initialValue: DeletedModel(channelID: channelID, services: services))
+    init(services: StudioServices, channelID: String, accountID: String? = nil) {
+        _model = State(initialValue: DeletedModel(channelID: channelID, services: services, accountID: accountID))
     }
 
     var body: some View {

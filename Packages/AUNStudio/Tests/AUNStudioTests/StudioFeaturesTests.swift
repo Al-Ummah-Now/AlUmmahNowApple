@@ -129,6 +129,11 @@ struct StudioFeaturesTests {
         await settle { await studio.reads.count > before }
         #expect(await studio.reads.count == before + 1, "features are read again")
         await session.select(FixtureStudioService.channels[1])
+        #expect(!session.showsAnalytics, "editor without analytics.view hides analytics")
+        let adminChannel = StudioChannel(
+            id: "fixture-admin", name: "Admin Channel", role: .admin,
+            capabilities: ["video.upload", "video.view_private", "analytics.view"])
+        await session.select(adminChannel)
         #expect(session.showsAnalytics)
     }
 

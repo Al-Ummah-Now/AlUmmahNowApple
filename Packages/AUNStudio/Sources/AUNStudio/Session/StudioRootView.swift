@@ -164,28 +164,42 @@ struct ChannelGate<Content: View>: View {
                 .task(id: session.linkSerial) {
                     guard let section = session.linkedSection else { return }
                     let linked = Self.tab(for: section)
-                    tab = visible.contains(linked) ? linked : Self.first(visible)
+                    tab =
+                        session.channelsState == .loaded
+                        ? (visible.contains(linked) ? linked : Self.first(visible))
+                        : linked
                     session.consumeLink()
                 }
-                // A tab that disappears (a feature switched off) never stays selected.
-                .onChange(of: visible) { _, shown in if !shown.contains(tab) { tab = Self.first(shown) } }
-                .onAppear { if !visible.contains(tab) { tab = Self.first(visible) } }
+                // A tab that disappears (a feature switched off) never stays selected once channels have loaded.
+                .onChange(of: visible) { _, shown in
+                    if session.channelsState == .loaded, !shown.contains(tab) { tab = Self.first(shown) }
+                }
+                .onChange(of: session.channelsState) { _, state in
+                    if state == .loaded, !visible.contains(tab) { tab = Self.first(visible) }
+                }
+                .onAppear {
+                    if session.channelsState == .loaded, !visible.contains(tab) { tab = Self.first(visible) }
+                }
         }
 
         private var visible: Set<Tab> { Self.visibleTabs(for: session) }
 
-        /// Dashboard while it has something to show; Upload only with the `upload` feature; Analytics until its API
-        /// answers `feature_off`.
+        /// Dashboard while it has something to show; Content/Upload/Analytics gated on capabilities and features.
         static func visibleTabs(for session: StudioSession) -> Set<Tab> {
-            var tabs: Set<Tab> = [.content, .editor]
+            var tabs: Set<Tab> = [.editor]
             if session.showsDashboard { tabs.insert(.home) }
+            if session.showsContent { tabs.insert(.content) }
             if session.showsUpload { tabs.insert(.upload) }
             if session.showsAnalytics { tabs.insert(.analytics) }
             return tabs
         }
 
         /// Where Studio opens: the Dashboard, or Content when the Dashboard has nothing left.
-        static func first(_ visible: Set<Tab>) -> Tab { visible.contains(.home) ? .home : .content }
+        static func first(_ visible: Set<Tab>) -> Tab {
+            if visible.contains(.home) { return .home }
+            if visible.contains(.content) { return .content }
+            return [.upload, .analytics, .editor].first(where: visible.contains) ?? .editor
+        }
 
         /// iPhone and iPad have no Recently deleted tab; it lives under Content.
         static func tab(for section: StudioLink.Section) -> Tab {
@@ -350,10 +364,14 @@ struct ChannelGate<Content: View>: View {
                         case .content:
                             ChannelGate(session: session) { ContentView(session: session, channelID: $0) }
                         case .deleted:
-                            ChannelGate(session: session) { RecentlyDeletedView(services: session.services, channelID: $0) }
+                            ChannelGate(session: session) {
+                                RecentlyDeletedView(services: session.services, channelID: $0, accountID: session.account?.id)
+                            }
                         case .upload: UploadView(session: session)
                         case .captions:
-                            ChannelGate(session: session) { CaptionsView(services: session.services, channelID: $0) }
+                            ChannelGate(session: session) {
+                                CaptionsView(services: session.services, channelID: $0, accountID: session.account?.id)
+                            }
                         case .analytics:
                             ChannelGate(session: session) { AnalyticsView(session: session, channelID: $0) }
                         case .brand:
@@ -389,27 +407,41 @@ struct ChannelGate<Content: View>: View {
             .task(id: session.linkSerial) {
                 guard let linked = session.linkedSection else { return }
                 let target = Self.section(for: linked)
-                section = sections.contains(target) ? target : Self.first(sections)
+                section =
+                    session.channelsState == .loaded
+                    ? (sections.contains(target) ? target : Self.first(sections))
+                    : target
                 session.consumeLink()
             }
-            // A section that disappears (a feature switched off) never stays selected.
+            // A section that disappears (a feature switched off) never stays selected once channels have loaded.
             .onChange(of: sections) { _, shown in
-                if let section, !shown.contains(section) { self.section = Self.first(shown) }
+                if session.channelsState == .loaded, let section, !shown.contains(section) {
+                    self.section = Self.first(shown)
+                }
+            }
+            .onChange(of: session.channelsState) { _, state in
+                if state == .loaded, let section, !sections.contains(section) {
+                    self.section = Self.first(sections)
+                }
             }
             .onAppear {
                 FixtureSnapshots.installIfFixtures()
-                if let section, !sections.contains(section) { self.section = Self.first(sections) }
+                if session.channelsState == .loaded, let section, !sections.contains(section) {
+                    self.section = Self.first(sections)
+                }
             }
         }
 
         /// Upload only with the `upload` feature; Analytics until its API answers `feature_off`.
         private var sections: [StudioSection] { Self.sections(for: session) }
 
-        /// The sidebar's sections for the session's features; the same in every language.
+        /// The sidebar's sections for the session's capabilities and features; the same in every language.
         static func sections(for session: StudioSession) -> [StudioSection] {
             StudioSection.allCases.filter { item in
                 switch item {
                 case .home: session.showsDashboard
+                case .content: session.showsContent
+                case .deleted: session.showsDeleted
                 case .upload: session.showsUpload
                 case .analytics: session.showsAnalytics
                 default: true
@@ -418,7 +450,11 @@ struct ChannelGate<Content: View>: View {
         }
 
         /// Where Studio opens: the Dashboard, or Content when the Dashboard has nothing left.
-        static func first(_ sections: [StudioSection]) -> StudioSection { sections.contains(.home) ? .home : .content }
+        static func first(_ sections: [StudioSection]) -> StudioSection {
+            if sections.contains(.home) { return .home }
+            if sections.contains(.content) { return .content }
+            return sections.first ?? .channels
+        }
 
         static func section(for link: StudioLink.Section) -> StudioSection {
             switch link {

@@ -10,7 +10,7 @@ final class StoreScreenshots: XCTestCase {
     /// Tab titles (AUNDesign en/ar `studio.*.title`).
     private let tabs: [String: [(key: String, label: String)]] = [
         "en": [("content", "Content"), ("upload", "Upload"), ("analytics", "Analytics")],
-        "ar": [("content", "المحتوى"), ("upload", "رفع"), ("analytics", "الإحصاءات")],
+        "ar": [("content", "المحتوى"), ("upload", "رفع"), ("analytics", "التحليلات")],
     ]
 
     @MainActor

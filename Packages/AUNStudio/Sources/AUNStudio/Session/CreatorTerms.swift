@@ -108,8 +108,8 @@ extension StudioSession {
         guard let accountID = account?.id, !isAcceptingTerms else { return }
         let turn = nextTermsTurn()
         do {
-            let access = try await services.studio.creatorAccess()
-            guard turn == termsTurn else { return }
+            let access = try await services.studio.creatorAccess(accountID: accountID)
+            guard turn == termsTurn, account?.id == accountID else { return }
             apply(access, for: accountID, afterRefusal: afterRefusal)
         } catch {
             AUNLog.studio.error("Reading creator access failed: \(error)")
@@ -128,19 +128,19 @@ extension StudioSession {
         }
         do {
             if let version = gate.version {
-                try await services.studio.acceptCreatorTerms(version: version)
-                guard turn == termsTurn else { return false }
+                try await services.studio.acceptCreatorTerms(version: version, accountID: accountID)
+                guard turn == termsTurn, account?.id == accountID else { return false }
                 creator?.termsAccepted = true
                 settle(.accepted, for: accountID)
             } else {
-                let access = try await services.studio.creatorAccess()
-                guard turn == termsTurn else { return false }
+                let access = try await services.studio.creatorAccess(accountID: accountID)
+                guard turn == termsTurn, account?.id == accountID else { return false }
                 updateGate { $0.saving = false }
                 apply(access, for: accountID, afterRefusal: false)
                 updateGate { if $0.version == nil { $0.message = .notRead("studio.error.generic") } }
             }
         } catch {
-            guard turn == termsTurn else { return false }
+            guard turn == termsTurn, account?.id == accountID else { return false }
             notAccepted(error, version: gate.version, for: accountID)
         }
         return !needsCreatorTerms

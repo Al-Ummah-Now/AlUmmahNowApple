@@ -198,7 +198,7 @@ final class StudioManageTests: XCTestCase {
         XCTAssertTrue(first.label.contains("تفسير سورة الكهف"), first.label)
         XCTAssertGreaterThan(first.frame.maxX, app.windows.firstMatch.frame.midX)
         keep("content-ar")
-        tab(app, "الإحصاءات")
+        tab(app, "التحليلات")
         XCTAssertTrue(app.descendants(matching: .any)["analytics-chart"].firstMatch.waitForExistence(timeout: 20))
         XCTAssertTrue(app.staticTexts["أبرز المرئيات"].exists)
         // The chart reads as one element with a summary, and the same numbers are offered as a table.

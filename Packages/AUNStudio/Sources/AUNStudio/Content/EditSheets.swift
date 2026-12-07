@@ -84,15 +84,17 @@ struct VideoEditView: View {
                     }
                     .studioRows()
                 }
-                Section {
-                    Button(l10n("studio.content.delete"), role: .destructive) { onDelete([video.id]) }
-                        .foregroundStyle(Fanous.errorText)
-                        .accessibilityIdentifier("edit-delete")
-                } footer: {
-                    Text(l10n("studio.content.deleteFooter", DisplayFormat.number(DeletedVideo.restoreDays, l10n.language)))
-                        .fanousSectionText()
+                if model.canDelete() {
+                    Section {
+                        Button(l10n("studio.content.delete"), role: .destructive) { onDelete([video.id]) }
+                            .foregroundStyle(Fanous.errorText)
+                            .accessibilityIdentifier("edit-delete")
+                    } footer: {
+                        Text(l10n("studio.content.deleteFooter", DisplayFormat.number(DeletedVideo.restoreDays, l10n.language)))
+                            .fanousSectionText()
+                    }
+                    .studioRows()
                 }
-                .studioRows()
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
@@ -209,6 +211,7 @@ struct BulkEditView: View {
                 }
             }
         }
+        .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         #if os(macOS)
             .frame(minWidth: 480, minHeight: 360)
         #endif
@@ -254,6 +257,7 @@ struct BulkScheduleView: View {
                 }
             }
         }
+        .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         #if os(macOS)
             .frame(minWidth: 420, minHeight: 260)
         #endif
@@ -287,6 +291,7 @@ struct PlaylistPickView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(l10n("common.cancel")) { dismiss() } } }
             .task { await load() }
         }
+        .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         #if os(macOS)
             .frame(minWidth: 420, minHeight: 360)
         #endif
@@ -311,7 +316,7 @@ struct PlaylistPickView: View {
     private func load() async {
         state = .loading
         do {
-            playlists = try await model.services.studio.playlists(channelID: model.channelID)
+            playlists = try await model.services.studio.playlists(channelID: model.channelID, accountID: model.accountID)
             state = .loaded
         } catch {
             state = .failed

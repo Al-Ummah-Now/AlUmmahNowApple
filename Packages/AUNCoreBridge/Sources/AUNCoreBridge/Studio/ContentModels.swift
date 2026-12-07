@@ -2,7 +2,13 @@ import Foundation
 
 /// Where a video is in Studio. The server derives it (`studioVideoStatus`).
 public enum StudioStatus: String, CaseIterable, Sendable, Codable {
-    case published, scheduled, drafts, processing, failed
+    case published, scheduled, drafts, processing
+    case inReview = "in_review"
+    case notApproved = "not_approved"
+    case failed
+
+    /// Review statuses are hidden on channels that have none, so empty channels stay uncluttered.
+    public var isReviewStatus: Bool { self == .inReview || self == .notApproved }
 }
 
 public enum ContentSort: String, CaseIterable, Sendable { case newest, oldest, views, title }

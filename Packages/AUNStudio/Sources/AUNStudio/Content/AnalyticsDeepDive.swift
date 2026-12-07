@@ -221,20 +221,33 @@ struct VideoDeepDiveView: View {
 }
 
 /// Share of viewers still watching across the video, 0–100 % of its length.
+/// In Arabic the value axis is on the right and time runs from right to left, matching `DailyChart`.
 struct RetentionChart: View {
     @Environment(\.l10n) private var l10n
     let points: [RetentionCurve.Point]
 
+    private var rtl: Bool { l10n.language.isRTL }
+
+    static func plotPosition(for bucket: Double, rtl: Bool) -> Double {
+        rtl ? 100 - bucket : bucket
+    }
+
+    static func bucket(atPlotPosition position: Double, rtl: Bool) -> Double {
+        rtl ? 100 - position : position
+    }
+
     var body: some View {
         let language = l10n.language
-        Chart(points) { point in
+        let ordered = rtl ? points.sorted { $0.bucket > $1.bucket } : points.sorted { $0.bucket < $1.bucket }
+        Chart(ordered) { point in
+            let x = Self.plotPosition(for: point.bucket, rtl: rtl)
             AreaMark(
-                x: .value(l10n("studio.analytics.csv.position"), point.bucket),
+                x: .value(l10n("studio.analytics.csv.position"), x),
                 y: .value(l10n("studio.analytics.csv.watching"), point.share)
             )
             .foregroundStyle(Fanous.accent.opacity(0.18))
             LineMark(
-                x: .value(l10n("studio.analytics.csv.position"), point.bucket),
+                x: .value(l10n("studio.analytics.csv.position"), x),
                 y: .value(l10n("studio.analytics.csv.watching"), point.share)
             )
             .foregroundStyle(Fanous.accent)
@@ -246,14 +259,15 @@ struct RetentionChart: View {
             AxisMarks(values: [0, 25, 50, 75, 100]) { value in
                 AxisGridLine().foregroundStyle(Fanous.outline)
                 AxisValueLabel {
-                    if let bucket = value.as(Double.self) {
+                    if let position = value.as(Double.self) {
+                        let bucket = Self.bucket(atPlotPosition: position, rtl: rtl)
                         Text(DisplayFormat.percent(bucket / 100, language)).foregroundStyle(Fanous.textSecondary)
                     }
                 }
             }
         }
         .chartYAxis {
-            AxisMarks(values: [0, 0.5, 1]) { value in
+            AxisMarks(position: rtl ? .trailing : .leading, values: [0, 0.5, 1]) { value in
                 AxisGridLine().foregroundStyle(Fanous.outline)
                 AxisValueLabel {
                     if let share = value.as(Double.self) {
@@ -263,6 +277,8 @@ struct RetentionChart: View {
             }
         }
         .frame(height: 200)
+        // The plot is laid out left to right on purpose; positions and the axis side carry the direction.
+        .environment(\.layoutDirection, .leftToRight)
         .accessibilityLabel(l10n("studio.analytics.retention"))
         .accessibilityValue(summary)
     }

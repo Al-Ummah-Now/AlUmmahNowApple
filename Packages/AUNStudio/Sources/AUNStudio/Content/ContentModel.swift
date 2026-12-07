@@ -8,6 +8,7 @@ final class ContentModel {
     enum LoadState: Equatable { case idle, loading, loaded, failed }
 
     var status: StudioStatus = .published { didSet { if status != oldValue { selection = []; reload() } } }
+    var visibility: ContentVisibility = .all { didSet { if visibility != oldValue { selection = []; reload() } } }
     var sort: ContentSort = .newest { didSet { if sort != oldValue { reload() } } }
     var searchText = "" { didSet { if searchText != oldValue { textChanged() } } }
     private(set) var items: [StudioVideo] = []
@@ -20,47 +21,77 @@ final class ContentModel {
     var message: (key: String, values: [String])?
 
     let channelID: String
+    let accountID: String?
     let services: StudioServices
     private var loadTask: Task<Void, Never>?
+    private var loadMoreTask: Task<Void, Never>?
+    private var loadGeneration = 0
     private var suggestTask: Task<Void, Never>?
     /// The web Studio waits 300 ms after typing; suggestions start at 2 characters, as everywhere else.
     static let debounce = Duration.milliseconds(300)
 
-    init(channelID: String, services: StudioServices) {
+    init(channelID: String, services: StudioServices, accountID: String? = nil) {
         self.channelID = channelID
+        self.accountID = accountID
         self.services = services
+    }
+
+    /// Review statuses (`in_review`, `not_approved`) show only when non-zero or currently selected so empty channels stay uncluttered.
+    var visibleStatuses: [StudioStatus] {
+        StudioStatus.allCases.filter { candidate in
+            !candidate.isReviewStatus || (counts[candidate] ?? 0) > 0 || status == candidate
+        }
     }
 
     var selected: [StudioVideo] { items.filter { selection.contains($0.id) } }
 
     func reload() {
         loadTask?.cancel()
-        loadTask = Task { await load(reset: true) }
+        loadMoreTask?.cancel()
+        loadMoreTask = nil
+        loadGeneration += 1
+        let generation = loadGeneration
+        loadTask = Task { await load(reset: true, generation: generation) }
     }
 
     func loadMore() async {
         guard cursor != nil, state != .loading else { return }
-        await load(reset: false)
+        loadMoreTask?.cancel()
+        loadGeneration += 1
+        let generation = loadGeneration
+        let task = Task { await load(reset: false, generation: generation) }
+        loadMoreTask = task
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
     }
 
-    private func load(reset: Bool) async {
+    private func load(reset: Bool, generation: Int) async {
         state = .loading
-        let query = ContentQuery(status: status, text: searchText, sort: sort)
+        let query = ContentQuery(status: status, text: searchText, visibility: visibility, sort: sort)
+        let currentCursor = reset ? nil : cursor
         do {
-            async let page = services.studio.content(channelID: channelID, query: query, cursor: reset ? nil : cursor)
-            async let counts = services.studio.contentCounts(channelID: channelID)
+            async let page = services.studio.content(
+                channelID: channelID, query: query, cursor: currentCursor, accountID: accountID)
+            async let counts = services.studio.contentCounts(channelID: channelID, accountID: accountID)
             let result = try await page
             try Task.checkCancellation()
+            guard generation == loadGeneration else { return }
+            let nextCounts = try? await counts
+            guard !Task.isCancelled, generation == loadGeneration else { return }
             items = reset ? result.items : items + result.items
             cursor = result.cursor
-            self.counts = (try? await counts) ?? self.counts
+            if let nextCounts { self.counts = nextCounts }
             selection = selection.intersection(items.map(\.id))
             state = .loaded
             if searchText.trimmingCharacters(in: .whitespaces).isEmpty { suggestions = initialSuggestions }
         } catch is CancellationError {
+        } catch let error as CoreError where error == .cancelled {
         } catch {
             // Replaced by a newer load, which owns the state: a cancelled request must not flip it to failed.
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, generation == loadGeneration else { return }
             AUNLog.studio.error("Loading content failed: \(error)")
             state = .failed
         }
@@ -120,8 +151,12 @@ final class ContentModel {
     /// says it is off.
     @ObservationIgnored var showsStats: () -> Bool = { true }
     @ObservationIgnored var onStatsOff: () -> Void = {}
-    /// Whether Bulk schedule is offered (the `bulkSchedule` feature).
+    /// Whether Bulk schedule is offered (the `bulkSchedule` feature and `video.schedule` capability).
     @ObservationIgnored var showsBulkSchedule: () -> Bool = { true }
+    /// Channel role capabilities for row/bulk actions; default to true so unit tests without a session stay concise.
+    @ObservationIgnored var canEdit: () -> Bool = { true }
+    @ObservationIgnored var canDelete: () -> Bool = { true }
+    @ObservationIgnored var canManagePlaylists: () -> Bool = { true }
 
     /// An action failed: say why, unless the account banner already does.
     private func fail(_ error: any Error) {
@@ -138,26 +173,31 @@ final class ContentModel {
     }
 
     func delete(_ ids: [String]) async {
-        await perform("studio.content.deleted") { try await services.studio.deleteVideos(ids, channelID: channelID) }
+        await perform("studio.content.deleted") {
+            try await services.studio.deleteVideos(ids, channelID: channelID, accountID: accountID)
+        }
     }
 
     func bulkUpdate(_ changes: BulkChanges) async {
         guard !changes.isEmpty else { return }
         let ids = Array(selection)
-        await perform("studio.content.updated") { try await services.studio.bulkUpdate(ids, changes, channelID: channelID) }
+        await perform("studio.content.updated") {
+            try await services.studio.bulkUpdate(ids, changes, channelID: channelID, accountID: accountID)
+        }
     }
 
     func bulkSchedule(startAt: Date, intervalMinutes: Int) async {
         let ids = selected.map(\.id)
         await perform("studio.content.scheduled") {
-            try await services.studio.bulkSchedule(ids, startAt: startAt, intervalMinutes: intervalMinutes, timeZone: .current)
+            try await services.studio.bulkSchedule(
+                ids, startAt: startAt, intervalMinutes: intervalMinutes, timeZone: .current, accountID: accountID)
         }
     }
 
     func addSelection(toPlaylist playlistID: String) async {
         let ids = selected.map(\.id)
         do {
-            try await services.studio.addToPlaylist(playlistID, videoIDs: ids, channelID: channelID)
+            try await services.studio.addToPlaylist(playlistID, videoIDs: ids, channelID: channelID, accountID: accountID)
             message = ("studio.content.addedToPlaylist", [String(ids.count)])
             selection = []
         } catch {
@@ -167,7 +207,7 @@ final class ContentModel {
 
     func save(_ id: String, _ edit: VideoEdit) async -> Bool {
         do {
-            try await services.studio.updateVideo(id, edit, channelID: channelID)
+            try await services.studio.updateVideo(id, edit, channelID: channelID, accountID: accountID)
             message = ("studio.content.saved", [])
             reload()
             return true
@@ -188,10 +228,12 @@ final class DeletedModel {
     var message: (key: String, values: [String])?
 
     let channelID: String
+    let accountID: String?
     let services: StudioServices
 
-    init(channelID: String, services: StudioServices) {
+    init(channelID: String, services: StudioServices, accountID: String? = nil) {
         self.channelID = channelID
+        self.accountID = accountID
         self.services = services
     }
 
@@ -200,7 +242,7 @@ final class DeletedModel {
             var all: [DeletedVideo] = []
             var cursor: String?
             repeat {
-                let page = try await services.studio.deletedVideos(channelID: channelID, cursor: cursor)
+                let page = try await services.studio.deletedVideos(channelID: channelID, cursor: cursor, accountID: accountID)
                 all += page.items
                 cursor = page.cursor
             } while cursor != nil && all.count < 500
@@ -214,11 +256,11 @@ final class DeletedModel {
     }
 
     func restore(_ ids: [String]) async {
-        await run("studio.deleted.restored") { try await services.studio.restoreVideos(ids) }
+        await run("studio.deleted.restored") { try await services.studio.restoreVideos(ids, accountID: accountID) }
     }
 
     func purge(_ ids: [String]) async {
-        await run("studio.deleted.purged") { try await services.studio.purgeVideos(ids) }
+        await run("studio.deleted.purged") { try await services.studio.purgeVideos(ids, accountID: accountID) }
     }
 
     private func run(_ key: String, _ action: () async throws -> BulkResult) async {

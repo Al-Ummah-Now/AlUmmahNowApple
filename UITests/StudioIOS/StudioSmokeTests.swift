@@ -79,7 +79,7 @@ final class StudioSignInTests: XCTestCase {
     }
 
     @MainActor
-    func testChannelPickerListsOnlyChannelsYouCanUploadTo() {
+    func testChannelPickerListsAllAccessibleChannelsIncludingModerators() {
         let app = launch("en", signedIn: true)
         let picker = identity(app)
         XCTAssertTrue(picker.waitForExistence(timeout: 30))
@@ -90,7 +90,7 @@ final class StudioSignInTests: XCTestCase {
         }
         let editor = channel("Tafsir Circle", "Editor")
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
-        XCTAssertFalse(channel("Comments desk", "Moderator").exists)
+        XCTAssertTrue(channel("Comments desk", "Moderator").exists)
         editor.tap()
         let card = identity(app)
         XCTAssertTrue(card.waitForExistence(timeout: 10))

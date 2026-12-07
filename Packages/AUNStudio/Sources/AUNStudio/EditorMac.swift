@@ -366,12 +366,17 @@
         private func loadBrand() async {
             do {
                 let state = try await services.institution.brandKit(channelID: channelID)
+                try Task.checkCancellation()
                 var logo: Data?
                 if let id = state.kit.logo {
                     logo = try? await services.institution.assetData(id: id, channelID: channelID)
                 }
+                try Task.checkCancellation()
                 model.brand = TitleBrand(kit: state.kit, logo: logo?.isEmpty == false ? logo : nil, fromKit: true)
+            } catch is CancellationError {
+                return
             } catch {
+                guard !Task.isCancelled else { return }
                 AUNLog.studio.info("Editor titles use the default colours; the brand kit did not load: \(error)")
                 model.brand = TitleBrand()
             }
