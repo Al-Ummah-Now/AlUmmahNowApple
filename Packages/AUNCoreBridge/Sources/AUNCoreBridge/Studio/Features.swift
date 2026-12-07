@@ -7,6 +7,7 @@ public enum UserFeature: String, CaseIterable, Sendable {
     case liveChat, livePremieres, liveReminders, liveEvents
     case quranEditions, quranText, audioTracks, siteDomains, socialAutopost, youtubeImport, aiCategorySuggest, bulkSchedule
     case listenMode, offlineDownloads
+    case eventCalendar, quietHours
 }
 
 /// Which features this person sees, from `GET /api/me/features[?channelId=]`. Fails closed: a key that is missing,

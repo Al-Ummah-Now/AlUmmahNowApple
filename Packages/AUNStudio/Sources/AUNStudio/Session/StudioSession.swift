@@ -90,6 +90,8 @@ public final class StudioSession {
     let composer = UploadComposer()
     var isCheckingDeletions = false
     @ObservationIgnored var lastDeletionCheck: ContinuousClock.Instant?
+    /// Invoked right before an account's refresh token is revoked on sign-out, receiving that account's ID and own bearer token.
+    public var onBeforeSignOut: ((_ accountID: String, _ bearerToken: String?) async -> Void)?
     let authenticator: any WebAuthenticating
     private let passkeyAuthenticator: any PasskeyAuthenticating
     let defaults: UserDefaults
@@ -240,6 +242,15 @@ public final class StudioSession {
         guard !isDeletingAccount else { return }
         uploads.discardJobs(of: id)
         composer.discard(of: id)
+        if let onBeforeSignOut {
+            let bearer: String?
+            if account?.id == id {
+                bearer = try? await services.accounts.accessToken()
+            } else {
+                bearer = nil
+            }
+            await onBeforeSignOut(id, bearer)
+        }
         do {
             try await services.accounts.signOut(id)
         } catch {

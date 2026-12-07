@@ -9,6 +9,11 @@
         @Environment(\.scenePhase) private var scenePhase
         @State private var path: [ViewerDestination] = []
         @State private var showingBlocked = false
+        @State private var badge = NotificationBadge()
+        @State private var features = UserFeatures.none
+        @State private var isSignedIn = false
+        @State private var showNotifications = false
+        @State private var showEvents = false
         private let core: CoreBridge
 
         /// `initial` opens a page at launch (`-AUNOpenVideo <id>`, `-AUNOpenLive <id>`), for UI automation.
@@ -23,7 +28,23 @@
                     .navigationTitle(l10n("app.name"))
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
+                        ToolbarItemGroup(placement: .topBarTrailing) {
+                            if features.isOn(.eventCalendar) {
+                                Button {
+                                    showEvents = true
+                                } label: {
+                                    Image(systemName: "calendar")
+                                        .font(.system(size: 17, weight: .medium))
+                                        .foregroundStyle(Fanous.part(\.navIcon))
+                                        .accessibilityLabel(l10n("events.title"))
+                                }
+                                .accessibilityIdentifier("events-button")
+                            }
+                            if isSignedIn {
+                                NotificationBellButton(unseenCount: badge.unseenCount) {
+                                    showNotifications = true
+                                }
+                            }
                             SettingsMenu(environment: core.environment, telemetry: core.telemetry) { showingBlocked = true }
                         }
                     }
@@ -35,7 +56,26 @@
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)
             }
-            .task { await core.telemetry.flush() }
+            .sheet(isPresented: $showNotifications) {
+                NotificationsSheetView(
+                    service: core.notifications,
+                    quietHoursEnabled: features.isOn(.quietHours)
+                ) { badge = $0 }
+            }
+            .sheet(isPresented: $showEvents) {
+                EventsCalendarSheetView(environment: core.environment, service: core.events)
+            }
+            .task {
+                await core.telemetry.flush()
+                if let loadedFeatures = try? await core.events.viewerFeatures() {
+                    features = loadedFeatures
+                }
+                let token = try? await core.auth.accessToken()
+                isSignedIn = token != nil
+                if isSignedIn, let loadedBadge = try? await core.notifications.badge() {
+                    badge = loadedBadge
+                }
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { core.telemetry.persist() }
                 if phase == .active { Task { await core.telemetry.flush() } }

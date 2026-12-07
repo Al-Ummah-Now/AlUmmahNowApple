@@ -4,16 +4,49 @@ import AUNDesign
 import AUNFeatures
 import BackgroundTasks
 import SwiftUI
+import UIKit
+@preconcurrency import UserNotifications
+
+final class ViewerAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    @MainActor static var push: AppPushController?
+    @MainActor static var language: AppLanguage = .ar
+
+    func application(
+        _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        if !UserDefaults.standard.bool(forKey: "AUNUseFixtures") {
+            UNUserNotificationCenter.current().delegate = self
+        }
+        return true
+    }
+
+    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
+        MainActor.assumeIsolated { Self.push?.didRegister(deviceToken: token, language: Self.language) }
+    }
+
+    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
+        AUNLog.network.error("Viewer APNs registration failed: \(error)")
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .sound, .list]
+    }
+}
 
 @main
 struct ViewerIOSApp: App {
     static let revocationsRefreshTaskID = "net.alummahnow.viewer.downloads.revocations"
 
+    @UIApplicationDelegateAdaptor(ViewerAppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var scenePhase
     @State private var settings = AppSettings()
     @State private var siteTheme = SiteThemeStore.live()
+    @State private var lastBearerToken: String?
     private let core: CoreBridge
     private let downloadSync: CoreOfflineDownloadSyncCoordinator?
+    private let push: AppPushController
 
     init() {
         let fixtures = UserDefaults.standard.bool(forKey: "AUNUseFixtures")
@@ -38,6 +71,16 @@ struct ViewerIOSApp: App {
         } else {
             self.downloadSync = nil
         }
+        let controller = MainActor.assumeIsolated {
+            AppPushController(
+                appRole: "viewer",
+                service: builtCore.appPush,
+                center: fixtures ? nil : .current(),
+                pendingStore: fixtures ? NoopPendingPushUnregisterStore() : KeychainPendingPushUnregisterStore(appRole: "viewer"),
+                monitorNetwork: !fixtures)
+        }
+        self.push = controller
+        MainActor.assumeIsolated { ViewerAppDelegate.push = controller }
     }
 
     var body: some Scene {
@@ -45,14 +88,42 @@ struct ViewerIOSApp: App {
             ViewerRootView(core: core)
                 .fanousRoot(settings, siteTheme: siteTheme)
                 .environment(settings)
+                // Viewer currently runs with GuestAuthSession so this stays inert until native viewer sign-in lands.
+                .task { await syncViewerPush() }
                 .onChange(of: scenePhase) { _, phase in
                     guard !UserDefaults.standard.bool(forKey: "AUNUseFixtures") else { return }
                     if phase == .background {
                         Self.scheduleRevocationsRefresh()
-                    } else if phase == .active, let downloadSync {
-                        Task { _ = await downloadSync.syncForegroundIfNeeded() }
+                    } else if phase == .active {
+                        if let downloadSync {
+                            Task { _ = await downloadSync.syncForegroundIfNeeded() }
+                        }
+                        Task {
+                            await push.flushPendingUnregisters()
+                            await syncViewerPush()
+                        }
                     }
                 }
+                .onChange(of: settings.language) { _, lang in
+                    ViewerAppDelegate.language = lang
+                    Task { await push.syncRegistration(language: lang) }
+                }
+        }
+    }
+
+    private func syncViewerPush() async {
+        guard !UserDefaults.standard.bool(forKey: "AUNUseFixtures") else { return }
+        let token = try? await core.auth.accessToken()
+        if let token, !token.isEmpty {
+            lastBearerToken = token
+            ViewerAppDelegate.language = settings.language
+            if await push.requestAuthorization() {
+                UIApplication.shared.registerForRemoteNotifications()
+                await push.syncRegistration(language: settings.language)
+            }
+        } else if let previous = lastBearerToken {
+            lastBearerToken = nil
+            await push.unregisterOnSignOut(bearerToken: previous)
         }
     }
 
