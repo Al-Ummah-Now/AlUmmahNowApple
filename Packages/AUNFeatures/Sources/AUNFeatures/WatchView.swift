@@ -256,6 +256,13 @@
                         .accessibilityIdentifier("watch-listen-toggle")
                     }
                 }
+                if case .loaded(let content) = model.state, !isChannelBlocked(content),
+                    let url = shareURL(for: content.video)
+                {
+                    ToolbarItem(placement: .primaryAction) {
+                        WatchShareButton(url: url)
+                    }
+                }
             }
             .task {
                 listenMode.attach(controller: model.player)

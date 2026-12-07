@@ -87,6 +87,39 @@ struct AppLinkTests {
     @Test func hostMatchingIgnoresCase() {
         #expect(link("https://Videos.AlUmmahNow.net/en/video/v1") == .video(id: "v1"))
     }
+
+    @Test func shortLinkHostsParseAndPreserveQueryOptions() {
+        let parsed = AppLink.parseInvocation(
+            URL(string: "https://qa.alummahnow.link/v/vid_42?list=pl_9&index=3&t=125&lang=ar")!)
+        #expect(parsed?.link == .video(id: "vid_42"))
+        #expect(parsed?.startSeconds == 125)
+        #expect(parsed?.playlistID == "pl_9")
+        #expect(parsed?.playlistIndex == 3)
+        #expect(parsed?.language == "ar")
+
+        #expect(link("https://alummahnow.link/s/sh_1") == .short(id: "sh_1"))
+        #expect(link("https://alummahnow.link/e/str_halqa_1") == .live(id: "str_halqa_1"))
+        #expect(link("https://stage.alummahnow.link/@almanar") == .channel(handle: "almanar"))
+        #expect(link("https://alummahnow.link/c/ch_123") == .channelID(id: "ch_123"))
+        #expect(link("https://alummahnow.link/p/post_7") == .post(id: "post_7"))
+        #expect(link("https://alummahnow.link/l/pl_8") == .playlist(id: "pl_8"))
+    }
+
+    @Test func shortLinkBuilderMatchesPlatformRules() {
+        let qa = URL(string: "https://videos.qa.alummahnow.net")!
+        let prod = URL(string: "https://videos.alummahnow.net")!
+        #expect(
+            ShortLinks.shareURL(
+                for: .video("v_123"), siteOrigin: qa, fallback: qa.appending(path: "/ar/video/v_123"),
+                language: .ar, isPrivate: false, startSeconds: 60,
+                playlist: .init(id: "pl_1", index: 0)
+            )?.absoluteString == "https://qa.alummahnow.link/v/v_123?t=60&list=pl_1&index=0&lang=ar")
+        #expect(
+            ShortLinks.shareURL(
+                for: .live("str_9"), siteOrigin: prod, fallback: prod.appending(path: "/en/live/str_9"),
+                language: .en, isPrivate: false
+            )?.absoluteString == "https://alummahnow.link/e/str_9")
+    }
 }
 
 struct FixtureClipTests {

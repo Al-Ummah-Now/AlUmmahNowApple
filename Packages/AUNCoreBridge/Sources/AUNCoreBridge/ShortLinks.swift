@@ -5,6 +5,7 @@ public enum ShortLinks {
     public enum Target: Sendable {
         case video(String)
         case short(String)
+        case live(String)
         case channel(id: String, handle: String? = nil)
         case post(String)
         case playlist(String)
@@ -74,10 +75,11 @@ public enum ShortLinks {
         switch target {
         case .video(let id): route = ("v", id)
         case .short(let id): route = ("s", id)
+        case .live(let id): route = ("e", id)
         case .channel(let id, let handle):
             if let handle, !handle.isEmpty {
                 let bare = handle.hasPrefix("@") ? String(handle.dropFirst()) : handle
-                return matches(bare, #"\A[A-Za-z0-9][A-Za-z0-9._-]{1,28}[A-Za-z0-9]\z"#) ? "/@\(bare)" : nil
+                return isValidHandle(bare) ? "/@\(bare)" : nil
             }
             route = ("c", id)
         case .post(let id): route = ("p", id)
@@ -86,9 +88,13 @@ public enum ShortLinks {
         return isValidID(route.id) ? "/\(route.prefix)/\(route.id)" : nil
     }
 
-    private static func isValidID(_ id: String) -> Bool {
+    public static func isValidID(_ id: String) -> Bool {
         // The Worker additionally requires an alphanumeric first character.
         matches(id, #"\A[A-Za-z0-9][A-Za-z0-9_-]{0,63}\z"#)
+    }
+
+    public static func isValidHandle(_ handle: String) -> Bool {
+        matches(handle, #"\A[A-Za-z0-9][A-Za-z0-9._-]{1,28}[A-Za-z0-9]\z"#)
     }
 
     private static func matches(_ value: String, _ pattern: String) -> Bool {

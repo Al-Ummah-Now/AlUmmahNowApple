@@ -146,12 +146,18 @@ public struct CoreBridge: Sendable {
     public var siteTheme: any SiteThemeServicing
     public var telemetry: any TelemetryServicing
     public var offlineDownloads: any OfflineDownloadsServicing
+    public var notifications: any NotificationsServicing
+    public var events: any EventsServicing
+    public var appPush: any AppPushRegistering
 
     public init(
         environment: AppEnvironment, catalog: any CatalogServicing, live: any LiveServicing, auth: any AuthSessionProviding,
         uploads: any UploadEngine, siteTheme: any SiteThemeServicing,
         telemetry: any TelemetryServicing = NullTelemetryService.shared,
-        offlineDownloads: any OfflineDownloadsServicing = NoopOfflineDownloadsService()
+        offlineDownloads: any OfflineDownloadsServicing = NoopOfflineDownloadsService(),
+        notifications: any NotificationsServicing = FixtureNotificationsService(unseenCount: 0),
+        events: any EventsServicing = FixtureEventsService(eventCalendarEnabled: false),
+        appPush: any AppPushRegistering = NoopAppPushService()
     ) {
         self.environment = environment
         self.catalog = catalog
@@ -161,6 +167,9 @@ public struct CoreBridge: Sendable {
         self.siteTheme = siteTheme
         self.telemetry = telemetry
         self.offlineDownloads = offlineDownloads
+        self.notifications = notifications
+        self.events = events
+        self.appPush = appPush
     }
 
     /// Interim implementation in Swift. The Rust XCFramework replaces this one factory.
@@ -173,18 +182,25 @@ public struct CoreBridge: Sendable {
             auth: auth,
             uploads: NativeTUSUploadEngine(session: session),
             siteTheme: NativeSiteThemeService(adminAPIBaseURL: environment.adminAPIBaseURL, session: session),
-            offlineDownloads: NativeOfflineDownloadsService(baseURL: environment.apiBaseURL, auth: auth, session: session)
+            offlineDownloads: NativeOfflineDownloadsService(baseURL: environment.apiBaseURL, auth: auth, session: session),
+            notifications: NativeNotificationsService(baseURL: environment.apiBaseURL, auth: auth, session: session),
+            events: NativeEventsService(baseURL: environment.apiBaseURL, auth: auth, session: session),
+            appPush: NativeAppPushService(baseURL: environment.apiBaseURL, auth: auth, session: session)
         )
     }
 
     /// Hermetic bridge for UI tests, snapshots and previews. The site theme is the one given, Fawanees by default;
     /// `playable` streams a bundled clip (store screenshots); without `live` nothing is on air and its switches are off.
     public static func fixtures(
-        siteTheme: String = "fawanees", playable: Bool = false, live: Bool = false, language: AppLanguage = .en
+        siteTheme: String = "fawanees", playable: Bool = false, live: Bool = false, language: AppLanguage = .en,
+        eventCalendarEnabled: Bool = false
     ) -> CoreBridge {
         CoreBridge(
             environment: .qa, catalog: FixtureCatalogService(playable: playable),
             live: FixtureLiveService(isOff: !live, playable: playable, language: language), auth: GuestAuthSession(),
-            uploads: NativeTUSUploadEngine(session: .shared), siteTheme: FixedSiteThemeService(siteTheme))
+            uploads: NativeTUSUploadEngine(session: .shared), siteTheme: FixedSiteThemeService(siteTheme),
+            notifications: FixtureNotificationsService(unseenCount: 0),
+            events: FixtureEventsService(eventCalendarEnabled: eventCalendarEnabled),
+            appPush: NoopAppPushService())
     }
 }

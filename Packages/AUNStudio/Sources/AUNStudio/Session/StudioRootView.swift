@@ -6,17 +6,27 @@ import SwiftUI
 public struct StudioRootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var session: StudioSession
+    private let onActiveAccountChanged: ((String) async -> Void)?
+    private let onForeground: (() async -> Void)?
 
     /// `preferences` holds per-device choices such as the last channel per account. `passkeyAuthenticator` runs the
     /// platform passkey sheet (nil: the system one).
     public init(
-        services: StudioServices, authenticator: any WebAuthenticating,
-        passkeyAuthenticator: (any PasskeyAuthenticating)? = nil, preferences: UserDefaults = .standard
+        services: StudioServices,
+        authenticator: any WebAuthenticating,
+        passkeyAuthenticator: (any PasskeyAuthenticating)? = nil,
+        preferences: UserDefaults = .standard,
+        onActiveAccountChanged: ((String) async -> Void)? = nil,
+        onBeforeSignOut: ((_ accountID: String, _ bearerToken: String?) async -> Void)? = nil,
+        onForeground: (() async -> Void)? = nil
     ) {
-        _session = State(
-            initialValue: StudioSession(
-                services: services, authenticator: authenticator,
-                passkeyAuthenticator: passkeyAuthenticator ?? SystemPasskeyAuthenticator(), defaults: preferences))
+        let created = StudioSession(
+            services: services, authenticator: authenticator,
+            passkeyAuthenticator: passkeyAuthenticator ?? SystemPasskeyAuthenticator(), defaults: preferences)
+        created.onBeforeSignOut = onBeforeSignOut
+        _session = State(initialValue: created)
+        self.onActiveAccountChanged = onActiveAccountChanged
+        self.onForeground = onForeground
     }
 
     public var body: some View {
@@ -32,11 +42,20 @@ public struct StudioRootView: View {
             await session.start()
             await session.services.telemetry.flush()
         }
+        // Re-register APNs whenever the active account changes (initial sign-in, account switch, or fallback after sign-out).
+        .task(id: session.account?.id) {
+            if let accountID = session.account?.id {
+                await onActiveAccountChanged?(accountID)
+            }
+        }
         // Back in the foreground: what became of a deletion whose answer was lost may be known now.
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { session.services.telemetry.persist() }
             guard phase == .active else { return }
-            Task { await session.services.telemetry.flush() }
+            Task {
+                await session.services.telemetry.flush()
+                await onForeground?()
+            }
             if session.openDeletions.contains(where: { $0.stage == .deleteSent }) {
                 Task { await session.checkDeletions() }
             }
