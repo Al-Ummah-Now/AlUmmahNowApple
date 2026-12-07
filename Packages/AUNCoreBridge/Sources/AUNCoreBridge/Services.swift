@@ -136,11 +136,13 @@ public struct CoreBridge: Sendable {
     public var uploads: any UploadEngine
     public var siteTheme: any SiteThemeServicing
     public var telemetry: any TelemetryServicing
+    public var offlineDownloads: any OfflineDownloadsServicing
 
     public init(
         environment: AppEnvironment, catalog: any CatalogServicing, live: any LiveServicing, auth: any AuthSessionProviding,
         uploads: any UploadEngine, siteTheme: any SiteThemeServicing,
-        telemetry: any TelemetryServicing = NullTelemetryService.shared
+        telemetry: any TelemetryServicing = NullTelemetryService.shared,
+        offlineDownloads: any OfflineDownloadsServicing = NoopOfflineDownloadsService()
     ) {
         self.environment = environment
         self.catalog = catalog
@@ -149,6 +151,7 @@ public struct CoreBridge: Sendable {
         self.uploads = uploads
         self.siteTheme = siteTheme
         self.telemetry = telemetry
+        self.offlineDownloads = offlineDownloads
     }
 
     /// Interim implementation in Swift. The Rust XCFramework replaces this one factory.
@@ -160,7 +163,8 @@ public struct CoreBridge: Sendable {
             live: NativeLiveService(baseURL: environment.apiBaseURL, session: session),
             auth: auth,
             uploads: NativeTUSUploadEngine(session: session),
-            siteTheme: NativeSiteThemeService(adminAPIBaseURL: environment.adminAPIBaseURL, session: session)
+            siteTheme: NativeSiteThemeService(adminAPIBaseURL: environment.adminAPIBaseURL, session: session),
+            offlineDownloads: NativeOfflineDownloadsService(baseURL: environment.apiBaseURL, auth: auth, session: session)
         )
     }
 

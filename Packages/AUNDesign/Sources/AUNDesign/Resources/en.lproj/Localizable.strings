@@ -910,3 +910,9 @@
 "studio.nav.back.help" = "Go to the previous screen";
 "studio.nav.forward" = "Forward";
 "studio.nav.forward.help" = "Go to the next screen";
+"carplay.tab.continue" = "Continue listening";
+"carplay.tab.downloads" = "Downloads";
+"carplay.tab.subscriptions" = "Subscriptions";
+"carplay.tab.recitation" = "Recitation";
+"listen.toggle.on" = "Switch to audio only";
+"listen.toggle.off" = "Switch to video";
