@@ -42,61 +42,6 @@ public struct StudioRootView: View {
     }
 }
 
-/// The iPhone and iPad header: the screen title at the leading edge in the header's text colour, the identity menu
-/// (the only identity control) at the trailing edge. The Mac keeps identity at the head of its sidebar.
-struct StudioToolbar: ToolbarContent {
-    let title: String
-    let session: StudioSession
-    @Binding var showingAccounts: Bool
-
-    #if os(iOS)
-        private var identity: some ToolbarContent {
-            ToolbarItem(placement: .topBarTrailing) { IdentityMenu(session: session, showingAccounts: $showingAccounts) }
-        }
-    #endif
-
-    var body: some ToolbarContent {
-        #if os(iOS)
-            // The title is the bar's own (large, leading, in navText via FanousHeaderText); a custom leading item was
-            // squeezed into a "…" bubble by the iOS 26 toolbar.
-            if #available(iOS 26, *) {
-                identity.sharedBackgroundVisibility(.hidden)
-            } else {
-                identity
-            }
-        #else
-            ToolbarItem(placement: .navigation) { FanousHeaderTitle(title) }
-        #endif
-    }
-}
-
-extension View {
-    /// The web header on the bar (opaque), so content never shows through the bar's controls as it scrolls.
-    func studioNavigationBar() -> some View {
-        #if os(iOS)
-            modifier(SolidNavigationBar())
-        #else
-            self
-        #endif
-    }
-}
-
-#if os(iOS)
-    private struct SolidNavigationBar: ViewModifier {
-        func body(content: Content) -> some View {
-            // Every Studio screen, pushed ones included, uses the same large leading title (a pushed screen left on the
-            // automatic mode drew no visible title on the iOS 26 header).
-            let solid = content.toolbarTitleDisplayMode(.inlineLarge).fanousHeaderBar()
-            if #available(iOS 26, *) {
-                // Hard edges: scrolled text never shows through the header or the glass tab bar.
-                solid.scrollEdgeEffectStyle(.hard, for: [.top, .bottom])
-            } else {
-                solid
-            }
-        }
-    }
-#endif
-
 /// The account's state, once, above every Studio screen: writes are refused until an admin acts. The app reads
 /// `GET /api/me/creator` again when it comes to the foreground, so a restore lifts it.
 struct AccountStateBanner: View {
@@ -156,6 +101,7 @@ struct ChannelGate<Content: View>: View {
         let session: StudioSession
         @State private var showingAccounts = false
         @State private var tab: Tab = .home
+        @State private var history = StudioNavigationHistory<Tab>(.home)
 
         var body: some View {
             tabs
@@ -164,22 +110,69 @@ struct ChannelGate<Content: View>: View {
                 .task(id: session.linkSerial) {
                     guard let section = session.linkedSection else { return }
                     let linked = Self.tab(for: section)
-                    tab =
+                    let target =
                         session.channelsState == .loaded
                         ? (visible.contains(linked) ? linked : Self.first(visible))
                         : linked
+                    navigate(to: target)
                     session.consumeLink()
                 }
                 // A tab that disappears (a feature switched off) never stays selected once channels have loaded.
                 .onChange(of: visible) { _, shown in
-                    if session.channelsState == .loaded, !shown.contains(tab) { tab = Self.first(shown) }
+                    reconcileVisibility(shown: shown)
                 }
-                .onChange(of: session.channelsState) { _, state in
-                    if state == .loaded, !visible.contains(tab) { tab = Self.first(visible) }
+                .onChange(of: session.channelsState) { _, _ in
+                    reconcileVisibility(shown: visible)
+                }
+                .onChange(of: session.account?.id) { _, _ in
+                    history.reset(tab)
                 }
                 .onAppear {
-                    if session.channelsState == .loaded, !visible.contains(tab) { tab = Self.first(visible) }
+                    reconcileVisibility(shown: visible)
                 }
+        }
+
+        private var tabBinding: Binding<Tab> {
+            Binding(
+                get: { tab },
+                set: { navigate(to: $0) }
+            )
+        }
+
+        private func navigate(to target: Tab) {
+            tab = target
+            history.visit(target)
+        }
+
+        private func reconcileVisibility(shown: Set<Tab>) {
+            guard session.channelsState == .loaded, !shown.contains(tab) else { return }
+            let fallback = Self.first(shown)
+            tab = fallback
+            history.replaceCurrent(fallback)
+        }
+
+        private func goBack() {
+            let shown = visible
+            if let previous = history.goBack(isVisible: shown.contains) {
+                tab = previous
+            }
+        }
+
+        private func goForward() {
+            let shown = visible
+            if let next = history.goForward(isVisible: shown.contains) {
+                tab = next
+            }
+        }
+
+        private var navigationActions: StudioNavigationActions {
+            let shown = visible
+            return StudioNavigationActions(
+                canGoBack: history.canGoBack(isVisible: shown.contains),
+                canGoForward: history.canGoForward(isVisible: shown.contains),
+                goBack: goBack,
+                goForward: goForward
+            )
         }
 
         private var visible: Set<Tab> { Self.visibleTabs(for: session) }
@@ -217,7 +210,10 @@ struct ChannelGate<Content: View>: View {
                     .safeAreaInset(edge: .top, spacing: 0) { DeletionBanner(session: session) }
                     .navigationTitle(title)
                     .toolbarTitleDisplayMode(.inlineLarge)
-                    .toolbar { StudioToolbar(title: title, session: session, showingAccounts: $showingAccounts) }
+                    .toolbar {
+                        StudioToolbar(
+                            title: title, session: session, showingAccounts: $showingAccounts, navigation: navigationActions)
+                    }
                     .studioNavigationBar()
             }
         }
@@ -275,7 +271,7 @@ struct ChannelGate<Content: View>: View {
         /// shrinks while scrolling down on iOS 26. iOS 17 keeps the classic tab bar.
         @ViewBuilder private var tabs: some View {
             if #available(iOS 18, *) {
-                let adaptable = TabView(selection: $tab) {
+                let adaptable = TabView(selection: tabBinding) {
                     ForEach(ordered, id: \.self) { item in
                         SwiftUI.Tab(title(item), systemImage: icon(item), value: item) {
                             page(item).tint(Fanous.link)
@@ -294,7 +290,7 @@ struct ChannelGate<Content: View>: View {
                     adaptable
                 }
             } else {
-                TabView(selection: $tab) {
+                TabView(selection: tabBinding) {
                     ForEach(ordered, id: \.self) { item in
                         page(item)
                             .tabItem { Label(title(item), systemImage: icon(item)) }
@@ -310,6 +306,7 @@ struct ChannelGate<Content: View>: View {
         @Environment(\.l10n) private var l10n
         let session: StudioSession
         @State private var section: StudioSection? = StudioSection.initial()
+        @State private var history = StudioNavigationHistory<StudioSection>(StudioSection.initial())
         @State private var showingAccounts = false
         @State private var encodes = EncodeQueue(
             outputDirectory: URL.moviesDirectory.appending(path: "Al Ummah Now Studio"))
@@ -321,7 +318,7 @@ struct ChannelGate<Content: View>: View {
                     // would put white text on gold (below 4.5:1), and blue is not the brand.
                     let selected = item == (section ?? .home)
                     Button {
-                        section = item
+                        navigate(to: item)
                     } label: {
                         Label {
                             Text(l10n(item.titleKey))
@@ -382,13 +379,14 @@ struct ChannelGate<Content: View>: View {
                         case .editor:
                             EditorView(services: session.services, channelID: session.channel?.id) { exported in
                                 session.pendingUploads = [exported]
-                                section = .upload
+                                navigate(to: .upload)
                             }
                         }
                     }
                     .toolbar {
                         StudioToolbar(
-                            title: l10n((section ?? .home).titleKey), session: session, showingAccounts: $showingAccounts)
+                            title: l10n((section ?? .home).titleKey), session: session, showingAccounts: $showingAccounts,
+                            navigation: navigationActions)
                     }
                     .modifier(HidesWindowTitle())
                     .safeAreaInset(edge: .top, spacing: 0) {
@@ -407,29 +405,63 @@ struct ChannelGate<Content: View>: View {
             .task(id: session.linkSerial) {
                 guard let linked = session.linkedSection else { return }
                 let target = Self.section(for: linked)
-                section =
+                let resolved =
                     session.channelsState == .loaded
                     ? (sections.contains(target) ? target : Self.first(sections))
                     : target
+                navigate(to: resolved)
                 session.consumeLink()
             }
             // A section that disappears (a feature switched off) never stays selected once channels have loaded.
             .onChange(of: sections) { _, shown in
-                if session.channelsState == .loaded, let section, !shown.contains(section) {
-                    self.section = Self.first(shown)
-                }
+                reconcileVisibility(shown: shown)
             }
-            .onChange(of: session.channelsState) { _, state in
-                if state == .loaded, let section, !sections.contains(section) {
-                    self.section = Self.first(sections)
-                }
+            .onChange(of: session.channelsState) { _, _ in
+                reconcileVisibility(shown: sections)
+            }
+            .onChange(of: session.account?.id) { _, _ in
+                history.reset(section ?? .home)
             }
             .onAppear {
                 FixtureSnapshots.installIfFixtures()
-                if session.channelsState == .loaded, let section, !sections.contains(section) {
-                    self.section = Self.first(sections)
-                }
+                reconcileVisibility(shown: sections)
             }
+        }
+
+        private func navigate(to target: StudioSection) {
+            section = target
+            history.visit(target)
+        }
+
+        private func reconcileVisibility(shown: [StudioSection]) {
+            guard session.channelsState == .loaded, let current = section, !shown.contains(current) else { return }
+            let fallback = Self.first(shown)
+            section = fallback
+            history.replaceCurrent(fallback)
+        }
+
+        private func goBack() {
+            let shown = Set(sections)
+            if let previous = history.goBack(isVisible: shown.contains) {
+                section = previous
+            }
+        }
+
+        private func goForward() {
+            let shown = Set(sections)
+            if let next = history.goForward(isVisible: shown.contains) {
+                section = next
+            }
+        }
+
+        private var navigationActions: StudioNavigationActions {
+            let shown = Set(sections)
+            return StudioNavigationActions(
+                canGoBack: history.canGoBack(isVisible: shown.contains),
+                canGoForward: history.canGoForward(isVisible: shown.contains),
+                goBack: goBack,
+                goForward: goForward
+            )
         }
 
         /// Upload only with the `upload` feature; Analytics until its API answers `feature_off`.
