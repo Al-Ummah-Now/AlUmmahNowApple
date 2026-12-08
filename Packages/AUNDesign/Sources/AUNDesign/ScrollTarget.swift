@@ -59,13 +59,46 @@ extension View {
 
     /// Scrolls `proxy` to the requested section, if this screen has it, once `ready`. The scroll content ends with a
     /// `ScrollTargetRoom` for the same ids.
+    ///
+    /// A modifier type rather than `task(id:)` returned straight from this public function: with whole-module
+    /// optimization (Release and QA archives) Xcode 27.1 inlined `task(id:)`'s opaque return type into callers in
+    /// other modules, and its descriptor lives in SwiftUICore, which an app may not link directly ("not an allowed
+    /// client"), so the archive failed with an undefined symbol.
     public func scrollsToRequestedSection(
         _ proxy: ScrollViewProxy, among ids: [String], aliases: [String: String] = [:], ready: Bool
     ) -> some View {
-        let target = ScrollTarget.target(among: ids, aliases: aliases)
-        return task(id: ready) {
-            guard ready, let target else { return }
+        modifier(
+            ScrollToRequestedSectionModifier(
+                proxy: proxy, target: ScrollTarget.target(among: ids, aliases: aliases), ready: ready))
+    }
+}
+
+/// `scrollsToRequestedSection`'s work: 400 ms after the screen is `ready` (on appear or when it turns ready), scrolls
+/// to `target`; a change of `ready` or leaving the screen cancels a pending scroll.
+private struct ScrollToRequestedSectionModifier: ViewModifier {
+    let proxy: ScrollViewProxy
+    let target: String?
+    let ready: Bool
+    @State private var scrollTask: Task<Void, Never>?
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { schedule(ready: ready) }
+            .onChange(of: ready) { _, isReady in schedule(ready: isReady) }
+            .onDisappear {
+                scrollTask?.cancel()
+                scrollTask = nil
+            }
+    }
+
+    private func schedule(ready: Bool) {
+        scrollTask?.cancel()
+        scrollTask = nil
+        guard ready, let target else { return }
+        let proxy = proxy
+        scrollTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
             proxy.scrollTo(target, anchor: .top)
         }
     }
