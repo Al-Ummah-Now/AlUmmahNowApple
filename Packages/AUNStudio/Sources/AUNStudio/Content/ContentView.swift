@@ -85,12 +85,13 @@ struct ContentView: View {
         .onChange(of: session.shows(.studioDuplicates)) { _, enabled in
             if !enabled { showDuplicates = false }
         }
-        .sheet(isPresented: $showDuplicates, onDismiss: { model.reload() }) {
-            if let service = session.services.duplicates, session.shows(.studioDuplicates) {
-                StudioDuplicatesView(session: session, service: service, channelID: model.channelID)
-                    .frame(minWidth: Self.duplicatesMinimumWidth, minHeight: Self.duplicatesMinimumHeight)
+        #if os(iOS)
+            .fullScreenCover(isPresented: $showDuplicates, onDismiss: { model.reload() }) { duplicatesScreen }
+        #else
+            .sheet(isPresented: $showDuplicates, onDismiss: { model.reload() }) {
+                duplicatesScreen.frame(minWidth: 820, minHeight: 650)
             }
-        }
+        #endif
         .sheet(item: $editing) { video in
             VideoEditView(model: model, video: video) { ids in confirmingDelete = ids }
         }
@@ -116,20 +117,10 @@ struct ContentView: View {
         }
     }
 
-    private static var duplicatesMinimumWidth: CGFloat? {
-        #if os(macOS)
-            800
-        #else
-            nil
-        #endif
-    }
-
-    private static var duplicatesMinimumHeight: CGFloat? {
-        #if os(macOS)
-            560
-        #else
-            nil
-        #endif
+    @ViewBuilder private var duplicatesScreen: some View {
+        if let service = session.services.duplicates, session.shows(.studioDuplicates) {
+            StudioDuplicatesView(session: session, service: service, channelID: model.channelID)
+        }
     }
 
     /// On a phone the search field stays in view, rather than hiding until the list is pulled down.

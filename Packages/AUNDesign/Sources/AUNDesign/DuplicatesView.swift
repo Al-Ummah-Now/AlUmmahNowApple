@@ -45,6 +45,9 @@ public struct DuplicatesView: View {
         }
         .fanousPage()
         .navigationTitle(title)
+        #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+        #endif
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button(label("close")) { dismiss() }
@@ -54,21 +57,14 @@ public struct DuplicatesView: View {
         .task(id: model.job?.id) { await model.observeJob() }
         .onChange(of: model.channelID) { _, _ in Task { await model.load() } }
         .onChange(of: model.confidence) { _, _ in Task { await model.load() } }
-        .sheet(
+        .navigationDestination(
             isPresented: Binding(
                 get: { model.comparison != nil },
                 set: { if !$0 { model.closeComparison() } }
             )
         ) {
-            NavigationStack {
-                comparisonView
-                    .navigationTitle(label("compare"))
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(label("close")) { model.closeComparison() }
-                        }
-                    }
-            }
+            comparisonView
+                .navigationTitle(label("compare"))
         }
         .alert(
             label("bulk"),
@@ -91,18 +87,26 @@ public struct DuplicatesView: View {
         .alert(label("removeEntries"), isPresented: $confirmingRemoval) {
             Button(label("removeEntries"), role: .destructive) { Task { await model.removeEntries() } }
             Button(label("cancel"), role: .cancel) {}
+        } message: {
+            let count = model.playlistSelection.reduce(0) { $0 + $1.removeEntryIDs.count }
+            Text("\(label("entriesToRemove"))\n\(number(count))")
         }
     }
 
     private var filters: some View {
         VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-            HStack {
-                Button(label("title")) { Task { await model.load(trash: false) } }
-                    .accessibilityAddTraits(model.showTrash ? [] : .isSelected)
-                Button(label("trash")) { Task { await model.load(trash: true) } }
-                    .accessibilityAddTraits(model.showTrash ? .isSelected : [])
+            Picker(
+                label("title"),
+                selection: Binding(
+                    get: { model.showTrash },
+                    set: { showTrash in Task { await model.load(trash: showTrash) } }
+                )
+            ) {
+                Text(label("title")).tag(false)
+                Text(label("trash")).tag(true)
             }
-            .buttonStyle(.bordered)
+            .pickerStyle(.segmented)
+            .frame(maxWidth: 360)
             if !channels.isEmpty {
                 Picker(label("channel"), selection: $model.channelID) {
                     Text(label("allChannels")).tag(nil as String?)
