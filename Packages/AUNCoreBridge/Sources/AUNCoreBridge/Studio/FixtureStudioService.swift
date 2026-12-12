@@ -24,13 +24,19 @@ actor FixtureContentStore {
 
     func page(_ query: ContentQuery) -> [StudioVideo] {
         let text = query.text.lowercased()
-        return videos.filter { video in
+        let matches = videos.filter { video in
             video.studioStatus == query.status
                 && (query.visibility == .all
                     || (query.visibility == .public && video.isPublic)
                     || (query.visibility == .private && !video.isPublic))
                 && (text.isEmpty || video.title.lowercased().contains(text)
                     || (video.titleLocalized?.ar ?? "").contains(query.text))
+        }
+        switch query.sort {
+        case .newest: return matches.sorted { ($0.dateCreated ?? .distantPast) > ($1.dateCreated ?? .distantPast) }
+        case .oldest: return matches.sorted { ($0.dateCreated ?? .distantPast) < ($1.dateCreated ?? .distantPast) }
+        case .views: return matches.sorted { $0.views > $1.views }
+        case .title: return matches.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         }
     }
 

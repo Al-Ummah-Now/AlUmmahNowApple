@@ -255,17 +255,20 @@ final class DeletedModel {
         selection = selection.intersection(items.map(\.id))
     }
 
-    func restore(_ ids: [String]) async {
-        await run("studio.deleted.restored") { try await services.studio.restoreVideos(ids, accountID: accountID) }
+    func restore(_ ids: [String], onSuccess: () -> Void = {}) async {
+        await run("studio.deleted.restored", onSuccess: onSuccess) {
+            try await services.studio.restoreVideos(ids, accountID: accountID)
+        }
     }
 
     func purge(_ ids: [String]) async {
         await run("studio.deleted.purged") { try await services.studio.purgeVideos(ids, accountID: accountID) }
     }
 
-    private func run(_ key: String, _ action: () async throws -> BulkResult) async {
+    private func run(_ key: String, onSuccess: () -> Void = {}, _ action: () async throws -> BulkResult) async {
         do {
             let result = try await action()
+            if result.succeeded > 0 { onSuccess() }
             message =
                 result.failed.isEmpty
                 ? (key, [String(result.succeeded)])
