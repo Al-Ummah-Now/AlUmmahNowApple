@@ -4,6 +4,7 @@ import SwiftUI
 public struct DuplicatesView: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let channels: [StudioChannel]
     private let openPlaylists: ((String) -> Void)?
     @State private var model: DuplicatesModel
@@ -91,6 +92,7 @@ public struct DuplicatesView: View {
             let count = model.playlistSelection.reduce(0) { $0 + $1.removeEntryIDs.count }
             Text("\(label("entriesToRemove"))\n\(number(count))")
         }
+        .environment(\.layoutDirection, direction)
     }
 
     private var filters: some View {
@@ -240,7 +242,7 @@ public struct DuplicatesView: View {
                     if let error = model.errorCode { errorView(error) }
                     if let group = model.comparison {
                         let layout: AnyLayout =
-                            geometry.size.width >= 680
+                            geometry.size.width >= 680 && !typeSize.isAccessibilitySize
                             ? AnyLayout(HStackLayout(alignment: .top, spacing: FanousScale.spacingMd))
                             : AnyLayout(VStackLayout(alignment: .leading, spacing: FanousScale.spacingMd))
                         if group.members.count == 2 {
@@ -262,6 +264,7 @@ public struct DuplicatesView: View {
             }
         }
         .fanousPage()
+        .environment(\.layoutDirection, direction)
     }
 
     private func member(_ video: DuplicateVideo, in group: DuplicateGroup) -> some View {
@@ -365,6 +368,8 @@ public struct DuplicatesView: View {
         }
         .accessibilityElement(children: .combine)
     }
+
+    private var direction: LayoutDirection { l10n.language.isRTL ? .rightToLeft : .leftToRight }
 
     private func label(_ key: String) -> String { l10n("duplicates." + key) }
     private func number(_ value: Int) -> String { DisplayFormat.number(value, l10n.language) }
