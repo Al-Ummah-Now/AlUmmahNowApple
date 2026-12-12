@@ -40,12 +40,17 @@ public final class DuplicatesModel {
     var canRetryJob: Bool { job?.status == .failed && ownAction != nil }
 
     var playlistSelection: [DuplicateEntryRemoval] {
-        entries.compactMap { group in
+        var remaining = 100
+        var selection: [DuplicateEntryRemoval] = []
+        for group in entries {
             let keeper = entryKeepers[group.id] ?? group.suggestedKeeperEntryID
-            let removals = group.entries.map(\.id).filter { $0 != keeper }
-            guard !removals.isEmpty else { return nil }
-            return DuplicateEntryRemoval(videoID: group.id, keeperEntryID: keeper, removeEntryIDs: removals)
+            let removals = Array(group.entries.lazy.map(\.id).filter { $0 != keeper }.prefix(remaining))
+            guard !removals.isEmpty else { continue }
+            selection.append(DuplicateEntryRemoval(videoID: group.id, keeperEntryID: keeper, removeEntryIDs: removals))
+            remaining -= removals.count
+            if remaining == 0 { break }
         }
+        return selection
     }
 
     func load(trash: Bool? = nil) async {
@@ -137,7 +142,7 @@ public final class DuplicatesModel {
     }
 
     func pin(_ keeperID: String) async {
-        guard let group = comparison else { return }
+        guard let group = comparison, !group.crossChannel else { return }
         await perform {
             comparison = try await service.keep(
                 id: group.id, revision: group.revision, keeperID: keeperID, key: UUID())
@@ -194,9 +199,7 @@ public final class DuplicatesModel {
     func removeEntries() async {
         guard let collection, let revision else { return }
         let selection = playlistSelection
-        guard !selection.isEmpty, selection.count <= 100,
-            selection.reduce(0, { $0 + $1.removeEntryIDs.count }) <= 100
-        else { return }
+        guard !selection.isEmpty else { return }
         await enqueue { [service] key in
             try await service.removeEntries(collection: collection, revision: revision, groups: selection, key: key)
         }

@@ -204,6 +204,7 @@ public struct DuplicatesView: View {
     @ViewBuilder private var playlistResults: some View {
         if model.entries.isEmpty { empty("emptyEntries") }
         ForEach(model.entries) { group in
+            let removalIDs = model.playlistSelection.first(where: { $0.videoID == group.id })?.removeEntryIDs ?? []
             FanousCard {
                 VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
                     if let video = group.video {
@@ -220,7 +221,7 @@ public struct DuplicatesView: View {
                         if keeper == entry.id {
                             Text(label("entryKeeper"))
                         } else {
-                            Text(label("entryRemove"))
+                            if removalIDs.contains(entry.id) { Text(label("entryRemove")) }
                             Button(label("keep")) { model.keepEntry(entry, in: group) }
                                 .disabled(blocked)
                         }
@@ -230,7 +231,7 @@ public struct DuplicatesView: View {
         }
         if !model.entries.isEmpty {
             Button(label("removeEntries")) { confirmingRemoval = true }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(FanousButtonStyle(.primary))
                 .disabled(blocked)
         }
     }
@@ -255,7 +256,7 @@ public struct DuplicatesView: View {
                             .disabled(blocked)
                         if group.canRemove {
                             Button(label("move"), role: .destructive) { Task { await model.remove() } }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(FanousButtonStyle(.primary))
                                 .disabled(blocked || model.selected.isEmpty)
                         }
                     }
@@ -280,10 +281,10 @@ public struct DuplicatesView: View {
                 field("views", DisplayFormat.count(video.views, l10n.language))
                 if video.id == group.keeperID {
                     Text(label("keeper")).font(.headline)
-                } else if group.canRemove {
+                } else if !group.crossChannel {
                     Button(label("keep")) { Task { await model.pin(video.id) } }
                         .disabled(blocked)
-                    if video.canRemove {
+                    if group.canRemove && video.canRemove {
                         Button(label(model.selected.contains(video.id) ? "unselect" : "select")) { model.toggle(video) }
                             .accessibilityAddTraits(model.selected.contains(video.id) ? .isSelected : [])
                             .disabled(blocked)

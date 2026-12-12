@@ -13,6 +13,20 @@ public struct DuplicateVideo: Identifiable, Sendable {
     public let durationSeconds: Int?
     public let views: Int
     public let canRemove: Bool
+
+    public init(
+        id: String, title: LocalizedText, thumbnailURL: URL?, arabicThumbnailURL: URL? = nil,
+        channel: LocalizedText, durationSeconds: Int?, views: Int, canRemove: Bool
+    ) {
+        self.id = id
+        self.title = title
+        self.thumbnailURL = thumbnailURL
+        self.arabicThumbnailURL = arabicThumbnailURL
+        self.channel = channel
+        self.durationSeconds = durationSeconds
+        self.views = views
+        self.canRemove = canRemove
+    }
 }
 
 public struct DuplicateGroup: Identifiable, Sendable {
@@ -23,7 +37,22 @@ public struct DuplicateGroup: Identifiable, Sendable {
     public var pinnedKeeperID: String?
     public var members: [DuplicateVideo]
     public let canRemove: Bool
+    public let crossChannel: Bool
     public var keeperID: String { pinnedKeeperID ?? suggestedKeeperID }
+
+    public init(
+        id: String, revision: String, confidence: DuplicateConfidence, suggestedKeeperID: String,
+        pinnedKeeperID: String?, members: [DuplicateVideo], canRemove: Bool, crossChannel: Bool = false
+    ) {
+        self.id = id
+        self.revision = revision
+        self.confidence = confidence
+        self.suggestedKeeperID = suggestedKeeperID
+        self.pinnedKeeperID = pinnedKeeperID
+        self.members = members
+        self.canRemove = canRemove
+        self.crossChannel = crossChannel
+    }
 }
 
 public struct DuplicateGroups: Sendable {
@@ -32,6 +61,16 @@ public struct DuplicateGroups: Sendable {
     public let lastScannedAt: Date?
     public let activeJobs: [DuplicateJob]
     public let canBulkRemove: Bool
+
+    public init(
+        items: [DuplicateGroup], nextCursor: String?, lastScannedAt: Date?, activeJobs: [DuplicateJob], canBulkRemove: Bool
+    ) {
+        self.items = items
+        self.nextCursor = nextCursor
+        self.lastScannedAt = lastScannedAt
+        self.activeJobs = activeJobs
+        self.canBulkRemove = canBulkRemove
+    }
 }
 
 public struct DuplicateTrashItem: Identifiable, Sendable {
@@ -40,12 +79,25 @@ public struct DuplicateTrashItem: Identifiable, Sendable {
     public let restorableUntil: Date
     public let canRestore: Bool
     public var id: String { video.id }
+
+    public init(video: DuplicateVideo, removedAt: Date, restorableUntil: Date, canRestore: Bool) {
+        self.video = video
+        self.removedAt = removedAt
+        self.restorableUntil = restorableUntil
+        self.canRestore = canRestore
+    }
 }
 
 public struct DuplicateTrash: Sendable {
     public let items: [DuplicateTrashItem]
     public let nextCursor: String?
     public let activeJobs: [DuplicateJob]
+
+    public init(items: [DuplicateTrashItem], nextCursor: String?, activeJobs: [DuplicateJob]) {
+        self.items = items
+        self.nextCursor = nextCursor
+        self.activeJobs = activeJobs
+    }
 }
 
 public struct DuplicatePreview: Sendable {
@@ -53,6 +105,13 @@ public struct DuplicatePreview: Sendable {
     public let groupCount: Int
     public let videoCount: Int
     public let expiresAt: Date?
+
+    public init(id: String?, groupCount: Int, videoCount: Int, expiresAt: Date?) {
+        self.id = id
+        self.groupCount = groupCount
+        self.videoCount = videoCount
+        self.expiresAt = expiresAt
+    }
 }
 
 public enum DuplicateCollection: Hashable, Sendable {
@@ -63,6 +122,12 @@ public struct DuplicateEntry: Identifiable, Sendable {
     public let id: String
     public let position: Int
     public let addedAt: Date?
+
+    public init(id: String, position: Int, addedAt: Date?) {
+        self.id = id
+        self.position = position
+        self.addedAt = addedAt
+    }
 }
 
 public struct DuplicateEntries: Identifiable, Sendable {
@@ -71,6 +136,13 @@ public struct DuplicateEntries: Identifiable, Sendable {
     public let suggestedKeeperEntryID: String
     public let entries: [DuplicateEntry]
     public var id: String { videoID }
+
+    public init(videoID: String, video: DuplicateVideo?, suggestedKeeperEntryID: String, entries: [DuplicateEntry]) {
+        self.videoID = videoID
+        self.video = video
+        self.suggestedKeeperEntryID = suggestedKeeperEntryID
+        self.entries = entries
+    }
 }
 
 public struct DuplicatePlaylist: Sendable {
@@ -78,6 +150,13 @@ public struct DuplicatePlaylist: Sendable {
     public let revision: String
     public let nextCursor: String?
     public let activeJobs: [DuplicateJob]
+
+    public init(items: [DuplicateEntries], revision: String, nextCursor: String?, activeJobs: [DuplicateJob]) {
+        self.items = items
+        self.revision = revision
+        self.nextCursor = nextCursor
+        self.activeJobs = activeJobs
+    }
 }
 
 public struct DuplicateEntryRemoval: Sendable {
@@ -109,6 +188,15 @@ public struct DuplicateJob: Identifiable, Sendable {
     public let processed: Int
     public let total: Int?
     public let errorCode: String?
+
+    public init(id: String, kind: Kind, status: Status, processed: Int, total: Int?, errorCode: String?) {
+        self.id = id
+        self.kind = kind
+        self.status = status
+        self.processed = processed
+        self.total = total
+        self.errorCode = errorCode
+    }
 }
 
 public struct DuplicateError: Error, Sendable {
@@ -144,4 +232,9 @@ public protocol DuplicateServicing: Sendable {
 public struct DuplicateLibraryCollection: Identifiable, Sendable {
     public let id: DuplicateCollection
     public let title: LocalizedText?
+
+    public init(id: DuplicateCollection, title: LocalizedText?) {
+        self.id = id
+        self.title = title
+    }
 }
