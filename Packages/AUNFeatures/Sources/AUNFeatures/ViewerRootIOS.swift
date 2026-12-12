@@ -72,7 +72,7 @@
                             .fanousBottomEdge(corner: Self.corner)
                     }
             }
-            .sheet(isPresented: $showDuplicateLibrary) {
+            .fullScreenCover(isPresented: $showDuplicateLibrary) {
                 if let service = core.duplicates {
                     ViewerDuplicateLibrary(service: service, collections: core.duplicateCollections) {
                         showDuplicateLibrary = false

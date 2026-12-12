@@ -12,11 +12,17 @@ public struct DuplicateVideo: Identifiable, Sendable {
     public let channel: LocalizedText
     public let durationSeconds: Int?
     public let views: Int
+    public let sizeBytes: Int64?
+    public let uploadedAt: Date?
+    public let captionLanguages: [String]?
+    public let playlists: [LocalizedText]?
     public let canRemove: Bool
 
     public init(
         id: String, title: LocalizedText, thumbnailURL: URL?, arabicThumbnailURL: URL? = nil,
-        channel: LocalizedText, durationSeconds: Int?, views: Int, canRemove: Bool
+        channel: LocalizedText, durationSeconds: Int?, views: Int, canRemove: Bool,
+        sizeBytes: Int64? = nil, uploadedAt: Date? = nil, captionLanguages: [String]? = nil,
+        playlists: [LocalizedText]? = nil
     ) {
         self.id = id
         self.title = title
@@ -25,6 +31,10 @@ public struct DuplicateVideo: Identifiable, Sendable {
         self.channel = channel
         self.durationSeconds = durationSeconds
         self.views = views
+        self.sizeBytes = sizeBytes
+        self.uploadedAt = uploadedAt
+        self.captionLanguages = captionLanguages
+        self.playlists = playlists
         self.canRemove = canRemove
     }
 }

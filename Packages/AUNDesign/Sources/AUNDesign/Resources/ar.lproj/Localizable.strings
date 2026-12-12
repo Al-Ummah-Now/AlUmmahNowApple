@@ -1144,3 +1144,12 @@
 "duplicates.library" = "المحفوظات";
 "duplicates.watchLater" = "المشاهدة لاحقًا";
 "duplicates.entriesToRemove" = "عدد تكرارات قائمة التشغيل التي ستُزال";
+"duplicates.openPlaylists" = "البحث عن التكرارات في قوائم التشغيل";
+"duplicates.keepEntry" = "احتفظ بهذا الموضع";
+"duplicates.sourceSize" = "حجم الملف الأصلي";
+"duplicates.uploaded" = "تاريخ الرفع";
+"duplicates.captions" = "لغات التسميات التوضيحية";
+"duplicates.memberships" = "في قوائم التشغيل";
+"duplicates.unknown" = "غير متاح";
+"duplicates.none" = "لا يوجد";
+"duplicates.selectHint" = "حدّد نسخة لنقلها إلى سلة المحذوفات.";

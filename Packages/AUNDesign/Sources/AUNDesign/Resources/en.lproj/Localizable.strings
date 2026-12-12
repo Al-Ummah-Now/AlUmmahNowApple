@@ -1144,3 +1144,12 @@
 "duplicates.library" = "Library";
 "duplicates.watchLater" = "Watch later";
 "duplicates.entriesToRemove" = "Playlist entries to remove";
+"duplicates.openPlaylists" = "Find duplicates in playlists";
+"duplicates.keepEntry" = "Keep this entry";
+"duplicates.sourceSize" = "Source file size";
+"duplicates.uploaded" = "Uploaded";
+"duplicates.captions" = "Caption languages";
+"duplicates.memberships" = "In playlists";
+"duplicates.unknown" = "Unavailable";
+"duplicates.none" = "None";
+"duplicates.selectHint" = "Select a copy to move it to Trash.";
