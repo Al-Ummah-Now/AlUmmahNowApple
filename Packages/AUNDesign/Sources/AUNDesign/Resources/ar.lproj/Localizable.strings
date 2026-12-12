@@ -1143,3 +1143,4 @@
 "duplicates.allChannels" = "جميع القنوات";
 "duplicates.library" = "المحفوظات";
 "duplicates.watchLater" = "المشاهدة لاحقًا";
+"duplicates.entriesToRemove" = "عدد تكرارات قائمة التشغيل التي ستُزال";
