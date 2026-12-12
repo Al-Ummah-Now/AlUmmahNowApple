@@ -441,7 +441,7 @@ private extension DuplicatesView {
             video.durationSeconds.map {
                 DisplayFormat.duration(Double($0), l10n.language)
             } ?? label("unknown"))
-        field("sourceSize", video.sizeBytes.map { DisplayFormat.bytes($0, l10n.language) } ?? label("unknown"))
+        field("sourceSize", video.sizeBytes.map { DisplayFormat.fileSize($0, l10n.language) } ?? label("unknown"))
     }
 
     @ViewBuilder func metadataSecondColumn(_ video: DuplicateVideo) -> some View {

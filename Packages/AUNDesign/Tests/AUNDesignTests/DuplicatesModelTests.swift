@@ -71,6 +71,11 @@ struct DuplicatesModelTests {
         #expect(model.lastScannedAt != nil)
     }
 
+    @Test func sourceSizeUsesFullArabicUnits() {
+        #expect(DisplayFormat.fileSize(265_000_000, .ar) == "٢٦٥ ميغابايت")
+        #expect(DisplayFormat.fileSize(1_400_000_000, .ar) == "١٫٤ غيغابايت")
+    }
+
     @Test func featureKeysAreIndependentAndFailClosed() throws {
         let decoded = try JSONDecoder().decode(
             UserFeatures.self, from: Data(#"{"features":{"duplicates":true,"studioDuplicates":false}}"#.utf8))

@@ -334,7 +334,16 @@ public final class StudioSession {
         featuresGeneration += 1
         let generation = featuresGeneration
         do {
-            let fetched = try await services.studio.features(channelID: channelID, accountID: accountID)
+            var fetched = try await services.studio.features(channelID: channelID, accountID: accountID)
+            if let duplicateService = services.duplicates?(accountID) {
+                do {
+                    if let enabled = try await duplicateService.studioEnabled(channelID: channelID) {
+                        fetched = fetched.with(.studioDuplicates, enabled)
+                    }
+                } catch {
+                    fetched = fetched.with(.studioDuplicates, false)
+                }
+            }
             guard generation == featuresGeneration, account?.id == accountID, channel?.id == channelID else { return }
             features = fetched
         } catch {
