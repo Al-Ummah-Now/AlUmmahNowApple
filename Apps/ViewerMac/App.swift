@@ -21,7 +21,8 @@ struct ViewerMacApp: App {
             environment: environment, userAgentPrefix: "AlUmmahNow-Viewer-Mac",
             bufferFilename: "viewer-telemetry-buffer.json", fixtures: fixtures)
         if !fixtures { CrashTelemetryHook.install(service: telemetry) }
-        core = ViewerBootstrap.makeCore(telemetry: telemetry)
+        core = CoreViewerDuplicateBootstrap.install(
+            in: ViewerBootstrap.makeCore(telemetry: telemetry), fixtures: fixtures)
     }
 
     var body: some Scene {

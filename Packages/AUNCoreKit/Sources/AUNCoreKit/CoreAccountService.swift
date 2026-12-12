@@ -109,7 +109,7 @@ extension CoreError {
         case .Unauthorized: self = .signInRequired
         case .NotFound: self = .notFound
         case .Cancelled: self = .cancelled
-        case .Http(let status, _, _): self = .http(status: Int(status))
+        case .Http(let status, _, _), .Api(let status, _): self = .http(status: Int(status))
         case .Forbidden: self = .forbidden
         case .Conflict: self = .http(status: 409)
         case .RateLimited: self = .http(status: 429)
