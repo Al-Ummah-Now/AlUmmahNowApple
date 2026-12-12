@@ -5,10 +5,14 @@ import SwiftUI
 /// Videos deleted in the last 30 days: restore them, or delete them for good now.
 struct RecentlyDeletedView: View {
     @Environment(\.l10n) private var l10n
+    private let onRestore: () -> Void
     @State private var model: DeletedModel
     @State private var confirmingPurge: [String]?
 
-    init(services: StudioServices, channelID: String, accountID: String? = nil) {
+    init(
+        services: StudioServices, channelID: String, accountID: String? = nil, onRestore: @escaping () -> Void = {}
+    ) {
+        self.onRestore = onRestore
         _model = State(initialValue: DeletedModel(channelID: channelID, services: services, accountID: accountID))
     }
 
@@ -77,7 +81,7 @@ struct RecentlyDeletedView: View {
     private var actions: some View {
         let ids = Array(model.selection)
         return HStack(spacing: FanousScale.spacingMd) {
-            Button(l10n("studio.deleted.restore")) { Task { await model.restore(ids) } }
+            Button(l10n("studio.deleted.restore")) { Task { await model.restore(ids, onSuccess: onRestore) } }
                 .buttonStyle(FanousButtonStyle(.primary))
                 .disabled(!model.items.filter { ids.contains($0.id) }.allSatisfy(\.canRestore))
                 .accessibilityIdentifier("deleted-restore")

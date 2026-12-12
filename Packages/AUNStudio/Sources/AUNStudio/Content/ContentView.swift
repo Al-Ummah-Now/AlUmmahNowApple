@@ -253,8 +253,11 @@ struct ContentView: View {
             HStack {
                 if model.canDelete() {
                     NavigationLink {
-                        RecentlyDeletedView(services: model.services, channelID: model.channelID, accountID: model.accountID)
-                            .studioNavigationBar()
+                        RecentlyDeletedView(
+                            services: model.services, channelID: model.channelID, accountID: model.accountID,
+                            onRestore: model.reload
+                        )
+                        .studioNavigationBar()
                     } label: {
                         Label(l10n("studio.deleted.title"), systemImage: "trash").labelStyle(.iconOnly)
                     }
