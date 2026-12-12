@@ -263,6 +263,7 @@ public final class DuplicatesModel {
         if let jobID = issue?.jobID, let existing = try? await service.job(id: jobID) {
             job = existing
             ownAction = nil
+            if existing.status.isActive { errorCode = nil }
         }
     }
 }
