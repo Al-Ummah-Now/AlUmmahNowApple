@@ -33,6 +33,7 @@
                     }
                 }
             }
+            .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         }
     }
 #endif

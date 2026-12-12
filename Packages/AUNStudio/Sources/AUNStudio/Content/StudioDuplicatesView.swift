@@ -3,6 +3,7 @@ import AUNDesign
 import SwiftUI
 
 struct StudioDuplicatesView: View {
+    @Environment(\.l10n) private var l10n
     let session: StudioSession
     let service: any DuplicateServicing
     let channelID: String
@@ -25,6 +26,7 @@ struct StudioDuplicatesView: View {
                 }
             }
         }
+        .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
     }
 }
 
