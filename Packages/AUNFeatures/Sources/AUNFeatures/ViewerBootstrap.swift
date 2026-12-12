@@ -9,9 +9,12 @@ public enum ViewerBootstrap {
         telemetry: any TelemetryServicing = NullTelemetryService.shared
     ) -> CoreBridge {
         if defaults.bool(forKey: "AUNUseFixtures") {
+            let featuresOff = (defaults.string(forKey: "AUNFixtureFeaturesOff") ?? "").split(separator: ",")
             return .fixtures(
                 playable: defaults.bool(forKey: "AUNFixturePlayable"), live: defaults.bool(forKey: "AUNFixtureLive"),
-                language: AppLanguage(rawValue: defaults.string(forKey: "AUNLanguage") ?? "") ?? .en)
+                language: AppLanguage(rawValue: defaults.string(forKey: "AUNLanguage") ?? "") ?? .en,
+                signedIn: defaults.bool(forKey: "AUNFixtureSignedIn"),
+                duplicateLibraryEnabled: !featuresOff.contains("duplicates"))
         }
         var bridge = CoreBridge.temporaryNative(environment: .fromInfoDictionary(info))
         bridge.telemetry = telemetry

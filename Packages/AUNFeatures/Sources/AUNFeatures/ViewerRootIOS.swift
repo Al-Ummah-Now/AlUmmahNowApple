@@ -13,6 +13,7 @@
         @State private var features = UserFeatures.none
         @State private var isSignedIn = false
         @State private var showNotifications = false
+        @State private var showDuplicateLibrary = false
         @State private var showEvents = false
         private let core: CoreBridge
 
@@ -43,6 +44,17 @@
                                 }
                                 .accessibilityIdentifier("events-button")
                             }
+                            if isSignedIn, features.isOn(.duplicates), core.duplicates != nil,
+                                !core.duplicateCollections.isEmpty
+                            {
+                                Button {
+                                    showDuplicateLibrary = true
+                                } label: {
+                                    Image(systemName: "books.vertical")
+                                        .accessibilityLabel(l10n("duplicates.library"))
+                                }
+                                .accessibilityIdentifier("viewer-duplicate-library")
+                            }
                             if isSignedIn {
                                 NotificationBellButton(unseenCount: badge.unseenCount) {
                                     showNotifications = true
@@ -59,6 +71,15 @@
                             .fanousNavigationBar()
                             .fanousBottomEdge(corner: Self.corner)
                     }
+            }
+            .sheet(isPresented: $showDuplicateLibrary) {
+                if let service = core.duplicates {
+                    ViewerDuplicateLibrary(service: service, collections: core.duplicateCollections) {
+                        showDuplicateLibrary = false
+                        features = features.with(.duplicates, false)
+                        if let refreshed = try? await core.events.viewerFeatures() { features = refreshed }
+                    }
+                }
             }
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)

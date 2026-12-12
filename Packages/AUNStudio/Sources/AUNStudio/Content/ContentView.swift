@@ -7,6 +7,7 @@ struct ContentView: View {
     @Environment(\.l10n) private var l10n
     let session: StudioSession
     @State private var model: ContentModel
+    @State private var showDuplicates = false
     @State private var editing: StudioVideo?
     @State private var sheet: BulkSheet?
     @State private var confirmingDelete: [String]?
@@ -44,6 +45,12 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 0) {
             statusPicker
+            if session.shows(.studioDuplicates), session.services.duplicates != nil {
+                Button(l10n("duplicates.title")) { showDuplicates = true }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("content-duplicates")
+                    .padding(.bottom, FanousScale.spacingSm)
+            }
             ZStack(alignment: .bottom) {
                 list
                 MessageBanner(message: $model.message)
@@ -75,6 +82,15 @@ struct ContentView: View {
         // Back from Recently deleted (or another tab), the list may have changed.
         .onAppear { if model.state != .idle { model.reload() } }
         .refreshable { model.reload() }
+        .onChange(of: session.shows(.studioDuplicates)) { _, enabled in
+            if !enabled { showDuplicates = false }
+        }
+        .sheet(isPresented: $showDuplicates, onDismiss: { model.reload() }) {
+            if let service = session.services.duplicates, session.shows(.studioDuplicates) {
+                StudioDuplicatesView(session: session, service: service, channelID: model.channelID)
+                    .frame(minWidth: Self.duplicatesMinimumWidth, minHeight: Self.duplicatesMinimumHeight)
+            }
+        }
         .sheet(item: $editing) { video in
             VideoEditView(model: model, video: video) { ids in confirmingDelete = ids }
         }
@@ -98,6 +114,22 @@ struct ContentView: View {
                 Task { await model.delete(ids) }
             }
         }
+    }
+
+    private static var duplicatesMinimumWidth: CGFloat? {
+        #if os(macOS)
+            800
+        #else
+            nil
+        #endif
+    }
+
+    private static var duplicatesMinimumHeight: CGFloat? {
+        #if os(macOS)
+            560
+        #else
+            nil
+        #endif
     }
 
     /// On a phone the search field stays in view, rather than hiding until the list is pulled down.
