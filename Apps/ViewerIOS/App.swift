@@ -55,7 +55,8 @@ struct ViewerIOSApp: App {
             environment: environment, userAgentPrefix: "AlUmmahNow-Viewer-iOS",
             bufferFilename: "viewer-telemetry-buffer.json", fixtures: fixtures)
         if !fixtures { CrashTelemetryHook.install(service: telemetry) }
-        let builtCore = ViewerBootstrap.makeCore(telemetry: telemetry)
+        let builtCore = CoreViewerDuplicateBootstrap.install(
+            in: ViewerBootstrap.makeCore(telemetry: telemetry), fixtures: fixtures)
         self.core = builtCore
         if !fixtures {
             let coordinator = CoreOfflineDownloadSyncCoordinator(

@@ -56,6 +56,13 @@ public enum StudioBootstrap {
                 studio: NativeStudioService(baseURL: environment.apiBaseURL, accounts: accounts, proofs: proofs),
                 transfer: liveTransfer,
                 search: CoreSearchService(accounts: accounts, baseURL: environment.apiBaseURL))
+            services.duplicates = { accountID in
+                CoreDuplicateService {
+                    let configuration = CoreDuplicateService.configuration(
+                        environment: environment, userAgent: "AlUmmahNow-Studio-Apple")
+                    return try accounts.manager.apiClient(config: configuration, userId: accountID)
+                }
+            }
             services.deletion = NativeDeletionService(
                 apiBaseURL: environment.apiBaseURL, authIssuer: environment.authIssuer, proofs: proofs)
             services.deletionRecords = KeychainDeletionRecords(service: "\(bundleID).deletions")

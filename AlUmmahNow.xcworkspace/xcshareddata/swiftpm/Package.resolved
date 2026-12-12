@@ -1,13 +1,13 @@
 {
-  "originHash" : "3fd006b99fbac086b94b90e1d06ece2b225a964c00fa4bd0932131bb954d0ee2",
+  "originHash" : "6cb07639634310f641fc2f97ae6450baf1f7717aae9ec2c4275dcba0d14c31b2",
   "pins" : [
     {
       "identity" : "alummahnowcore",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/Al-Ummah-Now/AlUmmahNowCore",
       "state" : {
-        "revision" : "20f9e87e8851431f84a8e91bc719e03d5ff1666a",
-        "version" : "0.4.0-rc.14"
+        "revision" : "59703e8645129583721cecce9c77ce09e7b1195d",
+        "version" : "0.4.0-rc.19"
       }
     },
     {
