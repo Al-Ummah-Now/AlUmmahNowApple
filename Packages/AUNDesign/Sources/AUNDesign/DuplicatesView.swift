@@ -208,205 +208,6 @@ public struct DuplicatesView: View {
         }
     }
 
-    @ViewBuilder private var playlistResults: some View {
-        let removalIDs = Set(model.playlistSelection.flatMap(\.removeEntryIDs))
-        if model.entries.isEmpty { empty("emptyEntries") }
-        ForEach(model.entries) { group in
-            let keeper = model.entryKeepers[group.id] ?? group.suggestedKeeperEntryID
-            VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-                if let video = group.video {
-                    localized(video.title).font(.headline).accessibilityAddTraits(.isHeader)
-                } else {
-                    Text(label("unavailable")).font(.headline).accessibilityAddTraits(.isHeader)
-                }
-                ForEach(group.entries) { entry in
-                    playlistRow(entry, in: group, keeper: keeper, removing: removalIDs.contains(entry.id))
-                }
-            }
-        }
-        if !model.entries.isEmpty {
-            Button(label("removeEntries")) { confirmingRemoval = true }
-                .buttonStyle(FanousButtonStyle(.primary))
-                .disabled(blocked)
-        }
-    }
-
-    private func playlistRow(
-        _ entry: DuplicateEntry, in group: DuplicateEntries, keeper: String, removing: Bool
-    ) -> some View {
-        FanousCard {
-            let layout =
-                typeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: FanousScale.spacingSm))
-                : AnyLayout(HStackLayout(alignment: .top, spacing: FanousScale.spacingMd))
-            layout {
-                if let video = group.video {
-                    thumbnail(video).frame(width: 96)
-                } else {
-                    ThumbnailImage(url: nil).frame(width: 96).accessibilityHidden(true)
-                }
-                VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-                    field("position", number(entry.position))
-                    if let addedAt = entry.addedAt {
-                        field("added", DisplayFormat.dateTime(addedAt, l10n.language))
-                    }
-                    if keeper == entry.id {
-                        Text(label("entryKeeper"))
-                    } else {
-                        if removing { Text(label("entryRemove")) }
-                        Button(label("keepEntry")) { model.keepEntry(entry, in: group) }
-                            .buttonStyle(.bordered)
-                            .disabled(blocked)
-                    }
-                }
-            }
-            .accessibilityElement(children: .contain)
-        }
-    }
-
-    private var comparisonView: some View {
-        GeometryReader { geometry in
-            let wide = geometry.size.width >= 680 && !typeSize.isAccessibilitySize
-            ScrollView {
-                VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
-                    if let error = model.errorCode { errorView(error) }
-                    if let group = model.comparison {
-                        let layout =
-                            wide && group.members.count == 2
-                            ? AnyLayout(HStackLayout(alignment: .top, spacing: FanousScale.spacingMd))
-                            : AnyLayout(VStackLayout(alignment: .leading, spacing: FanousScale.spacingMd))
-                        layout { ForEach(group.members) { member($0, in: group, wide: wide) } }
-                        if wide { comparisonActions(group) }
-                    }
-                }
-                .padding(FanousScale.spacingLg)
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !wide, let group = model.comparison {
-                    VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-                        if group.canRemove && model.selected.isEmpty {
-                            Text(label("selectHint")).font(.footnote)
-                        }
-                        comparisonActions(group)
-                    }
-                    .padding(.horizontal, FanousScale.spacingLg)
-                    .padding(.vertical, FanousScale.spacingSm)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Fanous.surfaceRaised)
-                }
-            }
-        }
-        .fanousPage()
-        .environment(\.layoutDirection, direction)
-    }
-
-    private func comparisonActions(_ group: DuplicateGroup) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack { comparisonButtons(group) }
-                .fixedSize(horizontal: true, vertical: false)
-            VStack(alignment: .leading, spacing: FanousScale.spacingXs) { comparisonButtons(group) }
-        }
-    }
-
-    @ViewBuilder private func comparisonButtons(_ group: DuplicateGroup) -> some View {
-        Button(label("dismiss")) { Task { await model.dismiss() } }
-            .buttonStyle(.bordered)
-            .disabled(blocked)
-        if group.canRemove {
-            Button(label("move"), role: .destructive) { Task { await model.remove() } }
-                .buttonStyle(FanousButtonStyle(.primary))
-                .disabled(blocked || model.selected.isEmpty)
-        }
-    }
-
-    private func member(_ video: DuplicateVideo, in group: DuplicateGroup, wide: Bool) -> some View {
-        FanousCard {
-            VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-                if wide {
-                    thumbnail(video)
-                    localized(video.title).font(.headline)
-                } else {
-                    HStack(alignment: .top, spacing: FanousScale.spacingSm) {
-                        thumbnail(video).frame(width: typeSize.isAccessibilitySize ? 72 : 112)
-                        localized(video.title).font(.headline)
-                    }
-                }
-                memberActions(video, in: group)
-                if typeSize.isAccessibilitySize {
-                    metadataFirstColumn(video)
-                    metadataSecondColumn(video)
-                } else {
-                    HStack(alignment: .top, spacing: FanousScale.spacingMd) {
-                        VStack(alignment: .leading, spacing: FanousScale.spacingSm) { metadataFirstColumn(video) }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        VStack(alignment: .leading, spacing: FanousScale.spacingSm) { metadataSecondColumn(video) }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-                playlistMemberships(video.playlists)
-            }
-        }
-    }
-
-    @ViewBuilder private func metadataFirstColumn(_ video: DuplicateVideo) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label("channel")).font(.subheadline.weight(.semibold))
-            localized(video.channel)
-        }
-        field(
-            "duration",
-            video.durationSeconds.map {
-                DisplayFormat.duration(Double($0), l10n.language)
-            } ?? label("unknown"))
-        field("sourceSize", video.sizeBytes.map { DisplayFormat.bytes($0, l10n.language) } ?? label("unknown"))
-    }
-
-    @ViewBuilder private func metadataSecondColumn(_ video: DuplicateVideo) -> some View {
-        field(
-            "uploaded",
-            video.uploadedAt.map { DisplayFormat.date($0, .dateTime.year().month().day(), l10n.language) }
-                ?? label("unknown"))
-        field("views", DisplayFormat.count(video.views, l10n.language))
-        field("captions", captionNames(video.captionLanguages))
-    }
-
-    @ViewBuilder private func memberActions(_ video: DuplicateVideo, in group: DuplicateGroup) -> some View {
-        if video.id == group.keeperID {
-            Text(label("keeper")).font(.headline)
-        } else if !group.crossChannel {
-            Button(label("keep")) { Task { await model.pin(video.id) } }
-                .buttonStyle(.bordered)
-                .disabled(blocked)
-            if group.canRemove && video.canRemove {
-                Button(label(model.selected.contains(video.id) ? "unselect" : "select")) { model.toggle(video) }
-                    .buttonStyle(.bordered)
-                    .accessibilityAddTraits(model.selected.contains(video.id) ? .isSelected : [])
-                    .disabled(blocked)
-            }
-        }
-    }
-
-    private func captionNames(_ languages: [String]?) -> String {
-        guard let languages else { return label("unknown") }
-        guard !languages.isEmpty else { return label("none") }
-        let names = languages.map { code in
-            let name = l10n.language.locale.localizedString(forLanguageCode: code)
-            return name == code ? label("unknown") : name ?? label("unknown")
-        }
-        return names.joined(separator: l10n.language.isRTL ? "، " : ", ")
-    }
-
-    @ViewBuilder private func playlistMemberships(_ playlists: [LocalizedText]?) -> some View {
-        if let playlists, !playlists.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(label("memberships")).font(.subheadline.weight(.semibold))
-                ForEach(Array(playlists.enumerated()), id: \.offset) { _, playlist in localized(playlist) }
-            }
-        } else {
-            field("memberships", label(playlists == nil ? "unknown" : "none"))
-        }
-    }
-
     @ViewBuilder private var jobStatus: some View {
         if let job = model.job {
             FanousCard {
@@ -487,4 +288,206 @@ public struct DuplicatesView: View {
 
     private func label(_ key: String) -> String { l10n("duplicates." + key) }
     private func number(_ value: Int) -> String { DisplayFormat.number(value, l10n.language) }
+}
+
+private extension DuplicatesView {
+    @ViewBuilder var playlistResults: some View {
+        let removalIDs = Set(model.playlistSelection.flatMap(\.removeEntryIDs))
+        if model.entries.isEmpty { empty("emptyEntries") }
+        ForEach(model.entries) { group in
+            let keeper = model.entryKeepers[group.id] ?? group.suggestedKeeperEntryID
+            VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+                if let video = group.video {
+                    localized(video.title).font(.headline).accessibilityAddTraits(.isHeader)
+                } else {
+                    Text(label("unavailable")).font(.headline).accessibilityAddTraits(.isHeader)
+                }
+                ForEach(group.entries) { entry in
+                    playlistRow(entry, in: group, keeper: keeper, removing: removalIDs.contains(entry.id))
+                }
+            }
+        }
+        if !model.entries.isEmpty {
+            Button(label("removeEntries")) { confirmingRemoval = true }
+                .buttonStyle(FanousButtonStyle(.primary))
+                .disabled(blocked)
+        }
+    }
+
+    func playlistRow(
+        _ entry: DuplicateEntry, in group: DuplicateEntries, keeper: String, removing: Bool
+    ) -> some View {
+        FanousCard {
+            let layout =
+                typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: FanousScale.spacingSm))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: FanousScale.spacingMd))
+            layout {
+                if let video = group.video {
+                    thumbnail(video).frame(width: 96)
+                } else {
+                    ThumbnailImage(url: nil).frame(width: 96).accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
+                    field("position", number(entry.position))
+                    if let addedAt = entry.addedAt {
+                        field("added", DisplayFormat.dateTime(addedAt, l10n.language))
+                    }
+                    if keeper == entry.id {
+                        Text(label("entryKeeper"))
+                    } else {
+                        if removing { Text(label("entryRemove")) }
+                        Button(label("keepEntry")) { model.keepEntry(entry, in: group) }
+                            .buttonStyle(.bordered)
+                            .disabled(blocked)
+                    }
+                }
+            }
+            .accessibilityElement(children: .contain)
+        }
+    }
+
+    var comparisonView: some View {
+        GeometryReader { geometry in
+            let wide = geometry.size.width >= 680 && !typeSize.isAccessibilitySize
+            ScrollView {
+                VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
+                    if let error = model.errorCode { errorView(error) }
+                    if let group = model.comparison {
+                        let layout =
+                            wide && group.members.count == 2
+                            ? AnyLayout(HStackLayout(alignment: .top, spacing: FanousScale.spacingMd))
+                            : AnyLayout(VStackLayout(alignment: .leading, spacing: FanousScale.spacingMd))
+                        layout { ForEach(group.members) { member($0, in: group, wide: wide) } }
+                        if wide { comparisonActions(group) }
+                    }
+                }
+                .padding(FanousScale.spacingLg)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !wide, let group = model.comparison {
+                    VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
+                        if group.canRemove && model.selected.isEmpty {
+                            Text(label("selectHint")).font(.footnote)
+                        }
+                        comparisonActions(group)
+                    }
+                    .padding(.horizontal, FanousScale.spacingLg)
+                    .padding(.vertical, FanousScale.spacingSm)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Fanous.surfaceRaised)
+                }
+            }
+        }
+        .fanousPage()
+        .environment(\.layoutDirection, direction)
+    }
+
+    func comparisonActions(_ group: DuplicateGroup) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack { comparisonButtons(group) }
+                .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: FanousScale.spacingXs) { comparisonButtons(group) }
+        }
+    }
+
+    @ViewBuilder func comparisonButtons(_ group: DuplicateGroup) -> some View {
+        Button(label("dismiss")) { Task { await model.dismiss() } }
+            .buttonStyle(.bordered)
+            .disabled(blocked)
+        if group.canRemove {
+            Button(label("move"), role: .destructive) { Task { await model.remove() } }
+                .buttonStyle(FanousButtonStyle(.primary))
+                .disabled(blocked || model.selected.isEmpty)
+        }
+    }
+
+    func member(_ video: DuplicateVideo, in group: DuplicateGroup, wide: Bool) -> some View {
+        FanousCard {
+            VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+                if wide {
+                    thumbnail(video)
+                    localized(video.title).font(.headline)
+                } else {
+                    HStack(alignment: .top, spacing: FanousScale.spacingSm) {
+                        thumbnail(video).frame(width: typeSize.isAccessibilitySize ? 72 : 112)
+                        localized(video.title).font(.headline)
+                    }
+                }
+                memberActions(video, in: group)
+                if typeSize.isAccessibilitySize {
+                    metadataFirstColumn(video)
+                    metadataSecondColumn(video)
+                } else {
+                    HStack(alignment: .top, spacing: FanousScale.spacingMd) {
+                        VStack(alignment: .leading, spacing: FanousScale.spacingSm) { metadataFirstColumn(video) }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: FanousScale.spacingSm) { metadataSecondColumn(video) }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                playlistMemberships(video.playlists)
+            }
+        }
+    }
+
+    @ViewBuilder func metadataFirstColumn(_ video: DuplicateVideo) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label("channel")).font(.subheadline.weight(.semibold))
+            localized(video.channel)
+        }
+        field(
+            "duration",
+            video.durationSeconds.map {
+                DisplayFormat.duration(Double($0), l10n.language)
+            } ?? label("unknown"))
+        field("sourceSize", video.sizeBytes.map { DisplayFormat.bytes($0, l10n.language) } ?? label("unknown"))
+    }
+
+    @ViewBuilder func metadataSecondColumn(_ video: DuplicateVideo) -> some View {
+        field(
+            "uploaded",
+            video.uploadedAt.map { DisplayFormat.date($0, .dateTime.year().month().day(), l10n.language) }
+                ?? label("unknown"))
+        field("views", DisplayFormat.count(video.views, l10n.language))
+        field("captions", captionNames(video.captionLanguages))
+    }
+
+    @ViewBuilder func memberActions(_ video: DuplicateVideo, in group: DuplicateGroup) -> some View {
+        if video.id == group.keeperID {
+            Text(label("keeper")).font(.headline)
+        } else if !group.crossChannel {
+            Button(label("keep")) { Task { await model.pin(video.id) } }
+                .buttonStyle(.bordered)
+                .disabled(blocked)
+            if group.canRemove && video.canRemove {
+                Button(label(model.selected.contains(video.id) ? "unselect" : "select")) { model.toggle(video) }
+                    .buttonStyle(.bordered)
+                    .accessibilityAddTraits(model.selected.contains(video.id) ? .isSelected : [])
+                    .disabled(blocked)
+            }
+        }
+    }
+
+    func captionNames(_ languages: [String]?) -> String {
+        guard let languages else { return label("unknown") }
+        guard !languages.isEmpty else { return label("none") }
+        let names = languages.map { code in
+            let name = l10n.language.locale.localizedString(forLanguageCode: code)
+            return name == code ? label("unknown") : name ?? label("unknown")
+        }
+        return names.joined(separator: l10n.language.isRTL ? "، " : ", ")
+    }
+
+    @ViewBuilder func playlistMemberships(_ playlists: [LocalizedText]?) -> some View {
+        if let playlists, !playlists.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label("memberships")).font(.subheadline.weight(.semibold))
+                ForEach(Array(playlists.enumerated()), id: \.offset) { _, playlist in localized(playlist) }
+            }
+        } else {
+            field("memberships", label(playlists == nil ? "unknown" : "none"))
+        }
+    }
+
 }
