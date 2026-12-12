@@ -25,6 +25,7 @@
                     }
                     .accessibilityIdentifier(collection.id == .watchLater ? "duplicates-watch-later" : "duplicates-personal")
                 }
+                .scrollContentBackground(.hidden)
                 .fanousPage()
                 .navigationTitle(l10n("duplicates.library"))
                 .toolbar {

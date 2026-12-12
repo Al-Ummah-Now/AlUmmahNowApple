@@ -48,7 +48,7 @@ final class DuplicatesUITests: XCTestCase {
         let app = launch("en")
         openContent(app, label: "Content")
         app.buttons["content-duplicates"].tap()
-        let playlists = app.buttons["Playlists"]
+        let playlists = app.buttons["duplicates-open-playlists"]
         XCTAssertTrue(playlists.waitForExistence(timeout: 10))
         playlists.tap()
         app.buttons["duplicates.playlist.fixture-playlist-1"].tap()

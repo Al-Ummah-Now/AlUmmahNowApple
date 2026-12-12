@@ -29,7 +29,10 @@ public actor FixtureDuplicates: DuplicateServicing {
             id: id, title: item.title, thumbnailURL: FixtureLibrary.thumbnail(item.thumb, arabic: false),
             arabicThumbnailURL: FixtureLibrary.thumbnail(item.thumb, arabic: true), channel: FixtureLibrary.channelName,
             durationSeconds: Int(item.seconds) + (confidence == .exact ? 0 : index), views: item.views / index,
-            canRemove: true)
+            canRemove: true, sizeBytes: confidence == .exact ? 265_000_000 : nil,
+            uploadedAt: Calendar.current.date(byAdding: .day, value: -item.age - index + 1, to: .now),
+            captionLanguages: index == 1 ? ["ar", "en"] : [],
+            playlists: index == 1 ? [LocalizedText(en: "Friday khutbahs", ar: "خطب الجمعة")] : [])
     }
 
     public func groups(channelID: String?, confidence: DuplicateConfidence?, cursor: String?) -> DuplicateGroups {
