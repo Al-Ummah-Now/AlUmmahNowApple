@@ -12,6 +12,8 @@
         @State private var selection: String? = "home"
         /// Something is on air or coming: the Live section is there.
         @State private var hasLive = false
+        @State private var showsDuplicateLibrary = false
+        @State private var showDuplicateLibrary = false
         @State private var showingBlocked = false
         private let core: CoreBridge
 
@@ -24,6 +26,12 @@
                         selection = "home"
                     }
                     .accessibilityIdentifier("section-home")
+                    if showsDuplicateLibrary {
+                        FanousSidebarRow(l10n("duplicates.library"), icon: "books.vertical", selected: false) {
+                            showDuplicateLibrary = true
+                        }
+                        .accessibilityIdentifier("viewer-duplicate-library")
+                    }
                     if hasLive || selection == "live" {
                         FanousSidebarRow(
                             l10n("live.title"), icon: "dot.radiowaves.left.and.right", selected: selection == "live"
@@ -52,7 +60,20 @@
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)
             }
-            .task { await core.telemetry.flush() }
+            .sheet(isPresented: $showDuplicateLibrary) {
+                if let service = core.duplicates {
+                    ViewerDuplicateLibrary(service: service, collections: core.duplicateCollections) {
+                        showsDuplicateLibrary = false
+                        showDuplicateLibrary = false
+                        await refreshDuplicateAccess()
+                    }
+                    .frame(minWidth: 650, minHeight: 480)
+                }
+            }
+            .task {
+                await core.telemetry.flush()
+                await refreshDuplicateAccess()
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { core.telemetry.persist() }
                 if phase == .active { Task { await core.telemetry.flush() } }
@@ -65,6 +86,13 @@
             .onOpenURL { url in
                 if let destination = ViewerLinks.destination(for: url) { open(destination) }
             }
+        }
+
+        private func refreshDuplicateAccess() async {
+            guard core.duplicates != nil, !core.duplicateCollections.isEmpty,
+                (try? await core.auth.accessToken()) != nil
+            else { return }
+            showsDuplicateLibrary = (try? await core.events.viewerFeatures())?.isOn(.duplicates) == true
         }
 
         @ViewBuilder private var detail: some View {

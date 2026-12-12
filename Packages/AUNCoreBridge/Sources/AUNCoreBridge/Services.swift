@@ -149,6 +149,8 @@ public struct CoreBridge: Sendable {
     public var notifications: any NotificationsServicing
     public var events: any EventsServicing
     public var appPush: any AppPushRegistering
+    public var duplicates: (any DuplicateServicing)?
+    public var duplicateCollections: [DuplicateLibraryCollection] = []
 
     public init(
         environment: AppEnvironment, catalog: any CatalogServicing, live: any LiveServicing, auth: any AuthSessionProviding,
@@ -193,14 +195,29 @@ public struct CoreBridge: Sendable {
     /// `playable` streams a bundled clip (store screenshots); without `live` nothing is on air and its switches are off.
     public static func fixtures(
         siteTheme: String = "fawanees", playable: Bool = false, live: Bool = false, language: AppLanguage = .en,
-        eventCalendarEnabled: Bool = false
+        eventCalendarEnabled: Bool = false, signedIn: Bool = false, duplicateLibraryEnabled: Bool = false
     ) -> CoreBridge {
-        CoreBridge(
+        var bridge = CoreBridge(
             environment: .qa, catalog: FixtureCatalogService(playable: playable),
             live: FixtureLiveService(isOff: !live, playable: playable, language: language), auth: GuestAuthSession(),
             uploads: NativeTUSUploadEngine(session: .shared), siteTheme: FixedSiteThemeService(siteTheme),
             notifications: FixtureNotificationsService(unseenCount: 0),
-            events: FixtureEventsService(eventCalendarEnabled: eventCalendarEnabled),
+            events: FixtureEventsService(
+                eventCalendarEnabled: eventCalendarEnabled, duplicatesEnabled: duplicateLibraryEnabled),
             appPush: NoopAppPushService())
+        if signedIn {
+            bridge.auth = FixtureDuplicateViewer()
+            bridge.duplicates = FixtureDuplicates()
+            bridge.duplicateCollections = [
+                DuplicateLibraryCollection(id: .watchLater, title: nil),
+                DuplicateLibraryCollection(id: .personal("favorites"), title: LocalizedText(en: "Favorites", ar: "المفضّلة")),
+            ]
+        }
+        return bridge
     }
+}
+
+private struct FixtureDuplicateViewer: AuthSessionProviding {
+    func accessToken() async throws -> String? { "fixture" }
+    func currentUserID() async throws -> String? { "fixture-viewer" }
 }

@@ -342,6 +342,11 @@ public final class StudioSession {
         }
     }
 
+    func duplicatesFeatureOff() async {
+        features = features?.with(.studioDuplicates, false)
+        await refreshFeatures()
+    }
+
     /// Whether a gated feature is on for the account in the current channel.
     public func shows(_ feature: UserFeature) -> Bool { features?.isOn(feature) ?? false }
 

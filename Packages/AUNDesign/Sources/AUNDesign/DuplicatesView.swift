@@ -1,0 +1,367 @@
+import AUNCoreBridge
+import SwiftUI
+
+public struct DuplicatesView: View {
+    @Environment(\.l10n) private var l10n
+    @Environment(\.dismiss) private var dismiss
+    private let channels: [StudioChannel]
+    private let openPlaylists: ((String) -> Void)?
+    @State private var model: DuplicatesModel
+    @State private var confirmingRemoval = false
+
+    public init(
+        model: DuplicatesModel, channels: [StudioChannel] = [], openPlaylists: ((String) -> Void)? = nil
+    ) {
+        self.channels = channels
+        self.openPlaylists = openPlaylists
+        _model = State(initialValue: model)
+    }
+
+    private var title: String {
+        switch model.collection {
+        case nil: label("title")
+        case .channel: label("find")
+        case .personal, .watchLater: label("removeEntries")
+        }
+    }
+
+    private var blocked: Bool { model.isWorking || model.job?.status.isActive == true }
+
+    public var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
+                if model.collection == nil { filters }
+                jobStatus
+                if let error = model.errorCode { errorView(error) }
+                if model.isLoading {
+                    ProgressView().frame(maxWidth: .infinity)
+                } else if model.errorCode == nil || model.comparison != nil {
+                    results
+                }
+            }
+            .padding(FanousScale.spacingLg)
+            .frame(maxWidth: 1000)
+            .frame(maxWidth: .infinity)
+        }
+        .fanousPage()
+        .navigationTitle(title)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button(label("close")) { dismiss() }
+            }
+        }
+        .task { await model.load() }
+        .task(id: model.job?.id) { await model.observeJob() }
+        .onChange(of: model.channelID) { _, _ in Task { await model.load() } }
+        .onChange(of: model.confidence) { _, _ in Task { await model.load() } }
+        .sheet(
+            isPresented: Binding(
+                get: { model.comparison != nil },
+                set: { if !$0 { model.closeComparison() } }
+            )
+        ) {
+            NavigationStack {
+                comparisonView
+                    .navigationTitle(label("compare"))
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(label("close")) { model.closeComparison() }
+                        }
+                    }
+            }
+        }
+        .alert(
+            label("bulk"),
+            isPresented: Binding(
+                get: { model.preview != nil },
+                set: { if !$0 { model.preview = nil } }
+            ), presenting: model.preview
+        ) { preview in
+            if preview.id != nil && preview.videoCount > 0 {
+                Button(label("move"), role: .destructive) { Task { await model.removeBulk(preview) } }
+            }
+            Button(label("cancel"), role: .cancel) {}
+        } message: { preview in
+            if preview.videoCount == 0 {
+                Text(label("empty"))
+            } else {
+                Text("\(label("groups"))\n\(number(preview.groupCount))\n\(label("videos"))\n\(number(preview.videoCount))")
+            }
+        }
+        .alert(label("removeEntries"), isPresented: $confirmingRemoval) {
+            Button(label("removeEntries"), role: .destructive) { Task { await model.removeEntries() } }
+            Button(label("cancel"), role: .cancel) {}
+        }
+    }
+
+    private var filters: some View {
+        VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+            HStack {
+                Button(label("title")) { Task { await model.load(trash: false) } }
+                    .accessibilityAddTraits(model.showTrash ? [] : .isSelected)
+                Button(label("trash")) { Task { await model.load(trash: true) } }
+                    .accessibilityAddTraits(model.showTrash ? .isSelected : [])
+            }
+            .buttonStyle(.bordered)
+            if !channels.isEmpty {
+                Picker(label("channel"), selection: $model.channelID) {
+                    Text(label("allChannels")).tag(nil as String?)
+                    ForEach(channels.filter { $0.can("video.view_private") || $0.can("playlist.manage") }) { channel in
+                        Text(channel.nameLocalized?.value(for: l10n.language, fallback: channel.name) ?? channel.name)
+                            .tag(Optional(channel.id))
+                    }
+                }
+                .pickerStyle(.menu)
+                if let channel = channels.first(where: { $0.id == model.channelID }), channel.can("playlist.manage"),
+                    let openPlaylists
+                {
+                    Button(label("playlists")) { openPlaylists(channel.id) }
+                }
+            }
+            if !model.showTrash {
+                Picker(label("confidence"), selection: $model.confidence) {
+                    Text(label("all")).tag(nil as DuplicateConfidence?)
+                    ForEach(DuplicateConfidence.allCases, id: \.self) { confidence in
+                        Text(label(confidence.rawValue)).tag(Optional(confidence))
+                    }
+                }
+                .pickerStyle(.menu)
+                if let scanned = model.lastScannedAt {
+                    field("lastScan", DisplayFormat.dateTime(scanned, l10n.language))
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack { scanActions }
+                    VStack(alignment: .leading) { scanActions }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var scanActions: some View {
+        Button(label("scan")) { Task { await model.scan() } }
+            .buttonStyle(.bordered)
+            .disabled(blocked)
+        if model.canBulkRemove {
+            Button(label("bulk")) { Task { await model.previewBulk() } }
+                .buttonStyle(.bordered)
+                .disabled(blocked || model.isLoading)
+        }
+    }
+
+    @ViewBuilder private var results: some View {
+        if model.collection != nil {
+            playlistResults
+        } else if model.showTrash {
+            if model.trash.isEmpty { empty("emptyTrash") }
+            ForEach(model.trash) { item in
+                FanousCard {
+                    VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+                        localized(item.video.title).font(.headline)
+                        field("removed", DisplayFormat.dateTime(item.removedAt, l10n.language))
+                        field("restoreUntil", DisplayFormat.dateTime(item.restorableUntil, l10n.language))
+                        if item.canRestore {
+                            Button(label("restore")) { Task { await model.restore(item) } }
+                                .disabled(blocked)
+                        }
+                    }
+                }
+            }
+        } else {
+            if model.groups.isEmpty { empty("empty") }
+            ForEach(model.groups) { group in
+                FanousCard {
+                    VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+                        Text(label(group.confidence.rawValue))
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, FanousScale.spacingSm)
+                            .padding(.vertical, 4)
+                            .background(.regularMaterial, in: Capsule())
+                        if let keeper = group.members.first(where: { $0.id == group.keeperID }) {
+                            HStack(alignment: .top, spacing: FanousScale.spacingMd) {
+                                thumbnail(keeper).frame(width: 88)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    localized(keeper.title).font(.headline)
+                                    localized(keeper.channel).font(.subheadline)
+                                }
+                            }
+                        }
+                        Button(label("compare")) { Task { await model.compare(group.id) } }
+                            .accessibilityIdentifier("duplicates.compare.\(group.id)")
+                            .buttonStyle(.bordered)
+                            .disabled(blocked)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var playlistResults: some View {
+        if model.entries.isEmpty { empty("emptyEntries") }
+        ForEach(model.entries) { group in
+            FanousCard {
+                VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+                    if let video = group.video {
+                        localized(video.title).font(.headline)
+                    } else {
+                        Text(label("unavailable")).font(.headline)
+                    }
+                    ForEach(group.entries) { entry in
+                        let keeper = model.entryKeepers[group.id] ?? group.suggestedKeeperEntryID
+                        field("position", number(entry.position))
+                        if let addedAt = entry.addedAt {
+                            field("added", DisplayFormat.dateTime(addedAt, l10n.language))
+                        }
+                        if keeper == entry.id {
+                            Text(label("entryKeeper"))
+                        } else {
+                            Text(label("entryRemove"))
+                            Button(label("keep")) { model.keepEntry(entry, in: group) }
+                                .disabled(blocked)
+                        }
+                    }
+                }
+            }
+        }
+        if !model.entries.isEmpty {
+            Button(label("removeEntries")) { confirmingRemoval = true }
+                .buttonStyle(.borderedProminent)
+                .disabled(blocked)
+        }
+    }
+
+    private var comparisonView: some View {
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
+                    if let error = model.errorCode { errorView(error) }
+                    if let group = model.comparison {
+                        let layout: AnyLayout =
+                            geometry.size.width >= 680
+                            ? AnyLayout(HStackLayout(alignment: .top, spacing: FanousScale.spacingMd))
+                            : AnyLayout(VStackLayout(alignment: .leading, spacing: FanousScale.spacingMd))
+                        if group.members.count == 2 {
+                            layout { ForEach(group.members) { member($0, in: group) } }
+                        } else {
+                            ForEach(group.members) { member($0, in: group) }
+                        }
+                        Button(label("dismiss")) { Task { await model.dismiss() } }
+                            .buttonStyle(.bordered)
+                            .disabled(blocked)
+                        if group.canRemove {
+                            Button(label("move"), role: .destructive) { Task { await model.remove() } }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(blocked || model.selected.isEmpty)
+                        }
+                    }
+                }
+                .padding(FanousScale.spacingLg)
+            }
+        }
+        .fanousPage()
+    }
+
+    private func member(_ video: DuplicateVideo, in group: DuplicateGroup) -> some View {
+        FanousCard {
+            VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+                thumbnail(video)
+                localized(video.title).font(.headline)
+                Text(label("channel")).font(.subheadline.weight(.semibold))
+                localized(video.channel)
+                if let duration = video.durationSeconds {
+                    field("duration", DisplayFormat.duration(Double(duration), l10n.language))
+                }
+                field("views", DisplayFormat.count(video.views, l10n.language))
+                if video.id == group.keeperID {
+                    Text(label("keeper")).font(.headline)
+                } else if group.canRemove {
+                    Button(label("keep")) { Task { await model.pin(video.id) } }
+                        .disabled(blocked)
+                    if video.canRemove {
+                        Button(label(model.selected.contains(video.id) ? "unselect" : "select")) { model.toggle(video) }
+                            .accessibilityAddTraits(model.selected.contains(video.id) ? .isSelected : [])
+                            .disabled(blocked)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var jobStatus: some View {
+        if let job = model.job {
+            FanousCard {
+                VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+                    Text(job.status == .running && job.kind == .scan ? label("scanning") : label(jobStatusKey(job)))
+                        .accessibilityAddTraits(.updatesFrequently)
+                    if let total = job.total, total > 0, job.status.isActive {
+                        ProgressView(value: Double(job.processed), total: Double(total))
+                            .accessibilityValue(number(job.processed) + " / " + number(total))
+                    }
+                    if let code = job.errorCode { Text(errorMessage(code)) }
+                    if model.canRetryJob {
+                        Button(label("retry")) { Task { await model.retryJob() } }
+                    }
+                }
+            }
+            .accessibilityIdentifier("duplicates.job")
+        }
+    }
+
+    private func jobStatusKey(_ job: DuplicateJob) -> String {
+        job.status == .retrying ? "running" : job.status.rawValue
+    }
+
+    private func errorView(_ code: String) -> some View {
+        FanousCard {
+            VStack(alignment: .leading) {
+                Text(errorMessage(code))
+                Button(label("retry")) { Task { await model.load() } }
+            }
+        }
+    }
+
+    private func errorMessage(_ code: String) -> String {
+        switch code {
+        case "authentication_required", "unauthorized": label("authentication_required")
+        case "forbidden", "deleted_by_admin": label("forbidden")
+        case "not_found", "not_deleted": label("not_found")
+        case "feature_off", "stale_revision", "preview_expired", "restore_window_expired", "rate_limited",
+            "ineligible_selection":
+            label(code)
+        default: label("error")
+        }
+    }
+
+    private func localized(_ value: LocalizedText) -> some View {
+        let display = value.value(for: l10n.language, fallback: "")
+        let language: AppLanguage = display.isEmpty ? (l10n.language == .ar ? .en : .ar) : l10n.language
+        let alternate = value.value(for: language, fallback: "")
+        return VStack(alignment: .leading, spacing: 4) {
+            if language != l10n.language {
+                Text(label(language == .en ? "english" : "arabic")).font(.caption)
+            }
+            Text(verbatim: display.isEmpty ? alternate : display)
+                .environment(\.layoutDirection, language.isRTL ? .rightToLeft : .leftToRight)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func thumbnail(_ video: DuplicateVideo) -> some View {
+        ThumbnailImage(url: l10n.language == .ar ? video.arabicThumbnailURL ?? video.thumbnailURL : video.thumbnailURL)
+            .accessibilityHidden(true)
+    }
+
+    private func empty(_ key: String) -> some View {
+        FanousCard { Text(label(key)).frame(maxWidth: .infinity, alignment: .leading) }
+    }
+
+    private func field(_ key: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label(key)).font(.subheadline.weight(.semibold))
+            Text(verbatim: value)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func label(_ key: String) -> String { l10n("duplicates." + key) }
+    private func number(_ value: Int) -> String { DisplayFormat.number(value, l10n.language) }
+}
