@@ -1153,3 +1153,7 @@
 "duplicates.unknown" = "Unavailable";
 "duplicates.none" = "None";
 "duplicates.selectHint" = "Select a copy to move it to Trash.";
+"duplicates.invalid_cursor" = "The list changed. Load it again.";
+"duplicates.invalid_request" = "Review your selection and try again.";
+"duplicates.idempotency_conflict" = "The previous request changed. Review your selection again.";
+"duplicates.job_in_progress" = "An operation is already in progress.";

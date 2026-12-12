@@ -247,7 +247,7 @@ public struct DuplicatesView: View {
         case "forbidden", "deleted_by_admin": label("forbidden")
         case "not_found", "not_deleted": label("not_found")
         case "feature_off", "stale_revision", "preview_expired", "restore_window_expired", "rate_limited",
-            "ineligible_selection":
+            "ineligible_selection", "invalid_cursor", "invalid_request", "idempotency_conflict", "job_in_progress":
             label(code)
         default: label("error")
         }

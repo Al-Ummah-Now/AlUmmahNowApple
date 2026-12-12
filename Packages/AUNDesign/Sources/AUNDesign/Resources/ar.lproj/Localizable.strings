@@ -1153,3 +1153,7 @@
 "duplicates.unknown" = "غير متاح";
 "duplicates.none" = "لا يوجد";
 "duplicates.selectHint" = "حدّد نسخة لنقلها إلى سلة المحذوفات.";
+"duplicates.invalid_cursor" = "تغيّرت القائمة. أعد تحميلها.";
+"duplicates.invalid_request" = "راجع اختيارك وأعد المحاولة.";
+"duplicates.idempotency_conflict" = "تغيّر الطلب السابق. راجع اختيارك مجددًا.";
+"duplicates.job_in_progress" = "هناك عملية جارية بالفعل.";
