@@ -150,7 +150,7 @@ public struct CoreBridge: Sendable {
     public var events: any EventsServicing
     public var appPush: any AppPushRegistering
     public var duplicates: (any DuplicateServicing)?
-    public var duplicateCollections: [DuplicateLibraryCollection] = []
+    public var duplicateLibrary: (any ViewerDuplicateLibraryServicing)?
 
     public init(
         environment: AppEnvironment, catalog: any CatalogServicing, live: any LiveServicing, auth: any AuthSessionProviding,
@@ -202,22 +202,36 @@ public struct CoreBridge: Sendable {
             live: FixtureLiveService(isOff: !live, playable: playable, language: language), auth: GuestAuthSession(),
             uploads: NativeTUSUploadEngine(session: .shared), siteTheme: FixedSiteThemeService(siteTheme),
             notifications: FixtureNotificationsService(unseenCount: 0),
-            events: FixtureEventsService(
-                eventCalendarEnabled: eventCalendarEnabled, duplicatesEnabled: duplicateLibraryEnabled),
+            events: FixtureEventsService(eventCalendarEnabled: eventCalendarEnabled),
             appPush: NoopAppPushService())
-        if signedIn {
-            bridge.auth = FixtureDuplicateViewer()
-            bridge.duplicates = FixtureDuplicates()
-            bridge.duplicateCollections = [
-                DuplicateLibraryCollection(id: .watchLater, title: nil),
-                DuplicateLibraryCollection(id: .personal("favorites"), title: LocalizedText(en: "Favorites", ar: "المفضّلة")),
-            ]
-        }
+        if signedIn { bridge.auth = FixtureDuplicateViewer() }
+        bridge.duplicates = FixtureDuplicates()
+        bridge.duplicateLibrary = FixtureDuplicateLibrary(enabled: duplicateLibraryEnabled)
         return bridge
+    }
+
+    /// Fetches feature-gated library collections only when the app has a signed-in viewer session.
+    public func loadDuplicateLibrary() async throws -> [DuplicateLibraryCollection] {
+        guard let duplicateLibrary, duplicates != nil,
+            let token = try await auth.accessToken(), !token.isEmpty
+        else { return [] }
+        return try await duplicateLibrary.collections()
     }
 }
 
 private struct FixtureDuplicateViewer: AuthSessionProviding {
     func accessToken() async throws -> String? { "fixture" }
     func currentUserID() async throws -> String? { "fixture-viewer" }
+}
+
+private struct FixtureDuplicateLibrary: ViewerDuplicateLibraryServicing {
+    let enabled: Bool
+
+    func collections() async throws -> [DuplicateLibraryCollection] {
+        guard enabled else { return [] }
+        return [
+            DuplicateLibraryCollection(id: .watchLater, title: nil),
+            DuplicateLibraryCollection(id: .personal("favorites"), title: LocalizedText(en: "Favorites", ar: "المفضّلة")),
+        ]
+    }
 }

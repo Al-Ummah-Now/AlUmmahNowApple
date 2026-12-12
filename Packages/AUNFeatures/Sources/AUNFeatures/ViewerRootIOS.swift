@@ -14,6 +14,7 @@
         @State private var isSignedIn = false
         @State private var showNotifications = false
         @State private var showDuplicateLibrary = false
+        @State private var duplicateCollections: [DuplicateLibraryCollection] = []
         @State private var showEvents = false
         private let core: CoreBridge
 
@@ -44,9 +45,7 @@
                                 }
                                 .accessibilityIdentifier("events-button")
                             }
-                            if isSignedIn, features.isOn(.duplicates), core.duplicates != nil,
-                                !core.duplicateCollections.isEmpty
-                            {
+                            if !duplicateCollections.isEmpty {
                                 Button {
                                     showDuplicateLibrary = true
                                 } label: {
@@ -74,10 +73,10 @@
             }
             .fullScreenCover(isPresented: $showDuplicateLibrary) {
                 if let service = core.duplicates {
-                    ViewerDuplicateLibrary(service: service, collections: core.duplicateCollections) {
+                    ViewerDuplicateLibrary(service: service, collections: duplicateCollections) {
                         showDuplicateLibrary = false
-                        features = features.with(.duplicates, false)
-                        if let refreshed = try? await core.events.viewerFeatures() { features = refreshed }
+                        duplicateCollections = []
+                        duplicateCollections = (try? await core.loadDuplicateLibrary()) ?? []
                     }
                 }
             }
@@ -98,11 +97,13 @@
                 if let loadedFeatures = try? await core.events.viewerFeatures() {
                     features = loadedFeatures
                 }
+                async let collections = try? core.loadDuplicateLibrary()
                 let token = try? await core.auth.accessToken()
                 isSignedIn = token != nil
                 if isSignedIn, let loadedBadge = try? await core.notifications.badge() {
                     badge = loadedBadge
                 }
+                duplicateCollections = await collections ?? []
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { core.telemetry.persist() }

@@ -162,6 +162,19 @@ public enum DisplayFormat {
         format(count, ByteCountFormatStyle(style: style), language)
     }
 
+    /// A decimal file size with the product's full Arabic unit names.
+    public static func fileSize(_ count: Int64, _ language: AppLanguage) -> String {
+        guard language == .ar else { return bytes(count, language) }
+        let units = ["بايت", "كيلوبايت", "ميغابايت", "غيغابايت", "تيرابايت", "بيتابايت", "إكسابايت"]
+        var size = Double(count)
+        var unit = 0
+        while size >= 1000, unit < units.count - 1 {
+            size /= 1000
+            unit += 1
+        }
+        return number(size, language, fraction: 0...1) + " " + units[unit]
+    }
+
     /// Money. Arabic uses the Arabic currency name, never the "US$" symbol: "$12.69", "١٢٫٦٩ دولار أمريكي".
     public static func money(_ amount: Decimal, currency code: String, _ language: AppLanguage) -> String {
         let style = Decimal.FormatStyle.Currency(code: code)

@@ -221,6 +221,7 @@ public struct DuplicateError: Error, Sendable {
 
 /// Scoped to the signed-in account by the bridge factory. The polling stream comes from the same bridge as the jobs.
 public protocol DuplicateServicing: Sendable {
+    func studioEnabled(channelID: String?) async throws -> Bool?
     func groups(channelID: String?, confidence: DuplicateConfidence?, cursor: String?) async throws -> DuplicateGroups
     func group(id: String) async throws -> DuplicateGroup
     func keep(id: String, revision: String, keeperID: String?, key: UUID) async throws -> DuplicateGroup
@@ -247,4 +248,14 @@ public struct DuplicateLibraryCollection: Identifiable, Sendable {
         self.id = id
         self.title = title
     }
+}
+
+extension DuplicateServicing {
+    /// Fixtures use the Studio fixture entitlement service.
+    public func studioEnabled(channelID: String?) async throws -> Bool? { nil }
+}
+
+/// Returns the signed-in viewer's eligible personal collections when duplicate cleanup is enabled.
+public protocol ViewerDuplicateLibraryServicing: Sendable {
+    func collections() async throws -> [DuplicateLibraryCollection]
 }

@@ -518,16 +518,12 @@ public actor FixtureNotificationsService: NotificationsServicing {
 public struct FixtureEventsService: EventsServicing {
     public var eventCalendarEnabled: Bool
 
-    private let duplicatesEnabled: Bool
-
-    public init(eventCalendarEnabled: Bool = false, duplicatesEnabled: Bool = false) {
+    public init(eventCalendarEnabled: Bool = false) {
         self.eventCalendarEnabled = eventCalendarEnabled
-        self.duplicatesEnabled = duplicatesEnabled
     }
 
     public func viewerFeatures() async throws -> UserFeatures {
-        let features = eventCalendarEnabled ? UserFeatures(on: [.eventCalendar, .live]) : .none
-        return features.with(.duplicates, duplicatesEnabled)
+        eventCalendarEnabled ? UserFeatures(on: [.eventCalendar, .live]) : .none
     }
 
     public func upcomingEvents(kind: String? = nil, eventType: String? = nil) async throws -> [CalendarEvent] {

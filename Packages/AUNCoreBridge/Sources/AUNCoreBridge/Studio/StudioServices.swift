@@ -28,7 +28,7 @@ public struct StudioServices: Sendable {
     public var passkeys: any PasskeyServicing
     /// False for fixtures: their upload queue lives in a temporary file.
     public var persistsUploads = true
-    public var duplicates: (any DuplicateServicing)?
+    public var duplicates: (@Sendable (String) -> any DuplicateServicing)?
 
     public init(
         environment: AppEnvironment, accounts: any AccountServicing, studio: any StudioServicing,
@@ -65,8 +65,9 @@ public struct StudioServices: Sendable {
             transfer: FixtureTUSTransfer(stalls: UserDefaults.standard.bool(forKey: "AUNFixtureStalledUploads")),
             search: FixtureSearchService(), passkeys: FixturePasskeyService(outcome: passkey))
         services.persistsUploads = false
-        services.duplicates = FixtureDuplicates(
+        let duplicates = FixtureDuplicates(
             failScan: UserDefaults.standard.bool(forKey: "AUNFixtureDuplicateScanFailure"))
+        services.duplicates = { _ in duplicates }
         services.deletion = FixtureDeletionService(mode: deletion)
         services.deletionRecords = MemoryDeletionRecords(deletionRecord.map { [$0] } ?? [])
         services.transcription = FixtureTranscriber()

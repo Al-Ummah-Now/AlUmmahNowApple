@@ -12,7 +12,7 @@
         @State private var selection: String? = "home"
         /// Something is on air or coming: the Live section is there.
         @State private var hasLive = false
-        @State private var showsDuplicateLibrary = false
+        @State private var duplicateCollections: [DuplicateLibraryCollection] = []
         @State private var showDuplicateLibrary = false
         @State private var showingBlocked = false
         private let core: CoreBridge
@@ -26,7 +26,7 @@
                         selection = "home"
                     }
                     .accessibilityIdentifier("section-home")
-                    if showsDuplicateLibrary {
+                    if !duplicateCollections.isEmpty {
                         FanousSidebarRow(l10n("duplicates.library"), icon: "books.vertical", selected: false) {
                             showDuplicateLibrary = true
                         }
@@ -62,8 +62,8 @@
             }
             .sheet(isPresented: $showDuplicateLibrary) {
                 if let service = core.duplicates {
-                    ViewerDuplicateLibrary(service: service, collections: core.duplicateCollections) {
-                        showsDuplicateLibrary = false
+                    ViewerDuplicateLibrary(service: service, collections: duplicateCollections) {
+                        duplicateCollections = []
                         showDuplicateLibrary = false
                         await refreshDuplicateAccess()
                     }
@@ -89,10 +89,7 @@
         }
 
         private func refreshDuplicateAccess() async {
-            guard core.duplicates != nil, !core.duplicateCollections.isEmpty,
-                (try? await core.auth.accessToken()) != nil
-            else { return }
-            showsDuplicateLibrary = (try? await core.events.viewerFeatures())?.isOn(.duplicates) == true
+            duplicateCollections = (try? await core.loadDuplicateLibrary()) ?? []
         }
 
         @ViewBuilder private var detail: some View {

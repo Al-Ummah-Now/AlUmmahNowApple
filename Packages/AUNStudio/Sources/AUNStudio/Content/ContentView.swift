@@ -118,7 +118,9 @@ struct ContentView: View {
     }
 
     @ViewBuilder private var duplicatesScreen: some View {
-        if let service = session.services.duplicates, session.shows(.studioDuplicates) {
+        if let owner = model.accountID, owner == session.account?.id, let service = session.services.duplicates?(owner),
+            session.shows(.studioDuplicates)
+        {
             StudioDuplicatesView(session: session, service: service, channelID: model.channelID)
         }
     }
