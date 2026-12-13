@@ -71,6 +71,16 @@ public protocol AccountServicing: Sendable {
     func setActiveChannel(_ channelID: String?) async throws
     /// A valid access token for the active account, refreshed when it is close to expiry.
     func accessToken() async throws -> String?
+    /// A valid token for the active account. A supplied ID pins the request to that account.
+    func accessToken(for accountID: String?) async throws -> String?
+}
+
+extension AccountServicing {
+    public func accessToken(for accountID: String?) async throws -> String? {
+        guard let token = try await accessToken() else { return nil }
+        if let accountID, DeletionToken.accountID(of: token) != accountID { throw CoreError.cancelled }
+        return token
+    }
 }
 
 /// Accounts held in memory, for UI tests, snapshots and previews.

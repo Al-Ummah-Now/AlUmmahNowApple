@@ -8,6 +8,31 @@ import XCTest
 class LiveQATestCase: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
+    override func tearDown() async throws {
+        if (testRun?.totalFailureCount ?? 0) > 0 {
+            await MainActor.run {
+                let app = XCUIApplication()
+                guard app.state == .runningForeground else { return }
+                if app.buttons["retry"].exists {
+                    XCTContext.runActivity(named: "Studio shows Retry") { _ in }
+                }
+                if app.descendants(matching: .any)["no-channels"].firstMatch.exists {
+                    XCTContext.runActivity(named: "Studio shows No channels") { _ in }
+                }
+                // Only these fixed tab names may leave the private result bundle.
+                let labels = Set(app.tabBars.buttons.allElementsBoundByIndex.map(\.label))
+                let titles = [
+                    ("Dashboard", "لوحة التحكم"), ("Content", "المحتوى"), ("Upload", "رفع"),
+                    ("Analytics", "التحليلات"), ("Editor", "المحرر"),
+                ]
+                let tabs = titles.filter { labels.contains($0.0) || labels.contains($0.1) }.map(\.0)
+                let description = tabs.isEmpty ? "none recognized" : tabs.joined(separator: ", ")
+                XCTContext.runActivity(named: "Studio tabs at failure: " + description) { _ in }
+            }
+        }
+        try await super.tearDown()
+    }
+
     /// Launches the QA build signed in as the QA creator (signing in through auth.qa when needed).
     @MainActor
     func launchSignedIn(language: String = "en", extra: [String] = []) throws -> XCUIApplication {
