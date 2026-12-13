@@ -29,12 +29,18 @@ FAILURE_PREFIX = re.compile(
     r"|failed(?= - )|Failed to (?:tap|type|scroll|find|launch|install|get matching snapshot)"
     r"|Multiple matching elements found|Early unexpected exit|Lost connection to test runner"
     r"|(?:The )?[Tt]est runner exited"
+    r"|Test exceeded execution time allowance of [1-9][0-9]? minutes?\b"
 )
 TEST_MESSAGES = (
     "The QA sign-in email field did not appear.",
     "The QA sign-in email field did not become tappable.",
     "The QA sign-in email field did not receive focus.",
+    "The QA sign-in password field did not appear.",
+    "The QA sign-in password field did not become tappable.",
     "The QA sign-in password field did not receive focus.",
+    "The upload button stayed out of reach after scrolling.",
+    "The upload button was disabled.",
+    "Timed out selecting test uploads.",
     "The QA sign-in form was still open after submitting.",
     "The QA sign-in password field was still empty after paste.",
     "Studio showed a notice after the browser closed.",
