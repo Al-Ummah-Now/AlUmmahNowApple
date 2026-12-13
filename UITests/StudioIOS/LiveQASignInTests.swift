@@ -66,9 +66,15 @@ class LiveQATestCase: XCTestCase {
         XCTAssertTrue(
             emailField.wait(for: \.hasFocus, toEqual: true, timeout: 10),
             "The QA sign-in email field did not receive focus.")
-        // Returning from the email field focuses the required password field without tapping through AutoFill.
-        emailField.typeText(email + "\n")
-        let passwordField = web.secureTextFields["Password"]
+        // Safari does not always advance on Return. Focus the field explicitly before exposing the pasteboard.
+        emailField.typeText(email)
+        let passwordField = web.secureTextFields["Password"].firstMatch
+        XCTAssertTrue(passwordField.waitForExistence(timeout: 10), "The QA sign-in password field did not appear.")
+        scrollPasswordClearOfKeyboard(passwordField, in: web)
+        XCTAssertTrue(
+            passwordField.wait(for: \.isHittable, toEqual: true, timeout: 10),
+            "The QA sign-in password field did not become tappable.")
+        passwordField.tap()
         XCTAssertTrue(
             passwordField.wait(for: \.hasFocus, toEqual: true, timeout: 10),
             "The QA sign-in password field did not receive focus.")
@@ -148,14 +154,15 @@ class LiveQATestCase: XCTestCase {
 
     @MainActor
     func signOutAll(_ app: XCUIApplication) {
-        while app.buttons["account-button"].waitForExistence(timeout: 5) {
+        for _ in 0..<3 {
+            guard app.buttons["account-button"].waitForExistence(timeout: 5) else { return }
             app.buttons["account-button"].tap()
             app.accountsMenuItem.tap()
             let signOut = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'account-sign-out-'")).firstMatch
             guard signOut.waitForExistence(timeout: 10) else { return }
             signOut.tap()
             app.buttons["confirm-action"].tap()
-            _ = app.buttons["sign-in"].waitForExistence(timeout: 10)
+            if app.buttons["sign-in"].waitForExistence(timeout: 10) { return }
         }
     }
 }
@@ -205,7 +212,12 @@ final class LiveQAUploadTests: LiveQATestCase {
         app.segmentedControls["upload-visibility"].buttons["Private"].tap()
         assertPlaylistsLoad(app, language: "en")
         let send = app.buttons["upload-send"]
-        while !send.isHittable { app.swipeUp() }
+        for _ in 0..<8 {
+            if send.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(send.isHittable, "The upload button stayed out of reach after scrolling.")
+        XCTAssertTrue(send.isEnabled, "The upload button was disabled.")
         send.tap()
         let done = app.staticTexts.matching(
             NSPredicate(format: "label == %@", "Uploaded. Processing starts on the server."))
@@ -257,7 +269,12 @@ final class LiveQAManageTests: LiveQATestCase {
         XCTAssertTrue(query.firstMatch.waitForExistence(timeout: 20))
         var tapped: Set<String> = []
         var swipes = 0
+        let deadline = Date().addingTimeInterval(60)
         while true {
+            guard Date() < deadline else {
+                XCTFail("Timed out selecting test uploads.")
+                return
+            }
             let candidates = query.allElementsBoundByIndex
             if let next = candidates.first(where: { !$0.identifier.isEmpty && !tapped.contains($0.identifier) }) {
                 let id = next.identifier

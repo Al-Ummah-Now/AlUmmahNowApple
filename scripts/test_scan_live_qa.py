@@ -39,6 +39,20 @@ class ScanLiveQATests(unittest.TestCase):
             "XCTAssertEqual failed [redacted]",
         )
 
+    def test_timeout_keeps_only_the_xctest_allowance(self):
+        for duration in ("1 minute", "7 minutes"):
+            message = f"Test exceeded execution time allowance of {duration}"
+            self.assertEqual(scanner.failure_message(message, PASSWORD), message)
+            self.assertEqual(scanner.failure_message(message + " private details", PASSWORD), message + " [redacted]")
+
+    def test_live_qa_deadlines_keep_fixed_reasons(self):
+        for message in (
+            "XCTAssertTrue failed - The QA sign-in password field did not become tappable.",
+            "XCTAssertTrue failed - The upload button stayed out of reach after scrolling.",
+            "failed - Timed out selecting test uploads.",
+        ):
+            self.assertEqual(scanner.failure_message(message, PASSWORD), message)
+
     def test_keeps_the_explicit_xctfail_description(self):
         value = "failed - The QA sign-in password field was still empty after paste."
         self.assertEqual(scanner.failure_message(value, PASSWORD), value)

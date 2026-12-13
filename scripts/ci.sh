@@ -141,11 +141,13 @@ case "${1:-}" in
     # Xcode may rotate its default bundles. Keep one explicit private result per stage for the report.
     RESULTS="${AUN_LIVE_QA_RESULTS:-$DERIVED/LiveQAResults/$(uuidgen)}"
     mkdir -p "$RESULTS"
+    # Allow for the upload (240 s) and content indexing (180 s), but bound every XCTest.
     for tests in LiveQASignInTests LiveQAUploadTests LiveQAManageTests; do
       TEST_RUNNER_AUN_EXPECT_TEST_UPLOADS=1 xcodebuild test "${COMMON[@]}" -scheme StudioIOS \
         "-only-testing:StudioIOSUITests/$tests" \
         -destination "platform=iOS Simulator,id=$UDID" \
         -parallel-testing-enabled NO -collect-test-diagnostics never \
+        -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 \
         -resultBundlePath "$RESULTS/$tests.xcresult" "${ADHOC[@]}"
     done
     ;;
