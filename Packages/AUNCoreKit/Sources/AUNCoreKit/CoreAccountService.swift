@@ -84,6 +84,14 @@ public final class CoreAccountService: AccountServicing, @unchecked Sendable {
         try await mapAsync { try await manager.accessToken() }
     }
 
+    public func accessToken(for accountID: String?) async throws -> String? {
+        guard let accountID else { return try await accessToken() }
+        guard let active = try await activeAccount() else { return nil }
+        guard active.id == accountID else { throw CoreError.cancelled }
+        // Core may key the account by the OIDC subject. Use the same key it used to store the token set.
+        return try await mapAsync { try await manager.tokenForAccount(userId: accountID, forceRefresh: false) }
+    }
+
     private func map<T>(_ body: () throws -> T) throws -> T {
         do { return try body() } catch let error as AunError { throw CoreError(error) }
     }

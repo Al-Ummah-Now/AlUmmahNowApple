@@ -93,6 +93,13 @@ class ScanLiveQATests(unittest.TestCase):
                 ],
             }]})
 
+    def test_accepts_only_fixed_tab_names_in_failure_description(self):
+        safe = "Studio tabs at failure: Dashboard, Content, Editor"
+        activities = {"testRuns": [{"activities": [{"title": title} for title in [
+            safe, safe + ", private channel", safe + " (person@example.org)",
+        ]]}]}
+        self.assertEqual(scanner.activity_titles(activities, PASSWORD), [safe])
+
     def test_limits_activity_titles_to_latest_entries(self):
         titles = [f'Waiting {i}.0s for "Email" TextField to exist' for i in range(30)]
         activities = {"testRuns": [{"activities": [{"title": title} for title in titles]}]}

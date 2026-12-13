@@ -63,6 +63,9 @@ ACTIVITY = re.compile(
     rf"|Waiting [0-9]{{1,3}}\.[0-9]s for {UI_ELEMENT} to exist"
     rf"|Checking existence of `{UI_ELEMENT}`"
     r"|(?:Open|Launch|Wait for) (?:net\.alummahnow\.studio\.qa|com\.apple\.SafariViewService)(?: to idle)?"
+    r"|Studio shows (?:Retry|No channels)"
+    r"|Studio tabs at failure: (?:none recognized|(?:Dashboard|Content|Upload|Analytics|Editor)"
+    r"(?:, (?:Dashboard|Content|Upload|Analytics|Editor)){0,4})"
     r"|Set Up|Tear Down|Requesting snapshot of accessibility hierarchy|Capturing accessibility hierarchy"
 )
 

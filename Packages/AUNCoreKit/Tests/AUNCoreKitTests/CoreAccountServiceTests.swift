@@ -89,6 +89,26 @@ struct CoreAccountServiceTests {
         #expect(try await service.accessToken() == nil)
     }
 
+    @Test func scopedTokensUseTheStoredAccountKey() async throws {
+        let storage = MemoryStorage()
+        let service: any AccountServicing = try CoreAccountService(
+            issuer: URL(string: "https://auth.qa.alummahnow.net")!, clientID: "studio-client", storage: storage)
+        // Old accounts use the OpenAuth properties ID. OIDC sign-ins can use the ID token's subject.
+        for key in ["old-account", "user:subject"] {
+            let record = """
+                {"info":{"user_id":"\(key)","added_at_ms":0,"last_used_at_ms":0},
+                 "tokens":{"access_token":"fixture-token-for-\(key)"}}
+                """
+            try storage.set(key: "aun/auth/account/\(key)", value: Data(record.utf8))
+        }
+        _ = try await service.switchAccount(to: "old-account")
+        #expect(try await service.accessToken(for: nil) == "fixture-token-for-old-account")
+        #expect(try await service.accessToken(for: "old-account") == "fixture-token-for-old-account")
+        await #expect(throws: CoreError.cancelled) { _ = try await service.accessToken(for: "user:subject") }
+        _ = try await service.switchAccount(to: "user:subject")
+        #expect(try await service.accessToken(for: "user:subject") == "fixture-token-for-user:subject")
+    }
+
     @Test func errorsMapOntoTheBridge() {
         #expect(CoreError(AunError.Unauthorized(code: nil, detail: "x")) == .signInRequired)
         #expect(CoreError(AunError.Forbidden(code: nil, detail: "x")) == .forbidden)

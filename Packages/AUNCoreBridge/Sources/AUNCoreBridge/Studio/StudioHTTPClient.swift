@@ -62,9 +62,7 @@ struct StudioHTTPClient: Sendable {
         request.httpMethod = method.rawValue
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setAUNClient()
-        guard let token = try await accounts.accessToken() else { throw CoreError.signInRequired }
-        // Match the token itself because the active account can change while the token is being acquired.
-        if let accountID, DeletionToken.accountID(of: token) != accountID { throw CoreError.cancelled }
+        guard let token = try await accounts.accessToken(for: accountID) else { throw CoreError.signInRequired }
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         if let channelID {
             guard SafeInput.isSafeHeaderValue(channelID) else { throw CoreError.invalid("channelId") }
