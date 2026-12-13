@@ -166,7 +166,7 @@ class ScanLiveQATests(unittest.TestCase):
                 '    t =    15.02s     Tap "Upload" Button',
                 '    t =    15.12s     Tap "Upload" Button person@example.org',
                 "Test Case '-[StudioIOSUITests.Unknown privateMethod]' started.",
-                "Live QA stage: " + PASSWORD,
+                "Live QA stage: UnknownStage",
             ]))
             scanner.main(root, report, PASSWORD, "cancelled")
             data = json.loads(report.read_text())
