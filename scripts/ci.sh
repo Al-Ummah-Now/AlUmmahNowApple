@@ -143,6 +143,7 @@ case "${1:-}" in
     mkdir -p "$RESULTS"
     # Allow for the upload (240 s) and content indexing (180 s), but bound every XCTest.
     for tests in LiveQASignInTests LiveQAUploadTests LiveQAManageTests; do
+      echo "Live QA stage: $tests"
       TEST_RUNNER_AUN_EXPECT_TEST_UPLOADS=1 xcodebuild test "${COMMON[@]}" -scheme StudioIOS \
         "-only-testing:StudioIOSUITests/$tests" \
         -destination "platform=iOS Simulator,id=$UDID" \

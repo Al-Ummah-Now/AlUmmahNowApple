@@ -155,6 +155,45 @@ class ScanLiveQATests(unittest.TestCase):
                 totalTestCount=4, passedTests=4, failedTests=0, skippedTests=0, failedTestDetails=[],
             ))
 
+    def test_cancelled_without_bundle_reports_only_known_progress(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            report = root / "report.json"
+            (root / "xcodebuild.log").write_text("\n".join([
+                "Live QA stage: LiveQASignInTests",
+                "Live QA stage: LiveQAUploadTests",
+                "Test Case '-[StudioIOSUITests.LiveQAUploadTests testUploadOnePrivateClip]' started.",
+                '    t =    15.02s     Tap "Upload" Button',
+                '    t =    15.12s     Tap "Upload" Button person@example.org',
+                "Test Case '-[StudioIOSUITests.Unknown privateMethod]' started.",
+                "Live QA stage: " + PASSWORD,
+            ]))
+            scanner.main(root, report, PASSWORD, "cancelled")
+            data = json.loads(report.read_text())
+            self.assertEqual(data["lastProgress"], {
+                "stage": "LiveQAUploadTests", "testName": TEST_ID, "lastActivity": 'Tap "Upload" Button',
+            })
+            self.assertTrue(data["incompleteResults"])
+            self.assertEqual(data["stepOutcome"], "cancelled")
+
+    def test_unfinished_bundle_preserves_completed_counts_only_on_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            report = root / "report.json"
+            for stage in ("LiveQASignInTests", "LiveQAUploadTests"):
+                (root / "Results" / f"{stage}.xcresult").mkdir(parents=True)
+            summary = dict(totalTestCount=1, passedTests=1, failedTests=0, skippedTests=0)
+            timeout = subprocess.TimeoutExpired("xcresulttool", 10, output=PASSWORD)
+            with patch.object(scanner, "result_json", side_effect=[summary, timeout]):
+                scanner.main(root, report, PASSWORD, "failure")
+            data = json.loads(report.read_text())
+            self.assertEqual(data["passedTests"], 1)
+            self.assertTrue(data["incompleteResults"])
+            self.assertEqual(data["lastProgress"], {})
+            with patch.object(scanner, "result_json", side_effect=timeout):
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    scanner.main(root, report, PASSWORD)
+
     def test_missing_secret_or_invalid_counts_prevent_publication(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -185,6 +185,8 @@ jobs:
           path: ${{ runner.temp }}/aun-live-qa/DerivedData/SourcePackages
           key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
       - name: Run live QA with private test output
+        # Leave time for setup, redaction and upload within the 45-minute job.
+        timeout-minutes: 30
         id: live-tests
         if: steps.gate.outputs.run == 'true'
         env:
@@ -196,9 +198,11 @@ jobs:
           scripts/ci.sh live-qa > "$RUNNER_TEMP/aun-live-qa/xcodebuild.log" 2>&1
       - name: Build the redacted live QA report
         id: scan
-        if: ${{ !cancelled() && steps.live-tests.outcome != 'skipped' && steps.gate.outputs.run == 'true' }}
+        timeout-minutes: 3
+        if: ${{ always() && steps.live-tests.outcome != 'skipped' && steps.gate.outputs.run == 'true' }}
         env:
           AUN_QA_PASSWORD: ${{ secrets.QA_SEED_PASSWORD }}
+          LIVE_TEST_OUTCOME: ${{ steps.live-tests.outcome }}
         run: python3 scripts/scan-live-qa.py "$RUNNER_TEMP/aun-live-qa" build/live-qa-report.json
       - name: Remove private test results
         if: always()
@@ -209,7 +213,7 @@ jobs:
           python3 -c 'import shutil, sys; shutil.rmtree(sys.argv[1], ignore_errors=True)' \
             "$RUNNER_TEMP/aun-live-qa/Results"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.scan.outcome == 'success' }}
+        if: ${{ always() && steps.scan.outcome == 'success' }}
         with:
           name: results-live-qa
           path: build/live-qa-report.json
