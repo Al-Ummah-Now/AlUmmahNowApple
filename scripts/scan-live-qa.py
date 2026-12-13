@@ -116,7 +116,7 @@ def result_json(bundle, endpoint, test_id=None):
     arguments = ["xcrun", "xcresulttool", "get", "test-results", endpoint, "--path", str(bundle)]
     if test_id is not None:
         arguments.extend(("--test-id", test_id))
-    output = subprocess.run(arguments, check=True, capture_output=True).stdout
+    output = subprocess.run(arguments, check=True, capture_output=True, timeout=10).stdout
     return json.loads(output)
 
 
@@ -173,32 +173,75 @@ def failed_tests(bundle, tests, secret):
         if "testName" in record:
             try:
                 titles = activity_titles(result_json(bundle, "activities", test_id), secret)
-            except (ValueError, KeyError, TypeError, subprocess.CalledProcessError):
+            except (ValueError, KeyError, TypeError, subprocess.SubprocessError):
                 titles = []
             if titles:
                 record["activityTitles"] = titles
         yield record
 
 
-def main(root, report, secret):
+def last_progress(log, secret):
+    # Only return fixed names and allowlisted XCTest activities. Never copy log lines.
+    stages = {name.split("/")[0] for name in TEST_NAMES}
+    progress = {}
+    try:
+        with log.open(errors="replace") as lines:
+            for line in lines:
+                if line.startswith("Live QA stage: "):
+                    stage = line.rstrip().removeprefix("Live QA stage: ")
+                    if stage in stages:
+                        progress = {"stage": stage}
+                elif line.startswith("Test Case "):
+                    match = re.fullmatch(r"Test Case '-\[\w+\.(\w+) (\w+)\]' started\.", line.strip())
+                    if match:
+                        name = f"{match[1]}/{match[2]}()"
+                        if name in TEST_NAMES:
+                            progress = {"stage": match[1], "testName": name}
+                elif "testName" in progress and line.lstrip().startswith("t ="):
+                    title = re.sub(r"^\s*t =\s*[0-9.]+s\s+", "", line.rstrip())
+                    if ACTIVITY.fullmatch(title):
+                        report_field(progress, "lastActivity", title, secret)
+    except OSError:
+        pass
+    return progress
+
+
+def main(root, report, secret, outcome="success"):
     if not secret:
         raise ValueError
     bundles = sorted(root.glob("Results/*.xcresult"))
     counts = dict(totalTestCount=0, passedTests=0, failedTests=0, skippedTests=0)
     failures = []
+    interrupted = outcome in ("failure", "cancelled")
+    incomplete = False
     for bundle in bundles:
-        summary = result_json(bundle, "summary")
-        for name in counts:
-            value = summary[name]
-            if type(value) is not int or value < 0:
+        try:
+            summary = result_json(bundle, "summary")
+            if not isinstance(summary, dict):
                 raise ValueError
-            counts[name] += value
-        if summary["failedTests"]:
-            failures.extend(failed_tests(bundle, result_json(bundle, "tests"), secret))
+            values = {name: summary.get(name) for name in counts}
+            if any(type(value) is not int or value < 0 for value in values.values()):
+                raise ValueError
+            if not values["totalTestCount"]:
+                incomplete = True
+            for name, value in values.items():
+                counts[name] += value
+            if summary["failedTests"]:
+                failures.extend(failed_tests(bundle, result_json(bundle, "tests"), secret))
+        except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError, RecursionError):
+            if not interrupted:
+                raise
+            incomplete = True
 
-    if not counts["totalTestCount"]:
+    data = {**counts, "failedTestDetails": failures}
+    if interrupted:
+        data["stepOutcome"] = outcome
+        data["lastProgress"] = last_progress(root / "xcodebuild.log", secret)
+        if incomplete or not counts["totalTestCount"]:
+            data["incompleteResults"] = True
+    elif not counts["totalTestCount"]:
         raise ValueError
-    output = json.dumps({**counts, "failedTestDetails": failures}, indent=2, ensure_ascii=False) + "\n"
+    output = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
     if secret in output:
         raise ValueError
     report.parent.mkdir(parents=True, exist_ok=True)
@@ -207,6 +250,7 @@ def main(root, report, secret):
 
 if __name__ == "__main__":
     try:
-        main(Path(sys.argv[1]), Path(sys.argv[2]), os.environ["AUN_QA_PASSWORD"])
-    except (ValueError, KeyError, TypeError, OSError, subprocess.CalledProcessError, RecursionError):
+        main(Path(sys.argv[1]), Path(sys.argv[2]), os.environ["AUN_QA_PASSWORD"],
+             os.environ.get("LIVE_TEST_OUTCOME", "success"))
+    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError, RecursionError):
         sys.exit("Live QA output could not be verified. Publication blocked.")
