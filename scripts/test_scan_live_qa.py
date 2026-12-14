@@ -114,6 +114,23 @@ class ScanLiveQATests(unittest.TestCase):
         ]]}]}
         self.assertEqual(scanner.activity_titles(activities, PASSWORD), [safe])
 
+    def test_keeps_fixed_sign_in_states_ahead_of_latest_entries(self):
+        state = ("Sign-in state after Return: Safari background, keyboard hidden, alert none, email not focused, "
+                 "options hidden, card hidden, elapsed under 1 min")
+        later = state.replace("after Return", "after tap 1").replace("under 1 min", "1-3 min")
+        finds = ['Find the "Password" SecureTextField'] * 20
+        titles = [state, *finds, later, *finds, "Tear Down"]
+        unsafe = [
+            state + ", " + PASSWORD,
+            state.replace("Safari background", "Safari person@example.org"),
+            state.replace("after Return", "after tap 3"),
+        ]
+        activities = {"testRuns": [{"activities": [{"title": title} for title in titles + unsafe]}]}
+        self.assertEqual(
+            scanner.activity_titles(activities, PASSWORD),
+            [state, later, *finds[-(scanner.ACTIVITY_LIMIT - 1):], "Tear Down"],
+        )
+
     def test_limits_activity_titles_to_latest_entries(self):
         titles = [f'Waiting {i}.0s for "Email" TextField to exist' for i in range(30)]
         activities = {"testRuns": [{"activities": [{"title": title} for title in titles]}]}

@@ -66,18 +66,24 @@ class LiveQATestCase: XCTestCase {
         XCTAssertTrue(
             emailField.wait(for: \.hasFocus, toEqual: true, timeout: 10),
             "The QA sign-in email field did not receive focus.")
-        // Safari does not always advance on Return. Focus the field explicitly before exposing the pasteboard.
-        emailField.typeText(email)
+        let started = Date()
+        // Return is the page's Continue: it looks the email up, then focuses the password itself. That focus comes
+        // after a network round trip, and Safari can refuse it; a tap on the field is the fallback.
+        emailField.typeText(email + "\n")
         let passwordField = web.secureTextFields["Password"].firstMatch
         XCTAssertTrue(passwordField.waitForExistence(timeout: 10), "The QA sign-in password field did not appear.")
-        scrollPasswordClearOfKeyboard(passwordField, in: web)
-        XCTAssertTrue(
-            passwordField.wait(for: \.isHittable, toEqual: true, timeout: 10),
-            "The QA sign-in password field did not become tappable.")
-        passwordField.tap()
-        XCTAssertTrue(
-            passwordField.wait(for: \.hasFocus, toEqual: true, timeout: 10),
-            "The QA sign-in password field did not receive focus.")
+        var focused = passwordField.wait(for: \.hasFocus, toEqual: true, timeout: 10)
+        for attempt in 1...2 where !focused {
+            noteSignInState(after: attempt == 1 ? "Return" : "tap 1", app: app, web: web, since: started)
+            scrollPasswordClearOfKeyboard(passwordField, in: web)
+            XCTAssertTrue(
+                passwordField.wait(for: \.isHittable, toEqual: true, timeout: 10),
+                "The QA sign-in password field did not become tappable.")
+            passwordField.tap()
+            focused = passwordField.wait(for: \.hasFocus, toEqual: true, timeout: 10)
+        }
+        if !focused { noteSignInState(after: "tap 2", app: app, web: web, since: started) }
+        XCTAssertTrue(focused, "The QA sign-in password field did not receive focus.")
         XCTAssertTrue(
             pastePassword(password, into: passwordField, in: web),
             "The QA sign-in password field was still empty after paste.")
@@ -95,6 +101,33 @@ class LiveQATestCase: XCTestCase {
         } else {
             XCTFail("Studio opened without an account button after the browser closed.")
         }
+    }
+
+    /// Names what the sign-in sheet showed when the password field had no focus, in fixed words only: the redacted CI
+    /// report keeps this line (scripts/scan-live-qa.py), never the page's text or the typed values.
+    @MainActor
+    private func noteSignInState(after step: String, app: XCUIApplication, web: XCUIApplication, since start: Date) {
+        let safari =
+            switch web.state {
+            case .runningForeground: "foreground"
+            case .runningBackground: "background"
+            case .runningBackgroundSuspended: "suspended"
+            case .notRunning: "not running"
+            default: "unknown"
+            }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let card = web.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A new version")).firstMatch
+        let seconds = Date().timeIntervalSince(start)
+        let parts = [
+            "Safari " + safari,
+            "keyboard " + (app.keyboards.firstMatch.exists || web.keyboards.firstMatch.exists ? "shown" : "hidden"),
+            "alert " + (springboard.alerts.firstMatch.exists ? "shown" : "none"),
+            "email " + (web.textFields["Email"].firstMatch.hasFocus ? "focused" : "not focused"),
+            "options " + (web.buttons["Email me a sign-in link"].firstMatch.exists ? "shown" : "hidden"),
+            "card " + (card.exists ? "shown" : "hidden"),
+            "elapsed " + (seconds < 60 ? "under 1 min" : seconds < 180 ? "1-3 min" : "over 3 min"),
+        ]
+        XCTContext.runActivity(named: "Sign-in state after \(step): " + parts.joined(separator: ", ")) { _ in }
     }
 
     @MainActor
