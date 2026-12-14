@@ -74,6 +74,13 @@ ACTIVITY = re.compile(
     r"(?:, (?:Dashboard|Content|Upload|Analytics|Editor)){0,4})"
     r"|Set Up|Tear Down|Requesting snapshot of accessibility hierarchy|Capturing accessibility hierarchy"
 )
+# LiveQASignInTests.noteSignInState: fixed words only. Every such line is kept, ahead of the latest activities.
+SIGN_IN_STATE = re.compile(
+    r"Sign-in state after (?:Return|tap 1|tap 2): Safari (?:foreground|background|suspended|not running|unknown), "
+    r"keyboard (?:shown|hidden), alert (?:shown|none), email (?:focused|not focused), options (?:shown|hidden), "
+    r"card (?:shown|hidden), elapsed (?:under 1 min|1-3 min|over 3 min)"
+)
+STATE_LIMIT = 3
 
 
 def redact(value, secret):
@@ -137,14 +144,17 @@ def failure_location(node, secret):
 
 
 def activity_titles(activities, secret):
-    recent = []
+    states, recent = [], []
     for run in activities["testRuns"]:
         for node in descendants(run["activities"], "childActivities"):
             title = redact(node.get("title"), secret)
-            if title is not None and ACTIVITY.fullmatch(title.removesuffix(" " + REDACTED)):
-                if redact(title, secret) == title:
-                    recent.append(title)
-    return recent[-ACTIVITY_LIMIT:]
+            if title is None or redact(title, secret) != title:
+                continue
+            if SIGN_IN_STATE.fullmatch(title):
+                states.append(title)
+            elif ACTIVITY.fullmatch(title.removesuffix(" " + REDACTED)):
+                recent.append(title)
+    return states[:STATE_LIMIT] + recent[-ACTIVITY_LIMIT:]
 
 
 def failed_tests(bundle, tests, secret):

@@ -16,6 +16,12 @@ final class DuplicatesUITests: XCTestCase {
         if !select.isHittable { app.scrollViews.firstMatch.swipeUp() }
         select.tap()
         app.buttons["انقل إلى سلة المحذوفات"].tap()
+        // The move is a job. When it finishes, the list reloads behind a spinner. A tab tap during that reload was
+        // dropped on CI (the tab stayed on duplicates), so switch tabs once the remaining groups are back.
+        let finished = app.staticTexts.matching(
+            NSPredicate(format: "identifier == 'duplicates.job' AND label == %@", "اكتملت العملية"))
+        XCTAssertTrue(finished.firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["duplicates.compare.likely"].waitForExistence(timeout: 10))
         let trash = app.buttons["سلة المحذوفات"]
         XCTAssertTrue(trash.waitForExistence(timeout: 10))
         trash.tap()
