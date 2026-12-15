@@ -48,6 +48,11 @@ final class StudioVideoFiltersTests: XCTestCase {
         add(shot)
     }
 
+    /// A label without the bidi isolates L10n puts around each argument.
+    private func plain(_ label: String) -> String {
+        label.replacingOccurrences(of: "\u{2068}", with: "").replacingOccurrences(of: "\u{2069}", with: "")
+    }
+
     /// A menu item by its label (SwiftUI menus become system menus; their items keep the label, not the identifier).
     @MainActor
     private func menuItem(_ app: XCUIApplication, _ label: String) -> XCUIElement {
@@ -84,23 +89,23 @@ final class StudioVideoFiltersTests: XCTestCase {
             XCTAssertTrue(element(app, "chip-status").waitForNonExistence(timeout: 10))
         } else {
             let filters = element(app, "content-filters")
-            XCTAssertEqual(filters.label, "عوامل التصفية")
+            XCTAssertEqual(plain(filters.label), "عوامل التصفية")
             filters.tap()
             XCTAssertTrue(element(app, "content-filter-sheet").waitForExistence(timeout: 10))
             element(app, "sheet-visibility-private").tap()
             element(app, "sheet-status-needs_attention").tap()
             element(app, "sheet-done").tap()
             XCTAssertTrue(filters.waitForExistence(timeout: 10))
-            XCTAssertEqual(filters.label, "عوامل التصفية (٢)")
+            XCTAssertEqual(plain(filters.label), "عوامل التصفية (٢)")
             filters.tap()
             // Tapping the chosen pill again deselects it.
             element(app, "sheet-visibility-private").tap()
             element(app, "sheet-done").tap()
-            XCTAssertEqual(filters.label, "عوامل التصفية (١)")
+            XCTAssertEqual(plain(filters.label), "عوامل التصفية (١)")
             filters.tap()
             element(app, "sheet-clear").tap()
             element(app, "sheet-done").tap()
-            XCTAssertEqual(filters.label, "عوامل التصفية")
+            XCTAssertEqual(plain(filters.label), "عوامل التصفية")
         }
         XCTAssertTrue(row(app, "fixture-content-9").waitForExistence(timeout: 10), "back to All")
     }

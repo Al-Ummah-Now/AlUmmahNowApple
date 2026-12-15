@@ -225,7 +225,7 @@ struct ContentView: View {
                         VideoRowWithAction {
                             VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
                                 // Needs attention mixes statuses, so each row says its own (VIDEO-FILTERS.md §5).
-                                VideoRow(video: video, showsStatus: model.list == .needsAttention || model.list == .all)
+                                VideoRow(video: video, showsStatus: model.list == .needsAttention)
                                 if showsReasons, !video.attention.isEmpty {
                                     AttentionChips(video: video) { open($0, of: video) }
                                 }
