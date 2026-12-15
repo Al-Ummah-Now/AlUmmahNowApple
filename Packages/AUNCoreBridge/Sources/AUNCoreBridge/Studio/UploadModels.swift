@@ -25,10 +25,12 @@ public struct StudioPlaylist: Identifiable, Hashable, Sendable, Codable {
     public var description: String?
     public var descriptionLocalized: LocalizedText?
     public var isPublic: Bool
+    /// Link-only (Unlisted): not public, yet anyone with the link can open it, so it can be shared.
+    public var isUnlisted: Bool
 
     public init(
         id: String, title: String, titleLocalized: LocalizedText? = nil, description: String? = nil,
-        descriptionLocalized: LocalizedText? = nil, isPublic: Bool = true
+        descriptionLocalized: LocalizedText? = nil, isPublic: Bool = true, isUnlisted: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -36,9 +38,12 @@ public struct StudioPlaylist: Identifiable, Hashable, Sendable, Codable {
         self.description = description
         self.descriptionLocalized = descriptionLocalized
         self.isPublic = isPublic
+        self.isUnlisted = isUnlisted
     }
 
-    enum CodingKeys: String, CodingKey { case id, title, titleLocalized, description, descriptionLocalized, isPublic }
+    enum CodingKeys: String, CodingKey {
+        case id, title, titleLocalized, description, descriptionLocalized, isPublic, isUnlisted
+    }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -48,6 +53,7 @@ public struct StudioPlaylist: Identifiable, Hashable, Sendable, Codable {
         description = try? c.decodeIfPresent(String.self, forKey: .description)
         descriptionLocalized = try? c.decodeIfPresent(LocalizedText.self, forKey: .descriptionLocalized)
         isPublic = try c.decodeIfPresent(Bool.self, forKey: .isPublic) ?? true
+        isUnlisted = (try? c.decodeIfPresent(Bool.self, forKey: .isUnlisted)) ?? false
     }
 
     /// The name in the app's language, else `title` (`localizedPlaylistText` on the web).
