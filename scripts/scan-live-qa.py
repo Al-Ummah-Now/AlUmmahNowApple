@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import time
 
 ACTIVITY_LIMIT = 12
 TEST_NAMES = {
@@ -81,6 +82,12 @@ SIGN_IN_STATE = re.compile(
     r"card (?:shown|hidden), elapsed (?:under 1 min|1-3 min|over 3 min)"
 )
 STATE_LIMIT = 3
+# On main (2026-12-15) every live test passed, but the report was blocked about 12 s in, which matches a 10 s
+# xcresulttool limit expiring. Allow a minute per call, within a total that fits the 5-minute CI step. A call
+# that still runs out blocks publication.
+CALL_TIMEOUT = 60
+TOTAL_TIMEOUT = 240
+DEADLINE = time.monotonic() + TOTAL_TIMEOUT
 
 
 def redact(value, secret):
@@ -123,7 +130,10 @@ def result_json(bundle, endpoint, test_id=None):
     arguments = ["xcrun", "xcresulttool", "get", "test-results", endpoint, "--path", str(bundle)]
     if test_id is not None:
         arguments.extend(("--test-id", test_id))
-    output = subprocess.run(arguments, check=True, capture_output=True, timeout=10).stdout
+    remaining = DEADLINE - time.monotonic()
+    if remaining <= 0:
+        raise subprocess.TimeoutExpired(arguments[:5], 0)
+    output = subprocess.run(arguments, check=True, capture_output=True, timeout=min(CALL_TIMEOUT, remaining)).stdout
     return json.loads(output)
 
 
@@ -262,5 +272,6 @@ if __name__ == "__main__":
     try:
         main(Path(sys.argv[1]), Path(sys.argv[2]), os.environ["AUN_QA_PASSWORD"],
              os.environ.get("LIVE_TEST_OUTCOME", "success"))
-    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError, RecursionError):
-        sys.exit("Live QA output could not be verified. Publication blocked.")
+    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError, RecursionError) as error:
+        # Name only the exception class: its message or output may hold test output.
+        sys.exit(f"Live QA output could not be verified ({type(error).__name__}). Publication blocked.")
