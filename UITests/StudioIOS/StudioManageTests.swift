@@ -64,19 +64,20 @@ final class StudioManageTests: XCTestCase {
         keep("dashboard-accessibility-en")
     }
 
-    /// The phone's filter bar is one Filters button and Select (sort is in the Filters sheet); at the largest text size
-    /// the button stays on one line.
+    /// The phone's filter bar is one Filters button and Select (sort is in the Filters sheet); an iPad's is the Filter
+    /// menu. At the largest text size the control stays on one line.
     @MainActor
     func testContentFiltersButtonStaysOnOneLineAtTheLargestTextSize() {
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
         for (language, content, filters) in [("en", "Content", "Filters"), ("ar", "المحتوى", "عوامل التصفية")] {
             let app = launch(
                 language, extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
             tab(app, content)
-            let button = app.descendants(matching: .any)["content-filters"].firstMatch
+            let button = app.descendants(matching: .any)[pad ? "filter-menu" : "content-filters"].firstMatch
             let select = app.buttons["content-select"]
             XCTAssertTrue(button.waitForExistence(timeout: 15))
             XCTAssertTrue(select.exists)
-            XCTAssertEqual(button.label, filters)
+            if !pad { XCTAssertEqual(button.label, filters) }
             XCTAssertLessThan(button.frame.height, select.frame.height * 1.5, "\(language) Filters stays on one line")
             app.terminate()
         }
