@@ -14,6 +14,7 @@ UNSIGNED=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
 ADHOC=(CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= AUN_ENTITLEMENTS_VARIANT=.debug)
 IPHONE="iPhone 17"
 IPAD="iPad Pro 11-inch (M5)"
+TV="Apple TV 4K (3rd generation)"
 
 # Resolve an available simulator by device name, platform and runtime version.
 sim_udid() {
@@ -33,12 +34,16 @@ PY
 
 # Freshly booted simulators run system work for several minutes; on a 3-vCPU runner that starved the Admin app's main
 # thread for 25-30 s (and failed launches outright) on the first UI tests of a pass. Boot early, test once settled.
-boot_early() { dyld_cache; local udid; udid=$(sim_udid "$1"); xcrun simctl boot "$udid" 2>/dev/null || true; echo "$udid"; }
+boot_early() { # name [platform version]
+  dyld_cache "${2:-iOS}" "${3:-$IOS_OS}"
+  local udid; udid=$(sim_udid "$@"); xcrun simctl boot "$udid" 2>/dev/null || true; echo "$udid"
+}
 # Without the runtime's dyld shared cache every simulator process loads its frameworks one by one, which made app
 # launches several times slower. Build it when the runner image lacks it (a no-op when it exists) and log which.
-dyld_cache() {
+# iOS and tvOS runtimes share version numbers (27.0), so the runtime is chosen by platform as well.
+dyld_cache() { # platform version
   local runtime waited=0
-  runtime=$(xcrun simctl list -j runtimes | python3 -c 'import json,sys; v=sys.argv[1]; print(next(r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r.get("version") == v))' "$IOS_OS")
+  runtime=$(xcrun simctl list -j runtimes | python3 -c 'import json,sys; p,v=sys.argv[1:]; print(next(r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["identifier"].startswith(f"com.apple.CoreSimulator.SimRuntime.{p}-") and r.get("version") == v))' "$1" "$2")
   if compgen -G "/Library/Developer/CoreSimulator/Caches/dyld/*/$runtime.*" >/dev/null; then
     echo "dyld shared cache for $runtime: present"
     return
@@ -52,6 +57,16 @@ dyld_cache() {
   echo "dyld shared cache for $runtime: ready after ${waited} s"
 }
 settled() { local udid; udid=$(sim_udid "$@") || return; xcrun simctl bootstatus "$udid" -b >/dev/null || return; echo "$udid"; }
+# A simulator that has just booted can still be unknown to xcodebuild ("tvOS Simulator (null) doesn't match", "Unable
+# to find a destination matching"). Wait until the scheme lists it, for up to two minutes.
+listed() { # scheme udid
+  local waited=0
+  until xcodebuild -showdestinations "${COMMON[@]}" -scheme "$1" 2>/dev/null | grep -q "id:$2"; do
+    ((waited >= 120)) && { echo "warning: $2 is still not a destination of $1 after ${waited} s" >&2; return 0; }
+    sleep 10
+    waited=$((waited + 10))
+  done
+}
 
 case "${1:-}" in
   lint)
@@ -90,7 +105,8 @@ case "${1:-}" in
       -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}"
     ;;
   tvos)
-    UDID=$(settled "Apple TV 4K (3rd generation)" tvOS "$TVOS_OS")
+    UDID=$(settled "$TV" tvOS "$TVOS_OS")
+    listed ViewerTV "$UDID"
     xcodebuild test "${COMMON[@]}" -scheme ViewerTV -parallel-testing-enabled NO \
       -destination "platform=tvOS Simulator,id=$UDID" "${UNSIGNED[@]}"
     ;;
@@ -114,6 +130,9 @@ case "${1:-}" in
     case "${2:-}" in
       ios | studio | admin | live-qa) boot_early "$IPHONE" ;;
       ipad | admin-ipad) boot_early "$IPAD" ;;
+      # The tvOS lane booted cold when its tests started, without its runtime's dyld cache: the UI test runner and
+      # the unit test host died mid-test (TVFocusTests, PlaylistSuggestionsModelTests) and the destination was unknown.
+      tvos) boot_early "$TV" tvOS "$TVOS_OS" ;;
       *) echo "boot: nothing to boot early for ${2:-}" ;;
     esac
     ;;
