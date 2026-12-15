@@ -232,10 +232,15 @@ struct ReuploadView: View {
         }
     }
 
+    /// A warning, not an error: the file can still be sent. Amber (the theme's accent) as the web's warning boxes.
     private func mismatch(_ check: ReuploadCheck, file: PickedVideo) -> some View {
         VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-            Label(l10n("studio.reupload.warnTitle"), systemImage: "exclamationmark.triangle.fill")
-                .fanousFont(.label)
+            Label {
+                Text(l10n("studio.reupload.warnTitle")).foregroundStyle(Fanous.textPrimary)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Fanous.accent)
+            }
+            .fanousFont(.label)
             if check.sizeDiffers, let known = model.video.fileSize {
                 Text(
                     l10n(
@@ -245,13 +250,16 @@ struct ReuploadView: View {
             if check.nameDiffers {
                 Text(l10n("studio.reupload.warnName", shown(model.lookFor, fileName: model.lookForIsFileName)))
             }
-            Text(l10n("studio.reupload.warnHint")).fanousFont(.caption)
+            Text(l10n("studio.reupload.warnHint")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
         }
         .fanousFont(.body)
-        .foregroundStyle(Fanous.errorText)
+        .foregroundStyle(Fanous.textPrimary)
         .padding(FanousScale.spacingLg)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16).strokeBorder(Fanous.errorText, lineWidth: 1.5))
+        .background {
+            RoundedRectangle(cornerRadius: 16).fill(Fanous.accent.opacity(0.16))
+            RoundedRectangle(cornerRadius: 16).strokeBorder(Fanous.accent, lineWidth: 1)
+        }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("reupload-mismatch")
     }
@@ -319,7 +327,7 @@ struct ReuploadView: View {
     #endif
 
     /// UI tests and review frames never drive the system pickers: `-AUNReuploadSamplePick <name>` (debug builds on
-    /// fixtures) picks a small generated clip of that name.
+    /// fixtures) picks a file of that name, `-AUNReuploadSampleBytes` long (512 MB unless given).
     static var fixturePick: String? {
         #if DEBUG
             UserDefaults.standard.string(forKey: "AUNReuploadSamplePick").flatMap { $0.isEmpty ? nil : $0 }
@@ -328,10 +336,21 @@ struct ReuploadView: View {
         #endif
     }
 
+    /// A sparse file of a phone video's size: it takes no space on disk, and a review frame shows a real file's size.
     private func fixturePick(_ name: String) async {
-        guard let made = await SampleVideos.make(count: 1, language: l10n.language).first else { return model.picked(nil) }
-        let renamed = made.deletingLastPathComponent().appending(path: SafeInput.sanitizeFileName(name, fallback: "upload.mp4"))
-        try? FileManager.default.moveItem(at: made, to: renamed)
-        model.picked(PickedVideo.make(file: renamed, ownsFile: true))
+        let given = Int64(UserDefaults.standard.integer(forKey: "AUNReuploadSampleBytes"))
+        let bytes: Int64 = given > 0 ? given : 512_000_000
+        let folder = FileManager.default.temporaryDirectory.appending(path: "reupload-\(UUID().uuidString)")
+        let file = folder.appending(path: SafeInput.sanitizeFileName(name, fallback: "upload.mp4"))
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            FileManager.default.createFile(atPath: file.path(), contents: nil)
+            let handle = try FileHandle(forWritingTo: file)
+            try handle.truncate(atOffset: UInt64(bytes))
+            try handle.close()
+            model.picked(PickedVideo.make(file: file, ownsFile: true))
+        } catch {
+            model.picked(nil)
+        }
     }
 }

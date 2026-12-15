@@ -2,96 +2,113 @@ import XCTest
 
 /// Upload again for a failed upload, on fixtures, from the real Studio shell: the failed video's Upload again in the
 /// list, what to look for, the warning when the picked file is not the original, the upload going, and the editor's
-/// own Upload again. The system pickers are never driven: `-AUNReuploadSamplePick` picks a generated clip of that name.
+/// own Upload again. The system pickers are never driven: `-AUNReuploadSamplePick` picks a 512 MB file of that name.
+/// The flow runs in Arabic; the review frames run with `AUN_FRAME_THEMES` (for example `dark,light`) in both languages.
 final class ReuploadUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     private static let failed = "fixture-failed-khutbah"
     private static let titleOnly = "fixture-failed-adhkar"
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     @MainActor
-    private func launch(_ language: String) -> XCUIApplication {
+    private func launch(_ language: String, theme: String = "dark") -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "YES", "-AUNLanguage", language, "-AUNTheme", "dark",
-            "-ApplePersistenceIgnoreState", "YES", "-AUNFixtureFailedUploads", "YES",
+            "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "YES", "-AUNLanguage", language, "-AUNTheme", theme,
+            "-ApplePersistenceIgnoreState", "YES", "-AUNFixtureFailedUploads", "YES", "-AUNVideoFilters", "status=failed",
             "-AUNReuploadSamplePick", "VID_20261206_1142.mp4",
-            // The fixture upload holds at its first chunk, so the frames catch it going; it stops after a while.
+            // The fixture upload holds partway through its first chunk, so the frames catch it going; it stops after a
+            // while, which shows Try again.
             "-AUNFixtureStalledUploads", "YES", "-AUNUploadStallSeconds", "20",
         ]
         app.launch()
+        app.openStudioTab(named: language == "ar" ? "المحتوى" : "Content")
         return app
+    }
+
+    @MainActor
+    private func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
     @MainActor
     private func keep(_ name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.name = name
+        shot.name = "frame_\(isPad ? "ipad" : "iphone")_\(name)"
         shot.lifetime = .keepAlways
         add(shot)
     }
 
+    /// Arabic: Upload again from the list, the warning for another file, the upload going, the editor's Upload again,
+    /// and Try again once it stops.
     @MainActor
-    private func failedTab(_ app: XCUIApplication, content: String) {
-        app.openStudioTab(named: content)
-        let failed = app.buttons["status-failed"]
-        XCTAssertTrue(failed.waitForExistence(timeout: 20))
-        failed.tap()
+    func testArabicUploadAgain() {
+        walk("ar", theme: "dark", frames: nil)
+    }
+
+    /// Review frames, iPad first on CI: every step in both languages and each theme asked for.
+    @MainActor
+    func testReviewFrames() throws {
+        guard let themes = ProcessInfo.processInfo.environment["AUN_FRAME_THEMES"] else {
+            throw XCTSkip("Frames only when AUN_FRAME_THEMES is set.")
+        }
+        for theme in themes.split(separator: ",").map(String.init) {
+            for language in ["en", "ar"] { walk(language, theme: theme, frames: "\(language)-\(theme)") }
+        }
     }
 
     @MainActor
-    func testUploadAgainEnglish() { walk("en", content: "Content", lookFor: "khutbah-2026-12-06.mp4") }
-
-    @MainActor
-    func testUploadAgainArabic() { walk("ar", content: "المحتوى", lookFor: "khutbah-2026-12-06.mp4") }
-
-    @MainActor
-    private func walk(_ language: String, content: String, lookFor: String) {
-        let app = launch(language)
-        failedTab(app, content: content)
+    private func walk(_ language: String, theme: String, frames suffix: String?) {
+        let shoot = { (name: String) in if let suffix { self.keep("\(name)-\(suffix)") } }
+        let app = launch(language, theme: theme)
         let again = app.buttons["upload-again-\(Self.failed)"]
-        XCTAssertTrue(again.waitForExistence(timeout: 15))
+        XCTAssertTrue(again.waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["upload-again-\(Self.titleOnly)"].exists)
-        keep("01-list-upload-again")
+        shoot("01-list-upload-again")
 
         again.tap()
         let name = app.staticTexts["reupload-look-for-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10))
-        XCTAssertEqual(name.label.trimmingCharacters(in: CharacterSet(charactersIn: "\u{2066}\u{2069}")), lookFor)
-        keep("02-look-for")
+        let isolates = CharacterSet(charactersIn: "\u{2066}\u{2069}")
+        XCTAssertEqual(name.label.trimmingCharacters(in: isolates), "khutbah-2026-12-06.mp4")
+        XCTAssertEqual(isPad, app.buttons["reupload-search-folder"].exists, "folder search on iPad only")
+        shoot("02-look-for")
 
         app.buttons["reupload-pick-videos"].firstMatch.tap()
-        let mismatch = app.descendants(matching: .any)["reupload-mismatch"]
+        let mismatch = element(app, "reupload-mismatch")
         XCTAssertTrue(mismatch.waitForExistence(timeout: 20))
-        keep("03-mismatch-warning")
+        shoot("03-mismatch-warning")
 
         let upload = app.buttons["reupload-upload"]
         if !upload.isHittable { app.swipeUp() }
         upload.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["reupload-progress"].waitForExistence(timeout: 10))
-        sleep(2)
-        keep("04-uploading")
+        XCTAssertTrue(element(app, "reupload-progress").waitForExistence(timeout: 10))
+        // The first chunk's half is reported, then the fixture holds: a percentage above zero.
+        let going = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".*[1-9٠-٩].*"))
+        _ = going.firstMatch.waitForExistence(timeout: 10)
+        shoot("04-uploading")
 
         app.buttons["reupload-close"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["upload-again-progress-\(Self.failed)"].waitForExistence(timeout: 10))
-        keep("05-list-uploading")
+        XCTAssertTrue(element(app, "upload-again-progress-\(Self.failed)").waitForExistence(timeout: 10))
+        shoot("05-list-uploading")
 
         // The editor of the other failed video offers it too.
-        app.descendants(matching: .any)["content-card-\(Self.titleOnly)"].firstMatch.tap()
+        element(app, "content-card-\(Self.titleOnly)").tap()
         let banner = app.buttons["edit-upload-again"]
         XCTAssertTrue(banner.waitForExistence(timeout: 10))
-        keep("06-editor-upload-again")
+        shoot("06-editor-upload-again")
         banner.tap()
         XCTAssertTrue(app.staticTexts["reupload-look-for-name"].waitForExistence(timeout: 10))
-        keep("07-look-for-title")
+        shoot("07-look-for-title")
         app.buttons["reupload-close"].tap()
 
-        // The held upload stops: Retry in the list's sheet.
+        // The held upload stops: Try again in the sheet.
         let stopped = app.buttons["upload-again-\(Self.failed)"]
         XCTAssertTrue(stopped.waitForExistence(timeout: 90))
         stopped.tap()
-        let retry = app.buttons["reupload-retry"]
-        XCTAssertTrue(retry.waitForExistence(timeout: 90))
-        keep("08-stopped-retry")
+        XCTAssertTrue(app.buttons["reupload-retry"].waitForExistence(timeout: 10))
+        shoot("08-stopped-retry")
+        app.terminate()
     }
 }

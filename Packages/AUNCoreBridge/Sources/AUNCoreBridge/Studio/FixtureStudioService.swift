@@ -34,14 +34,14 @@ actor FixtureContentStore {
                 titleLocalized: LocalizedText(en: "Friday khutbah: patience", ar: "خطبة الجمعة: الصبر"),
                 thumbnailURL: FixtureLibrary.thumbnail("khutbah"), channelID: "fixture-channel", durationSeconds: 1_840,
                 dateCreated: now.addingTimeInterval(-2 * 86_400), uploadStatus: "failed", studioStatus: .failed,
-                failureKind: "upload", originalFilename: "khutbah-2026-12-06.mp4", fileSize: 734_003_200,
-                failureRecovery: "upload_again"),
+                failureKind: "upload", attention: [.failed], originalFilename: "khutbah-2026-12-06.mp4",
+                fileSize: 734_003_200, failureRecovery: "upload_again"),
             StudioVideo(
                 id: "fixture-failed-adhkar", title: "Morning adhkar",
                 titleLocalized: LocalizedText(en: "Morning adhkar", ar: "أذكار الصباح"),
                 thumbnailURL: FixtureLibrary.thumbnail("ramadan"), channelID: "fixture-channel", durationSeconds: 420,
                 dateCreated: now.addingTimeInterval(-3 * 86_400), uploadStatus: "failed", studioStatus: .failed,
-                failureKind: "upload", failureRecovery: "upload_again"),
+                failureKind: "upload", attention: [.failed], failureRecovery: "upload_again"),
         ]
     }
 
@@ -376,7 +376,8 @@ public struct FixtureStudioService: StudioServicing {
     }
 
     public func resumeUpload(videoID: String, channelID: String) async throws -> UploadTicket {
-        UploadTicket(videoID: videoID, tusSessionID: "fixture", chunkSize: 1 << 20)
+        // A server-sized chunk: a review frame of a file sent again shows how far it got, not 0 %.
+        UploadTicket(videoID: videoID, tusSessionID: "fixture", chunkSize: 64 << 20)
     }
 
     public func completeUpload(videoID: String, fileSize: Int64, channelID: String) async throws {}

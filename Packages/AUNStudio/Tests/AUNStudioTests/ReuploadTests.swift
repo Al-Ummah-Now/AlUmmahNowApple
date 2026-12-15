@@ -1,4 +1,5 @@
 import AUNCoreBridge
+import AUNDesign
 import Foundation
 import Testing
 
@@ -153,6 +154,19 @@ struct ReuploadMatcherTests {
         #expect(!video("x", recovery: "process_again").needsUploadAgain)
         #expect(!video("x", kind: "publish").needsUploadAgain)
         #expect(!video("x", status: .published).needsUploadAgain)
+    }
+
+    /// The sizes the warning compares, as the creator reads them: Arabic digits, and a decimal point that is U+066B
+    /// «٫» (SF Arabic draws it like a comma, so only its code point tells).
+    @Test func sizesReadAsTheCreatorWritesThem() {
+        #expect(DisplayFormat.fileSize(512_000_000, .ar) == "٥١٢ ميغابايت")
+        #expect(DisplayFormat.fileSize(734_003_200, .ar) == "٧٣٤ ميغابايت")
+        #expect(DisplayFormat.fileSize(512_000_000, .en) == "512 MB")
+        let decimal = DisplayFormat.fileSize(1_400_000_000, .ar)
+        #expect(decimal == "١٫٤ غيغابايت")
+        #expect(decimal.unicodeScalars.contains("\u{066B}"))
+        #expect(!decimal.unicodeScalars.contains(","))
+        #expect(!decimal.unicodeScalars.contains("\u{060C}"))
     }
 
     @Test func readsTheFieldsTheServerKept() throws {
