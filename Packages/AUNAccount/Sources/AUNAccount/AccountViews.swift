@@ -59,7 +59,7 @@ public struct ConfirmSheet: View {
     @ViewBuilder private var buttons: some View {
         Button(l10n("common.cancel")) { dismiss() }
             .buttonStyle(FanousButtonStyle(.primary))
-            .keyboardShortcut(.cancelAction)
+            .cancelShortcut()
             .focused($cancelFocused)
             .accessibilityFocused($cancelSpoken)
             .accessibilityIdentifier("confirm-cancel")
@@ -112,5 +112,16 @@ public struct AvatarView: View {
         let word = name.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? ""
         let stem = word.hasPrefix("ال") && word.count > 2 ? String(word.dropFirst(2)) : word
         return String(stem.prefix(1)).uppercased()
+    }
+}
+
+extension View {
+    /// Escape cancels, where there is a keyboard (not on Apple TV).
+    @ViewBuilder func cancelShortcut() -> some View {
+        #if os(tvOS)
+            self
+        #else
+            keyboardShortcut(.cancelAction)
+        #endif
     }
 }
