@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One entry point shared by CI and local runs:
-# scripts/ci.sh lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|diagnostics-record|live-qa|boot <job>
+# scripts/ci.sh lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa|boot <job>
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -152,5 +152,20 @@ case "${1:-}" in
         -resultBundlePath "$RESULTS/$tests.xcresult" "${ADHOC[@]}"
     done
     ;;
-  *) echo "usage: $0 lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|diagnostics-record|live-qa|boot <job>" >&2; exit 2 ;;
+  frames)
+    # Review frames from one StudioIOS UI test class (its frames test runs only with AUN_FRAME_THEMES), on the CI iPad
+    # and then the CI iPhone, one simulator at a time: build/frames/ipad.xcresult and build/frames/iphone.xcresult.
+    CLASS="${2:-}"
+    [[ "$CLASS" =~ ^[A-Za-z0-9_]+$ ]] || { echo "frames: give a StudioIOS UI test class name" >&2; exit 2; }
+    mkdir -p build/frames
+    for device in ipad iphone; do
+      if [[ "$device" == ipad ]]; then UDID=$(settled "$IPAD"); else UDID=$(settled "$IPHONE"); fi
+      rm -rf "build/frames/$device.xcresult"
+      TEST_RUNNER_AUN_FRAME_THEMES=dark,light xcodebuild test "${COMMON[@]}" -scheme StudioIOS \
+        -parallel-testing-enabled NO -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}" \
+        "-only-testing:StudioIOSUITests/$CLASS" -resultBundlePath "build/frames/$device.xcresult"
+      xcrun simctl shutdown "$UDID" 2>/dev/null || true
+    done
+    ;;
+  *) echo "usage: $0 lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa|boot <job>" >&2; exit 2 ;;
 esac
