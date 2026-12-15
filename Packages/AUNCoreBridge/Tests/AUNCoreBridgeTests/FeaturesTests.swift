@@ -44,6 +44,7 @@ struct FeaturesTests {
             "youtubeImport", "aiCategorySuggest", "bulkSchedule", "liveChat", "livePremieres", "liveReminders", "liveEvents",
             "listenMode", "offlineDownloads",
             "eventCalendar", "quietHours", "duplicates", "studioDuplicates",
+            "playlistSuggestions",
         ]
         #expect(Set(keys.compactMap(UserFeature.init(rawValue:))) == Set(UserFeature.allCases))
         #expect(UserFeatures.all.on.count == keys.count)

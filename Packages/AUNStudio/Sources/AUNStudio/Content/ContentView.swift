@@ -8,6 +8,7 @@ struct ContentView: View {
     let session: StudioSession
     @State private var model: ContentModel
     @State private var showDuplicates = false
+    @State private var showPlaylists = false
     @State private var editing: StudioVideo?
     @State private var sheet: BulkSheet?
     @State private var confirmingDelete: [String]?
@@ -45,12 +46,7 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 0) {
             statusPicker
-            if session.shows(.studioDuplicates), session.services.duplicates != nil {
-                Button(l10n("duplicates.title")) { showDuplicates = true }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("content-duplicates")
-                    .padding(.bottom, FanousScale.spacingSm)
-            }
+            ContentToolsBar(session: session, showPlaylists: $showPlaylists, showDuplicates: $showDuplicates)
             ZStack(alignment: .bottom) {
                 list
                 MessageBanner(message: $model.message)
@@ -86,8 +82,10 @@ struct ContentView: View {
             if !enabled { showDuplicates = false }
         }
         #if os(iOS)
+            .fullScreenCover(isPresented: $showPlaylists) { playlistsScreen(model) }
             .fullScreenCover(isPresented: $showDuplicates, onDismiss: { model.reload() }) { duplicatesScreen }
         #else
+            .sheet(isPresented: $showPlaylists) { playlistsScreen(model).frame(minWidth: 820, minHeight: 650) }
             .sheet(isPresented: $showDuplicates, onDismiss: { model.reload() }) {
                 duplicatesScreen.frame(minWidth: 820, minHeight: 650)
             }
