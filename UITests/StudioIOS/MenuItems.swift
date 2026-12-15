@@ -8,6 +8,13 @@ extension XCUIApplication {
             .firstMatch
     }
 
+    /// The identity menu's "Share channel" item, by identifier or label (en and ar), as for `accountsMenuItem`.
+    var channelShareMenuItem: XCUIElement {
+        buttons.matching(
+            NSPredicate(format: "identifier == 'channel-share' OR label IN {'Share channel', 'مشاركة القناة'}")
+        ).firstMatch
+    }
+
     /// The Accounts sheet's "Delete account" row, scrolled into the list's rendered rows (it is the last section).
     @MainActor
     func accountDeleteButton(timeout: TimeInterval = 10) -> XCUIElement {
