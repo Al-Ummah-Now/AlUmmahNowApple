@@ -86,6 +86,15 @@
 
         static func installIfFixtures(_ defaults: UserDefaults = .standard) {
             guard monitor == nil, defaults.bool(forKey: "AUNUseFixtures") else { return }
+            // `-AUNFixtureSnapshotDelay 4`: save once, that many seconds after launch, for runs that cannot send keys
+            // to the app (a locked screen still lays out and draws the windows).
+            let delay = defaults.double(forKey: "AUNFixtureSnapshotDelay")
+            if delay > 0 {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(delay))
+                    save()
+                }
+            }
             monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
                 let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
                 guard flags == [.control, .option, .command], event.charactersIgnoringModifiers == "s" else { return event }

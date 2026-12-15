@@ -8,8 +8,9 @@ final class StudioVideoFiltersMacTests: XCTestCase {
     @MainActor
     private func launch(_ language: String, theme: String = "dark", filters: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
+        let snapshots = ProcessInfo.processInfo.environment["AUN_LOCAL_SNAPSHOTS"] != nil
         app.launchArguments =
-            [
+            (snapshots ? ["-AUNFixtureSnapshotDelay", "6"] : []) + [
                 "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "YES", "-AUNLanguage", language, "-AUNTheme", theme,
                 "-AUNStudioSection", "content", "-ApplePersistenceIgnoreState", "YES",
             ] + (filters.map { ["-AUNVideoFilters", $0] } ?? [])
@@ -25,11 +26,10 @@ final class StudioVideoFiltersMacTests: XCTestCase {
 
     @MainActor
     private func keep(_ app: XCUIApplication, _ name: String) {
-        // Where the runner may not capture the screen, the fixture app saves its own windows (⌃⌥⌘S), in this order.
+        // Where the runner may not capture the screen, the fixture app saves its own windows 6 s after launch
+        // (`-AUNFixtureSnapshotDelay`), in this order.
         if ProcessInfo.processInfo.environment["AUN_LOCAL_SNAPSHOTS"] != nil {
-            Thread.sleep(forTimeInterval: 1)
-            app.typeKey("s", modifierFlags: [.control, .option, .command])
-            Thread.sleep(forTimeInterval: 1.5)
+            Thread.sleep(forTimeInterval: 8)
             return
         }
         let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
