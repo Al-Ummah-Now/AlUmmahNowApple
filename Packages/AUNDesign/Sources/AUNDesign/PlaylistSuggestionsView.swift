@@ -120,7 +120,7 @@ public struct PlaylistSuggestionsView: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
-        .frame(maxWidth: 320)
+        .frame(maxWidth: 320, alignment: .leading)
         .accessibilityIdentifier("suggest.filter")
     }
 
@@ -414,7 +414,7 @@ private struct DraftEditor: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: 360)
+            .frame(maxWidth: 360, alignment: .leading)
             .accessibilityIdentifier("suggest.visibility")
         }
     }
