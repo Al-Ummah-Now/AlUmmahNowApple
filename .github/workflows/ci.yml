@@ -198,7 +198,7 @@ jobs:
           scripts/ci.sh live-qa > "$RUNNER_TEMP/aun-live-qa/xcodebuild.log" 2>&1
       - name: Build the redacted live QA report
         id: scan
-        timeout-minutes: 3
+        timeout-minutes: 5
         if: ${{ always() && steps.live-tests.outcome != 'skipped' && steps.gate.outputs.run == 'true' }}
         env:
           AUN_QA_PASSWORD: ${{ secrets.QA_SEED_PASSWORD }}

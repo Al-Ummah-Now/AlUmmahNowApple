@@ -211,6 +211,61 @@ class ScanLiveQATests(unittest.TestCase):
                 with self.assertRaises(subprocess.TimeoutExpired):
                     scanner.main(root, report, PASSWORD)
 
+    def test_slow_xcresulttool_within_the_call_limit_still_reports(self):
+        # Main, 2026-12-15: every live test passed, yet a 10 s limit on xcresulttool blocked the report.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Results/LiveQASignInTests.xcresult").mkdir(parents=True)
+            report = root / "report.json"
+            summary = json.dumps(dict(totalTestCount=1, passedTests=1, failedTests=0, skippedTests=0))
+            calls = []
+
+            def run(arguments, **options):
+                calls.append(options["timeout"])
+                return subprocess.CompletedProcess(arguments, 0, stdout=summary.encode())
+
+            with patch.object(scanner.subprocess, "run", side_effect=run):
+                scanner.main(root, report, PASSWORD)
+            self.assertGreaterEqual(calls[0], 30)
+            self.assertLessEqual(calls[0], scanner.CALL_TIMEOUT)
+            self.assertEqual(json.loads(report.read_text())["passedTests"], 1)
+
+    def test_xcresulttool_timeout_or_spent_budget_blocks_a_successful_run(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Results/LiveQASignInTests.xcresult").mkdir(parents=True)
+            report = root / "report.json"
+            timeout = subprocess.TimeoutExpired("xcresulttool", scanner.CALL_TIMEOUT, output=PASSWORD.encode())
+            with patch.object(scanner.subprocess, "run", side_effect=timeout):
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    scanner.main(root, report, PASSWORD)
+            with patch.object(scanner, "DEADLINE", 0), patch.object(scanner.subprocess, "run") as run:
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    scanner.main(root, report, PASSWORD)
+                run.assert_not_called()
+            self.assertFalse(report.exists())
+
+    def test_blocked_message_names_only_the_error_class(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Results/LiveQASignInTests.xcresult").mkdir(parents=True)
+            stub = Path(directory) / "bin"
+            stub.mkdir()
+            # A count holding the secret must block publication without echoing it.
+            (stub / "summary.json").write_text(json.dumps({"totalTestCount": PASSWORD}))
+            (stub / "xcrun").write_text(f"#!/bin/sh\ncat '{stub}/summary.json'\n")
+            (stub / "xcrun").chmod(0o755)
+            result = subprocess.run(
+                ["python3", "-I", str(Path(__file__).with_name("scan-live-qa.py")), str(root), str(root / "r.json")],
+                env={"PATH": f"{stub}:/usr/bin:/bin", "AUN_QA_PASSWORD": PASSWORD},
+                capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stderr.strip(),
+                             "Live QA output could not be verified (ValueError). Publication blocked.")
+            self.assertNotIn(PASSWORD, result.stdout + result.stderr)
+            self.assertFalse((root / "r.json").exists())
+
     def test_missing_secret_or_invalid_counts_prevent_publication(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
