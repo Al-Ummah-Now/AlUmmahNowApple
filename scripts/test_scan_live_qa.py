@@ -131,6 +131,53 @@ class ScanLiveQATests(unittest.TestCase):
             [state, later, *finds[-(scanner.ACTIVITY_LIMIT - 1):], "Tear Down"],
         )
 
+    UNRESPONSIVE = ("Sign-in sheet unresponsive at password field focus (attempt 1/2): Safari foreground, "
+                    "Studio foreground, keyboard shown, alert none, web views 1, text fields 1, "
+                    "secure text fields 1, buttons 7, elapsed under 1 min")
+
+    def test_keeps_fixed_unresponsive_sheet_notes_and_retry(self):
+        unavailable = self.UNRESPONSIVE.replace(
+            "web views 1, text fields 1, secure text fields 1, buttons 7", "hierarchy unavailable",
+        ).replace("attempt 1/2", "attempt 2/2").replace("password field focus", "browser close")
+        safe = [self.UNRESPONSIVE, scanner.SIGN_IN_RETRY, unavailable]
+        unsafe = [
+            self.UNRESPONSIVE + ", " + PASSWORD,
+            self.UNRESPONSIVE.replace("password field focus", "person@example.org"),
+            self.UNRESPONSIVE.replace("buttons 7", "buttons 1234"),
+            self.UNRESPONSIVE.replace("attempt 1/2", "attempt 3/2"),
+            scanner.SIGN_IN_RETRY + " " + PASSWORD,
+        ]
+        activities = {"testRuns": [{"activities": [{"title": title} for title in safe + unsafe + ["Tear Down"]]}]}
+        self.assertEqual(scanner.activity_titles(activities, PASSWORD), safe + ["Tear Down"])
+
+    def test_reports_and_prints_retries_from_passing_runs(self):
+        summary = dict(totalTestCount=1, passedTests=1, failedTests=0, skippedTests=0)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Results/example.xcresult").mkdir(parents=True)
+            (root / "xcodebuild.log").write_text("\n".join([
+                "    t =    40.10s     " + self.UNRESPONSIVE,
+                "    t =    40.20s     " + self.UNRESPONSIVE + " " + PASSWORD,
+                "    t =    40.30s     " + scanner.SIGN_IN_RETRY,
+                "Sign-in sheet unresponsive, retrying (attempt 2/2) outside an activity line",
+            ]))
+            report = root / "report.json"
+            with patch.object(scanner.subprocess, "run", side_effect=lambda args, **_: subprocess.CompletedProcess(
+                args, 0, stdout=json.dumps(summary).encode(),
+            )), patch("builtins.print") as printed:
+                scanner.main(root, report, PASSWORD)
+            data = json.loads(report.read_text())
+            self.assertEqual(data["signInRetries"], [self.UNRESPONSIVE, scanner.SIGN_IN_RETRY])
+            self.assertEqual(
+                [call.args[0] for call in printed.call_args_list],
+                [f"::warning title=Live QA sign-in::{note}" for note in data["signInRetries"]],
+            )
+
+    def test_keeps_the_sheet_failure_descriptions(self):
+        for known in ["The QA sign-in sheet stopped responding.",
+                      "The QA sign-in sheet stopped responding with no time left to retry."]:
+            self.assertEqual(scanner.failure_message("failed - " + known, PASSWORD), "failed - " + known)
+
     def test_limits_activity_titles_to_latest_entries(self):
         titles = [f'Waiting {i}.0s for "Email" TextField to exist' for i in range(30)]
         activities = {"testRuns": [{"activities": [{"title": title} for title in titles]}]}

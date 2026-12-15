@@ -49,6 +49,8 @@ TEST_MESSAGES = (
     "Studio returned to the sign-in screen after the browser closed.",
     "Studio opened without an account button after the browser closed.",
     "Studio did not return to sign-in after sign-out.",
+    "The QA sign-in sheet stopped responding.",
+    "The QA sign-in sheet stopped responding with no time left to retry.",
     "no playlist row",
     "the upload did not finish",
     "a load error is on screen",
@@ -81,7 +83,20 @@ SIGN_IN_STATE = re.compile(
     r"keyboard (?:shown|hidden), alert (?:shown|none), email (?:focused|not focused), options (?:shown|hidden), "
     r"card (?:shown|hidden), elapsed (?:under 1 min|1-3 min|over 3 min)"
 )
-STATE_LIMIT = 3
+# LiveQATestCase.noteUnresponsiveSheet and the retry line: fixed words and element counts only.
+SHEET_STEP = (
+    r"(?:email field (?:appear|tappable|focus)|password field (?:appear|tappable|focus)|password paste|browser close)"
+)
+APP_STATE = r"(?:foreground|background|suspended|not running|unknown)"
+SHEET_UNRESPONSIVE = re.compile(
+    rf"Sign-in sheet unresponsive at {SHEET_STEP} \(attempt [12]/2\): Safari {APP_STATE}, Studio {APP_STATE}, "
+    r"keyboard (?:shown|hidden), alert (?:shown|none), "
+    r"(?:hierarchy unavailable|web views [0-9]{1,3}, text fields [0-9]{1,3}, secure text fields [0-9]{1,3}, "
+    r"buttons [0-9]{1,3}), elapsed (?:under 1 min|1-3 min|over 3 min)"
+)
+SIGN_IN_RETRY = "Sign-in sheet unresponsive, retrying (attempt 2/2)"
+STATE_LIMIT = 6
+RETRY_LIMIT = 12
 # On main (2026-12-15) every live test passed, but the report was blocked about 12 s in, which matches a 10 s
 # xcresulttool limit expiring. Allow a minute per call, within a total that fits the 5-minute CI step. A call
 # that still runs out blocks publication.
@@ -153,6 +168,28 @@ def failure_location(node, secret):
     return None
 
 
+def is_sign_in_note(title):
+    return bool(SIGN_IN_STATE.fullmatch(title) or SHEET_UNRESPONSIVE.fullmatch(title)) or title == SIGN_IN_RETRY
+
+
+def sign_in_retries(log, secret):
+    """Every unresponsive-sheet note and retry in the private log, passed tests included, so a retry that then
+    succeeded still shows. Only lines that match the fixed patterns are kept."""
+    notes = []
+    try:
+        with log.open(errors="replace") as lines:
+            for line in lines:
+                if not line.lstrip().startswith("t ="):
+                    continue
+                title = re.sub(r"^\s*t =\s*[0-9.]+s\s+", "", line.rstrip())
+                if title.startswith("Sign-in sheet unresponsive") and is_sign_in_note(title):
+                    if redact(title, secret) == title:
+                        notes.append(title)
+    except OSError:
+        pass
+    return notes[:RETRY_LIMIT]
+
+
 def activity_titles(activities, secret):
     states, recent = [], []
     for run in activities["testRuns"]:
@@ -160,7 +197,7 @@ def activity_titles(activities, secret):
             title = redact(node.get("title"), secret)
             if title is None or redact(title, secret) != title:
                 continue
-            if SIGN_IN_STATE.fullmatch(title):
+            if is_sign_in_note(title):
                 states.append(title)
             elif ACTIVITY.fullmatch(title.removesuffix(" " + REDACTED)):
                 recent.append(title)
@@ -254,6 +291,9 @@ def main(root, report, secret, outcome="success"):
             incomplete = True
 
     data = {**counts, "failedTestDetails": failures}
+    retries = sign_in_retries(root / "xcodebuild.log", secret)
+    if retries:
+        data["signInRetries"] = retries
     if interrupted:
         data["stepOutcome"] = outcome
         data["lastProgress"] = last_progress(root / "xcodebuild.log", secret)
@@ -266,6 +306,9 @@ def main(root, report, secret, outcome="success"):
         raise ValueError
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text(output, encoding="utf-8")
+    # Show a retry in the job log too: these lines are the fixed patterns above, already checked for the secret.
+    for note in retries:
+        print(f"::warning title=Live QA sign-in::{note}")
 
 
 if __name__ == "__main__":
