@@ -31,10 +31,15 @@ public struct PlaylistSuggestionsView: View {
             .padding(FanousScale.spacingLg)
             .frame(maxWidth: 1000, alignment: .leading)
             .frame(maxWidth: .infinity)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
+                width = $0
+            }
         }
         .fanousPage()
         .navigationTitle(text("title"))
+        .fanousHeaderBar()
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -76,7 +81,9 @@ public struct PlaylistSuggestionsView: View {
 
     private var lastChecked: String {
         guard let date = model.lastScannedAt else { return text("neverChecked") }
-        return l10n("playlistSuggest.lastChecked", DisplayFormat.relative(date, to: .now, l10n.language))
+        // A scan that finished a moment ago never reads as "in 0 seconds".
+        let now = Date.now
+        return l10n("playlistSuggest.lastChecked", DisplayFormat.relative(min(date, now), to: now, l10n.language))
     }
 
     @ViewBuilder private var findButton: some View {
@@ -262,7 +269,8 @@ public struct PlaylistSuggestionsView: View {
                 "playlistSuggest.numberRange", DisplayFormat.number($0.lowerBound, l10n.language),
                 DisplayFormat.number($0.upperBound, l10n.language))
         }
-        return DisplayFormat.meta([DisplayFormat.counted(summary.memberCount, "playlistSuggest.videos", l10n), range], l10n.language)
+        return DisplayFormat.meta(
+            [DisplayFormat.counted(summary.memberCount, "playlistSuggest.videos", l10n), range], l10n.language)
     }
 
     /// The title in the app's language, and the other language on its own line.
@@ -376,7 +384,8 @@ private struct DraftEditor: View {
             ? AnyLayout(HStackLayout(alignment: .top, spacing: FanousScale.spacingMd))
             : AnyLayout(VStackLayout(alignment: .leading, spacing: FanousScale.spacingSm))
         return layout {
-            field("titleEn", text: Binding(get: { model.draft?.titleEN ?? "" }, set: { model.draft?.titleEN = $0 }), arabic: false)
+            field(
+                "titleEn", text: Binding(get: { model.draft?.titleEN ?? "" }, set: { model.draft?.titleEN = $0 }), arabic: false)
             field("titleAr", text: Binding(get: { model.draft?.titleAR ?? "" }, set: { model.draft?.titleAR = $0 }), arabic: true)
         }
     }

@@ -143,12 +143,13 @@ public actor FixturePlaylistSuggestions: PlaylistSuggestServicing {
 
     /// Creators' Arabic titles carry Arabic-Indic digits: «الدرس ١٢».
     static func arabicDigits(_ value: Int) -> String {
-        String(String(value).unicodeScalars.map { scalar in
-            guard let digit = Int(String(scalar)), let mapped = UnicodeScalar(0x0660 + digit) else {
-                return Character(scalar)
-            }
-            return Character(mapped)
-        })
+        String(
+            String(value).unicodeScalars.map { scalar in
+                guard let digit = Int(String(scalar)), let mapped = UnicodeScalar(0x0660 + digit) else {
+                    return Character(scalar)
+                }
+                return Character(mapped)
+            })
     }
 
     private static let thumbs = ["fiqh", "seerah", "tafsir", "ramadan", "kahf", "patience", "qadr", "khutbah"]
@@ -230,7 +231,11 @@ public actor FixturePlaylistSuggestions: PlaylistSuggestServicing {
                 return SuggestionMember(
                     id: base.id, title: base.title, thumbnailURL: base.thumbnailURL,
                     durationSeconds: base.durationSeconds, number: n,
-                    playlists: [SuggestionMemberPlaylist(id: "fixture-playlist-1", title: "Weekend classes")])
+                    playlists: [
+                        SuggestionMemberPlaylist(
+                            id: "fixture-playlist-1",
+                            title: FixtureLibrary.prefersArabic() ? "سلسلة التفسير" : "Tafsir series")
+                    ])
             default: return base
             }
         }
@@ -240,13 +245,16 @@ public actor FixturePlaylistSuggestions: PlaylistSuggestServicing {
             ar: "قصص الأنبياء من آدم إلى محمد عليهم الصلاة والسلام — الحلقة %d", count: 24)
         let adhkar = (1...5).map { n in
             SuggestionMember(
-                id: "adhkar-\(n)", title: LocalizedText(ar: "أذكار الصباح والمساء: \(["آية الكرسي", "المعوذات", "سيد الاستغفار", "التسبيح", "الدعاء"][n - 1])"),
+                id: "adhkar-\(n)",
+                title: LocalizedText(
+                    ar: "أذكار الصباح والمساء: \(["آية الكرسي", "المعوذات", "سيد الاستغفار", "التسبيح", "الدعاء"][n - 1])"),
                 thumbnailURL: FixtureLibrary.thumbnail(n.isMultiple(of: 2) ? "patience" : "qadr"),
                 durationSeconds: Double(180 + n * 40), number: nil)
         }
         let khutbahs = (1...4).map { n in
             SuggestionMember(
-                id: "khutbah-\(n)", title: LocalizedText(en: "Friday khutbah: week \(n)", ar: "خطبة الجمعة: الأسبوع \(arabicDigits(n))"),
+                id: "khutbah-\(n)",
+                title: LocalizedText(en: "Friday khutbah: week \(n)", ar: "خطبة الجمعة: الأسبوع \(arabicDigits(n))"),
                 thumbnailURL: FixtureLibrary.thumbnail("khutbah"), durationSeconds: Double(1800 + n * 60), number: nil)
         }
         return [
