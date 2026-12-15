@@ -170,6 +170,8 @@
 "studio.deleteAccount.wait.hours.many" = "حاول مرة أخرى بعد %@ ساعة.";
 "studio.deleteAccount.wait.hours.other" = "حاول مرة أخرى بعد %@ ساعة.";
 "studio.channel.pick" = "اختر قناة";
+"studio.channel.share" = "مشاركة القناة";
+"studio.playlists.share" = "مشاركة %@";
 "studio.channel.none" = "لا توجد قناة يمكنك الرفع إليها";
 "studio.channel.noneMessage" = "أنشئ قناة على الموقع، أو اطلب من مالك قناة إضافتك محررًا.";
 "studio.role.owner" = "مالك";

@@ -170,6 +170,8 @@
 "studio.deleteAccount.wait.hours.many" = "Try again in %@ hours.";
 "studio.deleteAccount.wait.hours.other" = "Try again in %@ hours.";
 "studio.channel.pick" = "Choose a channel";
+"studio.channel.share" = "Share channel";
+"studio.playlists.share" = "Share %@";
 "studio.channel.none" = "No channel to upload to";
 "studio.channel.noneMessage" = "Create a channel on the website, or ask a channel owner to add you as an editor.";
 "studio.role.owner" = "Owner";

@@ -116,31 +116,55 @@ struct StudioPlaylistsView: View {
                 EmptyStateView(title: l10n("studio.upload.noPlaylists"), message: l10n("studio.playlists.emptyMessage"))
             }
             ForEach(playlists) { playlist in
-                Button {
-                    path.append(.playlist(playlist))
-                } label: {
-                    HStack(spacing: FanousScale.spacingSm) {
-                        Image(systemName: playlist.isPublic ? "list.bullet" : "lock")
-                            .foregroundStyle(Fanous.textSecondary)
-                            .accessibilityHidden(true)
-                        Text(verbatim: playlist.displayTitle(l10n.language))
-                            .fanousFont(.body)
-                            .foregroundStyle(Fanous.textPrimary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Image(systemName: l10n.language.isRTL ? "chevron.left" : "chevron.right")
-                            .foregroundStyle(Fanous.textSecondary)
-                            .accessibilityHidden(true)
-                    }
-                    .padding(FanousScale.spacingMd)
-                    .fanousMaterial(.raised) { .rounded($0.md) }
-                    .contentShape(Rectangle())
+                HStack(spacing: FanousScale.spacingSm) {
+                    row(playlist)
+                    #if !os(tvOS)
+                        if let url = StudioShareLinks.playlist(
+                            playlist, environment: session.environment, language: l10n.language)
+                        {
+                            ShareLink(item: url) {
+                                Image(systemName: "square.and.arrow.up")
+                                    .foregroundStyle(Fanous.accent)
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(l10n("studio.playlists.share", playlist.displayTitle(l10n.language)))
+                            .accessibilityIdentifier("playlists.share.\(playlist.id)")
+                        } else {
+                            // The same room as a Share button, so every row is as wide.
+                            Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
+                        }
+                    #endif
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("playlists.row.\(playlist.id)")
             }
         } else {
             ProgressView().frame(maxWidth: .infinity)
         }
+    }
+
+    private func row(_ playlist: StudioPlaylist) -> some View {
+        Button {
+            path.append(.playlist(playlist))
+        } label: {
+            HStack(spacing: FanousScale.spacingSm) {
+                Image(systemName: playlist.isPublic ? "list.bullet" : "lock")
+                    .foregroundStyle(Fanous.textSecondary)
+                    .accessibilityHidden(true)
+                Text(verbatim: playlist.displayTitle(l10n.language))
+                    .fanousFont(.body)
+                    .foregroundStyle(Fanous.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: l10n.language.isRTL ? "chevron.left" : "chevron.right")
+                    .foregroundStyle(Fanous.textSecondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(FanousScale.spacingMd)
+            .fanousMaterial(.raised) { .rounded($0.md) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("playlists.row.\(playlist.id)")
     }
 
     private func load() async {
@@ -204,6 +228,18 @@ struct PlaylistChooseVideosView: View {
         .fanousHeaderBar()
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+        #endif
+        #if !os(tvOS)
+            .toolbar {
+                if let url = StudioShareLinks.playlist(playlist, environment: session.environment, language: l10n.language) {
+                    ToolbarItem(placement: .primaryAction) {
+                        ShareLink(item: url) {
+                            Label(l10n("common.share"), systemImage: "square.and.arrow.up")
+                        }
+                        .accessibilityIdentifier("playlist.share")
+                    }
+                }
+            }
         #endif
         .task {
             if session.showsPlaylistSuggestions, let account = session.account?.id,
