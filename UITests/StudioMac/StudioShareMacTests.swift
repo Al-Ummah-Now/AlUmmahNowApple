@@ -15,13 +15,13 @@ final class StudioShareMacTests: XCTestCase {
         XCTAssertTrue(share.waitForExistence(timeout: 15))
         XCTAssertFalse(element(app, "playlists.share.fixture-playlist-2").exists)
         element(app, "playlists.row.fixture-playlist-1").click()
-        XCTAssertTrue(element(app, "playlist.share").waitForExistence(timeout: 15))
+        XCTAssertTrue(playlistShare(app).waitForExistence(timeout: 15), app.debugDescription)
         app.terminate()
 
         let menu = launch("ar", "dark")
         openIdentityMenu(menu)
-        let channel = element(menu, "channel-share")
-        XCTAssertTrue(channel.waitForExistence(timeout: 15))
+        let channel = channelShare(menu)
+        XCTAssertTrue(channel.waitForExistence(timeout: 15), menu.debugDescription)
         XCTAssertEqual(channel.title.isEmpty ? channel.label : channel.title, "مشاركة القناة")
         menu.typeKey(.escape, modifierFlags: [])
     }
@@ -37,13 +37,13 @@ final class StudioShareMacTests: XCTestCase {
                 XCTAssertTrue(element(app, "playlists.share.fixture-playlist-1").waitForExistence(timeout: 15))
                 keep(app, "mac_\(language)_\(theme)_01_share-playlists", screen: false)
                 element(app, "playlists.row.fixture-playlist-1").click()
-                XCTAssertTrue(element(app, "playlist.share").waitForExistence(timeout: 15))
+                XCTAssertTrue(playlistShare(app).waitForExistence(timeout: 15), app.debugDescription)
                 keep(app, "mac_\(language)_\(theme)_02_share-playlist", screen: false)
                 app.terminate()
 
                 let menu = launch(language, theme)
                 openIdentityMenu(menu)
-                XCTAssertTrue(element(menu, "channel-share").waitForExistence(timeout: 15))
+                XCTAssertTrue(channelShare(menu).waitForExistence(timeout: 15), menu.debugDescription)
                 // A menu is its own window: the screen holds both.
                 keep(menu, "mac_\(language)_\(theme)_03_share-channel", screen: true)
                 menu.typeKey(.escape, modifierFlags: [])
@@ -81,6 +81,24 @@ final class StudioShareMacTests: XCTestCase {
         let loaded = XCTNSPredicateExpectation(predicate: channelLoaded, object: button)
         XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 30), .completed, button.value as? String ?? "")
         button.click()
+    }
+
+    /// The playlist screen's toolbar Share. A toolbar ShareLink may come through without its identifier, so it also
+    /// matches the label (en and ar).
+    @MainActor
+    private func playlistShare(_ app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == 'playlist.share' OR label IN {'Share', 'مشاركة'}")
+        ).firstMatch
+    }
+
+    /// The identity menu's Share channel item, by identifier or label (en and ar), as on iOS.
+    @MainActor
+    private func channelShare(_ app: XCUIApplication) -> XCUIElement {
+        let names = ["Share channel", "مشاركة القناة"]
+        return app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == 'channel-share' OR label IN %@ OR title IN %@", names, names)
+        ).firstMatch
     }
 
     @MainActor
