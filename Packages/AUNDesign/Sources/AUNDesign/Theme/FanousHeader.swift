@@ -207,10 +207,18 @@ private struct FanousHeaderBar: ViewModifier {
             }
 
             // The close button sits in the title bar view; its container also holds the split view's sidebar items
-            // (where right-to-left windows put the sidebar button).
+            // (where right-to-left windows put the sidebar button). A sheet has no close button: its toolbar and title
+            // sit in the frame view's title bar container, found by its class name.
             @MainActor static func apply(to window: NSWindow) {
-                guard let titlebar = window.standardWindowButton(.closeButton)?.superview else { return }
-                let bar = titlebar.superview ?? titlebar
+                let bar: NSView? =
+                    if let titlebar = window.standardWindowButton(.closeButton)?.superview {
+                        titlebar.superview ?? titlebar
+                    } else {
+                        window.contentView?.superview?.subviews.first {
+                            String(describing: type(of: $0)).contains("TitlebarContainer")
+                        }
+                    }
+                guard let bar else { return }
                 if bar.appearance?.name != .darkAqua { bar.appearance = NSAppearance(named: .darkAqua) }
             }
         }

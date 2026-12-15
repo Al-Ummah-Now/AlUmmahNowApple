@@ -360,15 +360,20 @@ import SwiftUI
                         .accessibilityAddTraits(draft.allTicked ? .isSelected : [])
                         .accessibilityIdentifier("suggest.selectAll")
                     }
-                    LazyVGrid(
-                        columns: Array(repeating: GridItem(.flexible(), spacing: FanousScale.spacingSm), count: wide ? 2 : 1),
-                        alignment: .leading, spacing: FanousScale.spacingSm
-                    ) {
-                        ForEach(draft.suggestion.members) { member in
-                            SuggestionMemberRow(
-                                member: member, ticked: draft.ticked.contains(member.id), number: member.number,
-                                detail: nil
-                            ) { model.toggle(member) }
+                    // A grid of rows, so both cards of a row take the taller one's height and line up at the top.
+                    Grid(alignment: .topLeading, horizontalSpacing: FanousScale.spacingSm, verticalSpacing: FanousScale.spacingSm)
+                    {
+                        ForEach(rows(draft.suggestion.members), id: \.self) { pair in
+                            GridRow(alignment: .top) {
+                                ForEach(pair, id: \.self) { index in
+                                    let member = draft.suggestion.members[index]
+                                    SuggestionMemberRow(
+                                        member: member, ticked: draft.ticked.contains(member.id), number: member.number,
+                                        detail: nil
+                                    ) { model.toggle(member) }
+                                }
+                                if pair.count < columns { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
+                            }
                         }
                     }
                     if draft.suggestion.moreCount > 0 {
@@ -406,6 +411,13 @@ import SwiftUI
                     .accessibilityIdentifier("suggest.\(key)")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+
+        private var columns: Int { wide ? 2 : 1 }
+
+        /// Member indexes in rows of `columns`, in series order.
+        private func rows(_ members: [SuggestionMember]) -> [[Int]] {
+            stride(from: 0, to: members.count, by: columns).map { Array($0..<min($0 + columns, members.count)) }
         }
 
         private var visibility: some View {

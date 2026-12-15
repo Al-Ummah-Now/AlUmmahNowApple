@@ -22,7 +22,7 @@ import SwiftUI
 
         public var body: some View {
             Button(action: toggle) {
-                HStack(alignment: .center, spacing: FanousScale.spacingSm) {
+                HStack(alignment: .top, spacing: FanousScale.spacingSm) {
                     Image(systemName: ticked ? "checkmark.square.fill" : "square")
                         .font(.title3)
                         .foregroundStyle(ticked ? Fanous.primary : Fanous.textSecondary)
@@ -47,11 +47,13 @@ import SwiftUI
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(FanousScale.spacingSm)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                // Fills its grid cell, so the cards of one row are the same height.
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(Fanous.surfaceRaised.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
                 .overlay(alignment: .leading) {
-                    if ticked { Rectangle().fill(Fanous.primary).frame(width: 3).padding(.vertical, 6) }
+                    if ticked { Rectangle().fill(Fanous.primary).frame(width: 3) }
                 }
+                .clipShape(RoundedRectangle(cornerRadius: 12))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
