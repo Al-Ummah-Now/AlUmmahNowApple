@@ -157,7 +157,7 @@ class ScanLiveQATests(unittest.TestCase):
             (root / "Results/example.xcresult").mkdir(parents=True)
             (root / "xcodebuild.log").write_text("\n".join([
                 "    t =    40.10s     " + self.UNRESPONSIVE,
-                "    t =    40.20s     " + self.UNRESPONSIVE + " " + PASSWORD,
+                "    t =    40.20s     " + self.UNRESPONSIVE + " person@example.org",
                 "    t =    40.30s     " + scanner.SIGN_IN_RETRY,
                 "Sign-in sheet unresponsive, retrying (attempt 2/2) outside an activity line",
             ]))
