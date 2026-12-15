@@ -48,9 +48,10 @@ final class StudioVideoFiltersTests: XCTestCase {
         add(shot)
     }
 
-    /// A label without the bidi isolates L10n puts around each argument.
+    /// A label without the bidi isolates L10n puts around each argument and the Arabic chip's leading RTL mark.
     private func plain(_ label: String) -> String {
         label.replacingOccurrences(of: "\u{2068}", with: "").replacingOccurrences(of: "\u{2069}", with: "")
+            .replacingOccurrences(of: "\u{200F}", with: "")
     }
 
     /// A menu item by its label (SwiftUI menus become system menus; their items keep the label, not the identifier).
