@@ -1243,7 +1243,7 @@
 "studio.filter.clearAll" = "مسح الكل";
 "studio.filter.remove" = "إزالة عامل التصفية: %@";
 "studio.filter.change" = "تغيير عامل التصفية: %@";
-"studio.filter.chip" = "%@: %@";
+"studio.filter.chip" = "\U200F%@: %@";
 "studio.filter.done" = "عرض المرئيات";
 "studio.filter.active" = "عوامل التصفية المفعّلة";
 "studio.filter.any" = "الكل";
