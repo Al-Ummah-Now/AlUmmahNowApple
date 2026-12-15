@@ -14,8 +14,10 @@ TEST_NAMES = {
     "LiveQAUploadTests/testArabicFormLoadsPlaylists()",
     "LiveQAUploadTests/testUploadOnePrivateClip()",
     "LiveQAManageTests/testManageTestUploadsAndAnalytics()",
+    "LiveQAViewerSignInTests/testViewerSignInThroughAuth()",
 }
-SOURCE_FILE = "LiveQASignInTests.swift"
+# Files whose failure lines may be reported: the shared sign-in, and each app's live tests.
+SOURCE_FILES = ("LiveQASignInTests.swift", "LiveQASignIn.swift", "LiveQAViewerSignInTests.swift")
 # Drop the rest of a line at a credential label. It may contain spaces, quoted
 # values or several cookies. The allowlists below also reject unlabeled values,
 # escaped URLs and any text we cannot identify as fixed XCTest or test output.
@@ -48,6 +50,15 @@ TEST_MESSAGES = (
     "Studio was still signing in after the browser closed.",
     "Studio returned to the sign-in screen after the browser closed.",
     "Studio opened without an account button after the browser closed.",
+    "The app opened without an account button after the browser closed.",
+    "Viewer showed a notice after the browser closed.",
+    "Viewer was still signing in after the browser closed.",
+    "Viewer returned to the sign-in screen after the browser closed.",
+    "Viewer opened without an account button after the browser closed.",
+    "The viewer account sheet did not show the account name.",
+    "The viewer account sheet had no Delete account.",
+    "The viewer was signed out after a relaunch.",
+    "The viewer did not return to Sign in after sign-out.",
     "Studio did not return to sign-in after sign-out.",
     "The QA sign-in sheet stopped responding.",
     "The QA sign-in sheet stopped responding with no time left to retry.",
@@ -63,7 +74,7 @@ TEST_MESSAGES = (
     "Expected visible tab or sidebar item: Analytics",
 )
 UI_ELEMENT = (
-    r'"(?:account-button|sign-in|sign-in-progress|Email|Password|Upload|رفع|Content|Analytics|'
+    r'"(?:account-button|account-name|account-done|account-sign-out|account-delete|sign-in|sign-in-progress|Email|Password|Upload|رفع|Content|Analytics|'
     r'upload-pattern|upload-send|upload-visibility|Private|confirm-action|content-sort|Paste|Done|Allow Paste)"'
     r" (?:Any|Button|TextField|SecureTextField|ProgressIndicator|SegmentedControl|StaticText|MenuItem)"
 )
@@ -71,7 +82,7 @@ ACTIVITY = re.compile(
     rf"(?:Find the|Tap|Check for interrupting elements affecting) {UI_ELEMENT}"
     rf"|Waiting [0-9]{{1,3}}\.[0-9]s for {UI_ELEMENT} to exist"
     rf"|Checking existence of `{UI_ELEMENT}`"
-    r"|(?:Open|Launch|Wait for) (?:net\.alummahnow\.studio\.qa|com\.apple\.SafariViewService)(?: to idle)?"
+    r"|(?:Open|Launch|Wait for) (?:net\.alummahnow\.(?:studio|viewer)\.qa|com\.apple\.SafariViewService)(?: to idle)?"
     r"|Studio shows (?:Retry|No channels)"
     r"|Studio tabs at failure: (?:none recognized|(?:Dashboard|Content|Upload|Analytics|Editor)"
     r"(?:, (?:Dashboard|Content|Upload|Analytics|Editor)){0,4})"
@@ -89,7 +100,7 @@ SHEET_STEP = (
 )
 APP_STATE = r"(?:foreground|background|suspended|not running|unknown)"
 SHEET_UNRESPONSIVE = re.compile(
-    rf"Sign-in sheet unresponsive at {SHEET_STEP} \(attempt [12]/2\): Safari {APP_STATE}, Studio {APP_STATE}, "
+    rf"Sign-in sheet unresponsive at {SHEET_STEP} \(attempt [12]/2\): Safari {APP_STATE}, (?:Studio|Viewer) {APP_STATE}, "
     r"keyboard (?:shown|hidden), alert (?:shown|none), "
     r"(?:hierarchy unavailable|web views [0-9]{1,3}, text fields [0-9]{1,3}, secure text fields [0-9]{1,3}, "
     r"buttons [0-9]{1,3}), elapsed (?:under 1 min|1-3 min|over 3 min)"
@@ -162,9 +173,10 @@ def failure_location(node, secret):
     for part in descendants([node]):
         location = part.get("sourceLocation") or {}
         path, line = location.get("filePath"), location.get("lineNumber")
-        if isinstance(path, str) and path.rsplit("/", 1)[-1] == SOURCE_FILE and redact(path, secret) == path:
+        name = path.rsplit("/", 1)[-1] if isinstance(path, str) else None
+        if name in SOURCE_FILES and redact(path, secret) == path:
             if type(line) is int and 0 < line < 10000:
-                return f"{SOURCE_FILE}:{line}"
+                return f"{name}:{line}"
     return None
 
 

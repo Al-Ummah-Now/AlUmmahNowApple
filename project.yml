@@ -32,6 +32,7 @@ packages:
   AUNFeatures: {path: Packages/AUNFeatures}
   AUNStudio: {path: Packages/AUNStudio}
   AUNCoreKit: {path: Packages/AUNCoreKit}
+  AUNAccount: {path: Packages/AUNAccount}
   AUNAdmin: {path: Packages/AUNAdmin}
   AUNViewerClip: {path: Packages/AUNViewerClip}
 
@@ -95,6 +96,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.alummahnow.viewer$(AUN_BUNDLE_SUFFIX)
         AUN_APP_NAME: Ummah Now
         AUN_APP_NAME_AR: الأمة الآن
+        AUN_OAUTH_CLIENT_ID: $(AUN_VIEWER_CLIENT_ID_IOS)
         TARGETED_DEVICE_FAMILY: "1,2"
         # Universal links only in the signed QA and Release builds; Debug (CI, simulator) carries no entitlements.
         CODE_SIGN_ENTITLEMENTS: Apps/ViewerIOS/ViewerIOS.entitlements
@@ -124,6 +126,7 @@ targets:
       - package: AUNDesign
       - package: AUNCoreBridge
       - package: AUNCoreKit
+      - package: AUNAccount
     scheme:
       testTargets:
         - ViewerIOSUITests
@@ -132,6 +135,7 @@ targets:
         - package: AUNPlayer/AUNPlayerTests
         - package: AUNFeatures/AUNFeaturesTests
         - package: AUNStudio/AUNStudioTests
+        - package: AUNAccount/AUNAccountTests
         - package: AUNViewerClip/AUNViewerClipTests
 
   ViewerClip:
@@ -193,6 +197,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.alummahnow.viewer.mac$(AUN_BUNDLE_SUFFIX)
         AUN_APP_NAME: Ummah Now
         AUN_APP_NAME_AR: الأمة الآن
+        AUN_OAUTH_CLIENT_ID: $(AUN_VIEWER_CLIENT_ID_MAC)
         # Sandbox everywhere; universal links only in the signed QA and Release builds (ad hoc Debug cannot carry them).
         # `.debug` (sandbox only) for Debug; scripts/release.sh also picks it for ad hoc and certificate-only builds.
         CODE_SIGN_ENTITLEMENTS: Apps/ViewerMac/ViewerMac$(AUN_ENTITLEMENTS_VARIANT).entitlements
@@ -208,6 +213,7 @@ targets:
       - package: AUNDesign
       - package: AUNCoreBridge
       - package: AUNCoreKit
+      - package: AUNAccount
     scheme:
       testTargets:
         - ViewerMacUITests
@@ -215,6 +221,7 @@ targets:
         - package: AUNDesign/AUNDesignTests
         - package: AUNPlayer/AUNPlayerTests
         - package: AUNStudio/AUNStudioTests
+        - package: AUNAccount/AUNAccountTests
         - package: AUNFeatures/AUNFeaturesTests
 
   StudioIOS:
@@ -255,6 +262,7 @@ targets:
       testTargets:
         - StudioIOSUITests
         - package: AUNStudio/AUNStudioTests
+        - package: AUNAccount/AUNAccountTests
         - package: AUNCoreKit/AUNCoreKitTests
 
   StudioMac:

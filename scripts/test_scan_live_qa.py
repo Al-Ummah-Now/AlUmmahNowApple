@@ -107,6 +107,34 @@ class ScanLiveQATests(unittest.TestCase):
                 ],
             }]})
 
+    def test_reports_lines_of_the_shared_sign_in_and_the_viewer_test_only(self):
+        def node(path):
+            return {"nodeType": "Failure Message", "sourceLocation": {"filePath": path, "lineNumber": 42}}
+        self.assertEqual(scanner.failure_location(node("/runner/UITests/Shared/LiveQASignIn.swift"), PASSWORD),
+                         "LiveQASignIn.swift:42")
+        self.assertEqual(scanner.failure_location(node("/runner/LiveQAViewerSignInTests.swift"), PASSWORD),
+                         "LiveQAViewerSignInTests.swift:42")
+        self.assertIsNone(scanner.failure_location(node("/runner/Private.swift"), PASSWORD))
+
+    def test_keeps_the_viewer_test_and_its_fixed_texts(self):
+        self.assertIn("LiveQAViewerSignInTests/testViewerSignInThroughAuth()", scanner.TEST_NAMES)
+        for message in (
+            "Viewer opened without an account button after the browser closed.",
+            "The viewer did not return to Sign in after sign-out.",
+        ):
+            value = f"XCTAssertTrue failed - {message}"
+            self.assertEqual(scanner.failure_message(value, PASSWORD), value)
+        activities = {"testRuns": [{"activities": [{"title": title} for title in [
+            "Launch net.alummahnow.viewer.qa",
+            'Tap "account-sign-out" Button',
+            "Launch net.alummahnow.viewer.qa " + PASSWORD,
+        ]]}]}
+        self.assertEqual(
+            scanner.activity_titles(activities, PASSWORD),
+            ["Launch net.alummahnow.viewer.qa", 'Tap "account-sign-out" Button',
+             "Launch net.alummahnow.viewer.qa [redacted]"],
+        )
+
     def test_accepts_only_fixed_tab_names_in_failure_description(self):
         safe = "Studio tabs at failure: Dashboard, Content, Editor"
         activities = {"testRuns": [{"activities": [{"title": title} for title in [
@@ -139,9 +167,11 @@ class ScanLiveQATests(unittest.TestCase):
         unavailable = self.UNRESPONSIVE.replace(
             "web views 1, text fields 1, secure text fields 1, buttons 7", "hierarchy unavailable",
         ).replace("attempt 1/2", "attempt 2/2").replace("password field focus", "browser close")
-        safe = [self.UNRESPONSIVE, scanner.SIGN_IN_RETRY, unavailable]
+        viewer = self.UNRESPONSIVE.replace("Studio foreground", "Viewer foreground")
+        safe = [self.UNRESPONSIVE, scanner.SIGN_IN_RETRY, unavailable, viewer]
         unsafe = [
             self.UNRESPONSIVE + ", " + PASSWORD,
+            self.UNRESPONSIVE.replace("Studio foreground", "Person foreground"),
             self.UNRESPONSIVE.replace("password field focus", "person@example.org"),
             self.UNRESPONSIVE.replace("buttons 7", "buttons 1234"),
             self.UNRESPONSIVE.replace("attempt 1/2", "attempt 3/2"),

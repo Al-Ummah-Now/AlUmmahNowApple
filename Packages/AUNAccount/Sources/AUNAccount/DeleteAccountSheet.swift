@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Confirms deleting an account, in the app (App Store 5.1.1(v), never a system alert). Cancel has focus first and there is
 /// always a way out: while a request is out the button stops the deletion after it. The action needs the typed word.
-struct DeleteAccountSheet: View {
+public struct DeleteAccountSheet: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.dismiss) private var dismiss
     @FocusState private var cancelFocused: Bool
@@ -18,16 +18,16 @@ struct DeleteAccountSheet: View {
     /// The sign-in record is purged this many days after the deletion (Auth).
     private static let purgeDays = 30
 
-    private let session: StudioSession
+    private let session: any AccountDeletionHost
     private let onDeleted: () -> Void
 
-    init(account: StudioAccount, session: StudioSession, onDeleted: @escaping () -> Void) {
+    public init(account: StudioAccount, session: any AccountDeletionHost, onDeleted: @escaping () -> Void) {
         _model = State(initialValue: DeleteAccountModel(account: account, session: session))
         self.session = session
         self.onDeleted = onDeleted
     }
 
-    var body: some View {
+    public var body: some View {
         ScrollViewReader { scroll in
             ScrollView {
                 VStack(spacing: FanousScale.spacingLg) {
@@ -95,7 +95,7 @@ struct DeleteAccountSheet: View {
 
     @ViewBuilder private var consequences: some View {
         if let record = session.openDeletion(of: model.account.id), model.message == nil, !model.working {
-            Text(l10n(DeletionBanner.text(record)))
+            Text(l10n(DeletionText.open(record)))
                 .font(.system(size: labelSize, weight: .medium))
                 .foregroundStyle(Fanous.errorText)
                 .fixedSize(horizontal: false, vertical: true)
@@ -243,12 +243,12 @@ struct DeleteAccountSheet: View {
 }
 
 /// An email address on one line: it never breaks inside the domain. Too long for the line, its middle is left out.
-struct OneLineAddress: View {
+public struct OneLineAddress: View {
     private let address: String
 
-    init(_ address: String) { self.address = address }
+    public init(_ address: String) { self.address = address }
 
-    var body: some View {
+    public var body: some View {
         Text(DisplayFormat.isolate(address)).lineLimit(1).truncationMode(.middle).minimumScaleFactor(0.7)
             .accessibilityLabel(address)
     }
@@ -264,5 +264,19 @@ private struct ReadableDisabledStyle: ButtonStyle {
             .frame(minHeight: 44)
             .background(Capsule().fill(Fanous.surfaceRaised))
             .overlay(Capsule().strokeBorder(Fanous.textSecondary, lineWidth: 1))
+    }
+}
+
+/// What is said of a deletion that started on this device and is not finished.
+public enum DeletionText {
+    /// L10n key, for the signed-in account.
+    public static func open(_ record: DeletionRecord) -> String {
+        switch record.stage {
+        case .deleteSent where record.unsettled: "studio.deleteAccount.openUnsettled"
+        case .deleteSent: "studio.deleteAccount.openUnknown"
+        case .contentErased where record.leftover.isEmpty: "studio.deleteAccount.openContentErased"
+        case .contentErased where record.leftover == [.channel]: "studio.deleteAccount.openChannel"
+        default: "studio.deleteAccount.open"
+        }
     }
 }

@@ -1282,3 +1282,10 @@
 "studio.attention.opens" = "يفتح مكان إصلاحها";
 "studio.filter.noMatch" = "لا توجد مرئيات تطابق عوامل التصفية هذه.";
 "studio.filter.noMatchMessage" = "غيّر عوامل التصفية أو امسحها لترى مرئيات أكثر.";
+"viewer.account.title" = "حسابك";
+"viewer.account.signIn" = "تسجيل الدخول";
+"viewer.account.signInFailed" = "لم يكتمل تسجيل الدخول. حاول مجددًا.";
+"viewer.account.sessionEnded" = "انتهت جلستك. سجّل الدخول مجددًا لتُعجب وتعلّق وتحفظ.";
+"viewer.account.deleted" = "حُذف حسابك وسُجّل خروجك من جميع التطبيقات.";
+"viewer.account.signOutTitle" = "أتريد تسجيل الخروج؟";
+"viewer.account.signOutMessage" = "سيُسجَّل خروجك على هذا الجهاز وتنتهي هذه الجلسة على الخادم. تبقى اشتراكاتك وقوائم تشغيلك وتعليقاتك في حسابك.";

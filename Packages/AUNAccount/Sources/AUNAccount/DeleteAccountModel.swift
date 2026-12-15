@@ -35,9 +35,9 @@ public final class DeleteAccountModel {
     /// What the person was told stays, which is all that going on accepts.
     private(set) var leftover: Set<DeletionLeftover> = []
 
-    private let session: StudioSession
+    private let session: any AccountDeletionHost
 
-    public init(account: StudioAccount, session: StudioSession) {
+    public init(account: StudioAccount, session: any AccountDeletionHost) {
         self.account = account
         self.session = session
     }
@@ -145,7 +145,7 @@ public final class DeleteAccountModel {
             isError = false
         case .other(let restored):
             let started = session.openDeletion(of: account.id) != nil
-            session.notice = StudioNotice(
+            session.tell(
                 restored
                     ? started ? "studio.deleteAccount.signedInOtherStarted" : "studio.deleteAccount.signedInOther"
                     : "studio.deleteAccount.signedInOtherStays")
@@ -159,8 +159,8 @@ public final class DeleteAccountModel {
 
 /// The typed word: either one in either language, because a keyboard may have only one of them. Letter case, spaces around
 /// it, and Arabic vowel marks, tatweel and direction marks anywhere in it don't count.
-enum DeleteWord {
-    static func matches(_ typed: String) -> Bool {
+public enum DeleteWord {
+    public static func matches(_ typed: String) -> Bool {
         let kept = typed.unicodeScalars.filter { scalar in
             if scalar.value == 0x0640 || scalar.properties.generalCategory == .format { return false }
             return !(scalar.properties.generalCategory == .nonspacingMark && isArabic(scalar))

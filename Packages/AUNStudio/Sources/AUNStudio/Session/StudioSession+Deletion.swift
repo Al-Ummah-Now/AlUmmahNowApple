@@ -75,7 +75,7 @@ extension StudioSession {
         refreshDeletions()
     }
 
-    func refreshDeletions() {
+    public func refreshDeletions() {
         do {
             openDeletions = try services.deletionRecords.all().filter { $0.stage.started && $0.stage != .deleted }
         } catch {
@@ -147,7 +147,7 @@ extension StudioSession {
     }
 
     /// The account is gone: this window shows the next one, or signed out, and so do the others.
-    func accountDeleted(_ accountID: String, leftover: Set<DeletionLeftover>, contentErased: Bool) async {
+    public func accountDeleted(_ accountID: String, leftover: Set<DeletionLeftover>, contentErased: Bool) async {
         refreshDeletions()
         composer.discard(of: accountID)
         await showRemaining(without: accountID)
@@ -181,17 +181,11 @@ extension StudioSession {
 
     // MARK: Fresh sign-in
 
-    enum StepUp: Equatable {
-        case same
-        /// Someone else signed in. `restored`: the first account is active again.
-        case other(restored: Bool)
-        case cancelled
-        case failed
-    }
+    typealias StepUp = AccountStepUp
 
     /// A fresh sign-in of `accountID`, bound to its OAuth `state` and a short time. It removes nothing: the person confirms
     /// again. Uploads stand still meanwhile, so none of theirs asks for a token while someone else is active.
-    func stepUp(for accountID: String) async -> StepUp {
+    public func stepUp(for accountID: String) async -> AccountStepUp {
         isSigningIn = true
         defer { isSigningIn = false }
         do {
@@ -232,6 +226,10 @@ extension StudioSession {
             return false
         }
     }
+}
+
+extension StudioSession: AccountDeletionHost {
+    public func tell(_ key: String) { notice = StudioNotice(key) }
 }
 
 extension StudioSession: DeletionDevice {

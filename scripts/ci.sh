@@ -131,7 +131,7 @@ case "${1:-}" in
     xcodebuild test "${COMMON[@]}" -scheme AdminMac -destination "platform=macOS" "${ADHOC[@]}"
     ;;
   live-qa)
-    # Real sign-in, upload and manage against auth.qa and videos.api.qa, as the QA creator. Signed to run locally
+    # Real sign-in, upload and manage against auth.qa and videos.api.qa, as the QA creator, then the viewer's sign-in. Signed to run locally
     # (ad hoc), because the Keychain needs entitlements. Keep the same simulator and session through sign-in,
     # upload, and manage. The last test cleans up the uploads and signs out.
     : "${AUN_QA_EMAIL:?}" "${AUN_QA_PASSWORD:?}"
@@ -151,6 +151,13 @@ case "${1:-}" in
         -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 \
         -resultBundlePath "$RESULTS/$tests.xcresult" "${ADHOC[@]}"
     done
+    # The viewer app: the same QA account signs in through the Viewer client, then signs out.
+    echo "Live QA stage: LiveQAViewerSignInTests"
+    xcodebuild test "${COMMON[@]}" -scheme ViewerIOS "-only-testing:ViewerIOSUITests/LiveQAViewerSignInTests" \
+      -destination "platform=iOS Simulator,id=$UDID" \
+      -parallel-testing-enabled NO -collect-test-diagnostics never \
+      -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 \
+      -resultBundlePath "$RESULTS/LiveQAViewerSignInTests.xcresult" "${ADHOC[@]}"
     ;;
   frames)
     # Review frames from one StudioIOS UI test class (its frames test runs only with AUN_FRAME_THEMES), on the CI iPad

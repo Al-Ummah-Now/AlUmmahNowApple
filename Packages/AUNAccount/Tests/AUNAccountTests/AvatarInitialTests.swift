@@ -1,6 +1,6 @@
 import Testing
 
-@testable import AUNStudio
+@testable import AUNAccount
 
 /// The avatar fallback letter: Arabic names skip the «ال» article (owner, folded in from #53).
 @Suite struct AvatarInitialTests {

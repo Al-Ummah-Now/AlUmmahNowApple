@@ -10,10 +10,11 @@ let package = Package(
         .package(path: "../AUNCoreBridge"),
         .package(path: "../AUNDesign"),
         .package(path: "../AUNPlayer"),
+        .package(path: "../AUNAccount"),
         .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.17.0"),
     ],
     targets: [
-        .target(name: "AUNFeatures", dependencies: ["AUNCoreBridge", "AUNDesign", "AUNPlayer"]),
+        .target(name: "AUNFeatures", dependencies: ["AUNCoreBridge", "AUNDesign", "AUNPlayer", "AUNAccount"]),
         .testTarget(
             name: "AUNFeaturesTests",
             dependencies: [

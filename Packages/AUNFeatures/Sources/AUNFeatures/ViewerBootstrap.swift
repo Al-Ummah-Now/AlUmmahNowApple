@@ -3,20 +3,23 @@ import Foundation
 
 public enum ViewerBootstrap {
     /// `-AUNUseFixtures YES` selects hermetic data for UI tests; `-AUNFixturePlayable YES` makes its videos play a
-    /// bundled clip (store screenshots), `-AUNFixtureLive YES` puts live streams on air.
+    /// bundled clip (store screenshots), `-AUNFixtureLive YES` puts live streams on air. `auth`: the signed-in viewer
+    /// (`ViewerSession.auth`); without it the apps run as a guest.
     public static func makeCore(
         defaults: UserDefaults = .standard, info: [String: Any]? = Bundle.main.infoDictionary,
-        telemetry: any TelemetryServicing = NullTelemetryService.shared
+        telemetry: any TelemetryServicing = NullTelemetryService.shared, auth: (any AuthSessionProviding)? = nil
     ) -> CoreBridge {
         if defaults.bool(forKey: "AUNUseFixtures") {
             let featuresOff = (defaults.string(forKey: "AUNFixtureFeaturesOff") ?? "").split(separator: ",")
-            return .fixtures(
+            var bridge = CoreBridge.fixtures(
                 playable: defaults.bool(forKey: "AUNFixturePlayable"), live: defaults.bool(forKey: "AUNFixtureLive"),
                 language: AppLanguage(rawValue: defaults.string(forKey: "AUNLanguage") ?? "") ?? .en,
                 signedIn: defaults.bool(forKey: "AUNFixtureSignedIn"),
                 duplicateLibraryEnabled: !featuresOff.contains("duplicates"))
+            if let auth { bridge.auth = auth }
+            return bridge
         }
-        var bridge = CoreBridge.temporaryNative(environment: .fromInfoDictionary(info))
+        var bridge = CoreBridge.temporaryNative(environment: .fromInfoDictionary(info), auth: auth ?? GuestAuthSession())
         bridge.telemetry = telemetry
         return bridge
     }

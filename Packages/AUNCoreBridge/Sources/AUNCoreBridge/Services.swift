@@ -175,8 +175,10 @@ public struct CoreBridge: Sendable {
     }
 
     /// Interim implementation in Swift. The Rust XCFramework replaces this one factory.
-    public static func temporaryNative(environment: AppEnvironment, session: URLSession = .shared) -> CoreBridge {
-        let auth = GuestAuthSession()
+    /// `auth`: the signed-in viewer (`AccountAuthSession`); a guest without one.
+    public static func temporaryNative(
+        environment: AppEnvironment, auth: any AuthSessionProviding = GuestAuthSession(), session: URLSession = .shared
+    ) -> CoreBridge {
         return CoreBridge(
             environment: environment,
             catalog: NativeCatalogService(baseURL: environment.apiBaseURL, session: session),

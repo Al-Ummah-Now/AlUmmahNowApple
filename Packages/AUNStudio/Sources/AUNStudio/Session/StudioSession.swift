@@ -44,7 +44,7 @@ public final class StudioSession {
     /// False once Auth said adding a passkey is not offered (`feature_off`): the entry point is hidden.
     public private(set) var canAddPasskey = true
     /// A deletion is running: accounts can't be switched, added or signed out meanwhile.
-    public internal(set) var isDeletingAccount = false
+    public var isDeletingAccount = false
     /// The deletions that started on this device and are not finished, of signed-in and signed-out accounts.
     public internal(set) var openDeletions: [DeletionRecord] = []
     public var notice: StudioNotice?
@@ -96,7 +96,7 @@ public final class StudioSession {
     let authenticator: any WebAuthenticating
     private let passkeyAuthenticator: any PasskeyAuthenticating
     let defaults: UserDefaults
-    @ObservationIgnored private(set) lazy var deletion = AccountDeletion(
+    @ObservationIgnored public private(set) lazy var deletion = AccountDeletion(
         records: services.deletionRecords, service: services.deletion, device: self)
     /// Other windows of this process on the same uploads (Mac): told when an account is gone.
     @ObservationIgnored private var removals: ObserverToken?

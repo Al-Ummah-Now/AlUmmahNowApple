@@ -93,6 +93,8 @@ public actor FixtureAccountService: AccountServicing {
     private var signedInAt: Date
     private var hasSession = true
     private let stepUpAccount: StudioAccount?
+    /// Who the first sign-in on an empty device is.
+    private let firstAccount: StudioAccount
     private var signOutError: (any Error)?
     private var switchError: (any Error)?
     private var requests = 0
@@ -100,7 +102,11 @@ public actor FixtureAccountService: AccountServicing {
 
     /// `signedInAt`: the time of the last sign-in, as the token says it. `stepUpAccount`: who a fresh sign-in comes back as
     /// (by default the same person).
-    public init(signedIn: [StudioAccount] = [], signedInAt: Date = Date(), stepUpAccount: StudioAccount? = nil) {
+    public init(
+        signedIn: [StudioAccount] = [], signedInAt: Date = Date(), stepUpAccount: StudioAccount? = nil,
+        firstAccount: StudioAccount = FixtureAccountService.creator
+    ) {
+        self.firstAccount = firstAccount
         stored = signedIn
         active = signedIn.first?.id
         self.signedInAt = signedInAt
@@ -153,7 +159,7 @@ public actor FixtureAccountService: AccountServicing {
         }
         let account =
             stored.isEmpty
-            ? Self.creator
+            ? firstAccount
             : StudioAccount(id: "fixture-account-\(next)", email: "account\(next)@example.org")
         next += 1
         if !stored.contains(where: { $0.id == account.id }) { stored.append(account) }
