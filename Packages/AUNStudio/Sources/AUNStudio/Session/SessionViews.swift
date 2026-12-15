@@ -231,17 +231,7 @@ struct IdentityMenu: View {
                     }
                     .accessibilityIdentifier("channel-\(channel.id)")
                 }
-                // The channel being acted as, by the link the web's channel Share copies.
-                #if !os(tvOS)
-                    if let channel = session.channel,
-                        let url = StudioShareLinks.channel(channel, environment: session.environment, language: l10n.language)
-                    {
-                        ShareLink(item: url) {
-                            Label(l10n("studio.channel.share"), systemImage: "square.and.arrow.up")
-                        }
-                        .accessibilityIdentifier("channel-share")
-                    }
-                #endif
+                ChannelShareMenuItem(session: session)
             }
             Section {
                 StudioSupportLinksSection(environment: session.environment, idPrefix: "identity")
