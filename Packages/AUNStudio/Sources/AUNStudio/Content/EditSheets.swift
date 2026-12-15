@@ -9,6 +9,8 @@ struct VideoEditView: View {
     let model: ContentModel
     let video: StudioVideo
     let onDelete: ([String]) -> Void
+    /// "Upload again" on a failed upload; nil where this role or plan can't upload.
+    var onUploadAgain: ((StudioVideo) -> Void)?
     @State private var title: String
     @State private var description: String
     @State private var isPublic: Bool
@@ -17,10 +19,14 @@ struct VideoEditView: View {
     @State private var tags: String
     @State private var saving = false
 
-    init(model: ContentModel, video: StudioVideo, onDelete: @escaping ([String]) -> Void) {
+    init(
+        model: ContentModel, video: StudioVideo, onDelete: @escaping ([String]) -> Void,
+        onUploadAgain: ((StudioVideo) -> Void)? = nil
+    ) {
         self.model = model
         self.video = video
         self.onDelete = onDelete
+        self.onUploadAgain = onUploadAgain
         _title = State(initialValue: video.title)
         _description = State(initialValue: video.description ?? "")
         _isPublic = State(initialValue: video.isPublic)
@@ -47,6 +53,19 @@ struct VideoEditView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let onUploadAgain, video.needsUploadAgain {
+                    // The editor offers it too, as Desktop's does.
+                    Section {
+                        Text(l10n("studio.reupload.editBanner")).fanousFont(.body).foregroundStyle(Fanous.errorText)
+                        Button {
+                            onUploadAgain(video)
+                        } label: {
+                            Label(l10n("studio.reupload.action"), systemImage: "arrow.up.circle")
+                        }
+                        .buttonStyle(FanousButtonStyle(.primary))
+                        .accessibilityIdentifier("edit-upload-again")
+                    }
+                }
                 Section {
                     TextField(l10n("studio.edit.title"), text: $title, prompt: fanousPrompt(l10n("studio.edit.title")))
                         .fanousFieldAlignment()

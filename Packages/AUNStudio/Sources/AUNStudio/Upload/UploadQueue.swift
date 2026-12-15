@@ -254,7 +254,13 @@ public final class UploadQueue {
         update(id) { $0.state = .preparing }
         guard var job = job(id) else { throw CancellationError() }
         if job.ticket == nil {
-            let ticket = try await studio.initiateUpload(job.initiation, channelID: job.channelID, accountID: job.accountID)
+            // A file going back into its failed video is never initiated: its session comes from upload/resume.
+            let ticket =
+                if let videoID = job.reuploadVideoID {
+                    try await studio.resumeUpload(videoID: videoID, channelID: job.channelID, accountID: job.accountID)
+                } else {
+                    try await studio.initiateUpload(job.initiation, channelID: job.channelID, accountID: job.accountID)
+                }
             update(id) { $0.ticket = ticket }
             job.ticket = ticket
         }
@@ -363,7 +369,9 @@ public final class UploadQueue {
         guard var job = job(id), var ticket = job.ticket else { throw CancellationError() }
         let transfer = self.transfer
         var location = job.uploadURL
-        if location == nil, let reused = ticket.tusUploadID { location = endpoint.appending(path: reused) }
+        if location == nil, let reused = ticket.tusUploadID, ticket.tusUploadFileSize.map({ $0 == job.fileSize }) ?? true {
+            location = endpoint.appending(path: reused)
+        }
         if let known = location {
             do {
                 return (

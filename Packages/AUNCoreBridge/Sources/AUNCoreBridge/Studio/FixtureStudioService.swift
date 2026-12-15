@@ -22,6 +22,27 @@ actor FixtureContentStore {
                 attention: Self.attention[item.studioID] ?? [],
                 duplicateGroupID: Self.attention[item.studioID]?.contains(.duplicate) == true ? "fixture-duplicate-group" : nil)
         }
+        if UserDefaults.standard.bool(forKey: "AUNFixtureFailedUploads") { videos += Self.failedUploads(now: now) }
+    }
+
+    /// Two failed uploads that only sending the file again fixes (`-AUNFixtureFailedUploads YES`, Upload again's UI
+    /// tests and review frames): one whose original name and size the server kept, one with only its title.
+    static func failedUploads(now: Date) -> [StudioVideo] {
+        [
+            StudioVideo(
+                id: "fixture-failed-khutbah", title: "Friday khutbah: patience",
+                titleLocalized: LocalizedText(en: "Friday khutbah: patience", ar: "خطبة الجمعة: الصبر"),
+                thumbnailURL: FixtureLibrary.thumbnail("khutbah"), channelID: "fixture-channel", durationSeconds: 1_840,
+                dateCreated: now.addingTimeInterval(-2 * 86_400), uploadStatus: "failed", studioStatus: .failed,
+                failureKind: "upload", originalFilename: "khutbah-2026-12-06.mp4", fileSize: 734_003_200,
+                failureRecovery: "upload_again"),
+            StudioVideo(
+                id: "fixture-failed-adhkar", title: "Morning adhkar",
+                titleLocalized: LocalizedText(en: "Morning adhkar", ar: "أذكار الصباح"),
+                thumbnailURL: FixtureLibrary.thumbnail("ramadan"), channelID: "fixture-channel", durationSeconds: 420,
+                dateCreated: now.addingTimeInterval(-3 * 86_400), uploadStatus: "failed", studioStatus: .failed,
+                failureKind: "upload", failureRecovery: "upload_again"),
+        ]
     }
 
     /// Three videos that need the creator, each for a different reason, so Needs attention and its reason chips show.

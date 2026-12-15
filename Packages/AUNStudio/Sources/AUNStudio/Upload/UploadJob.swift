@@ -51,6 +51,9 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
     /// Progress of a running pre-encode, 0…1, and the rung being encoded (optional so older saved queues decode).
     public var preEncodeFraction: Double?
     public var preEncodeRung: String?
+    /// Upload this file again into this existing (failed) video instead of creating a new one: its session comes from
+    /// `upload/resume/{id}`, never from initiate, as Desktop and the web do; the video keeps its details.
+    public var reuploadVideoID: String?
 
     public init(
         batchID: UUID, index: Int, file: URL, bookmark: Data? = nil, ownsFile: Bool, fileSize: Int64, mimeType: String,
@@ -71,7 +74,7 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
         self.accountID = accountID
     }
 
-    public var videoID: String? { ticket?.videoID }
+    public var videoID: String? { ticket?.videoID ?? reuploadVideoID }
     public var fraction: Double {
         guard fileSize > 0 else { return state == .done ? 1 : 0 }
         return min(1, Double(offset + inFlight) / Double(fileSize))

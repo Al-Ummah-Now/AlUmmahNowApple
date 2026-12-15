@@ -1,0 +1,146 @@
+import AUNCoreBridge
+import Foundation
+import Observation
+
+/// "Upload again" for one failed video (as Desktop and the web): the creator picks the file, it is compared with the
+/// video's original name and size (`ReuploadMatcher`) and a mismatch is warned about, never refused; the file then goes
+/// through the same resumable queue as new uploads, into this same video (`UploadJob.reuploadVideoID`).
+@MainActor @Observable
+public final class ReuploadModel {
+    public let video: StudioVideo
+    public let channelID: String
+    public let accountID: String
+    /// What to look for in the picker: the original file name, else the title.
+    public let lookFor: String
+    /// `lookFor` is a file name (shown left to right in every language), not the title.
+    public let lookForIsFileName: Bool
+    public private(set) var picked: PickedVideo?
+    public private(set) var check: ReuploadCheck?
+    /// L10n key of what went wrong with the last pick.
+    public var error: String?
+    /// The job queued from here.
+    public private(set) var jobID: UUID?
+    /// After a stopped upload, the person chose to pick another file.
+    public private(set) var choosingAgain = false
+
+    /// A searched folder (Mac and iPad, Desktop's "Find file"): its video files and the search.
+    public private(set) var folder: URL?
+    public private(set) var folderFiles: [(url: URL, size: Int64)] = []
+    public var query: String
+
+    private let queue: UploadQueue
+
+    public init(video: StudioVideo, channelID: String, accountID: String, language: AppLanguage, queue: UploadQueue) {
+        self.video = video
+        self.channelID = channelID
+        self.accountID = accountID
+        self.queue = queue
+        let target = ReuploadMatcher.lookFor(video, language: language)
+        lookFor = target.text
+        lookForIsFileName = target.isFileName
+        query = ReuploadMatcher.initialQuery(video, language: language)
+    }
+
+    /// The queue's job of this video's file: the one queued from here, else one still going from before.
+    public var job: UploadJob? {
+        if let jobID, let job = queue.jobs.first(where: { $0.id == jobID }) { return job }
+        return Self.activeJob(for: video.id, in: queue.jobs)
+    }
+
+    /// A job going back into `videoID` that has not ended (done jobs of before are not this upload).
+    public static func activeJob(for videoID: String, in jobs: [UploadJob]) -> UploadJob? {
+        jobs.last { $0.reuploadVideoID == videoID && $0.state != .done }
+    }
+
+    /// The job's progress (or its end) is shown instead of the picker.
+    public var showsProgress: Bool { job != nil && !choosingAgain }
+
+    /// The picker's answer; nil when nothing could be read from it.
+    public func picked(_ file: PickedVideo?) {
+        guard let file else {
+            error = "studio.reupload.unreadable"
+            return
+        }
+        discardPick()
+        picked = file
+        check = ReuploadMatcher.check(video, name: file.fileName, size: file.fileSize)
+        error = nil
+        AUNLog.studio.info("Re-upload file picked (warn: \(self.check?.warn ?? false))")
+    }
+
+    /// Back to choosing a file.
+    public func chooseAnother() {
+        discardPick()
+        picked = nil
+        check = nil
+        error = nil
+        choosingAgain = job != nil
+    }
+
+    /// A copy Studio made for a pick that was not uploaded goes away.
+    private func discardPick() {
+        if let picked, picked.ownsFile { try? FileManager.default.removeItem(at: picked.file) }
+    }
+
+    /// Queues the picked file into the video, with the video's own details.
+    public func upload(language: AppLanguage) {
+        guard let file = picked, !(showsProgress && job?.state != .failed) else { return }
+        let settings = UploadSettings(
+            description: video.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
+            visibility: video.isPublic ? .public : .private,
+            tags: video.tags.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
+        let title = video.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        var job = UploadJob(
+            batchID: UUID(), index: 0, file: file.file, bookmark: file.bookmark, ownsFile: file.ownsFile,
+            fileSize: file.fileSize, mimeType: file.mimeType,
+            title: title.isEmpty ? video.displayTitle(language) : title, settings: settings, channelID: channelID,
+            accountID: accountID)
+        job.reuploadVideoID = video.id
+        queue.enqueue([job])
+        jobID = job.id
+        // The queue owns the copy now.
+        picked = nil
+        check = nil
+        choosingAgain = false
+        AUNLog.studio.info("Re-upload queued")
+    }
+
+    /// A stopped upload goes on (resumable: what was sent stays sent).
+    public func retry() {
+        guard let job, job.state == .failed || job.state == .paused else { return }
+        queue.resume(job.id)
+    }
+
+    // MARK: Searching a folder (Desktop's "Find file")
+
+    /// Reads a folder's video files (its subfolders too) off the main thread.
+    public func search(folder: URL) async {
+        let accessing = folder.startAccessingSecurityScopedResource()
+        let files = await Task.detached { Self.videoFiles(in: folder) }.value
+        if accessing { folder.stopAccessingSecurityScopedResource() }
+        self.folder = folder
+        folderFiles = files
+    }
+
+    /// The folder's files that fit the search, best first (at most 200, as Desktop).
+    public var results: [ReuploadFileHit] {
+        Array(ReuploadMatcher.rank(folderFiles, video: video, query: query, root: folder).prefix(200))
+    }
+
+    /// The video files of `folder` and its subfolders, hidden ones and links to folders left out.
+    nonisolated static func videoFiles(in folder: URL) -> [(url: URL, size: Int64)] {
+        let keys: [URLResourceKey] = [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]
+        guard
+            let walk = FileManager.default.enumerator(
+                at: folder, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants])
+        else { return [] }
+        var found: [(url: URL, size: Int64)] = []
+        for case let url as URL in walk {
+            guard let values = try? url.resourceValues(forKeys: Set(keys)), values.isRegularFile == true,
+                PickedVideo.make(file: url, ownsFile: false) != nil
+            else { continue }
+            found.append((url, Int64(values.fileSize ?? 0)))
+        }
+        return found
+    }
+}
