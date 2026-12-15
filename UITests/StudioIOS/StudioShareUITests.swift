@@ -24,7 +24,7 @@ final class StudioShareUITests: XCTestCase {
         app.terminate()
         let again = launch("ar", "dark")
         openIdentityMenu(again)
-        let channel = again.buttons["channel-share"]
+        let channel = again.channelShareMenuItem
         XCTAssertTrue(channel.waitForExistence(timeout: 10))
         XCTAssertEqual(channel.label, "مشاركة القناة")
     }
@@ -49,7 +49,7 @@ final class StudioShareUITests: XCTestCase {
 
                 let menu = launch(language, theme)
                 openIdentityMenu(menu)
-                XCTAssertTrue(menu.buttons["channel-share"].waitForExistence(timeout: 10))
+                XCTAssertTrue(menu.channelShareMenuItem.waitForExistence(timeout: 10))
                 StoreScreenshot.capture(menu, self, .init(language: language, theme: theme, index: 3, name: "share-channel"))
                 menu.terminate()
             }
