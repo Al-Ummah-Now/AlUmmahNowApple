@@ -63,6 +63,13 @@ public enum StudioBootstrap {
                     return try accounts.manager.apiClient(config: configuration, userId: accountID)
                 }
             }
+            services.playlistSuggestions = { accountID in
+                CorePlaylistSuggestService {
+                    let configuration = CoreDuplicateService.configuration(
+                        environment: environment, userAgent: "AlUmmahNow-Studio-Apple")
+                    return try accounts.manager.apiClient(config: configuration, userId: accountID)
+                }
+            }
             services.deletion = NativeDeletionService(
                 apiBaseURL: environment.apiBaseURL, authIssuer: environment.authIssuer, proofs: proofs)
             services.deletionRecords = KeychainDeletionRecords(service: "\(bundleID).deletions")
