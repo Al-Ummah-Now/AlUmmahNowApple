@@ -46,6 +46,7 @@ public struct DuplicatesView: View {
         }
         .fanousPage()
         .navigationTitle(title)
+        .fanousHeaderBar()
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -66,6 +67,7 @@ public struct DuplicatesView: View {
         ) {
             comparisonView
                 .navigationTitle(label("compare"))
+                .fanousHeaderBar()
         }
         .alert(
             label("bulk"),

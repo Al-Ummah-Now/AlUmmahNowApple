@@ -61,6 +61,7 @@ private struct DuplicatePlaylistList: View {
             }
         }
         .navigationTitle(l10n("duplicates.playlists"))
+        .fanousHeaderBar()
         .task { await load() }
         .navigationDestination(item: $selection) { playlist in
             DuplicatesView(
