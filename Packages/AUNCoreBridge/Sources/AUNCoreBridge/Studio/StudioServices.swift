@@ -29,6 +29,8 @@ public struct StudioServices: Sendable {
     /// False for fixtures: their upload queue lives in a temporary file.
     public var persistsUploads = true
     public var duplicates: (@Sendable (String) -> any DuplicateServicing)?
+    /// Suggested playlists and the picker's Suggested row (AUN-PLAYLIST-SUGGEST), per signed-in account.
+    public var playlistSuggestions: (@Sendable (String) -> any PlaylistSuggestServicing)?
 
     public init(
         environment: AppEnvironment, accounts: any AccountServicing, studio: any StudioServicing,
@@ -68,6 +70,8 @@ public struct StudioServices: Sendable {
         let duplicates = FixtureDuplicates(
             failScan: UserDefaults.standard.bool(forKey: "AUNFixtureDuplicateScanFailure"))
         services.duplicates = { _ in duplicates }
+        let suggestions = FixturePlaylistSuggestions(mode: FixturePlaylistSuggestions.launchMode)
+        services.playlistSuggestions = { _ in suggestions }
         services.deletion = FixtureDeletionService(mode: deletion)
         services.deletionRecords = MemoryDeletionRecords(deletionRecord.map { [$0] } ?? [])
         services.transcription = FixtureTranscriber()

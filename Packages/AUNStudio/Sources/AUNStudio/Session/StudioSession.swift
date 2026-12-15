@@ -344,11 +344,30 @@ public final class StudioSession {
                     fetched = fetched.with(.studioDuplicates, false)
                 }
             }
+            if let suggestService = services.playlistSuggestions?(accountID) {
+                do {
+                    if let enabled = try await suggestService.enabled(channelID: channelID) {
+                        fetched = fetched.with(.playlistSuggestions, enabled)
+                    }
+                } catch {
+                    fetched = fetched.with(.playlistSuggestions, false)
+                }
+            }
             guard generation == featuresGeneration, account?.id == accountID, channel?.id == channelID else { return }
             features = fetched
         } catch {
             AUNLog.studio.error("Reading features failed: \(error)")
         }
+    }
+
+    func playlistSuggestionsFeatureOff() async {
+        features = features?.with(.playlistSuggestions, false)
+        await refreshFeatures()
+    }
+
+    /// Suggested playlists for the current channel: the switch is on and the role can manage playlists (D15).
+    public var showsPlaylistSuggestions: Bool {
+        channel?.can("playlist.manage") == true && shows(.playlistSuggestions) && services.playlistSuggestions != nil
     }
 
     func duplicatesFeatureOff() async {
