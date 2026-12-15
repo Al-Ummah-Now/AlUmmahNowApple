@@ -75,30 +75,28 @@ struct VideosFilterBar<Trailing: View>: View {
     private var text: VideoFilterText { VideoFilterText(l10n: l10n, model: model) }
 
     var body: some View {
-        HStack(spacing: FanousScale.spacingSm) {
+        HStack(alignment: .center, spacing: FanousScale.spacingSm) {
             if compact {
                 filtersButton
+                Spacer(minLength: 0)
             } else {
-                filterMenu.fixedSize()
-                // The chips scroll inside the row rather than push Sort off it.
-                ScrollView(.horizontal) {
-                    HStack(alignment: .center, spacing: FanousScale.spacingSm) {
-                        chips
-                        if model.hasAnythingToClear {
-                            Button(l10n("studio.filter.clearAll")) { model.clearAll() }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(Fanous.link)
-                                .frame(minHeight: 36)
-                                .padding(.horizontal, FanousScale.spacingSm)
-                                .accessibilityIdentifier("filter-clear")
-                        }
+                // One line with up to three chips; past that it wraps (VIDEO-FILTERS.md §1), Sort stays at the end.
+                FlowLayout(spacing: FanousScale.spacingSm) {
+                    filterMenu.fixedSize()
+                    chips
+                    if model.hasAnythingToClear {
+                        Button(l10n("studio.filter.clearAll")) { model.clearAll() }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Fanous.link)
+                            .frame(minHeight: 36)
+                            .padding(.horizontal, FanousScale.spacingSm)
+                            .fixedSize()
+                            .accessibilityIdentifier("filter-clear")
                     }
-                    .padding(.vertical, 2)
                 }
-                .scrollIndicators(.hidden)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 sortMenu.fixedSize()
             }
-            if compact { Spacer(minLength: 0) }
             trailing()
         }
         .fanousFont(.label)
@@ -369,29 +367,39 @@ struct AttentionChips: View {
     let open: (StudioAttentionReason) -> Void
 
     var body: some View {
-        FlowLayout(spacing: FanousScale.spacingXs) {
-            ForEach(video.attention, id: \.self) { reason in
-                Button {
-                    open(reason)
-                } label: {
-                    Label(l10n("studio.attention.\(reason.rawValue)"), systemImage: icon(reason))
-                        .fanousFont(.caption)
-                        .lineLimit(1)
-                        .fixedSize()
-                        .foregroundStyle(blocking(reason) ? Fanous.errorText : Fanous.textPrimary)
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 28)
-                        .background(Capsule().strokeBorder(Fanous.outline, lineWidth: 1))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityHint(l10n("studio.attention.opens"))
-                .accessibilityIdentifier("attention-\(video.id)-\(reason.rawValue)")
-            }
+        // A plain row: a row has a few reasons at most, and a flow layout inside a list row gets too little width.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: FanousScale.spacingXs) { reasons }
+            VStack(alignment: .leading, spacing: FanousScale.spacingXs) { reasons }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(l10n("studio.attention.label"))
+    }
+
+    @ViewBuilder private var reasons: some View {
+        ForEach(video.attention, id: \.self) { reason in
+            Button {
+                open(reason)
+            } label: {
+                // Not a Label: inside a list row a Label takes the row's icon layout and squeezes its title.
+                HStack(spacing: 4) {
+                    Image(systemName: icon(reason)).accessibilityHidden(true)
+                    Text(l10n("studio.attention.\(reason.rawValue)"))
+                }
+                .fanousFont(.caption)
+                .lineLimit(1)
+                .fixedSize()
+                .foregroundStyle(blocking(reason) ? Fanous.errorText : Fanous.textPrimary)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 28)
+                .background(Capsule().strokeBorder(Fanous.outline, lineWidth: 1))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityHint(l10n("studio.attention.opens"))
+            .accessibilityIdentifier("attention-\(video.id)-\(reason.rawValue)")
+        }
     }
 
     /// Reasons that keep the video from playing: in the error colour.

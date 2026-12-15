@@ -230,6 +230,9 @@ struct ContentView: View {
                                     AttentionChips(video: video) { open($0, of: video) }
                                 }
                             }
+                            // Its own height: the reasons add a line, they never squeeze the thumbnail.
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         } action: {
                             if opensOnTap && model.canEdit() {
                                 // The card's action at its trailing end (owner rule); a tap anywhere also opens it.
