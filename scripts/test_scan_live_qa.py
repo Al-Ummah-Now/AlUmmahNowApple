@@ -251,9 +251,12 @@ class ScanLiveQATests(unittest.TestCase):
             (root / "Results/LiveQASignInTests.xcresult").mkdir(parents=True)
             stub = Path(directory) / "bin"
             stub.mkdir()
-            # A count holding the secret must block publication without echoing it.
-            (stub / "summary.json").write_text(json.dumps({"totalTestCount": PASSWORD}))
-            (stub / "xcrun").write_text(f"#!/bin/sh\ncat '{stub}/summary.json'\n")
+            # A count holding the secret must block publication without echoing it. The stub reads the
+            # secret from its environment, so the secret is never written to a file.
+            (stub / "xcrun").write_text(
+                "#!/usr/bin/env python3\nimport json, os, sys\n"
+                "sys.stdout.write(json.dumps({'totalTestCount': os.environ['AUN_QA_PASSWORD']}))\n"
+            )
             (stub / "xcrun").chmod(0o755)
             result = subprocess.run(
                 ["python3", "-I", str(Path(__file__).with_name("scan-live-qa.py")), str(root), str(root / "r.json")],
