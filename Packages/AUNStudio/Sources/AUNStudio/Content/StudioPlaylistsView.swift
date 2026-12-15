@@ -37,6 +37,7 @@ struct StudioPlaylistsView: View {
             }
             .fanousPage()
             .navigationTitle(text("playlists"))
+            .fanousHeaderBar()
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -56,7 +57,12 @@ struct StudioPlaylistsView: View {
                                 onFeatureOff: { await session.playlistSuggestionsFeatureOff() }),
                             showsClose: false
                         ) { created in
-                            path = [.playlist(StudioPlaylist(id: created.id, title: created.title.en ?? created.title.ar ?? "", titleLocalized: created.title))]
+                            path = [
+                                .playlist(
+                                    StudioPlaylist(
+                                        id: created.id, title: created.title.en ?? created.title.ar ?? "",
+                                        titleLocalized: created.title))
+                            ]
                         }
                     }
                 case .playlist(let playlist):
@@ -195,6 +201,7 @@ struct PlaylistChooseVideosView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
         .fanousPage()
         .navigationTitle(playlist.displayTitle(l10n.language))
+        .fanousHeaderBar()
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -287,7 +294,8 @@ struct PlaylistChooseVideosView: View {
 
     static func member(_ video: StudioVideo) -> SuggestionMember {
         SuggestionMember(
-            id: video.id, title: video.titleLocalized ?? StudioPlaylistsView.plainTitle(video.title), thumbnailURL: video.thumbnailURL,
+            id: video.id, title: video.titleLocalized ?? StudioPlaylistsView.plainTitle(video.title),
+            thumbnailURL: video.thumbnailURL,
             durationSeconds: video.durationSeconds, number: nil, visibility: video.isPublic ? .public : .private,
             isDraft: video.isDraft, scheduledPublishAt: video.scheduledPublishDate)
     }
