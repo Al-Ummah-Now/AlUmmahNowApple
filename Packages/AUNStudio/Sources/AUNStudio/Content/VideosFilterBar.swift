@@ -205,6 +205,8 @@ struct VideosFilterBar<Trailing: View>: View {
             showingSheet = true
         } label: {
             Label(title, systemImage: "line.3.horizontal.decrease")
+                .lineLimit(1)
+                .fixedSize()
                 .fontWeight(count > 0 ? .semibold : .regular)
                 .foregroundStyle(Fanous.textPrimary)
                 .padding(.horizontal, 14)
@@ -278,7 +280,13 @@ struct VideosFilterSheet: View {
     private var text: VideoFilterText { VideoFilterText(l10n: l10n, model: model) }
 
     var body: some View {
-        NavigationStack {
+        // Its own title in the theme's text colour: a navigation bar title in a sheet took the header's colour.
+        VStack(spacing: 0) {
+            Text(title).fanousFont(.title).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary)
+                .frame(maxWidth: .infinity)
+                .padding(.top, FanousScale.spacingLg)
+                .padding(.bottom, FanousScale.spacingSm)
+                .accessibilityAddTraits(.isHeader)
             ScrollView {
                 VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
                     group(l10n("studio.filter.status"), id: "status") {
@@ -320,11 +328,6 @@ struct VideosFilterSheet: View {
                 .padding(FanousScale.spacingLg)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .fanousPage()
-            .navigationTitle(title)
-            #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-            #endif
             .safeAreaInset(edge: .bottom) {
                 HStack {
                     Button(l10n("studio.filter.clearAll")) { model.clearAll() }
@@ -340,6 +343,9 @@ struct VideosFilterSheet: View {
                 .background(Fanous.surfaceRaised)
             }
         }
+        .fanousPage()
+        // A container: an identifier on a plain stack would replace its buttons' own.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("content-filter-sheet")
     }
 

@@ -53,9 +53,10 @@ final class StudioManageTests: XCTestCase {
     func testContentRowsStackAtAccessibilitySizes() {
         let app = launch("en", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         tab(app, "Content")
-        let first = row(app, "fixture-content-1")
+        // All lists newest first: the video still processing heads it.
+        let first = row(app, "fixture-content-10")
         XCTAssertTrue(first.waitForExistence(timeout: 20))
-        let edit = app.buttons["edit-fixture-content-1"]
+        let edit = app.buttons["edit-fixture-content-10"]
         XCTAssertTrue(edit.waitForExistence(timeout: 10))
         XCTAssertGreaterThanOrEqual(edit.frame.minY, first.frame.maxY - 1, "the action is under the row")
         keep("content-accessibility-en")
