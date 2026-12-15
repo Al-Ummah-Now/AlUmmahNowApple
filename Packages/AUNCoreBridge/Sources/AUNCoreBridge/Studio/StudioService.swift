@@ -34,6 +34,8 @@ public protocol StudioServicing: Sendable {
     func content(channelID: String, query: ContentQuery, cursor: String?, accountID: String?) async throws -> ContentPage
     func contentCounts(channelID: String) async throws -> ContentCounts
     func contentCounts(channelID: String, accountID: String?) async throws -> ContentCounts
+    /// Counts per status plus Needs attention and duplicates, where the server has them.
+    func contentSummary(channelID: String, accountID: String?) async throws -> ContentSummary
     func updateVideo(_ id: String, _ edit: VideoEdit, channelID: String) async throws
     func updateVideo(_ id: String, _ edit: VideoEdit, channelID: String, accountID: String?) async throws
     /// Soft delete: hidden at once, restorable for 30 days from Recently deleted.
@@ -312,13 +314,7 @@ public struct NativeStudioService: StudioServicing {
     }
 
     public func content(channelID: String, query: ContentQuery, cursor: String?, accountID: String?) async throws -> ContentPage {
-        var items = [
-            URLQueryItem(name: "status", value: query.status.rawValue), URLQueryItem(name: "sort", value: query.sort.rawValue),
-            URLQueryItem(name: "limit", value: String(query.limit)),
-        ]
-        let text = query.text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !text.isEmpty { items.append(URLQueryItem(name: "q", value: String(text.prefix(200)))) }
-        if query.visibility != .all { items.append(URLQueryItem(name: "visibility", value: query.visibility.rawValue)) }
+        var items = query.queryItems
         if let cursor = Self.nextCursor(cursor) { items.append(URLQueryItem(name: "cursor", value: cursor)) }
         let page = try await client.send(
             .get, "/api/channels/\(try Self.checkedSegment(channelID))/content", query: items, channelID: channelID,
@@ -334,12 +330,15 @@ public struct NativeStudioService: StudioServicing {
     }
 
     public func contentCounts(channelID: String, accountID: String?) async throws -> ContentCounts {
+        try await contentSummary(channelID: channelID, accountID: accountID).counts
+    }
+
+    public func contentSummary(channelID: String, accountID: String?) async throws -> ContentSummary {
         let counts = try await client.send(
             .get, "/api/channels/\(try Self.checkedSegment(channelID))/content/summary", channelID: channelID,
             accountID: accountID, as: ResultEnvelope<Counts>.self
         ).result.counts
-        return Dictionary(
-            uniqueKeysWithValues: counts.compactMap { key, value in StudioStatus(rawValue: key).map { ($0, value) } })
+        return ContentSummary(raw: counts)
     }
 
     public func updateVideo(_ id: String, _ edit: VideoEdit, channelID: String) async throws {

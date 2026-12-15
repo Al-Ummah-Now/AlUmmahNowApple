@@ -336,7 +336,7 @@ struct StudioP0ParityTests {
         let loadMoreTask = Task { await model.loadMore() }
         for await _ in moreStarted { break }
 
-        model.status = .drafts
+        model.list = .status(.drafts)
         for _ in 0..<100 where model.state != .loaded || model.items.map(\.id) != ["draft-1"] {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -377,7 +377,7 @@ struct StudioP0ParityTests {
         #expect(model.visibleStatuses.contains(.inReview))
         #expect(!model.visibleStatuses.contains(.notApproved))
 
-        model.visibility = .private
+        model.filters.visibility = .private
         for _ in 0..<100 where model.items.map(\.id) != ["v-priv"] { try await Task.sleep(for: .milliseconds(10)) }
         #expect(await studio.lastQuery?.visibility == .private)
         #expect(model.items.map(\.id) == ["v-priv"])

@@ -18,19 +18,31 @@ actor FixtureContentStore {
                 likes: item.likes, comments: item.comments, dateCreated: FixtureLibrary.uploaded(item, now: now),
                 uploadStatus: item.status == .processing ? "processing" : "ready", studioStatus: item.status,
                 scheduledPublishDate: item.status == .scheduled
-                    ? FixtureLibrary.today(now).addingTimeInterval(4 * 86_400 + 15 * 3600) : nil)
+                    ? FixtureLibrary.today(now).addingTimeInterval(4 * 86_400 + 15 * 3600) : nil,
+                attention: Self.attention[item.studioID] ?? [],
+                duplicateGroupID: Self.attention[item.studioID]?.contains(.duplicate) == true ? "fixture-duplicate-group" : nil)
         }
     }
 
-    func page(_ query: ContentQuery) -> [StudioVideo] {
+    /// Three videos that need the creator, each for a different reason, so Needs attention and its reason chips show.
+    static let attention: [String: [StudioAttentionReason]] = [
+        "fixture-content-4": [.captionFailed],
+        "fixture-content-7": [.duplicate],
+        "fixture-content-9": [.placeholderTitle, .missingThumbnail],
+    ]
+
+    /// The server's filters (api-videos `contentFilters`), on the fixture channel.
+    func page(_ query: ContentQuery, now: Date = Date()) -> [StudioVideo] {
         let text = query.text.lowercased()
         let matches = videos.filter { video in
-            video.studioStatus == query.status
+            (query.needsAttention
+                ? !video.attention.isEmpty : query.allStatuses || video.studioStatus == query.status)
                 && (query.visibility == .all
                     || (query.visibility == .public && video.isPublic)
                     || (query.visibility == .private && !video.isPublic))
                 && (text.isEmpty || video.title.lowercased().contains(text)
                     || (video.titleLocalized?.ar ?? "").contains(query.text))
+                && Self.matches(video, query, now: now)
         }
         switch query.sort {
         case .newest: return matches.sorted { ($0.dateCreated ?? .distantPast) > ($1.dateCreated ?? .distantPast) }
@@ -42,6 +54,40 @@ actor FixtureContentStore {
 
     func counts() -> ContentCounts {
         Dictionary(grouping: videos, by: { $0.studioStatus ?? .published }).mapValues(\.count)
+    }
+
+    func summary() -> ContentSummary {
+        ContentSummary(
+            counts: counts(), all: videos.count, needsAttention: videos.filter { !$0.attention.isEmpty }.count,
+            duplicates: videos.filter { $0.attention.contains(.duplicate) }.count)
+    }
+
+    private static func matches(_ video: StudioVideo, _ query: ContentQuery, now: Date) -> Bool {
+        let minutes = (video.durationSeconds ?? 0) / 60
+        let isShort = (video.durationSeconds ?? .infinity) <= 60
+        let duration: Bool
+        switch query.duration {
+        case .all: duration = true
+        case .short: duration = minutes < Double(ContentDuration.mediumMinutes)
+        case .medium:
+            duration = minutes >= Double(ContentDuration.mediumMinutes) && minutes <= Double(ContentDuration.longMinutes)
+        case .long: duration = minutes > Double(ContentDuration.longMinutes)
+        }
+        let days: Double? =
+            switch query.uploaded {
+            case .all: nil
+            case .week: 7
+            case .month: 30
+            case .quarter: 90
+            case .year: 365
+            }
+        return duration
+            && (query.type == .all || (query.type == .shorts) == isShort)
+            && (days.map { (video.dateCreated ?? .distantPast) >= now.addingTimeInterval(-$0 * 86_400) } ?? true)
+            && (query.category.map { video.category == $0 } ?? true)
+            && (query.language.map { video.language == $0 } ?? true)
+            && (!query.hasTitleSuggestion || video.captionTitleReady)
+            && (!query.duplicates || video.attention.contains(.duplicate))
     }
 
     func apply(_ ids: [String], _ change: (inout StudioVideo) -> Void) -> BulkResult {
@@ -321,10 +367,29 @@ public struct FixtureStudioService: StudioServicing {
     public func schedule(videoID: String, at date: Date, timeZone: TimeZone, channelID: String) async throws {}
 
     public func content(channelID: String, query: ContentQuery, cursor: String?) async throws -> ContentPage {
-        ContentPage(items: await store.page(query), cursor: nil)
+        guard featuresOff.contains(Self.olderContentServer) else {
+            return ContentPage(items: await store.page(query), cursor: nil)
+        }
+        // An older server sends no reasons and ignores the parameters it does not know.
+        var older = query
+        // (A real one refuses the two views with 400; the model never sends them to it.)
+        (older.needsAttention, older.allStatuses, older.uploaded, older.duplicates) = (false, false, .all, false)
+        return ContentPage(
+            items: await store.page(older).map {
+                var video = $0
+                (video.attention, video.duplicateGroupID) = ([], nil)
+                return video
+            }, cursor: nil)
     }
 
     public func contentCounts(channelID: String) async throws -> ContentCounts { await store.counts() }
+
+    /// `-AUNFixtureFeaturesOff contentAttention` plays a server from before Needs attention and duplicates.
+    public func contentSummary(channelID: String, accountID: String?) async throws -> ContentSummary {
+        featuresOff.contains(Self.olderContentServer) ? ContentSummary(counts: await store.counts()) : await store.summary()
+    }
+
+    public static let olderContentServer = "contentAttention"
 
     public func updateVideo(_ id: String, _ edit: VideoEdit, channelID: String) async throws {
         try refuseWrites()

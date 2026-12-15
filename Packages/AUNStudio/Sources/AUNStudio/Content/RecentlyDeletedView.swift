@@ -6,13 +6,17 @@ import SwiftUI
 struct RecentlyDeletedView: View {
     @Environment(\.l10n) private var l10n
     private let onRestore: () -> Void
+    /// Inside Videos (Status: Recently deleted), which owns the page and its title.
+    private let embedded: Bool
     @State private var model: DeletedModel
     @State private var confirmingPurge: [String]?
 
     init(
-        services: StudioServices, channelID: String, accountID: String? = nil, onRestore: @escaping () -> Void = {}
+        services: StudioServices, channelID: String, accountID: String? = nil, embedded: Bool = false,
+        onRestore: @escaping () -> Void = {}
     ) {
         self.onRestore = onRestore
+        self.embedded = embedded
         _model = State(initialValue: DeletedModel(channelID: channelID, services: services, accountID: accountID))
     }
 
@@ -44,8 +48,7 @@ struct RecentlyDeletedView: View {
             }
         }
         .safeAreaInset(edge: .bottom) { if !model.selection.isEmpty { actions } }
-        .fanousPage()
-        .navigationTitle(l10n("studio.deleted.title"))
+        .modifier(StandalonePage(embedded: embedded, title: l10n("studio.deleted.title")))
         .task { await model.load() }
         .refreshable { await model.load() }
         .sheet(isPresented: Binding(get: { confirmingPurge != nil }, set: { if !$0 { confirmingPurge = nil } })) {
@@ -92,5 +95,15 @@ struct RecentlyDeletedView: View {
         .padding(FanousScale.spacingMd)
         .frame(maxWidth: .infinity)
         .background(Fanous.surfaceRaised)
+    }
+}
+
+/// The page and its title, unless the view is part of another page.
+private struct StandalonePage: ViewModifier {
+    let embedded: Bool
+    let title: String
+
+    func body(content: Content) -> some View {
+        if embedded { content } else { content.fanousPage().navigationTitle(title) }
     }
 }

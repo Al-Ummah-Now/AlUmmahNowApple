@@ -64,18 +64,20 @@ final class StudioManageTests: XCTestCase {
         keep("dashboard-accessibility-en")
     }
 
+    /// The phone's filter bar is one Filters button and Select (sort is in the Filters sheet); at the largest text size
+    /// the button stays on one line.
     @MainActor
-    func testContentSortStaysOnOneLineAtTheLargestTextSize() {
-        for (language, content, newest) in [("en", "Content", "Newest"), ("ar", "المحتوى", "الأحدث")] {
+    func testContentFiltersButtonStaysOnOneLineAtTheLargestTextSize() {
+        for (language, content, filters) in [("en", "Content", "Filters"), ("ar", "المحتوى", "عوامل التصفية")] {
             let app = launch(
                 language, extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
             tab(app, content)
-            let sort = app.descendants(matching: .any)["content-sort"].firstMatch
+            let button = app.descendants(matching: .any)["content-filters"].firstMatch
             let select = app.buttons["content-select"]
-            XCTAssertTrue(sort.waitForExistence(timeout: 15))
+            XCTAssertTrue(button.waitForExistence(timeout: 15))
             XCTAssertTrue(select.exists)
-            XCTAssertEqual(sort.value as? String, newest)
-            XCTAssertLessThan(sort.frame.height, select.frame.height * 1.5, "\(language) sort stays on one line")
+            XCTAssertEqual(button.label, filters)
+            XCTAssertLessThan(button.frame.height, select.frame.height * 1.5, "\(language) Filters stays on one line")
             app.terminate()
         }
     }
@@ -176,7 +178,7 @@ final class StudioManageTests: XCTestCase {
             app.staticTexts["1 deleted. Restore from Recently deleted."].waitForExistence(timeout: 10))
         XCTAssertFalse(row(app, "fixture-content-2").waitForExistence(timeout: 2))
 
-        app.buttons["open-deleted"].tap()
+        app.chooseVideosStatus("deleted", label: "Recently deleted")
         let deleted = app.descendants(matching: .any).matching(identifier: "deleted-fixture-content-2").firstMatch
         XCTAssertTrue(deleted.waitForExistence(timeout: 10))
         deleted.tap()
@@ -185,7 +187,8 @@ final class StudioManageTests: XCTestCase {
         let restored = app.staticTexts["1 restored"].waitForExistence(timeout: 10)
         keep("after-restore-en")
         XCTAssertTrue(restored)
-        app.navigationBars.buttons.firstMatch.tap()
+        // Choosing Recently deleted again goes back to All.
+        app.chooseVideosStatus("deleted", label: "Recently deleted")
         XCTAssertTrue(row(app, "fixture-content-2").waitForExistence(timeout: 10))
     }
 
@@ -206,5 +209,25 @@ final class StudioManageTests: XCTestCase {
         XCTAssertTrue(chart.label.contains("المشاهدات"), chart.label)
         XCTAssertTrue(app.descendants(matching: .any)["analytics-table"].firstMatch.exists)
         keep("analytics-ar")
+    }
+}
+
+extension XCUIApplication {
+    /// Shows a Videos status through the one filter bar: the phone's Filters sheet, or the iPad's Filter menu.
+    /// Choosing the shown status again goes back to the default (All).
+    @MainActor
+    func chooseVideosStatus(_ id: String, label: String) {
+        let filters = descendants(matching: .any).matching(identifier: "content-filters").firstMatch
+        if filters.waitForExistence(timeout: 5) {
+            filters.tap()
+            let pill = descendants(matching: .any).matching(identifier: "sheet-status-\(id)").firstMatch
+            _ = pill.waitForExistence(timeout: 10)
+            pill.tap()
+            buttons["sheet-done"].tap()
+        } else {
+            descendants(matching: .any).matching(identifier: "filter-menu").firstMatch.tap()
+            buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Status")).firstMatch.tap()
+            buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch.tap()
+        }
     }
 }
