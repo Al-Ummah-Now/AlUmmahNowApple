@@ -98,8 +98,9 @@ final class StudioPasskeyTests: XCTestCase {
         passkey.tap()
         let card = identity(app)
         XCTAssertTrue(card.waitForExistence(timeout: 20))
-        let value = card.value as? String ?? ""
-        XCTAssertTrue(value.contains("الأمة الآن"), value)
+        // The card shows the account first and names the channel once channels have loaded.
+        let channel = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", "الأمة الآن"), object: card)
+        XCTAssertEqual(XCTWaiter.wait(for: [channel], timeout: 30), .completed, card.value as? String ?? "")
     }
 
     @MainActor
