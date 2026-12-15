@@ -84,6 +84,11 @@ final class StudioShareUITests: XCTestCase {
     private func openIdentityMenu(_ app: XCUIApplication) {
         let button = app.descendants(matching: .any).matching(identifier: "account-button").firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 15))
+        // The menu is built when it opens: wait until the channel has loaded (the card then names it), or the menu
+        // has no channel and so no Share.
+        let channelLoaded = NSPredicate(format: "value CONTAINS %@ OR value CONTAINS %@", "Al Ummah Now", "الأمة الآن")
+        let loaded = XCTNSPredicateExpectation(predicate: channelLoaded, object: button)
+        XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 30), .completed, button.value as? String ?? "")
         button.tap()
     }
 }
