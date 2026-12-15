@@ -229,15 +229,10 @@ struct PlaylistChooseVideosView: View {
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
-        #if !os(tvOS)
+        #if os(iOS)
             .toolbar {
-                if let url = StudioShareLinks.playlist(playlist, environment: session.environment, language: l10n.language) {
-                    ToolbarItem(placement: .primaryAction) {
-                        ShareLink(item: url) {
-                            Label(l10n("common.share"), systemImage: "square.and.arrow.up")
-                        }
-                        .accessibilityIdentifier("playlist.share")
-                    }
+                if let shareURL {
+                    ToolbarItem(placement: .primaryAction) { shareLink(shareURL) }
                 }
             }
         #endif
@@ -280,18 +275,36 @@ struct PlaylistChooseVideosView: View {
                     .foregroundStyle(message.key == "playlistSuggest.addFailed" ? Fanous.errorText : Fanous.successText)
                     .accessibilityIdentifier("playlists.message")
             }
-            Button(l10n("playlistSuggest.addSelected", DisplayFormat.number(picked.count, l10n.language))) {
-                Task { await add() }
+            HStack(spacing: FanousScale.spacingSm) {
+                // A Mac sheet draws no primary-action toolbar item, so Share sits here, opposite Add.
+                #if os(macOS)
+                    if let shareURL { shareLink(shareURL).buttonStyle(FanousButtonStyle(.secondary)) }
+                #endif
+                Button(l10n("playlistSuggest.addSelected", DisplayFormat.number(picked.count, l10n.language))) {
+                    Task { await add() }
+                }
+                .buttonStyle(FanousButtonStyle(.primary))
+                .disabled(picked.isEmpty || adding)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityIdentifier("playlists.add")
             }
-            .buttonStyle(FanousButtonStyle(.primary))
-            .disabled(picked.isEmpty || adding)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .accessibilityIdentifier("playlists.add")
         }
         .padding(.horizontal, FanousScale.spacingLg)
         .padding(.vertical, FanousScale.spacingSm)
         .background(Fanous.surfaceRaised)
     }
+
+    /// The link the web's playlist Share copies; nil while the playlist is private.
+    private var shareURL: URL? {
+        StudioShareLinks.playlist(playlist, environment: session.environment, language: l10n.language)
+    }
+
+    #if !os(tvOS)
+        private func shareLink(_ url: URL) -> some View {
+            ShareLink(item: url) { Label(l10n("common.share"), systemImage: "square.and.arrow.up") }
+                .accessibilityIdentifier("playlist.share")
+        }
+    #endif
 
     private func toggle(_ id: String) {
         if let index = picked.firstIndex(of: id) { picked.remove(at: index) } else { picked.append(id) }
