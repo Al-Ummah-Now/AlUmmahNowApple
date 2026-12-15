@@ -2,17 +2,28 @@ import AUNCoreBridge
 import Foundation
 import Observation
 
-/// The Content screen: one status tab of a channel's videos, search with live suggestions, selection and actions.
+/// The Content screen: one list of a channel's videos (a status, Needs attention or Trash), the web Studio's filters,
+/// search with live suggestions, selection and actions.
 @MainActor @Observable
 final class ContentModel {
     enum LoadState: Equatable { case idle, loading, loaded, failed }
 
-    var status: StudioStatus = .published { didSet { if status != oldValue { selection = []; reload() } } }
-    var visibility: ContentVisibility = .all { didSet { if visibility != oldValue { selection = []; reload() } } }
-    var sort: ContentSort = .newest { didSet { if sort != oldValue { reload() } } }
+    /// Starts at All; the first load falls back to Published when the server predates it (``defaultList``).
+    var list: ContentList = .all {
+        didSet {
+            guard list != oldValue else { return }
+            selection = []
+            if list != .trash { reload() }
+        }
+    }
+    var filters = VideoFilters() {
+        didSet { if filters != oldValue { selection = []; if list != .trash { reload() } } }
+    }
+    var sort: ContentSort = .newest { didSet { if sort != oldValue && list != .trash { reload() } } }
     var searchText = "" { didSet { if searchText != oldValue { textChanged() } } }
     private(set) var items: [StudioVideo] = []
-    private(set) var counts: ContentCounts = [:]
+    private(set) var summary = ContentSummary()
+    var counts: ContentCounts { summary.counts }
     private(set) var state: LoadState = .idle
     private(set) var cursor: String?
     private(set) var suggestions: [StudioSuggestion] = []
@@ -36,6 +47,9 @@ final class ContentModel {
         self.services = services
     }
 
+    /// The status shown, or nil for Needs attention and Trash.
+    var status: StudioStatus? { if case .status(let status) = list { status } else { nil } }
+
     /// Review statuses (`in_review`, `not_approved`) show only when non-zero or currently selected so empty channels stay uncluttered.
     var visibleStatuses: [StudioStatus] {
         StudioStatus.allCases.filter { candidate in
@@ -43,9 +57,106 @@ final class ContentModel {
         }
     }
 
+    /// Each view is offered once the server counts it; an older server refuses those `status` values.
+    var offersNeedsAttention: Bool { summary.needsAttention != nil }
+    var offersAll: Bool { summary.all != nil }
+
+    /// Whether the summary has been read once: until then the server's age is unknown.
+    private(set) var knowsServer = false
+
+    /// The list a fresh screen, Clear all and a deselected status go back to: All, or Published on an older server.
+    var defaultList: ContentList { !knowsServer || offersAll ? .all : .status(.published) }
+
+    /// The lists of the Status filter, in the web's order: All, each status (review ones only when non-zero or chosen),
+    /// Needs attention, then Recently deleted for roles that can delete.
+    var lists: [ContentList] {
+        (offersAll ? [ContentList.all] : []) + visibleStatuses.map(ContentList.status)
+            + (offersNeedsAttention ? [.needsAttention] : []) + (canDelete() ? [.trash] : [])
+    }
+
+    /// A tap on a status: shows it, or, when it is already shown, goes back to the default (owner 2026-12-15).
+    func choose(_ next: ContentList) {
+        list = list == next ? defaultList : next
+    }
+
+    /// A tap on a filter's choice: picks it, or puts the filter back to All when it was the choice.
+    func choose(_ key: VideoFilters.Key, _ value: String) {
+        filters.toggle(key, value)
+    }
+
+    /// Whether the status is off its default: then it is a chip ("Status: Drafts ×") and counts as set.
+    var statusIsSet: Bool { list != defaultList }
+
+    /// How many chips are set (the phone's "Filters (n)"): the status when off its default, and each filter.
+    var setCount: Int { (statusIsSet ? 1 : 0) + activeFilters.count }
+
+    /// The filters this server and role can take, in menu order. "Uploaded" came with Needs attention and "Has
+    /// duplicates" with its count, so an older server never gets a parameter it would silently ignore. The title
+    /// suggestion filter is for roles that can edit, as on the web.
+    var offeredFilters: [VideoFilters.Key] {
+        VideoFilters.Key.allCases.filter { key in
+            switch key {
+            case .uploaded: summary.needsAttention != nil
+            case .duplicates: summary.duplicates != nil
+            case .hasTitleSuggestion: canEdit()
+            default: true
+            }
+        }
+    }
+
+    /// The filters set and offered: one chip each, and the count on the phone's Filters button.
+    var activeFilters: [VideoFilters.Key] { filters.active.filter(offeredFilters.contains) }
+
+    /// Takes the web's URL state (VIDEO-FILTERS.md §3: `status=drafts&visibility=public&duplicates=true&sort=views`),
+    /// so a web link opens the same list. Unknown keys and values fall back to their defaults.
+    func apply(webQuery: String) {
+        let pairs = (URLComponents(string: "?" + webQuery)?.queryItems ?? []).map { ($0.name, $0.value ?? "") }
+        var next = VideoFilters()
+        for (name, value) in pairs {
+            if let key = VideoFilters.Key(rawValue: name) { next.set(key, value) }
+            if name == "sort", let sort = ContentSort(rawValue: value) { self.sort = sort }
+            if name == "q" { searchText = value }
+            if name == "status" {
+                switch value {
+                case ContentQuery.allStatus: list = .all
+                case ContentQuery.needsAttentionStatus: list = .needsAttention
+                case "deleted": list = .trash
+                default: if let status = StudioStatus(rawValue: value) { list = .status(status) }
+                }
+            }
+        }
+        filters = next
+    }
+
+    /// Clear all: every filter, the status and the search; never the sort (VIDEO-FILTERS §1).
+    func clearAll() {
+        filters = VideoFilters()
+        searchText = ""
+        list = defaultList
+    }
+
+    /// Something for Clear all to clear.
+    var hasAnythingToClear: Bool { setCount > 0 || !searchText.isEmpty }
+
+    /// The count a list shows beside its name, once the summary has loaded; Trash has none.
+    func count(of list: ContentList) -> Int? {
+        guard !summary.counts.isEmpty else { return nil }
+        switch list {
+        case .all: return summary.all ?? summary.counts.values.reduce(0, +)
+        case .status(let status): return summary.counts[status] ?? 0
+        case .needsAttention: return summary.needsAttention
+        case .trash: return nil
+        }
+    }
+
+    var query: ContentQuery {
+        filters.query(list: list, text: searchText, sort: sort, offered: Set(offeredFilters))
+    }
+
     var selected: [StudioVideo] { items.filter { selection.contains($0.id) } }
 
     func reload() {
+        guard list != .trash else { return }
         loadTask?.cancel()
         loadMoreTask?.cancel()
         loadMoreTask = nil
@@ -70,12 +181,14 @@ final class ContentModel {
 
     private func load(reset: Bool, generation: Int) async {
         state = .loading
-        let query = ContentQuery(status: status, text: searchText, visibility: visibility, sort: sort)
         let currentCursor = reset ? nil : cursor
         do {
+            // The first load reads the summary before the page: All and Needs attention need a server that knows them.
+            if !knowsServer, try await !learnServer(generation: generation) { return }
+            let query = self.query
             async let page = services.studio.content(
                 channelID: channelID, query: query, cursor: currentCursor, accountID: accountID)
-            async let counts = services.studio.contentCounts(channelID: channelID, accountID: accountID)
+            async let counts = services.studio.contentSummary(channelID: channelID, accountID: accountID)
             let result = try await page
             try Task.checkCancellation()
             guard generation == loadGeneration else { return }
@@ -83,7 +196,7 @@ final class ContentModel {
             guard !Task.isCancelled, generation == loadGeneration else { return }
             items = reset ? result.items : items + result.items
             cursor = result.cursor
-            if let nextCounts { self.counts = nextCounts }
+            if let nextCounts { summary = nextCounts }
             selection = selection.intersection(items.map(\.id))
             state = .loaded
             if searchText.trimmingCharacters(in: .whitespaces).isEmpty { suggestions = initialSuggestions }
@@ -95,6 +208,22 @@ final class ContentModel {
             AUNLog.studio.error("Loading content failed: \(error)")
             state = .failed
         }
+    }
+
+    /// Reads the summary once, and moves off a view this server does not have. False when this load has been
+    /// replaced (by the fallback's own load, or a newer one).
+    private func learnServer(generation: Int) async throws -> Bool {
+        let first = try await services.studio.contentSummary(channelID: channelID, accountID: accountID)
+        try Task.checkCancellation()
+        guard generation == loadGeneration else { return false }
+        summary = first
+        knowsServer = true
+        if (!offersAll && list == .all) || (!offersNeedsAttention && list == .needsAttention) {
+            // Its didSet starts the load of Published, which replaces this one.
+            list = .status(.published)
+            return false
+        }
+        return true
     }
 
     private func textChanged() {

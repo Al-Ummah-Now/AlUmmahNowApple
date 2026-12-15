@@ -12,8 +12,9 @@ struct ContentView: View {
     @State private var editing: StudioVideo?
     @State private var sheet: BulkSheet?
     @State private var confirmingDelete: [String]?
+    @State private var showFilterSheet = false
     #if os(iOS)
-        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
         @State private var editMode: EditMode = .inactive
     #endif
 
@@ -40,16 +41,31 @@ struct ContentView: View {
         model.canEdit = { [weak session] in session?.channel?.can("video.edit") == true }
         model.canDelete = { [weak session] in session?.channel?.can("video.delete") == true }
         model.canManagePlaylists = { [weak session] in session?.channel?.can("playlist.manage") == true }
+        // Fixtures (UI tests, review frames) can open on a web URL's filters: `-AUNVideoFilters "status=drafts"`.
+        if UserDefaults.standard.bool(forKey: "AUNUseFixtures"),
+            let query = UserDefaults.standard.string(forKey: "AUNVideoFilters")
+        {
+            model.apply(webQuery: query)
+        }
         return model
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            statusPicker
-            ContentToolsBar(session: session, showPlaylists: $showPlaylists, showDuplicates: $showDuplicates)
-            ZStack(alignment: .bottom) {
-                list
-                MessageBanner(message: $model.message)
+            filterBar
+            if model.list != .trash {
+                ContentToolsBar(session: session, showPlaylists: $showPlaylists, showDuplicates: $showDuplicates)
+            }
+            if model.list == .trash {
+                // Recently deleted has its own rows (Restore, Delete permanently) and ignores the other filters.
+                RecentlyDeletedView(
+                    services: model.services, channelID: model.channelID, accountID: model.accountID, embedded: true,
+                    onRestore: model.reload)
+            } else {
+                ZStack(alignment: .bottom) {
+                    list
+                    MessageBanner(message: $model.message)
+                }
             }
             if !model.selection.isEmpty { bulkBar }
         }
@@ -90,6 +106,12 @@ struct ContentView: View {
                 duplicatesScreen.frame(minWidth: 820, minHeight: 650)
             }
         #endif
+        .sheet(isPresented: $showFilterSheet) {
+            VideosFilterSheet(model: model)
+                #if os(iOS)
+                    .presentationDetents([.medium, .large])
+                #endif
+        }
         .sheet(item: $editing) { video in
             VideoEditView(model: model, video: video) { ids in confirmingDelete = ids }
         }
@@ -140,152 +162,53 @@ struct ContentView: View {
         #endif
     }
 
-    /// Status tabs, then sort and select, in the screen rather than the toolbar: the toolbar keeps the channel picker
-    /// and the account button visible on a phone.
-    private var statusPicker: some View {
-        VStack(spacing: FanousScale.spacingXs) {
-            // Status chips: the selected one in the gold primary material, the rest outlined (a system segmented
-            // control can't take the gradient). They wrap onto a second line rather than run off the edge, spread evenly
-            // so English and Arabic break at the same chip.
-            FlowLayout(balanced: true) {
-                ForEach(model.visibleStatuses, id: \.self) { status in
-                    StatusChip(title: label(for: status), selected: model.status == status) { model.status = status }
-                        .accessibilityIdentifier("status-\(status.rawValue)")
-                }
-            }
-            .padding(.horizontal, FanousScale.spacingLg)
-            .padding(.vertical, 2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(l10n("studio.content.status"))
-            .accessibilityIdentifier("content-status")
-            statusActions
-                .fanousFont(.label)
-                .padding(.horizontal, FanousScale.spacingLg)
+    /// The one filter bar: on a phone one Filters (n) button and Select; on an iPad or a Mac the Filter menu, the set
+    /// filters as chips, Clear all and Sort. Status is a category inside Filter, not a row of its own.
+    private var filterBar: some View {
+        VideosFilterBar(model: model, compact: isCompact, showingSheet: $showFilterSheet) {
+            #if os(iOS)
+                if model.list != .trash { selectButton }
+            #endif
         }
         .padding(.vertical, FanousScale.spacingSm)
     }
 
-    @ViewBuilder private var statusActions: some View {
+    /// A phone (compact width) puts everything behind the Filters sheet (VIDEO-FILTERS.md §1).
+    private var isCompact: Bool {
         #if os(iOS)
-            if dynamicTypeSize.isAccessibilitySize {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: FanousScale.spacingMd) {
-                        sortPicker.fixedSize()
-                        visibilityPicker.fixedSize()
-                        Spacer()
-                        contentActions.fixedSize()
-                    }
-                    VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-                        HStack(spacing: FanousScale.spacingMd) {
-                            sortPicker.fixedSize()
-                            visibilityPicker.fixedSize()
-                        }
-                        HStack {
-                            Spacer()
-                            contentActions
-                        }
-                    }
-                    VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-                        sortPicker.fixedSize(horizontal: false, vertical: true)
-                        visibilityPicker.fixedSize(horizontal: false, vertical: true)
-                        HStack {
-                            Spacer()
-                            contentActions
-                        }
-                    }
-                }
-            } else {
-                HStack(spacing: FanousScale.spacingMd) {
-                    sortPicker
-                    visibilityPicker
-                    Spacer()
-                    contentActions
-                }
-            }
+            horizontalSizeClass == .compact
         #else
-            HStack(spacing: FanousScale.spacingMd) {
-                sortPicker
-                visibilityPicker
-                Spacer()
-            }
+            false
         #endif
     }
 
-    private var sortPicker: some View {
-        Menu {
-            Picker(l10n("studio.content.sort"), selection: $model.sort) {
-                ForEach(ContentSort.allCases, id: \.self) { Text(l10n("studio.sort.\($0.rawValue)")).tag($0) }
-            }
-        } label: {
-            Label(l10n("studio.sort.\(model.sort.rawValue)"), systemImage: "arrow.up.arrow.down")
-        }
-        .accessibilityLabel(l10n("studio.content.sort"))
-        .accessibilityValue(l10n("studio.sort.\(model.sort.rawValue)"))
-        .accessibilityIdentifier("content-sort")
-    }
-
-    private var visibilityPicker: some View {
-        Menu {
-            Picker(l10n("studio.content.visibility"), selection: $model.visibility) {
-                ForEach(ContentVisibility.allCases, id: \.self) { Text(visibilityLabel($0)).tag($0) }
-            }
-        } label: {
-            Label(visibilityLabel(model.visibility), systemImage: "eye")
-        }
-        .accessibilityLabel(l10n("studio.content.visibility"))
-        .accessibilityValue(visibilityLabel(model.visibility))
-        .accessibilityIdentifier("content-visibility")
-    }
-
-    private func visibilityLabel(_ visibility: ContentVisibility) -> String {
-        switch visibility {
-        case .all: l10n("studio.visibility.all")
-        case .public: l10n("visibility.public")
-        case .private: l10n("visibility.private")
-        }
-    }
-
     #if os(iOS)
-        private var contentActions: some View {
-            HStack {
-                if model.canDelete() {
-                    NavigationLink {
-                        RecentlyDeletedView(
-                            services: model.services, channelID: model.channelID, accountID: model.accountID,
-                            onRestore: model.reload
-                        )
-                        .studioNavigationBar()
-                    } label: {
-                        Label(l10n("studio.deleted.title"), systemImage: "trash").labelStyle(.iconOnly)
+        @ViewBuilder private var selectButton: some View {
+            if model.canEdit() || model.canDelete() || model.canManagePlaylists() || model.showsBulkSchedule() {
+                Button(l10n(editMode.isEditing ? "common.done" : "studio.content.select")) {
+                    withAnimation {
+                        editMode = editMode.isEditing ? .inactive : .active
+                        if !editMode.isEditing { model.selection = [] }
                     }
-                    .accessibilityLabel(l10n("studio.deleted.title"))
-                    .accessibilityIdentifier("open-deleted")
-                    .padding(.trailing, FanousScale.spacingMd)
                 }
-                if model.canEdit() || model.canDelete() || model.canManagePlaylists() || model.showsBulkSchedule() {
-                    Button(l10n(editMode.isEditing ? "common.done" : "studio.content.select")) {
-                        withAnimation {
-                            editMode = editMode.isEditing ? .inactive : .active
-                            if !editMode.isEditing { model.selection = [] }
-                        }
-                    }
-                    .accessibilityIdentifier("content-select")
-                }
+                .fanousFont(.label)
+                .accessibilityIdentifier("content-select")
             }
         }
     #endif
 
-    private func label(for status: StudioStatus) -> String {
-        Self.chipTitle(l10n("studio.tab.\(status.rawValue)"), status: status, counts: model.counts, language: l10n.language)
+    /// Where a reason chip goes (VIDEO-FILTERS.md §5): the list with the recovery action, the video's edit sheet, or
+    /// the duplicates review.
+    private func open(_ reason: StudioAttentionReason, of video: StudioVideo) {
+        switch AttentionTarget(reason) {
+        case .list(let list): model.list = list
+        case .duplicates where session.shows(.studioDuplicates) && session.services.duplicates != nil: showDuplicates = true
+        case .duplicates, .edit: if model.canEdit() { editing = video }
+        }
     }
 
-    /// A status chip's title with its count. The counts leave out empty statuses, so once they have loaded a missing
-    /// one is 0, shown like the others ("Failed 0", «فشلت ٠»); before they load the chip shows its name alone.
-    static func chipTitle(_ name: String, status: StudioStatus, counts: ContentCounts, language: AppLanguage) -> String {
-        guard !counts.isEmpty else { return name }
-        return "\(name) \(DisplayFormat.number(counts[status] ?? 0, language))"
-    }
+    /// Reasons show where the list is about them: Needs attention and Has duplicates.
+    private var showsReasons: Bool { model.list == .needsAttention || model.activeFilters.contains(.duplicates) }
 
     @ViewBuilder private var list: some View {
         switch model.state {
@@ -295,15 +218,18 @@ struct ContentView: View {
             ThemeLoader().frame(maxWidth: .infinity, maxHeight: .infinity)
         default:
             if model.items.isEmpty {
-                EmptyStateView(
-                    title: l10n(
-                        model.searchText.isEmpty && model.visibility == .all ? "studio.content.empty" : "studio.content.noMatch"),
-                    message: l10n("studio.content.emptyMessage"))
+                emptyState
             } else {
                 List(selection: $model.selection) {
                     ForEach(model.items) { video in
                         VideoRowWithAction {
-                            VideoRow(video: video)
+                            VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
+                                // Needs attention mixes statuses, so each row says its own (VIDEO-FILTERS.md §5).
+                                VideoRow(video: video, showsStatus: model.list == .needsAttention || model.list == .all)
+                                if showsReasons, !video.attention.isEmpty {
+                                    AttentionChips(video: video) { open($0, of: video) }
+                                }
+                            }
                         } action: {
                             if opensOnTap && model.canEdit() {
                                 // The card's action at its trailing end (owner rule); a tap anywhere also opens it.
@@ -369,6 +295,22 @@ struct ContentView: View {
                     }
                 #endif
                 .accessibilityIdentifier("content-list")
+            }
+        }
+    }
+
+    /// Nothing at all, nothing needing attention, or nothing matching what is set (with Clear all, §7).
+    @ViewBuilder private var emptyState: some View {
+        if model.list == .needsAttention && model.activeFilters.isEmpty && model.searchText.isEmpty {
+            EmptyStateView(title: l10n("studio.attention.empty"), message: l10n("studio.attention.emptyMessage"))
+        } else if model.activeFilters.isEmpty && model.searchText.isEmpty {
+            EmptyStateView(title: l10n("studio.content.empty"), message: l10n("studio.content.emptyMessage"))
+        } else {
+            VStack(spacing: FanousScale.spacingMd) {
+                EmptyStateView(title: l10n("studio.filter.noMatch"), message: l10n("studio.filter.noMatchMessage"))
+                Button(l10n("studio.filter.clearAll")) { model.clearAll() }
+                    .buttonStyle(FanousButtonStyle(.secondary))
+                    .accessibilityIdentifier("empty-clear")
             }
         }
     }

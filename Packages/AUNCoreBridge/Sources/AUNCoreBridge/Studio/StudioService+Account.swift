@@ -43,6 +43,11 @@ extension StudioServicing {
         try await contentCounts(channelID: channelID)
     }
 
+    /// A service that only counts statuses is an older server: no Needs attention, no duplicates count.
+    public func contentSummary(channelID: String, accountID: String?) async throws -> ContentSummary {
+        ContentSummary(counts: try await contentCounts(channelID: channelID, accountID: accountID))
+    }
+
     public func updateVideo(_ id: String, _ edit: VideoEdit, channelID: String, accountID: String?) async throws {
         try await updateVideo(id, edit, channelID: channelID)
     }

@@ -335,12 +335,22 @@ final class LiveQAManageTests: LiveQATestCase {
     /// (a fresh upload takes a moment to reach the channel's content index).
     @MainActor
     private func openTabWithTestUploads(_ app: XCUIApplication) -> Bool {
-        let tabs = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'status-'"))
-        XCTAssertTrue(tabs.firstMatch.waitForExistence(timeout: 30))
+        // All (the default on a current server) holds every status; an older server starts on Published, so each
+        // status is tried through the Filters sheet too.
+        let statuses = ["published", "processing", "drafts", "scheduled", "in_review", "not_approved", "failed"]
         let deadline = Date().addingTimeInterval(180)
         repeat {
-            for index in 0..<tabs.count {
-                tabs.element(boundBy: index).tap()
+            if testRows(app).firstMatch.waitForExistence(timeout: 6) { return true }
+            noLoadError(app)
+            for status in statuses {
+                let filters = app.descendants(matching: .any).matching(identifier: "content-filters").firstMatch
+                guard filters.waitForExistence(timeout: 10) else { break }
+                filters.tap()
+                let pill = app.descendants(matching: .any).matching(identifier: "sheet-status-\(status)").firstMatch
+                let shown = pill.waitForExistence(timeout: 5)
+                if shown { pill.tap() }
+                app.buttons["sheet-done"].tap()
+                guard shown else { continue }
                 if testRows(app).firstMatch.waitForExistence(timeout: 6) { return true }
                 noLoadError(app)
             }
@@ -352,7 +362,8 @@ final class LiveQAManageTests: LiveQATestCase {
     func testManageTestUploadsAndAnalytics() throws {
         let app = try launchSignedIn()
         app.openStudioTab(named: "Content")
-        XCTAssertTrue(app.buttons["content-sort"].waitForExistence(timeout: 30))
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(identifier: "content-filter-bar").firstMatch.waitForExistence(timeout: 30))
         noLoadError(app)
         keep("content-live-en")
 
@@ -411,7 +422,7 @@ final class LiveQAManageTests: LiveQATestCase {
 
         // Recently deleted: queue them for permanent deletion (cleanup).
         if app.buttons["Done"].exists { app.buttons["Done"].tap() }
-        app.buttons["open-deleted"].tap()
+        app.chooseVideosStatus("deleted", label: "Recently deleted")
         let deleted = app.descendants(matching: .any).matching(
             NSPredicate(format: "identifier BEGINSWITH 'deleted-' AND label CONTAINS %@", marker))
         XCTAssertTrue(deleted.firstMatch.waitForExistence(timeout: 30))

@@ -13,6 +13,34 @@ public enum StudioStatus: String, CaseIterable, Sendable, Codable {
 
 public enum ContentSort: String, CaseIterable, Sendable { case newest, oldest, views, title }
 public enum ContentVisibility: String, CaseIterable, Sendable { case all, `public`, `private` }
+/// Videos or Shorts (the server's one Short rule, the `is_short` column).
+public enum ContentType: String, CaseIterable, Sendable { case all, videos, shorts }
+
+/// Length bands of the Videos filter, as the server cuts them: under 4 minutes, 4 to 20, over 20.
+public enum ContentDuration: String, CaseIterable, Sendable {
+    case all, short, medium, long
+    public static let mediumMinutes = 4
+    public static let longMinutes = 20
+}
+
+/// Uploaded within the last N days (`uploaded`, api-videos `UPLOADED_WITHIN_DAYS`).
+public enum ContentUploaded: String, CaseIterable, Sendable {
+    case all
+    case week = "7d", month = "30d", quarter = "90d", year = "365d"
+}
+
+/// Why a video needs the creator (shared-types `STUDIO_ATTENTION_REASONS`), in the order a row lists them: the most
+/// blocking first.
+public enum StudioAttentionReason: String, CaseIterable, Sendable, Codable {
+    case failed
+    case notApproved = "not_approved"
+    case stuck, delivery
+    case captionFailed = "caption_failed"
+    case placeholderTitle = "placeholder_title"
+    case missingThumbnail = "missing_thumbnail"
+    case thumbnailMismatch = "thumbnail_mismatch"
+    case duplicate
+}
 
 /// A soft-deleted video in Recently deleted (`GET /api/channels/:id/content/deleted`).
 public struct DeletedVideo: Identifiable, Hashable, Sendable, Decodable {
@@ -54,6 +82,34 @@ public struct DeletedVideo: Identifiable, Hashable, Sendable, Decodable {
 /// Counts per Studio tab (`GET /api/channels/:id/content/summary`).
 public typealias ContentCounts = [StudioStatus: Int]
 
+/// The whole summary: counts per status, and the two counts a newer server adds. `nil` means the server does not
+/// know that view yet (it predates it), so Studio leaves it out rather than send a parameter the server would ignore.
+public struct ContentSummary: Hashable, Sendable {
+    public var counts: ContentCounts
+    /// Every video that is not deleted (`all`, the sum of the statuses).
+    public var all: Int?
+    /// Videos with a problem the creator can act on, whatever their status (`needs_attention`).
+    public var needsAttention: Int?
+    /// Videos with an open duplicate group in the channel, whatever their status (`duplicates`).
+    public var duplicates: Int?
+
+    public init(counts: ContentCounts = [:], all: Int? = nil, needsAttention: Int? = nil, duplicates: Int? = nil) {
+        self.counts = counts
+        self.all = all
+        self.needsAttention = needsAttention
+        self.duplicates = duplicates
+    }
+
+    /// The raw `counts` object: status keys, `needs_attention` and `duplicates`; unknown keys are ignored.
+    public init(raw: [String: Int]) {
+        self.init(
+            counts: Dictionary(
+                uniqueKeysWithValues: raw.compactMap { key, value in StudioStatus(rawValue: key).map { ($0, value) } }),
+            all: raw[ContentQuery.allStatus], needsAttention: raw[ContentQuery.needsAttentionStatus],
+            duplicates: raw["duplicates"])
+    }
+}
+
 /// One row of the Studio content list.
 public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
     public var id: String
@@ -77,10 +133,17 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
     public var studioStatus: StudioStatus?
     public var failureKind: String?
     public var scheduledPublishDate: Date?
+    /// Why it needs the creator, most blocking first; empty when nothing does or the server predates it.
+    public var attention: [StudioAttentionReason]
+    /// The open duplicate group it is in, so its Duplicate reason opens that review.
+    public var duplicateGroupID: String?
+    /// A title suggested from its captions waits for review (the web's "Has title suggestion").
+    public var captionTitleReady: Bool
 
     enum CodingKeys: String, CodingKey {
         case id, title, titleLocalized, description, descriptionLocalized, isPublic, isDraft, tags, category, language
-        case views, dateCreated, uploadStatus, studioStatus, failureKind, scheduledPublishDate
+        case views, dateCreated, uploadStatus, studioStatus, failureKind, scheduledPublishDate, attention, captionTitleReady
+        case duplicateGroupID = "duplicateGroupId"
         case thumbnailURL = "thumbnailUrl"
         case channelID = "channelId"
         case durationSeconds = "duration"
@@ -94,7 +157,8 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
         isDraft: Bool = false, tags: [String] = [], category: String? = nil, language: String? = nil,
         durationSeconds: Double? = nil, views: Int = 0, likes: Int = 0, comments: Int = 0, dateCreated: Date? = nil,
         uploadStatus: String? = "ready", studioStatus: StudioStatus? = .published, failureKind: String? = nil,
-        scheduledPublishDate: Date? = nil
+        scheduledPublishDate: Date? = nil, attention: [StudioAttentionReason] = [], duplicateGroupID: String? = nil,
+        captionTitleReady: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -117,6 +181,9 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
         self.studioStatus = studioStatus
         self.failureKind = failureKind
         self.scheduledPublishDate = scheduledPublishDate
+        self.attention = attention
+        self.duplicateGroupID = duplicateGroupID
+        self.captionTitleReady = captionTitleReady
     }
 
     public init(from decoder: any Decoder) throws {
@@ -149,6 +216,11 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
         studioStatus = try? c.decodeIfPresent(StudioStatus.self, forKey: .studioStatus)
         failureKind = try? c.decodeIfPresent(String.self, forKey: .failureKind)
         scheduledPublishDate = try? c.decodeIfPresent(Date.self, forKey: .scheduledPublishDate)
+        // A reason this app does not know yet is left out, not a failure of the whole row.
+        let reasons = (try? c.decodeIfPresent([String].self, forKey: .attention)) ?? []
+        attention = reasons.compactMap(StudioAttentionReason.init(rawValue:))
+        duplicateGroupID = try? c.decodeIfPresent(String.self, forKey: .duplicateGroupID)
+        captionTitleReady = (try? c.decodeIfPresent(Bool.self, forKey: .captionTitleReady)) == true
     }
 
     public func displayTitle(_ language: AppLanguage) -> String {
@@ -156,22 +228,77 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
     }
 }
 
+/// One page request of the Videos list, with the web Studio's parameters (`GET /api/channels/:id/content`).
 public struct ContentQuery: Hashable, Sendable {
+    /// The `status` value of the Needs attention view: every video with a problem, whatever its own status.
+    public static let needsAttentionStatus = "needs_attention"
+    /// The `status` value of every video that is not deleted, whatever its status.
+    public static let allStatus = "all"
+
     public var status: StudioStatus
+    /// Lists Needs attention instead of `status` (only for a server whose summary counts it).
+    public var needsAttention: Bool
+    /// Lists every status instead of `status` (only for a server whose summary counts `all`).
+    public var allStatuses: Bool
     public var text: String
     public var visibility: ContentVisibility
+    public var type: ContentType
+    public var duration: ContentDuration
+    public var uploaded: ContentUploaded
+    /// A `VideoCategory` raw value; nil for any.
+    public var category: String?
+    /// A `VideoLanguage` raw value; nil for any.
+    public var language: String?
+    public var hasTitleSuggestion: Bool
+    /// Only videos with an open duplicate group.
+    public var duplicates: Bool
     public var sort: ContentSort
     public var limit: Int
 
     public init(
-        status: StudioStatus = .published, text: String = "", visibility: ContentVisibility = .all,
-        sort: ContentSort = .newest, limit: Int = 30
+        status: StudioStatus = .published, needsAttention: Bool = false, allStatuses: Bool = false, text: String = "",
+        visibility: ContentVisibility = .all, type: ContentType = .all, duration: ContentDuration = .all,
+        uploaded: ContentUploaded = .all, category: String? = nil, language: String? = nil, hasTitleSuggestion: Bool = false,
+        duplicates: Bool = false, sort: ContentSort = .newest, limit: Int = 30
     ) {
         self.status = status
+        self.needsAttention = needsAttention
+        self.allStatuses = allStatuses
         self.text = text
         self.visibility = visibility
+        self.type = type
+        self.duration = duration
+        self.uploaded = uploaded
+        self.category = category
+        self.language = language
+        self.hasTitleSuggestion = hasTitleSuggestion
+        self.duplicates = duplicates
         self.sort = sort
         self.limit = limit
+    }
+
+    /// The `status` parameter: a video status, or one of the two views.
+    public var statusValue: String {
+        needsAttention ? Self.needsAttentionStatus : allStatuses ? Self.allStatus : status.rawValue
+    }
+
+    /// The query string, as the web sends it: a filter at its default is left out.
+    public var queryItems: [URLQueryItem] {
+        var items = [
+            URLQueryItem(name: "status", value: statusValue),
+            URLQueryItem(name: "sort", value: sort.rawValue), URLQueryItem(name: "limit", value: String(limit)),
+        ]
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { items.append(URLQueryItem(name: "q", value: String(trimmed.prefix(200)))) }
+        if visibility != .all { items.append(URLQueryItem(name: "visibility", value: visibility.rawValue)) }
+        if type != .all { items.append(URLQueryItem(name: "type", value: type.rawValue)) }
+        if duration != .all { items.append(URLQueryItem(name: "duration", value: duration.rawValue)) }
+        if uploaded != .all { items.append(URLQueryItem(name: "uploaded", value: uploaded.rawValue)) }
+        if let category, !category.isEmpty { items.append(URLQueryItem(name: "category", value: category)) }
+        if let language, !language.isEmpty { items.append(URLQueryItem(name: "language", value: language)) }
+        if hasTitleSuggestion { items.append(URLQueryItem(name: "hasTitleSuggestion", value: "true")) }
+        if duplicates { items.append(URLQueryItem(name: "duplicates", value: "true")) }
+        return items
     }
 }
 

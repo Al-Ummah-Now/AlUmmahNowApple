@@ -70,8 +70,8 @@ final class DuplicatesUITests: XCTestCase {
         let app = launch("en", featuresOff: "studioDuplicates")
         openContent(app, label: "Content")
         XCTAssertTrue(
-            app.otherElements["content-status"].firstMatch.waitForExistence(timeout: 15)
-                || app.buttons["status-all"].firstMatch.exists)
+            app.descendants(matching: .any).matching(identifier: "content-filter-bar").firstMatch
+                .waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons["content-duplicates"].exists)
     }
 
