@@ -207,19 +207,18 @@ private struct FanousHeaderBar: ViewModifier {
             }
 
             // The close button sits in the title bar view; its container also holds the split view's sidebar items
-            // (where right-to-left windows put the sidebar button). A sheet has no close button: its toolbar and title
-            // sit in the frame view's title bar container, found by its class name.
+            // (where right-to-left windows put the sidebar button). A sheet has no title bar: SwiftUI draws its toolbar
+            // and title in a bar view across the top of the sheet's content, so that view takes the dark appearance.
             @MainActor static func apply(to window: NSWindow) {
-                let bar: NSView? =
+                let bars: [NSView] =
                     if let titlebar = window.standardWindowButton(.closeButton)?.superview {
-                        titlebar.superview ?? titlebar
+                        [titlebar.superview ?? titlebar]
                     } else {
-                        window.contentView?.superview?.subviews.first {
-                            String(describing: type(of: $0)).contains("TitlebarContainer")
-                        }
+                        window.contentView?.subviews.filter {
+                            String(describing: type(of: $0)).hasSuffix("GraphicsView") && $0.frame.height < 80
+                        } ?? []
                     }
-                guard let bar else { return }
-                if bar.appearance?.name != .darkAqua { bar.appearance = NSAppearance(named: .darkAqua) }
+                for bar in bars where bar.appearance?.name != .darkAqua { bar.appearance = NSAppearance(named: .darkAqua) }
             }
         }
     }
