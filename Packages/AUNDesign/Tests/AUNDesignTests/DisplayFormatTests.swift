@@ -240,6 +240,15 @@ import Testing
         #expect(!lifetime.contains("·") && !lifetime.contains("•"))
     }
 
+    /// A video row's visibility, date and views: a separator between every two parts, the views included.
+    @Test func rowDetailsSeparateEveryPart() {
+        let arabic = DisplayFormat.meta(["عام", "١٢ نوفمبر", "٨ آلاف مشاهدة"], .ar)
+        #expect(Self.visible(arabic) == "\u{200F}عام، ١٢ نوفمبر، ٨ آلاف مشاهدة")
+        #expect(arabic.components(separatedBy: "، ").count == 3)
+        let english = DisplayFormat.meta(["Public", "Nov 12", "8K views"], .en)
+        #expect(Self.visible(english) == "Public · Nov 12 · 8K views")
+    }
+
     /// Analytics ranges: 3–10 take the plural («٧ أيام»), 11–99 the accusative singular («٢٨ يومًا»), as with views.
     @Test func dayRangesTakeTheCountNounRules() {
         let ar = L10n(.ar)
