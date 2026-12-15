@@ -1,3 +1,4 @@
+import AUNAccount
 import AUNCoreBridge
 import AUNCoreKit
 import AUNDesign
@@ -9,6 +10,7 @@ struct ViewerMacApp: App {
     @State private var settings = AppSettings()
     @State private var siteTheme = SiteThemeStore.live()
     private let core: CoreBridge
+    private let session: ViewerSession
 
     init() {
         // The window chrome in the app's language: in Arabic the traffic lights, title and toolbar mirror, and the
@@ -21,13 +23,19 @@ struct ViewerMacApp: App {
             environment: environment, userAgentPrefix: "AlUmmahNow-Viewer-Mac",
             bufferFilename: "viewer-telemetry-buffer.json", fixtures: fixtures)
         if !fixtures { CrashTelemetryHook.install(service: telemetry) }
+        let session = MainActor.assumeIsolated {
+            ViewerSession(
+                services: ViewerAccountBootstrap.services(),
+                authenticator: fixtures ? FixtureWebAuthenticator() as any WebAuthenticating : SystemWebAuthenticator())
+        }
+        self.session = session
         core = CoreViewerDuplicateBootstrap.install(
-            in: ViewerBootstrap.makeCore(telemetry: telemetry), fixtures: fixtures)
+            in: ViewerBootstrap.makeCore(telemetry: telemetry, auth: session.auth), fixtures: fixtures)
     }
 
     var body: some Scene {
         WindowGroup {
-            ViewerRootView(core: core)
+            ViewerRootView(core: core, session: session)
                 .fanousRoot(settings, siteTheme: siteTheme)
                 .environment(settings)
         }

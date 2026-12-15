@@ -2,6 +2,12 @@ import AUNCoreBridge
 import AuthenticationServices
 import Foundation
 
+#if canImport(UIKit)
+    import UIKit
+#else
+    import AppKit
+#endif
+
 /// Opens the auth server's sign-in page and returns the redirect URL.
 @MainActor public protocol WebAuthenticating {
     func authenticate(_ request: SignInRequest) async throws -> URL
@@ -53,9 +59,21 @@ public final class SystemWebAuthenticator: NSObject, WebAuthenticating,
 }
 
 /// The OAuth `state` of a sign-in's URL or of its redirect.
-enum OAuthState {
-    static func of(_ url: URL) -> String? {
+public enum OAuthState {
+    public static func of(_ url: URL) -> String? {
         URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "state" }?.value
             .flatMap { $0.isEmpty ? nil : $0 }
+    }
+}
+
+/// The window system sheets attach to.
+@MainActor public enum PresentationAnchor {
+    public static func keyWindow() -> ASPresentationAnchor {
+        #if canImport(UIKit)
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            return scenes.flatMap(\.windows).first(where: \.isKeyWindow) ?? ASPresentationAnchor()
+        #else
+            return NSApplication.shared.keyWindow ?? NSApplication.shared.windows.first ?? ASPresentationAnchor()
+        #endif
     }
 }

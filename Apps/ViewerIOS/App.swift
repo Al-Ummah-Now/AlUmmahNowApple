@@ -1,3 +1,4 @@
+import AUNAccount
 import AUNCoreBridge
 import AUNCoreKit
 import AUNDesign
@@ -45,6 +46,7 @@ struct ViewerIOSApp: App {
     @State private var siteTheme = SiteThemeStore.live()
     @State private var lastBearerToken: String?
     private let core: CoreBridge
+    private let session: ViewerSession
     private let downloadSync: CoreOfflineDownloadSyncCoordinator?
     private let push: AppPushController
 
@@ -55,8 +57,14 @@ struct ViewerIOSApp: App {
             environment: environment, userAgentPrefix: "AlUmmahNow-Viewer-iOS",
             bufferFilename: "viewer-telemetry-buffer.json", fixtures: fixtures)
         if !fixtures { CrashTelemetryHook.install(service: telemetry) }
+        let session = MainActor.assumeIsolated {
+            ViewerSession(
+                services: ViewerAccountBootstrap.services(),
+                authenticator: fixtures ? FixtureWebAuthenticator() as any WebAuthenticating : SystemWebAuthenticator())
+        }
+        self.session = session
         let builtCore = CoreViewerDuplicateBootstrap.install(
-            in: ViewerBootstrap.makeCore(telemetry: telemetry), fixtures: fixtures)
+            in: ViewerBootstrap.makeCore(telemetry: telemetry, auth: session.auth), fixtures: fixtures)
         self.core = builtCore
         if !fixtures {
             let coordinator = CoreOfflineDownloadSyncCoordinator(
@@ -81,16 +89,23 @@ struct ViewerIOSApp: App {
                 monitorNetwork: !fixtures)
         }
         self.push = controller
-        MainActor.assumeIsolated { ViewerAppDelegate.push = controller }
+        MainActor.assumeIsolated {
+            ViewerAppDelegate.push = controller
+            // The device's push registration belongs to the account: it leaves before the refresh token is revoked.
+            session.onBeforeSignOut = { token in
+                guard let token, !fixtures else { return }
+                await controller.unregisterOnSignOut(bearerToken: token)
+            }
+        }
     }
 
     var body: some Scene {
         WindowGroup {
-            ViewerRootView(core: core)
+            ViewerRootView(core: core, session: session)
                 .fanousRoot(settings, siteTheme: siteTheme)
                 .environment(settings)
-                // Viewer currently runs with GuestAuthSession so this stays inert until native viewer sign-in lands.
-                .task { await syncViewerPush() }
+                // Registers for pushes once signed in, and again after every sign-in or sign-out.
+                .task(id: session.generation) { await syncViewerPush() }
                 .onChange(of: scenePhase) { _, phase in
                     guard !UserDefaults.standard.bool(forKey: "AUNUseFixtures") else { return }
                     if phase == .background {

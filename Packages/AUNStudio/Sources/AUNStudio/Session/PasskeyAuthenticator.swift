@@ -189,18 +189,6 @@ public final class AuthorizationControllerPresenter: NSObject, PasskeyController
     }
 }
 
-/// The window system sheets attach to.
-@MainActor enum PresentationAnchor {
-    static func keyWindow() -> ASPresentationAnchor {
-        #if canImport(UIKit)
-            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            return scenes.flatMap(\.windows).first(where: \.isKeyWindow) ?? ASPresentationAnchor()
-        #else
-            return NSApplication.shared.keyWindow ?? NSApplication.shared.windows.first ?? ASPresentationAnchor()
-        #endif
-    }
-}
-
 /// Completes ceremonies at once, for UI tests and previews. `presentsRequests` first builds the real
 /// ASAuthorization requests (the seam right before the system sheet) and records how many there were.
 @MainActor public final class FixturePasskeyAuthenticator: PasskeyAuthenticating {

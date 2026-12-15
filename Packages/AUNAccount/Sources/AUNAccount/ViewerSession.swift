@@ -1,0 +1,234 @@
+import AUNCoreBridge
+import Foundation
+import Observation
+
+/// The signed-in viewer of the iPhone, iPad and Mac apps: one account, as on the website. Sign-in is the same Auth PKCE
+/// flow as Studio (the system web authentication session, the Viewer OAuth client); signing out revokes the refresh
+/// token; deleting the account is `AccountDeletion`, the same state machine as Studio and the web.
+@MainActor @Observable
+public final class ViewerSession {
+    public enum Phase: Equatable, Sendable { case loading, signedOut, signedIn }
+
+    public private(set) var phase: Phase = .loading
+    public private(set) var account: StudioAccount?
+    public private(set) var isSigningIn = false
+    public var isDeletingAccount = false
+    /// Deletions that started on this device and are not finished.
+    public private(set) var openDeletions: [DeletionRecord] = []
+    /// A message for the person, by L10n key.
+    public var notice: String?
+    /// Changes with every sign-in and sign-out, so screens read their signed-in state again.
+    public private(set) var generation = 0
+
+    public let services: ViewerAccountServices
+    /// The bearer token for every viewer service (`CoreBridge.auth`).
+    public let auth: AccountAuthSession
+    /// Before the account's refresh token is revoked (sign-out, deletion): the push registration leaves with it.
+    public var onBeforeSignOut: ((_ bearerToken: String?) async -> Void)?
+    private let authenticator: any WebAuthenticating
+    @ObservationIgnored public private(set) lazy var deletion = AccountDeletion(
+        records: services.deletionRecords, service: services.deletion, device: self)
+
+    public init(services: ViewerAccountServices, authenticator: any WebAuthenticating) {
+        self.services = services
+        self.authenticator = authenticator
+        auth = AccountAuthSession(accounts: services.accounts)
+    }
+
+    public var isSignedIn: Bool { phase == .signedIn }
+
+    /// Settles what an earlier run left of a deletion, then shows the account this device holds.
+    public func start() async {
+        await settleDeletions()
+        account = await activeAccount()
+        phase = account == nil ? .signedOut : .signedIn
+        generation += 1
+    }
+
+    public func signIn() async {
+        guard !isSigningIn, !isDeletingAccount else { return }
+        isSigningIn = true
+        defer { isSigningIn = false }
+        notice = nil
+        do {
+            let request = try await services.accounts.beginSignIn(.standard)
+            let redirect = try await authenticator.authenticate(request)
+            let signedIn = try await services.accounts.completeSignIn(redirect: redirect)
+            accountIsLive(signedIn.id)
+            // One account, as on the web: anyone else this device still held leaves.
+            for other in (try? await services.accounts.accounts()) ?? [] where other.id != signedIn.id {
+                try? await services.accounts.signOut(other.id)
+            }
+            account = signedIn
+            phase = .signedIn
+            generation += 1
+        } catch {
+            if (error as? CoreError) == .cancelled { return }
+            AUNLog.network.error("Viewer sign-in failed: \(error)")
+            notice = "viewer.account.signInFailed"
+        }
+    }
+
+    /// Signs out of this device and revokes the refresh token. Never blocked by the network.
+    public func signOut() async {
+        guard let id = account?.id, !isDeletingAccount else { return }
+        if let onBeforeSignOut { await onBeforeSignOut(try? await services.accounts.accessToken()) }
+        do {
+            try await services.accounts.signOut(id)
+        } catch {
+            AUNLog.network.error("Viewer sign-out failed: \(error)")
+        }
+        showSignedOut()
+    }
+
+    private func showSignedOut() {
+        account = nil
+        phase = .signedOut
+        generation += 1
+    }
+
+    /// The refresh token was refused (deleted elsewhere, revoked by staff): the app shows signed out.
+    public func sessionEnded() async {
+        guard let id = account?.id else { return }
+        try? await services.accounts.signOut(id)
+        showSignedOut()
+        notice = "viewer.account.sessionEnded"
+    }
+
+    private func activeAccount() async -> StudioAccount? {
+        do {
+            guard let active = try await services.accounts.activeAccount() else { return nil }
+            let deleted = Set(((try? services.deletionRecords.all()) ?? []).filter { $0.stage == .deleted }.map(\.accountID))
+            return deleted.contains(active.id) ? nil : active
+        } catch {
+            AUNLog.network.error("Reading the viewer account failed: \(error)")
+            return nil
+        }
+    }
+
+    // MARK: Deletion records
+
+    @discardableResult
+    func settleDeletions() async -> [String] {
+        var gone: [String] = []
+        do {
+            for settled in try await deletion.settle() {
+                switch settled {
+                case .deleted(let record):
+                    gone.append(record.accountID)
+                    notice = Self.deletedNotice(contentErased: record.stage >= .contentErased)
+                case .cleaned(let record): gone.append(record.accountID)
+                case .open, .unknown: break
+                }
+            }
+        } catch {
+            AUNLog.network.error("Deletion records unreadable: \(error)")
+        }
+        refreshDeletions()
+        return gone
+    }
+
+    /// Asks what became of a deletion whose answer was lost.
+    public func checkDeletions() async {
+        guard !isDeletingAccount, !isSigningIn else { return }
+        notice = nil
+        let gone = await settleDeletions()
+        if let id = account?.id, gone.contains(id) { showSignedOut() }
+        if notice == nil, openDeletions.contains(where: { $0.stage == .deleteSent }) {
+            notice = "studio.deleteAccount.stillUnknown"
+        }
+    }
+
+    /// A sign-in of the account just worked, so it exists: a finished deletion of it belongs to the past.
+    private func accountIsLive(_ accountID: String) {
+        guard let record = try? services.deletionRecords.all().first(where: { $0.accountID == accountID }),
+            record.stage >= .deleteSent
+        else { return }
+        if record.stage == .deleted {
+            try? services.deletionRecords.remove(accountID)
+        } else {
+            var open = record
+            open.stage = .contentErased
+            try? services.deletionRecords.save(open)
+        }
+        refreshDeletions()
+    }
+
+    static func deletedNotice(contentErased: Bool) -> String {
+        contentErased ? "viewer.account.deleted" : "studio.deleteAccount.doneElsewhere"
+    }
+}
+
+extension ViewerSession: AccountDeletionHost {
+    /// A viewer account owns no channel in this app's eyes; the dialog says nothing about channels.
+    public var ownedChannelCount: Int? { 0 }
+
+    public func openDeletion(of accountID: String?) -> DeletionRecord? {
+        openDeletions.first { $0.accountID == accountID }
+    }
+
+    public func refreshDeletions() {
+        do {
+            openDeletions = try services.deletionRecords.all().filter { $0.stage.started && $0.stage != .deleted }
+        } catch {
+            AUNLog.network.error("Deletion records unreadable: \(error)")
+        }
+    }
+
+    public func accountDeleted(_ accountID: String, leftover: Set<DeletionLeftover>, contentErased: Bool) async {
+        refreshDeletions()
+        if account?.id == accountID { showSignedOut() }
+        notice = Self.deletedNotice(contentErased: contentErased)
+    }
+
+    public func stepUp(for accountID: String) async -> AccountStepUp {
+        isSigningIn = true
+        defer { isSigningIn = false }
+        let started = ContinuousClock.now
+        do {
+            let request = try await services.accounts.beginSignIn(.stepUp(maxAge: AccountDeletion.firstMaxAge))
+            guard let state = OAuthState.of(request.url) else { return .failed }
+            let redirect = try await authenticator.authenticate(request)
+            guard OAuthState.of(redirect) == state, ContinuousClock.now - started < .seconds(300) else { return .failed }
+            let signedIn = try await services.accounts.completeSignIn(redirect: redirect)
+            accountIsLive(signedIn.id)
+            if signedIn.id == accountID { return .same }
+            // Someone else signed in: the viewer holds one account, so they become it.
+            for other in (try? await services.accounts.accounts()) ?? [] where other.id != signedIn.id {
+                try? await services.accounts.signOut(other.id)
+            }
+            account = signedIn
+            generation += 1
+            return .other(restored: false)
+        } catch {
+            AUNLog.network.error("Sign-in for a deletion failed: \(error)")
+            return (error as? CoreError) == .cancelled ? .cancelled : .failed
+        }
+    }
+
+    public func tell(_ key: String) { notice = key }
+}
+
+extension ViewerSession: DeletionDevice {
+    public func session(of accountID: String) async throws -> DeletionSession {
+        guard let active = try await services.accounts.activeAccount() else { return .none }
+        guard active.id == accountID, account?.id == accountID else { return .otherAccount }
+        guard !active.needsReauth, let token = try await services.accounts.accessToken() else { return .none }
+        return .token(token)
+    }
+
+    // The viewer uploads nothing.
+    public func holdUploads(of accountID: String) async throws {}
+    public func releaseUploads(of accountID: String) {}
+    public func purgeUploads(of accountID: String) throws {}
+
+    public func endSession(of accountID: String) async throws {
+        guard try await services.accounts.accounts().contains(where: { $0.id == accountID }) else { return }
+        if account?.id == accountID, let onBeforeSignOut {
+            await onBeforeSignOut(try? await services.accounts.accessToken())
+        }
+        try await services.accounts.signOut(accountID)
+    }
+
+    public func forgetChoices(of accountID: String) {}
+}

@@ -1,4 +1,5 @@
 #if os(macOS)
+    import AUNAccount
     import AUNCoreBridge
     import AUNDesign
     import AUNPlayer
@@ -15,9 +16,17 @@
         @State private var duplicateCollections: [DuplicateLibraryCollection] = []
         @State private var showDuplicateLibrary = false
         @State private var showingBlocked = false
+        @State private var showingAccount = false
+        @State private var showNotifications = false
+        @State private var badge = NotificationBadge()
+        @State private var features = UserFeatures.none
         private let core: CoreBridge
+        private let session: ViewerSession
 
-        public init(core: CoreBridge) { self.core = core }
+        public init(core: CoreBridge, session: ViewerSession) {
+            self.core = core
+            self.session = session
+        }
 
         public var body: some View {
             NavigationSplitView {
@@ -49,8 +58,12 @@
                 detail
                     .toolbar {
                         FanousSidebarToggle()
-                        ToolbarItem(placement: .primaryAction) {
+                        ToolbarItemGroup(placement: .primaryAction) {
+                            if session.isSignedIn {
+                                NotificationBellButton(unseenCount: badge.unseenCount) { showNotifications = true }
+                            }
                             SettingsMenu(environment: core.environment, telemetry: core.telemetry) { showingBlocked = true }
+                            ViewerAccountButton(session: session, showingAccount: $showingAccount)
                         }
                     }
                     .navigationTitle(l10n("app.name"))
@@ -60,6 +73,16 @@
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)
             }
+            .sheet(isPresented: $showingAccount) {
+                ViewerAccountSheet(session: session)
+            }
+            .sheet(isPresented: $showNotifications) {
+                NotificationsSheetView(service: core.notifications, quietHoursEnabled: features.isOn(.quietHours)) {
+                    badge = $0
+                }
+                .frame(minWidth: 520, minHeight: 480)
+            }
+            .overlay(alignment: .bottom) { ViewerNoticeToast(session: session, hidden: showingAccount) }
             .sheet(isPresented: $showDuplicateLibrary) {
                 if let service = core.duplicates {
                     ViewerDuplicateLibrary(service: service, collections: duplicateCollections) {
@@ -72,7 +95,14 @@
             }
             .task {
                 await core.telemetry.flush()
+                if session.phase == .loading { await session.start() }
+            }
+            // Again after every sign-in and sign-out.
+            .task(id: session.generation) {
+                if let loaded = try? await core.events.viewerFeatures() { features = loaded }
                 await refreshDuplicateAccess()
+                badge = NotificationBadge()
+                if session.isSignedIn, let loaded = try? await core.notifications.badge() { badge = loaded }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { core.telemetry.persist() }

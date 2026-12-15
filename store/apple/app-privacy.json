@@ -4,7 +4,7 @@
     "viewer-ios": {
       "tracking": false,
       "dataCollected": true,
-      "summary": "Data Not Linked to You, used for App Functionality only; no tracking, no third-party sharing for advertising. While watching a live stream, the viewer sends a random per-view UUID in the live-viewer heartbeat held in server memory up to ~75 s to deduplicate concurrent viewer counts.",
+      "summary": "Signing in is optional. Signed in: Data Linked to You (email, name, user ID) for App Functionality only. Signed out or in: Data Not Linked to You, a random per-view live-viewer id held in server memory up to ~75 s. No tracking, no third-party sharing for advertising.",
       "collected": [
         {
           "category": "Identifiers",
@@ -20,16 +20,50 @@
             "Packages/AUNFeatures/Sources/AUNFeatures/Live/LiveModels.swift",
             "Packages/AUNFeatures/Sources/AUNFeatures/Live/LiveViews.swift"
           ]
+        },
+        {
+          "category": "Contact Info",
+          "dataType": "Email Address",
+          "linkedToUser": true,
+          "usedForTracking": false,
+          "purposes": [
+            "App Functionality"
+          ],
+          "why": "Optional sign-in (OAuth with the email scope, the Viewer client) returns the account's email, shown in the account sheet",
+          "sources": [
+            "Packages/AUNCoreKit/Sources/AUNCoreKit/ViewerAccountBootstrap.swift",
+            "Packages/AUNAccount/Sources/AUNAccount/ViewerSession.swift"
+          ]
+        },
+        {
+          "category": "Contact Info",
+          "dataType": "Name",
+          "linkedToUser": true,
+          "usedForTracking": false,
+          "purposes": [
+            "App Functionality"
+          ],
+          "why": "The account's display name and avatar (profile scope), shown in the header and the account sheet",
+          "sources": [
+            "Packages/AUNAccount/Sources/AUNAccount/ViewerAccountViews.swift"
+          ]
+        },
+        {
+          "category": "Identifiers",
+          "dataType": "User ID",
+          "linkedToUser": true,
+          "usedForTracking": false,
+          "purposes": [
+            "App Functionality"
+          ],
+          "why": "Signed in, every viewer request carries the account's token, and the account id keys its tokens in the Keychain",
+          "sources": [
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/ViewerAccount.swift",
+            "Packages/AUNCoreKit/Sources/AUNCoreKit/KeychainStorage.swift"
+          ]
         }
       ],
       "notCollected": [
-        {
-          "what": "Account data",
-          "answer": "none: guest only, no sign-in",
-          "sources": [
-            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Services.swift"
-          ]
-        },
         {
           "what": "Watch history, views, usage data",
           "answer": "not sent: catalog and subtitle reads are GETs without an account; playback is AVPlayer streaming",
@@ -182,7 +216,7 @@
     "viewer-mac": {
       "tracking": false,
       "dataCollected": true,
-      "summary": "Data Not Linked to You, used for App Functionality only; no tracking, no third-party sharing for advertising. While watching a live stream, the viewer sends a random per-view UUID in the live-viewer heartbeat held in server memory up to ~75 s to deduplicate concurrent viewer counts.",
+      "summary": "Signing in is optional. Signed in: Data Linked to You (email, name, user ID) for App Functionality only. Signed out or in: Data Not Linked to You, a random per-view live-viewer id held in server memory up to ~75 s. No tracking, no third-party sharing for advertising.",
       "collected": [
         {
           "category": "Identifiers",
@@ -198,16 +232,50 @@
             "Packages/AUNFeatures/Sources/AUNFeatures/Live/LiveModels.swift",
             "Packages/AUNFeatures/Sources/AUNFeatures/Live/LiveViews.swift"
           ]
+        },
+        {
+          "category": "Contact Info",
+          "dataType": "Email Address",
+          "linkedToUser": true,
+          "usedForTracking": false,
+          "purposes": [
+            "App Functionality"
+          ],
+          "why": "Optional sign-in (OAuth with the email scope, the Viewer client) returns the account's email, shown in the account sheet",
+          "sources": [
+            "Packages/AUNCoreKit/Sources/AUNCoreKit/ViewerAccountBootstrap.swift",
+            "Packages/AUNAccount/Sources/AUNAccount/ViewerSession.swift"
+          ]
+        },
+        {
+          "category": "Contact Info",
+          "dataType": "Name",
+          "linkedToUser": true,
+          "usedForTracking": false,
+          "purposes": [
+            "App Functionality"
+          ],
+          "why": "The account's display name and avatar (profile scope), shown in the header and the account sheet",
+          "sources": [
+            "Packages/AUNAccount/Sources/AUNAccount/ViewerAccountViews.swift"
+          ]
+        },
+        {
+          "category": "Identifiers",
+          "dataType": "User ID",
+          "linkedToUser": true,
+          "usedForTracking": false,
+          "purposes": [
+            "App Functionality"
+          ],
+          "why": "Signed in, every viewer request carries the account's token, and the account id keys its tokens in the Keychain",
+          "sources": [
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/ViewerAccount.swift",
+            "Packages/AUNCoreKit/Sources/AUNCoreKit/KeychainStorage.swift"
+          ]
         }
       ],
       "notCollected": [
-        {
-          "what": "Account data",
-          "answer": "none: guest only, no sign-in",
-          "sources": [
-            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Services.swift"
-          ]
-        },
         {
           "what": "Watch history, views, usage data",
           "answer": "not sent: catalog and subtitle reads are GETs without an account; playback is AVPlayer streaming",

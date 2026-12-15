@@ -49,15 +49,7 @@ struct DeletionBanner: View {
         .sheet(item: $deleting) { account in DeleteAccountSheet(account: account, session: session) {} }
     }
 
-    static func text(_ record: DeletionRecord) -> String {
-        switch record.stage {
-        case .deleteSent where record.unsettled: "studio.deleteAccount.openUnsettled"
-        case .deleteSent: "studio.deleteAccount.openUnknown"
-        case .contentErased where record.leftover.isEmpty: "studio.deleteAccount.openContentErased"
-        case .contentErased where record.leftover == [.channel]: "studio.deleteAccount.openChannel"
-        default: "studio.deleteAccount.open"
-        }
-    }
+    static func text(_ record: DeletionRecord) -> String { DeletionText.open(record) }
 }
 
 /// On the sign-in screen: the deletions that started here, of accounts that are not signed in.

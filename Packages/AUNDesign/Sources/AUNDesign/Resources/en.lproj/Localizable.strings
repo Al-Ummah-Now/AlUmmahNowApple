@@ -1282,3 +1282,10 @@
 "studio.attention.opens" = "Opens where it is fixed";
 "studio.filter.noMatch" = "No videos match these filters.";
 "studio.filter.noMatchMessage" = "Change or clear the filters to see more videos.";
+"viewer.account.title" = "Your account";
+"viewer.account.signIn" = "Sign in";
+"viewer.account.signInFailed" = "Sign-in didn’t finish. Try again.";
+"viewer.account.sessionEnded" = "Your session ended. Sign in again to like, comment and save.";
+"viewer.account.deleted" = "Your account was deleted and you are signed out of all apps.";
+"viewer.account.signOutTitle" = "Sign out?";
+"viewer.account.signOutMessage" = "This signs you out on this device and ends this session on the server. Your subscriptions, playlists and comments stay with your account.";

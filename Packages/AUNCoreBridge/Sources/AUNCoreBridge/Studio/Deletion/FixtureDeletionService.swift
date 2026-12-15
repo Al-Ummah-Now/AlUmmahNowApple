@@ -59,12 +59,13 @@ public struct FixtureDeletionService: DeletionServicing {
 }
 
 /// No deletion in this build: every call fails, so nothing is ever taken for done.
-struct UnavailableDeletionService: DeletionServicing {
-    func erase(accountID: String, token: String, resumeToken: String?) async throws -> DeletionAnswer {
+public struct UnavailableDeletionService: DeletionServicing {
+    public init() {}
+    public func erase(accountID: String, token: String, resumeToken: String?) async throws -> DeletionAnswer {
         throw CoreError.notFound
     }
-    func deleteAccount(token: String) async throws -> DeletionAnswer { throw CoreError.notFound }
-    func deletionReceipt(token: String) async throws -> DeletionAnswer { throw CoreError.notFound }
-    func accountStatus(receipt: String) async throws -> DeletionAnswer { throw CoreError.notFound }
-    func serverNow() async -> Date? { nil }
+    public func deleteAccount(token: String) async throws -> DeletionAnswer { throw CoreError.notFound }
+    public func deletionReceipt(token: String) async throws -> DeletionAnswer { throw CoreError.notFound }
+    public func accountStatus(receipt: String) async throws -> DeletionAnswer { throw CoreError.notFound }
+    public func serverNow() async -> Date? { nil }
 }

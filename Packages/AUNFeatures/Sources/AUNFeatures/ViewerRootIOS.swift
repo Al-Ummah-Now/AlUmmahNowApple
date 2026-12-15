@@ -1,4 +1,5 @@
 #if os(iOS)
+    import AUNAccount
     import AUNCoreBridge
     import AUNDesign
     import SwiftUI
@@ -11,16 +12,18 @@
         @State private var showingBlocked = false
         @State private var badge = NotificationBadge()
         @State private var features = UserFeatures.none
-        @State private var isSignedIn = false
+        @State private var showingAccount = false
         @State private var showNotifications = false
         @State private var showDuplicateLibrary = false
         @State private var duplicateCollections: [DuplicateLibraryCollection] = []
         @State private var showEvents = false
         private let core: CoreBridge
+        private let session: ViewerSession
 
         /// `initial` opens a page at launch (`-AUNOpenVideo <id>`, `-AUNOpenLive <id>`), for UI automation.
-        public init(core: CoreBridge, initial: ViewerDestination? = .launch()) {
+        public init(core: CoreBridge, session: ViewerSession, initial: ViewerDestination? = .launch()) {
             self.core = core
+            self.session = session
             _path = State(initialValue: initial.map { [$0] } ?? [])
         }
 
@@ -54,12 +57,13 @@
                                 }
                                 .accessibilityIdentifier("viewer-duplicate-library")
                             }
-                            if isSignedIn {
+                            if session.isSignedIn {
                                 NotificationBellButton(unseenCount: badge.unseenCount) {
                                     showNotifications = true
                                 }
                             }
                             SettingsMenu(environment: core.environment, telemetry: core.telemetry) { showingBlocked = true }
+                            ViewerAccountButton(session: session, showingAccount: $showingAccount)
                         }
                     }
                     .fanousNavigationBar()
@@ -83,6 +87,10 @@
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)
             }
+            .sheet(isPresented: $showingAccount) {
+                ViewerAccountSheet(session: session)
+            }
+            .overlay(alignment: .bottom) { ViewerNoticeToast(session: session, hidden: showingAccount) }
             .sheet(isPresented: $showNotifications) {
                 NotificationsSheetView(
                     service: core.notifications,
@@ -94,13 +102,16 @@
             }
             .task {
                 await core.telemetry.flush()
+                if session.phase == .loading { await session.start() }
+            }
+            // Again after every sign-in and sign-out: what the header shows depends on who is signed in.
+            .task(id: session.generation) {
                 if let loadedFeatures = try? await core.events.viewerFeatures() {
                     features = loadedFeatures
                 }
                 async let collections = try? core.loadDuplicateLibrary()
-                let token = try? await core.auth.accessToken()
-                isSignedIn = token != nil
-                if isSignedIn, let loadedBadge = try? await core.notifications.badge() {
+                badge = NotificationBadge()
+                if session.isSignedIn, let loadedBadge = try? await core.notifications.badge() {
                     badge = loadedBadge
                 }
                 duplicateCollections = await collections ?? []

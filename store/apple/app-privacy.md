@@ -18,6 +18,15 @@ space category (`E174.1`) in the same PR.
 
 ## Al Ummah Now (iPhone and iPad, Apple TV, Mac)
 
+Signing in is optional (iPhone, iPad and Mac; Apple TV stays a guest). A signed-in viewer's data is **Data Linked to
+You**, used for **App Functionality** only, none for tracking (iPhone, iPad and Mac):
+
+| App Store Connect data type | Why | Source |
+|---|---|---|
+| Contact Info → **Email Address** | Sign-in (OAuth, `email` scope, the Viewer client) returns the account's email, shown in the account sheet | `Packages/AUNCoreKit/Sources/AUNCoreKit/ViewerAccountBootstrap.swift`, `Packages/AUNAccount/Sources/AUNAccount/ViewerSession.swift` |
+| Contact Info → **Name** | The account's display name and avatar (`profile` scope), in the header and the account sheet | `Packages/AUNAccount/Sources/AUNAccount/ViewerAccountViews.swift` |
+| Identifiers → **User ID** | Signed in, every viewer request carries the account's token; the account id keys its tokens in the Keychain | `ViewerAccount.swift`, `Packages/AUNCoreKit/Sources/AUNCoreKit/KeychainStorage.swift` |
+
 **Data Not Linked to You**, used for **App Functionality** only, none for tracking:
 
 | App Store Connect data type | Why | Source |
@@ -28,7 +37,7 @@ Not collected:
 
 | Question | Answer | Source |
 |---|---|---|
-| Account, name, email, user ID | None: the viewer has no sign-in (`GuestAuthSession`) | `Packages/AUNCoreBridge/Sources/AUNCoreBridge/Services.swift` |
+| Account, name, email, user ID (Apple TV) | None: Apple TV has no sign-in (`GuestAuthSession`) | `Packages/AUNCoreBridge/Sources/AUNCoreBridge/Services.swift` |
 | Watch history, views, usage | Not sent: catalog and subtitle reads are GETs without an account; playback is AVPlayer streaming | `NativeCatalogService.swift`, `Packages/AUNPlayer/Sources/AUNPlayer/PlayerController.swift` |
 | Site theme | Read from the public admin-api endpoint; nothing sent | `SiteTheme.swift` |
 | App Attest / hardware device IDs | None: the viewer uses no App Attest, IDFV, or IDFA | `Packages/AUNFeatures/Sources/AUNFeatures/ViewerBootstrap.swift` |

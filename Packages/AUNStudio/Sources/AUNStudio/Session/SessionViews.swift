@@ -46,78 +46,6 @@ struct SignInView: View {
     }
 }
 
-/// A destructive action explained in the app, with Cancel focused (for keyboard, Full Keyboard Access and VoiceOver).
-/// Shared with the Admin app (ban, remove, suspend, sign out).
-public struct ConfirmSheet: View {
-    @Environment(\.l10n) private var l10n
-    @Environment(\.dismiss) private var dismiss
-    @FocusState private var cancelFocused: Bool
-    @AccessibilityFocusState private var cancelSpoken: Bool
-
-    let title: String
-    let message: String
-    let actionTitle: String
-    let action: () -> Void
-
-    public init(title: String, message: String, actionTitle: String, action: @escaping () -> Void) {
-        self.title = title
-        self.message = message
-        self.actionTitle = actionTitle
-        self.action = action
-    }
-
-    public var body: some View {
-        ScrollView {
-            VStack(spacing: FanousScale.spacingLg) {
-                Image(systemName: "exclamationmark.triangle").font(.title).foregroundStyle(Fanous.errorText)
-                    .accessibilityHidden(true)
-                Text(title).fanousFont(.title).foregroundStyle(Fanous.textPrimary).accessibilityAddTraits(.isHeader)
-                    .fixedSize(horizontal: false, vertical: true)
-                // Never truncated: the explanation is the point of the sheet.
-                Text(message).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                ViewThatFits {
-                    HStack(spacing: FanousScale.spacingMd) { buttons }
-                    VStack(spacing: FanousScale.spacingMd) { buttons }
-                }
-            }
-            .multilineTextAlignment(.center)
-            .padding(FanousScale.spacingXl)
-            .frame(maxWidth: 480)
-            .frame(maxWidth: .infinity)
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .onAppear {
-            cancelFocused = true
-            cancelSpoken = true
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .fanousPage()
-        .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
-        #if os(iOS)
-            .presentationDetents([.medium, .large])
-            .presentationBackground { FanousSurfaceKind(kind: .page, shape: .rect) }
-        #endif
-    }
-
-    @ViewBuilder private var buttons: some View {
-        Button(l10n("common.cancel")) { dismiss() }
-            .buttonStyle(FanousButtonStyle(.primary))
-            .keyboardShortcut(.cancelAction)
-            .focused($cancelFocused)
-            .accessibilityFocused($cancelSpoken)
-            .accessibilityIdentifier("confirm-cancel")
-        Button(role: .destructive) {
-            dismiss()
-            action()
-        } label: {
-            Text(actionTitle).foregroundStyle(Fanous.errorText)
-        }
-        .buttonStyle(FanousButtonStyle(.secondary))
-        .accessibilityIdentifier("confirm-action")
-    }
-}
-
 /// Signed-in accounts: switch, add, and sign out (each with an in-app confirmation).
 struct AccountsView: View {
     @Environment(\.l10n) private var l10n
@@ -274,40 +202,6 @@ struct AccountsView: View {
                 .foregroundStyle(Fanous.errorText)
                 .accessibilityIdentifier("account-sign-out-\(account.id)")
         }
-    }
-}
-
-/// A round avatar with the first letter as a fallback.
-struct AvatarView: View {
-    let name: String
-    let url: URL?
-    var size: Double = 36
-    /// The hairline ring; the header avatar has none, as on the web (owner, 2026-11-13).
-    var ring = true
-
-    var body: some View {
-        ZStack {
-            Circle().fill(Fanous.surfaceRaised)
-            Text(Self.initial(of: name)).fanousFont(.label).foregroundStyle(Fanous.accent)
-                .dynamicTypeSize(...DynamicTypeSize.large)
-            if let url {
-                AsyncImage(url: url) { phase in
-                    if case .success(let image) = phase { image.resizable().scaledToFill() }
-                }
-                .clipShape(Circle())
-            }
-        }
-        .frame(width: size, height: size)
-        .overlay { if ring { Circle().strokeBorder(Fanous.outline, lineWidth: 1) } }
-        .accessibilityHidden(true)
-    }
-
-    /// The first letter of the first word; an Arabic «ال» article is skipped when the word is longer than it
-    /// («الأمة الآن» → «أ», not «ا»). Latin names keep their first letter, upper-cased.
-    nonisolated static func initial(of name: String) -> String {
-        let word = name.split(whereSeparator: \.isWhitespace).first.map(String.init) ?? ""
-        let stem = word.hasPrefix("ال") && word.count > 2 ? String(word.dropFirst(2)) : word
-        return String(stem.prefix(1)).uppercased()
     }
 }
 

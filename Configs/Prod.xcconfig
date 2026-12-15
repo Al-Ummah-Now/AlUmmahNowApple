@@ -6,6 +6,9 @@ AUN_AUTH_ISSUER = https:$(SLASH)$(SLASH)auth.alummahnow.net
 // Public PKCE clients registered in AlUmmahNowAuth migration 0013_native_clients (not secrets).
 AUN_STUDIO_CLIENT_ID_IOS = 6f8073c6-754b-4d63-bf80-0546214e0d62
 AUN_STUDIO_CLIENT_ID_MAC = 950e2b3b-6353-4472-affe-7c1f57f4e6a4
+// Viewer clients (alummahnow://auth/callback), same migration.
+AUN_VIEWER_CLIENT_ID_IOS = 567a2cbc-dab8-4d5c-9437-a9e61c7120f5
+AUN_VIEWER_CLIENT_ID_MAC = f97abe68-ef61-41b6-bf08-d86650cc7cb3
 // Admin app clients: AlUmmahNowAuth migration 0036_admin_native_clients (public PKCE, not secrets).
 AUN_ADMIN_CLIENT_ID_IOS = 95adb86e-fdfb-4955-984b-347aa16a5023
 AUN_ADMIN_CLIENT_ID_MAC = 6a65d365-1352-4ffa-922f-4053d461ac3a
