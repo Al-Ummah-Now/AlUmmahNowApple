@@ -35,6 +35,12 @@ struct ViewerSearchView: View {
                     Button(l10n("viewer.search.clear")) { history = Data() }
                 }
             } else if submitted.isEmpty {
+                #if os(tvOS)
+                    if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Button(l10n("viewer.search.run", text)) { submit(text) }
+                            .accessibilityIdentifier("viewer-submit-search")
+                    }
+                #endif
                 ForEach(Array(suggestions.enumerated()), id: \.offset) { _, item in
                     let title = item.titleLocalized?.value(for: l10n.language, fallback: item.text) ?? item.text
                     Button(title) { submit(title) }

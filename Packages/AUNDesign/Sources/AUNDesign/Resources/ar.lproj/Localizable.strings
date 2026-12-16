@@ -1303,3 +1303,4 @@
 "viewer.search.empty" = "لا توجد نتائج";
 "viewer.search.more" = "عرض المزيد";
 "viewer.search.prompt" = "ابحث عن مرئيات أو قنوات أو قوائم تشغيل";
+"viewer.search.run" = "ابحث عن «%@»";

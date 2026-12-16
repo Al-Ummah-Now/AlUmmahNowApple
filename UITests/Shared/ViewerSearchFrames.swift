@@ -12,7 +12,9 @@ enum ViewerSearchFrames {
         capture(30, "search-empty")
         #if os(tvOS)
             XCUIRemote.shared.press(.select)
-            let tree = XCTAttachment(string: app.debugDescription)
+            let description = app.debugDescription
+            if language == "en" { XCTAssertTrue(description.localizedCaseInsensitiveContains("dictate"), description) }
+            let tree = XCTAttachment(string: description)
             tree.name = "tv-search-input-\(language)-\(theme)"
             tree.lifetime = .keepAlways
             test.add(tree)
@@ -27,7 +29,10 @@ enum ViewerSearchFrames {
         XCTAssertTrue(app.buttons[resultTitle].firstMatch.waitForExistence(timeout: 15), app.debugDescription)
         capture(31, "search-suggestions")
         #if os(tvOS)
-            field.typeText("\n")
+            let submit = app.buttons["viewer-submit-search"]
+            for _ in 0..<4 where !submit.hasFocus { XCUIRemote.shared.press(.down) }
+            XCTAssertTrue(submit.hasFocus, app.debugDescription)
+            XCUIRemote.shared.press(.select)
         #elseif os(macOS)
             field.typeKey(.return, modifierFlags: [])
         #else

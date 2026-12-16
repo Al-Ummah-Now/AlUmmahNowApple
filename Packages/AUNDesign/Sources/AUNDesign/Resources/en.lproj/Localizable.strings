@@ -1303,3 +1303,4 @@
 "viewer.search.empty" = "No results";
 "viewer.search.more" = "Show more";
 "viewer.search.prompt" = "Search for videos, channels or playlists";
+"viewer.search.run" = "Search for “%@”";
