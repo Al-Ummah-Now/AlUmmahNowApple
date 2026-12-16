@@ -64,6 +64,12 @@ def main() -> int:
     filed = 0
     errors = []
     for exported, human in attachments(manifest):
+        tree = re.search(r"tv-search-input-(en|ar)-(light|dark)", human)
+        if tree and device == "tv":
+            target = out / "accessibility" / f"{tree[0]}.txt"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / exported, target)
+            continue
         fold = FOLD.search(human) or FOLD.search(exported)
         if fold:
             _, language, theme, index, screen = fold.groups()

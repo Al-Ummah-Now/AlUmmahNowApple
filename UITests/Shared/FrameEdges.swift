@@ -133,7 +133,7 @@ enum FrameEdges {
                 let bar = node.frame
                 if bar.minY < window.minY + 120, bar.maxY < window.midY, bar.height > 0 { top = max(top, bar.maxY) }
                 return
-            case .keyboard:
+            case _ where node.elementType == .keyboard || node.identifier == "SystemInputAssistantView":
                 // Content ends at the keyboard while typing. Its keys are system controls drawn above the tab bar.
                 if node.frame.height > 0, node.frame.minY > window.minY {
                     bottom = min(bottom, node.frame.minY)
