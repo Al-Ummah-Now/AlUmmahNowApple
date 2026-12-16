@@ -34,7 +34,7 @@ extension UploadQueue {
     }
 
     func reportFailure(_ job: UploadJob, videoID: String, reason: String) {
-        guard self.job(job.id)?.state == .failed, accountID == job.accountID, !heldAccounts.contains(job.accountID),
+        guard self.job(job.id)?.state == .failed, signedInAccounts.contains(job.accountID), !heldAccounts.contains(job.accountID),
             !purgedAccounts.contains(job.accountID)
         else {
             return
@@ -73,15 +73,16 @@ extension UploadQueue {
     /// next start.
     @discardableResult
     public func discardJobs(of accountID: String) -> Bool {
+        setSignedInAccounts(signedInAccounts.subtracting([accountID]))
         mark(accountID)
         guard removeJobs(of: accountID) else { return false }
         unmark(accountID)
         return true
     }
 
-    /// Drops the uploads of a deleted account in every window, and keeps the mark: an upload that was still running, or
-    /// another window, can't write one back. Throws when something of them is left.
+    /// Keeps a deletion mark so an upload still unwinding cannot restore the deleted account’s jobs.
     func purgeJobs(of accountID: String) throws {
+        setSignedInAccounts(signedInAccounts.subtracting([accountID]))
         mark(accountID)
         let clean = removeJobs(of: accountID)
         removeForgottenCopies()

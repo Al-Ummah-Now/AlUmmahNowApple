@@ -275,7 +275,7 @@ public struct NativeStudioService: StudioServicing {
     }
 
     public func tusEndpoint() async throws -> (url: URL, headers: [String: String]) {
-        guard let token = try await client.accounts.accessToken() else { throw CoreError.signInRequired }
+        guard let token = try await client.token(for: nil) else { throw CoreError.signInRequired }
         return (client.baseURL.appending(path: "/api/videos/tus"), ["Authorization": "Bearer \(token)"])
     }
 

@@ -26,8 +26,8 @@ struct ReuploadView: View {
     private var blocked: String? {
         if let refusal = session.accountState { return StudioFailure.refusalMessage(refusal) }
         if let gate = session.creatorTerms.gate { return gate.updated ? "studio.terms.updatedBody" : "studio.terms.body" }
-        if session.uploads.blockedByTerms { return "studio.terms.body" }
-        return session.uploads.isBlocked ? UploadQueue.accountStateKey : nil
+        if session.uploads.termsBlocked.contains(model.accountID) { return "studio.terms.body" }
+        return session.uploads.isBlocked(model.accountID) ? UploadQueue.accountStateKey : nil
     }
 
     var body: some View {
@@ -340,7 +340,12 @@ struct ReuploadView: View {
             }
             defer { try? FileManager.default.removeItem(at: movie.url) }
             guard !Task.isCancelled else { return }
-            let moved = await Task.detached { try? UploadView.copyIntoContainer(movie.url) }.value
+            let copy = Task.detached { try? UploadView.copyIntoContainer(movie.url) }
+            let moved = await withTaskCancellationHandler {
+                await copy.value
+            } onCancel: {
+                copy.cancel()
+            }
             guard !Task.isCancelled else {
                 if let moved { try? FileManager.default.removeItem(at: moved) }
                 return

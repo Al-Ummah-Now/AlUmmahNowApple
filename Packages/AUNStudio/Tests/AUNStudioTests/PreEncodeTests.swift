@@ -183,7 +183,7 @@ struct PreEncodeQueueTests {
             studio: MinimalStudio(log: log), transfer: FixtureTUSTransfer(delay: .zero),
             store: UploadStore(url: FileManager.default.temporaryDirectory.appending(path: "q-\(UUID().uuidString).json")),
             preEncoder: encoder, encoderName: "Studio test")
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         return queue
     }
 

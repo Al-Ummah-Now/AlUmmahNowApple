@@ -56,10 +56,9 @@ extension UploadQueue {
         return (created, 0)
     }
 
-    /// The upload endpoint and the token of the job's own account, under the stall guard. It refuses (cancels) when
-    /// another account has become the active one: that token is not this job's.
+    /// The upload endpoint and the token of the job's own account, under the stall guard.
     private func endpoint(for id: UUID) async throws -> (url: URL, headers: [String: String]) {
-        guard let job = job(id), job.accountID == accountID else { throw CancellationError() }
+        guard let job = job(id), signedInAccounts.contains(job.accountID) else { throw CancellationError() }
         let studio = self.studio
         return try await guardedByStall(limit: stallLimit) { try await studio.tusEndpoint() }
     }

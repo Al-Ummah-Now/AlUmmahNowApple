@@ -84,7 +84,6 @@ public final class StudioSession {
     private var featuresGeneration = 0
 
     public let services: StudioServices
-    /// Uploads of every account on this device; only the active account's run.
     private let uploadEvents = UploadQueueEvents()
     public let uploads: UploadQueue
     /// What was picked and not sent yet, in this window.
@@ -120,6 +119,17 @@ public final class StudioSession {
             Task { await self?.refreshFeatures() }
         }
         uploadEvents.onTermsRequired = { [weak self] accountID in self?.requireCreatorTerms(for: accountID) }
+        uploadEvents.onAccountsChanged = { [weak self] accounts, active in
+            guard let self else { return }
+            self.accounts = accounts
+            guard account?.id != active?.id else { return }
+            if let active {
+                selectAccount(active)
+                Task { await self.loadChannels() }
+            } else {
+                resetSignedOut()
+            }
+        }
         self.uploads.events.add(uploadEvents)
         removals = observeRemovedAccounts()
     }
@@ -133,7 +143,7 @@ public final class StudioSession {
         await refreshAccounts()
         account = await nextActiveAccount()
         phase = account == nil ? .signedOut : .signedIn
-        uploads.accountID = account?.id
+        publishAccounts()
         composer.switchAccount(to: account?.id)
         if account != nil { await loadChannels() }
     }
@@ -262,6 +272,7 @@ public final class StudioSession {
             AUNLog.studio.error("Sign-out failed: \(error)")
         }
         await showRemaining(without: id)
+        publishAccounts()
     }
 
     /// After an account left this device: the next one, or signed out.
@@ -280,7 +291,6 @@ public final class StudioSession {
         selectionGeneration += 1
         featuresGeneration += 1
         account = nil
-        uploads.accountID = nil
         composer.switchAccount(to: nil)
         pendingUploads = []
         creator = nil
@@ -464,17 +474,29 @@ public final class StudioSession {
         }
     }
 
+    func publishAccounts() {
+        uploads.setSignedInAccounts(Set(accounts.filter { !$0.needsReauth }.map(\.id)))
+        for observer in uploads.events.allObjects where observer !== uploadEvents {
+            observer.onAccountsChanged?(accounts, account)
+        }
+    }
+
     func adopt(_ next: StudioAccount) async {
+        await refreshAccounts()
+        if !accounts.contains(where: { $0.id == next.id }) { accounts.append(next) }
+        selectAccount(next)
+        publishAccounts()
+        await loadChannels()
+    }
+
+    private func selectAccount(_ next: StudioAccount) {
         channelsGeneration += 1
         selectionGeneration += 1
         featuresGeneration += 1
         account = next
         uploads.clearPendingPurge(for: next.id)
-        uploads.accountID = next.id
         composer.switchAccount(to: next.id)
         pendingUploads = []
-        await refreshAccounts()
-        if !accounts.contains(where: { $0.id == next.id }) { accounts.append(next) }
         phase = .signedIn
         allChannels = []
         channel = nil
@@ -482,9 +504,7 @@ public final class StudioSession {
         forgetTerms()
         features = nil
         hiddenSections = []
-        accountState = nil
-        uploads.unblock()
-        await loadChannels()
+        accountState = uploads.accountBlocks[next.id]
     }
 
     /// The last channel picked on this device, then the account's active channel, the main channel, an uploadable one,

@@ -22,7 +22,7 @@ struct ReuploadFlowTests {
         let store = UploadStore(url: FileManager.default.temporaryDirectory.appending(path: "r-\(UUID().uuidString).json"))
         let queue = UploadQueue(
             studio: studio, transfer: transfer, store: store, defaults: UserDefaults(suiteName: UUID().uuidString)!)
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         return queue
     }
 
@@ -128,7 +128,7 @@ struct ReuploadFlowTests {
 
     @Test func replacementRemovesTheOldJobAndItsOwnedCopy() throws {
         let queue = queue(ReuploadStudio())
-        queue.accountID = nil
+        queue.heldAccounts.insert("a1")
         let paused = try file()
         let model = ReuploadModel(video: reuploadVideo("x"), channelID: "c1", accountID: "a1", language: .en, queue: queue)
         model.picked(PickedVideo.make(file: paused, ownsFile: true))
@@ -159,7 +159,7 @@ struct ReuploadFlowTests {
 
     @Test func removingACopyWaitsForItsReadersAndPreservesSharedFiles() async throws {
         let queue = queue(ReuploadStudio())
-        queue.accountID = nil
+        queue.heldAccounts.insert("a1")
         let url = try file()
         let job = queued(url)
         queue.enqueue([job])
@@ -214,7 +214,7 @@ struct ReuploadFlowTests {
 
     @Test func accountCancellationPutsAJobBack() throws {
         let queue = queue(ReuploadStudio())
-        queue.accountID = nil
+        queue.heldAccounts.insert("a1")
         let job = queued(try file())
         queue.enqueue([job])
         queue.handleRunFailure(CoreError.cancelled, for: job)
@@ -361,7 +361,7 @@ extension ReuploadFlowTests {
     @Test(arguments: [UploadJob.State.done, .failed, .paused]) func sameFileCanReplaceInactiveJob(_ state: UploadJob.State) throws
     {
         let queue = queue(ReuploadStudio())
-        queue.accountID = nil
+        queue.heldAccounts.insert("a1")
         let source = try file()
         var old = queued(source)
         old.ownsFile = false
@@ -373,7 +373,7 @@ extension ReuploadFlowTests {
 
     @Test func dedupeSkipsWritingAndReservesOneSlotPerVideo() throws {
         let queue = queue(ReuploadStudio())
-        queue.accountID = nil
+        queue.heldAccounts.insert("a1")
         let source = try file()
         let first = queued(source)
         let next = queued(source)
@@ -382,9 +382,30 @@ extension ReuploadFlowTests {
         queue.enqueue([next])
         #expect(!FileManager.default.fileExists(atPath: queue.store.url.path))
         queue.jobs.append(next)
-        queue.accountID = "a1"
+        queue.release("a1")
         #expect(Set(queue.tasks.keys) == [first.id])
-        queue.accountID = nil
+        queue.heldAccounts.insert("a1")
+    }
+
+    @Test func accountChangesReachEveryWindowUsingTheQueue() async throws {
+        let services = StudioServices.fixtures(signedIn: true)
+        let uploads = queue(ReuploadStudio())
+        let first = StudioSession(services: services, uploads: uploads, authenticator: FixtureWebAuthenticator())
+        let second = StudioSession(services: services, uploads: uploads, authenticator: FixtureWebAuthenticator())
+        await first.start()
+        let original = try #require(second.account?.id)
+        await second.signIn(addingAccount: true)
+        let added = try #require(first.account?.id)
+        #expect(added != original)
+        #expect(uploads.signedInAccounts == [original, added])
+        await first.switchAccount(to: original)
+        #expect(second.account?.id == original)
+        await second.signOut(original)
+        #expect(first.account?.id == added)
+        #expect(uploads.signedInAccounts == [added])
+        await first.signOut(added)
+        #expect(second.phase == .signedOut)
+        #expect(uploads.signedInAccounts.isEmpty)
     }
 
     @Test func secondWindowObservesTheRunningReupload() async throws {
@@ -413,7 +434,7 @@ extension ReuploadFlowTests {
 
     @Test func anotherJobCannotUnlinkAnUnwindingReadersFile() async throws {
         let first = queue(ReuploadStudio())
-        first.accountID = nil
+        first.heldAccounts.insert("a1")
         let source = try file()
         let one = queued(source)
         var two = queued(source)
@@ -440,7 +461,7 @@ extension ReuploadFlowTests {
         let report = try #require(queue.failureReports[job.id])
         queue.enqueue([queued(try file())])
         await report.value
-        queue.accountID = nil
+        queue.heldAccounts.insert("a1")
         #expect(await studio.reportReasons.isEmpty)
     }
 
@@ -448,7 +469,7 @@ extension ReuploadFlowTests {
         let studio = ReuploadStudio()
         let shared = queue(studio).store
         var queue: UploadQueue? = UploadQueue(studio: studio, transfer: RecordingTransfer(), store: shared)
-        queue?.accountID = "a1"
+        queue?.setSignedInAccounts(["a1"])
         var job = queued(try file())
         job.state = .failed
         queue?.enqueue([job])
@@ -527,7 +548,7 @@ extension ReuploadFlowTests {
         let report = try #require(queue.failureReports[job.id])
         switch operation {
         case "hold": try await queue.hold("a1")
-        case "switch": queue.accountID = "a2"
+        case "switch": queue.setSignedInAccounts(["a2"])
         case "signOut": #expect(queue.discardJobs(of: "a1"))
         default: try queue.purgeJobs(of: "a1")
         }

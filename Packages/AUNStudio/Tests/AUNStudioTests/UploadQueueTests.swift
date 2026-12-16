@@ -191,7 +191,7 @@ struct UploadQueueTests {
     @Test func runsEveryStepInOrderAndDeletesItsCopy() async throws {
         let studio = RecordingStudio()
         let queue = UploadQueue(studio: studio, transfer: FixtureTUSTransfer(delay: .zero), store: store())
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         let source = try file(bytes: 2_500_000)
         let settings = UploadSettings(
             language: .ar, playlistIDs: ["p1"], scheduleAt: Date().addingTimeInterval(3600))
@@ -216,14 +216,14 @@ struct UploadQueueTests {
         defer { withExtendedLifetime(observer) {} }
         queue.events.add(observer)
         observer.onAccountState = { _, refusal in reported = refusal }
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 10), title: "Three")])
         try await waitUntilIdle(queue)
         #expect(queue.jobs[0].state == .paused)
         #expect(queue.jobs[0].failure == UploadQueue.accountStateKey)
-        #expect(queue.isBlocked)
+        #expect(queue.isBlocked("a1"))
         #expect(reported?.code == Refusal.accountPendingDeletion)
-        queue.unblock()
+        queue.unblock("a1")
         try await waitUntilIdle(queue)
         #expect(queue.jobs[0].state == .done)
     }
@@ -243,7 +243,7 @@ struct UploadQueueTests {
             defer { withExtendedLifetime(observer) {} }
             queue.events.add(observer)
             observer.onFeatureOff = { _ in asked += 1 }
-            queue.accountID = "a1"
+            queue.setSignedInAccounts(["a1"])
             queue.enqueue([job(try file(bytes: 10), title: "Four")])
             try await waitUntilIdle(queue)
             #expect(queue.jobs.isEmpty, "\(refusal)")
@@ -257,7 +257,7 @@ struct UploadQueueTests {
     @Test func aRefusalFailsTheJobAndRetryContinues() async throws {
         let studio = RecordingStudio(refuseInitiate: .http(status: 429))
         let queue = UploadQueue(studio: studio, transfer: FixtureTUSTransfer(delay: .zero), store: store())
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 10), title: "Two")])
         try await waitUntilIdle(queue)
         #expect(queue.jobs[0].state == .failed)
@@ -267,14 +267,14 @@ struct UploadQueueTests {
         #expect(queue.jobs[0].state == .done)
     }
 
-    @Test func onlyTheActiveAccountsJobsRun() async throws {
+    @Test func allSignedInAccountsRunAndClearTheirOwnFinishedJobs() async throws {
         let queue = UploadQueue(studio: RecordingStudio(), transfer: FixtureTUSTransfer(delay: .zero), store: store())
-        queue.accountID = "a1"
-        queue.enqueue([job(try file(bytes: 10), title: "Other", account: "a2")])
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(queue.jobs[0].state == .waiting)
-        queue.discardJobs(of: "a2")
-        #expect(queue.jobs.isEmpty)
+        queue.setSignedInAccounts(["a1", "a2"])
+        queue.enqueue(try ["a1", "a2", "signed-out"].map { job(try file(bytes: 10), title: $0, account: $0) })
+        try await waitUntilIdle(queue)
+        #expect(queue.jobs.map(\.state) == [.done, .done])
+        queue.clearFinished(for: "a1")
+        #expect(queue.jobs.map(\.accountID) == ["a2"])
     }
 
     @Test func aRelaunchReloadsTheQueueAndContinues() async throws {
@@ -286,7 +286,7 @@ struct UploadQueueTests {
         let studio = RecordingStudio()
         let queue = UploadQueue(studio: studio, transfer: FixtureTUSTransfer(delay: .zero), store: shared)
         #expect(queue.jobs[0].state == .waiting)
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         try await waitUntilIdle(queue)
         #expect(queue.jobs[0].state == .done)
         #expect(await studio.calls == ["complete:v-Three:10"])
@@ -297,7 +297,7 @@ struct UploadQueueTests {
     @Test func aChunkThatNeverMovesStopsTheJobWithRetryAfterOneAskAgain() async throws {
         let transfer = StallingTransfer(hangingSends: .max)
         let queue = UploadQueue(studio: RecordingStudio(), transfer: transfer, store: store(), stallLimit: .milliseconds(150))
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 10), title: "Stuck")])
         try await waitUntilIdle(queue)
         #expect(queue.jobs[0].state == .failed)
@@ -314,7 +314,7 @@ struct UploadQueueTests {
     @Test func aStallThatClearsOnTheSecondAskNeverShowsAsAFailure() async throws {
         let transfer = StallingTransfer(hangingSends: 1)
         let queue = UploadQueue(studio: RecordingStudio(), transfer: transfer, store: store(), stallLimit: .milliseconds(150))
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 10), title: "Blip")])
         try await waitUntilIdle(queue)
         #expect(queue.jobs[0].state == .done)
@@ -325,7 +325,7 @@ struct UploadQueueTests {
     @Test func aSlowChunkThatKeepsMovingIsNotAStall() async throws {
         let transfer = StallingTransfer(hangingSends: 0, slowSendFor: .milliseconds(500), progressEvery: .milliseconds(30))
         let queue = UploadQueue(studio: RecordingStudio(), transfer: transfer, store: store(), stallLimit: .milliseconds(150))
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 10), title: "Slow")])
         try await waitUntilIdle(queue)
         #expect(queue.jobs[0].state == .done)
@@ -335,7 +335,7 @@ struct UploadQueueTests {
     @Test func aCreateThatNeverAnswersStopsTheJobToo() async throws {
         let transfer = StallingTransfer(hangingSends: 0, hangingCreate: true)
         let queue = UploadQueue(studio: RecordingStudio(), transfer: transfer, store: store(), stallLimit: .milliseconds(150))
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 10), title: "NoCreate")])
         try await waitUntilIdle(queue)
         #expect(queue.jobs[0].state == .failed)
@@ -353,7 +353,7 @@ struct UploadQueueTests {
         transfer.beforeSend = { number in
             if number == 2 { savedBeforeSecondChunk.value = await MainActor.run { queue.jobs[0].offset } }
         }
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 2_500_000), title: "Landed")])
         try await waitUntilIdle(queue)
         #expect(savedBeforeSecondChunk.value == 1 << 20, "the offset is saved when the stall is recovered, before chunk 2 runs")
@@ -366,7 +366,7 @@ struct UploadQueueTests {
         let transfer = StallingTransfer(hangingSends: .max)
         transfer.offsetAnswer = .hangs
         let queue = UploadQueue(studio: RecordingStudio(), transfer: transfer, store: store(), stallLimit: .milliseconds(150))
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 10), title: "OffsetStuck")])
         try await waitUntilIdle(queue)
         #expect(queue.jobs[0].state == .failed)
@@ -379,7 +379,7 @@ struct UploadQueueTests {
         // The offset question after the stall, and the one Retry asks first, both find the session gone (404)
         transfer.goneAnswers = 2
         let queue = UploadQueue(studio: RecordingStudio(), transfer: transfer, store: store(), stallLimit: .milliseconds(150))
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 10), title: "Gone")])
         try await waitUntilIdle(queue)
         #expect(queue.jobs[0].state == .failed)
@@ -395,7 +395,7 @@ struct UploadQueueTests {
     @Test func pausingWhileAChunkIsStalledPausesTheJobInsteadOfFailingIt() async throws {
         let transfer = StallingTransfer(hangingSends: .max)
         let queue = UploadQueue(studio: RecordingStudio(), transfer: transfer, store: store(), stallLimit: .seconds(30))
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 10), title: "Pause")])
         for _ in 0..<200 where transfer.sends == 0 { try await Task.sleep(for: .milliseconds(20)) }
         #expect(transfer.sends == 1)
@@ -405,19 +405,19 @@ struct UploadQueueTests {
         #expect(queue.jobs[0].failure == nil)
     }
 
-    @Test func switchingAccountStopsTheOldAccountsStalledUploadBeforeItAsksForATokenAgain() async throws {
+    @Test func removingSignInStopsTheAccountsStalledUploadBeforeItAsksForATokenAgain() async throws {
         let transfer = StallingTransfer(hangingSends: .max)
         let queue = UploadQueue(studio: RecordingStudio(), transfer: transfer, store: store(), stallLimit: .milliseconds(300))
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 10), title: "Mine", account: "a1")])
         for _ in 0..<200 where transfer.sends == 0 { try await Task.sleep(for: .milliseconds(20)) }
-        queue.accountID = "a2"
+        queue.setSignedInAccounts(["a2"])
         // Longer than the stall limit and its recovery: nothing of a1's job runs as a2
         try await Task.sleep(for: .milliseconds(900))
         #expect(queue.jobs[0].state == .waiting)
         #expect(queue.jobs[0].failure == nil)
         #expect(transfer.sends == 1, "the chunk is not sent again under the new account")
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         for _ in 0..<50 where transfer.sends < 2 { try await Task.sleep(for: .milliseconds(20)) }
         #expect(transfer.sends >= 2, "back on its own account the job runs again")
         queue.pause(queue.jobs[0].id)

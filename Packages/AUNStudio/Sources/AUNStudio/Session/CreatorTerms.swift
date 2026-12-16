@@ -196,7 +196,7 @@ extension StudioSession {
             accountState = Refusal(code: Refusal.accountPendingDeletion)
         } else if accountState?.code == Refusal.accountPendingDeletion {
             accountState = nil
-            uploads.unblock()
+            uploads.unblock(accountID)
         }
     }
 

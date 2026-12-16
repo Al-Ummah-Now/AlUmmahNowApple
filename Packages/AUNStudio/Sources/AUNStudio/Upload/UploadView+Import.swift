@@ -30,8 +30,12 @@ extension UploadView {
             defer { try? copy.close() }
             while true {
                 try Task.checkCancellation()
-                guard let chunk = try source.read(upToCount: 1024 * 1024), !chunk.isEmpty else { break }
-                try copy.write(contentsOf: chunk)
+                let copied = try autoreleasepool {
+                    guard let chunk = try source.read(upToCount: 1024 * 1024), !chunk.isEmpty else { return false }
+                    try copy.write(contentsOf: chunk)
+                    return true
+                }
+                if !copied { break }
             }
             return destination
         } catch {

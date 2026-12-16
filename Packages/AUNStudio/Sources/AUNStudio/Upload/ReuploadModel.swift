@@ -84,7 +84,7 @@ public final class ReuploadModel {
 
     /// Queues the picked file into the video, with the video's own details.
     public func upload(language: AppLanguage) {
-        guard !queue.isBlocked, let file = picked, job == nil else { return }
+        guard !queue.isBlocked(accountID), let file = picked, job == nil else { return }
         let settings = UploadSettings(
             description: video.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
             visibility: video.isPublic ? .public : .private,
@@ -106,7 +106,7 @@ public final class ReuploadModel {
 
     /// A stopped upload goes on (resumable: what was sent stays sent).
     public func retry() {
-        guard !queue.isBlocked, let job, job.state == .failed || job.state == .paused else { return }
+        guard !queue.isBlocked(accountID), let job, job.state == .failed || job.state == .paused else { return }
         queue.resume(job.id)
     }
 

@@ -47,23 +47,26 @@ public final class UploadQueue {
     static let pendingPurgesKey = "AUNStudioPendingUploadPurges"
     /// When this process started, near enough: touched by the first queue.
     static let started = Date()
-    /// Only jobs of this account run; the token belongs to the active account.
-    public var accountID: String? {
-        didSet {
-            guard accountID != oldValue else { return }
-            blockedByTerms = false
-            // A running upload belongs to its own account: stop the ones of any other account now, so none of them
-            // asks for a token (or retries a chunk) as the account that just became active.
-            for job in jobs where job.accountID != accountID {
-                tasks[job.id]?.cancel()
-                failureReports.removeValue(forKey: job.id)?.cancel()
-            }
-            kick()
-        }
-    }
+    private(set) var signedInAccounts: Set<String> = []
+    private(set) var accountBlocks: [String: Refusal] = [:]
+    private(set) var termsBlocked: Set<String> = []
     let events = NSHashTable<UploadQueueEvents>.weakObjects()
-    private(set) var isBlocked = false
-    private(set) var blockedByTerms = false
+
+    func isBlocked(_ accountID: String) -> Bool { accountBlocks[accountID] != nil || termsBlocked.contains(accountID) }
+
+    func setSignedInAccounts(_ ids: Set<String>) {
+        let removed = signedInAccounts.subtracting(ids)
+        signedInAccounts = ids
+        for job in jobs where removed.contains(job.accountID) {
+            tasks[job.id]?.cancel()
+            preEncodeTasks[job.id]?.cancel()
+            failureReports.removeValue(forKey: job.id)?.cancel()
+        }
+        for accountID in removed { accountBlocks.removeValue(forKey: accountID) }
+        termsBlocked.subtract(removed)
+        kick()
+    }
+
     /// How often each upload was resumed by itself after `403 terms_required`, while the server called the Terms accepted.
     var termsResumes: [UUID: Int] = [:]
     private static let maxTermsResumes = 2
@@ -142,7 +145,7 @@ public final class UploadQueue {
         var changed = false
         for job in new {
             guard !jobs.contains(where: { $0.id == job.id }) else { continue }
-            if purgedAccounts.contains(job.accountID) {
+            if purgedAccounts.contains(job.accountID) || !signedInAccounts.contains(job.accountID) {
                 // The account is gone from this device: its staged copy must not stay on disk.
                 deleteUnreferencedCopy(job)
                 continue
@@ -224,11 +227,9 @@ public final class UploadQueue {
     }
 
     /// The account may write again (an admin restored it): resume the jobs the refusal paused.
-    func unblock() {
-        guard isBlocked else { return }
-        isBlocked = false
-        blockedByTerms = false
-        for job in jobs where job.state == .paused && job.failure == Self.accountStateKey {
+    func unblock(_ accountID: String) {
+        guard accountBlocks.removeValue(forKey: accountID) != nil else { return }
+        for job in jobs where job.accountID == accountID && job.state == .paused && job.failure == Self.accountStateKey {
             update(job.id) {
                 $0.state = .waiting
                 $0.failure = nil
@@ -240,10 +241,13 @@ public final class UploadQueue {
     static let accountStateKey = "studio.account.pendingDeletion"
     static let termsRequiredKey = "studio.terms.title"
 
-    /// Starts as many waiting jobs of the active account as the parallel limit allows.
+    /// Starts as many eligible jobs across signed-in accounts as the parallel limit allows.
     public func kick() {
-        guard let accountID, !isBlocked, !heldAccounts.contains(accountID) else { return }
-        for job in jobs where job.state == .waiting && job.accountID == accountID && tasks[job.id] == nil {
+        for job in jobs
+        where job.state == .waiting && signedInAccounts.contains(job.accountID)
+            && !isBlocked(job.accountID) && !heldAccounts.contains(job.accountID) && tasks[job.id] == nil
+        {
+            let accountID = job.accountID
             guard tasks.count < maxParallel else { break }
             if let videoID = job.reuploadVideoID,
                 reuploadsInFlight.contains(where: { $0.value == videoID && taskAccounts[$0.key] == accountID })
@@ -254,7 +258,7 @@ public final class UploadQueue {
             reuploadsInFlight[id] = job.reuploadVideoID
             taskAccounts[id] = job.accountID
             tasks[id] = Task { [weak self] in
-                await self?.run(id)
+                await StudioUploadAccount.$id.withValue(accountID) { await self?.run(id) }
                 self?.reuploadsInFlight[id] = nil
                 self?.tasks[id] = nil
                 self?.taskAccounts[id] = nil
@@ -484,8 +488,8 @@ extension UploadQueue {
         }
     }
 
-    public func clearFinished() {
-        for job in jobs where job.state == .done { remove(job.id) }
+    public func clearFinished(for accountID: String) {
+        for job in jobs where job.accountID == accountID && job.state == .done { remove(job.id) }
     }
 }
 
@@ -500,15 +504,8 @@ extension UploadQueue {
         }
         if !automatic { for job in jobs where job.accountID == targetAccountID { termsResumes[job.id] = nil } }
         let ready = automatic ? paused.filter { termsResumes[$0.id, default: 0] < Self.maxTermsResumes } : paused
-        guard !ready.isEmpty || (paused.isEmpty && blockedByTerms && accountID == targetAccountID) else { return paused.isEmpty }
-        if accountID == targetAccountID {
-            blockedByTerms = false
-            if !jobs.contains(where: {
-                $0.accountID == targetAccountID && $0.state == .paused && $0.failure == Self.accountStateKey
-            }) {
-                isBlocked = false
-            }
-        }
+        guard !ready.isEmpty || (paused.isEmpty && termsBlocked.contains(targetAccountID)) else { return paused.isEmpty }
+        termsBlocked.remove(targetAccountID)
         for job in ready {
             if automatic { termsResumes[job.id, default: 0] += 1 }
             update(job.id) {
@@ -526,10 +523,7 @@ extension UploadQueue {
         if error is CancellationError || error as? CoreError == .cancelled || Task.isCancelled { return putBack(id) }
         if let coreError = error as? CoreError, coreError.refusal?.code == Refusal.termsRequired {
             // Pause the job cleanly and reopen the Creator Terms gate for its account; accepting resumes it via `unblockTerms()`.
-            if job.accountID == accountID {
-                isBlocked = true
-                blockedByTerms = true
-            }
+            termsBlocked.insert(job.accountID)
             update(id) {
                 $0.state = .paused
                 $0.inFlight = 0
@@ -540,7 +534,7 @@ extension UploadQueue {
         }
         if let coreError = error as? CoreError, let refusal = coreError.refusal, refusal.isAccountState {
             // Not a failure of this file: pause it, keep its progress, and wait for the account to be restored.
-            isBlocked = true
+            accountBlocks[job.accountID] = refusal
             update(id) {
                 $0.state = .paused
                 $0.inFlight = 0
@@ -565,6 +559,7 @@ extension UploadQueue {
 
 @MainActor
 final class UploadQueueEvents {
+    var onAccountsChanged: (([StudioAccount], StudioAccount?) -> Void)?
     /// Called when the server refuses for the whole account (pending deletion, ban). The queue pauses rather than
     /// fails its jobs, and runs nothing until `unblock()`.
     var onAccountState: ((String, Refusal) -> Void)?

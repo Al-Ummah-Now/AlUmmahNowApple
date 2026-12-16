@@ -14,6 +14,29 @@ struct StudioServiceTests {
             session: StubURLProtocol.session(handler: handler))
     }
 
+    @Test func backgroundUploadUsesItsOwnersBearerForHTTPAndTUS() async throws {
+        let owner = StudioAccount(id: "owner", email: "owner@example.org")
+        let accounts = FixtureAccountService(signedIn: [FixtureAccountService.creator, owner])
+        let token = try #require(try await accounts.uploadToken(for: owner.id))
+        let service = NativeStudioService(
+            baseURL: base, accounts: accounts,
+            session: StubURLProtocol.session { request in
+                #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(token)")
+                return (200, [:], Data())
+            })
+        try await StudioUploadAccount.$id.withValue(owner.id) {
+            let endpoint = try await service.tusEndpoint()
+            #expect(endpoint.headers["Authorization"] == "Bearer \(token)")
+            try await service.reportUploadFailure(videoID: "v", reason: "Offline", channelID: "c", accountID: owner.id)
+            await #expect(throws: CoreError.cancelled) {
+                try await service.reportUploadFailure(
+                    videoID: "v", reason: "Offline", channelID: "c", accountID: FixtureAccountService.creator.id)
+            }
+            try await accounts.signOut(owner.id)
+            await #expect(throws: CoreError.signInRequired) { _ = try await service.tusEndpoint() }
+        }
+    }
+
     @Test func resumeDecodesEarlierFileSize() async throws {
         let ticket = try await service { _ in
             (

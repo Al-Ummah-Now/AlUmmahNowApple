@@ -6,6 +6,20 @@ import SwiftUI
     import PhotosUI
 #endif
 
+private struct UploadFieldAlignment: ViewModifier {
+    @Environment(\.l10n) private var l10n
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+            // An explicit edge also aligns the placeholder when the keyboard language differs from Studio’s.
+            content.multilineTextAlignment(.trailing)
+                .environment(\.layoutDirection, l10n.language.isRTL ? .leftToRight : .rightToLeft)
+        #else
+            content.fanousFieldAlignment()
+        #endif
+    }
+}
+
 /// A text field that keeps its label visible above it, so fields stay told apart after typing.
 struct LabeledField: View {
     let label: String
@@ -25,12 +39,14 @@ struct LabeledField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
             Text(label).fanousFont(.caption).foregroundStyle(Fanous.textSecondary).accessibilityHidden(true)
-            TextField(fieldTitle, text: $text, prompt: fanousPrompt(prompt)).autocorrectionDisabled().fanousFieldAlignment()
-                #if os(macOS)
-                    .labelsHidden()
-                    .accessibilityLabel(Text(label))
-                #endif
-                .accessibilityIdentifier(identifier)
+            TextField(fieldTitle, text: $text, prompt: fanousPrompt(prompt)).autocorrectionDisabled().modifier(
+                UploadFieldAlignment()
+            )
+            #if os(macOS)
+                .labelsHidden()
+                .accessibilityLabel(Text(label))
+            #endif
+            .accessibilityIdentifier(identifier)
         }
     }
 }
@@ -299,7 +315,7 @@ private struct FileRow: View {
                         }),
                     prompt: fanousPrompt(composer.title(at: index, channelName: channelName, language: l10n.language))
                 )
-                .fanousFieldAlignment()
+                .modifier(UploadFieldAlignment())
                 .accessibilityIdentifier("upload-title-\(index)")
                 Text(
                     verbatim: DisplayFormat.meta(
@@ -335,7 +351,7 @@ private struct SetForAllSection: View {
                     l10n("studio.upload.titlePattern"), text: $composer.settings.titlePattern,
                     prompt: fanousPrompt(l10n("studio.upload.titlePattern"))
                 )
-                .fanousFieldAlignment()
+                .modifier(UploadFieldAlignment())
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("upload-pattern")
                 Menu {
@@ -358,7 +374,7 @@ private struct SetForAllSection: View {
                 l10n("studio.upload.description"), text: $composer.settings.description,
                 prompt: fanousPrompt(l10n("studio.upload.description")), axis: .vertical
             )
-            .fanousFieldAlignment()
+            .modifier(UploadFieldAlignment())
             .lineLimit(3...8)
             .accessibilityIdentifier("upload-description")
             Picker(l10n("studio.upload.category"), selection: $composer.settings.category) {
@@ -474,9 +490,11 @@ struct UploadQueueSection: View {
                     FormHeader(l10n("studio.upload.queue"))
                     Spacer()
                     if jobs.contains(where: { $0.state == .done }) {
-                        Button(l10n("studio.upload.clearDone")) { session.uploads.clearFinished() }
-                            .buttonStyle(.borderless)
-                            .accessibilityIdentifier("upload-clear-done")
+                        Button(l10n("studio.upload.clearDone")) {
+                            if let id = session.account?.id { session.uploads.clearFinished(for: id) }
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("upload-clear-done")
                     }
                 }
             } footer: {

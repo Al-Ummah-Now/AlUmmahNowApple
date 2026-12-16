@@ -78,7 +78,7 @@ struct UploadHoldTests {
         let queue = UploadQueue(
             studio: studio, transfer: FixtureTUSTransfer(delay: .zero), store: store(),
             defaults: UserDefaults(suiteName: "hold-\(UUID().uuidString)")!)
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 32), title: "Clip", account: "a1")])
         while await studio.calls.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
         return queue
@@ -112,7 +112,7 @@ struct UploadHoldTests {
         let suite = UserDefaults(suiteName: "windows-\(UUID().uuidString)")!
         let first = UploadQueue(
             studio: SlowStudio(delay: .zero), transfer: FixtureTUSTransfer(delay: .seconds(30)), store: shared, defaults: suite)
-        first.accountID = "a1"
+        first.setSignedInAccounts(["a1", "a2"])
         first.enqueue([
             job(try file(bytes: 32), title: "Deleted", account: "a1"), job(try file(bytes: 32), title: "Kept", account: "a2"),
         ])
@@ -184,6 +184,7 @@ struct UploadHoldTests {
         let form = UploadComposer()
         form.add([try #require(PickedVideo.make(file: picked, ownsFile: true))])
         let first = queue(shared, UserDefaults(suiteName: "copies-\(UUID().uuidString)")!)
+        first.setSignedInAccounts(["a2"])
         first.enqueue([job(queued, title: "Queued", account: "a2")])
         try first.purgeJobs(of: "a1")
         func exists(_ file: URL) -> Bool { FileManager.default.fileExists(atPath: file.path) }

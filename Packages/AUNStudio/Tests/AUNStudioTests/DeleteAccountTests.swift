@@ -155,7 +155,7 @@ struct DeleteAccountTests {
         await model.act()
         #expect(rig.session.notice?.key == "studio.deleteAccount.signedInOtherStays")
         #expect(rig.session.account?.id == "other")
-        #expect(rig.session.uploads.accountID == "other")
+        #expect(rig.session.uploads.signedInAccounts.contains("other"))
         #expect(rig.spy.calls.isEmpty)
     }
 
