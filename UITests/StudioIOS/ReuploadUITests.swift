@@ -48,7 +48,10 @@ final class ReuploadUITests: XCTestCase {
         XCTAssertTrue(open.waitForExistence(timeout: 20))
         open.tap()
         app.buttons["reupload-pick-files"].firstMatch.tap()
-        XCTAssertTrue(element(app, "Browse View (Picker)").waitForExistence(timeout: 10))
+        // Files can reopen on Recents or Browse. Both belong to the system document picker.
+        let picker = app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == %@ OR identifier BEGINSWITH %@", "Browse View (Picker)", "DOC.browsingRoot "))
+        XCTAssertTrue(picker.firstMatch.waitForExistence(timeout: 10))
     }
 
     @MainActor
