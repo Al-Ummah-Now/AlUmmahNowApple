@@ -2,7 +2,8 @@ import AUNCoreBridge
 import AUNDesign
 import SwiftUI
 
-/// A failed upload's "Upload again" in the content list, or, while its file is going back into it, how far that is.
+/// Under a failed upload's row in the content list: that its upload failed, in the warning style, and a compact
+/// Upload again, so the title keeps the row's whole width. While its file is going back in, how far that is instead.
 struct UploadAgainAction: View {
     @Environment(\.l10n) private var l10n
     let video: StudioVideo
@@ -11,23 +12,56 @@ struct UploadAgainAction: View {
 
     var body: some View {
         if let job = ReuploadModel.activeJob(for: video.id, in: session.uploads.jobs), job.state != .failed {
-            VStack(alignment: .trailing, spacing: FanousScale.spacingXs) {
+            VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
                 Text(
                     job.isActive && job.state != .preparing
                         ? l10n("studio.reupload.uploading", DisplayFormat.percent(job.fraction, l10n.language))
                         : l10n("studio.reupload.preparing")
                 )
                 .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                ProgressView(value: job.fraction).progressViewStyle(.linear).tint(Fanous.primary).frame(width: 120)
+                ProgressView(value: job.fraction).progressViewStyle(.linear).tint(Fanous.primary)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("upload-again-progress-\(video.id)")
             .onTapGesture(perform: open)
         } else {
-            Button(l10n("studio.reupload.action"), action: open)
-                .buttonStyle(FanousButtonStyle(.primary))
-                .accessibilityIdentifier("upload-again-\(video.id)")
+            // Side by side when they fit, the button under the notice when they do not (large text, narrow columns).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: FanousScale.spacingSm) {
+                    failed
+                    Spacer(minLength: 0)
+                    button
+                }
+                VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+                    failed
+                    button
+                }
+            }
         }
+    }
+
+    /// The web's and Android's warning: the accent border over a 16% accent tint.
+    private var failed: some View {
+        Label {
+            Text(l10n("studio.reupload.rowFailed")).foregroundStyle(Fanous.textPrimary)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Fanous.accent)
+        }
+        .fanousFont(.caption)
+        .padding(.horizontal, FanousScale.spacingSm)
+        .padding(.vertical, 4)
+        .background(Capsule().fill(Fanous.accent.opacity(0.16)))
+        .overlay(Capsule().strokeBorder(Fanous.accent, lineWidth: 1))
+        .fixedSize()
+        .accessibilityIdentifier("upload-failed-\(video.id)")
+    }
+
+    private var button: some View {
+        Button(action: open) { Label(l10n("studio.reupload.action"), systemImage: "arrow.up.circle") }
+            .buttonStyle(FanousButtonStyle(.primary, textRole: .caption))
+            .fixedSize()
+            .accessibilityIdentifier("upload-again-\(video.id)")
     }
 }
 

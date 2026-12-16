@@ -261,6 +261,9 @@ case "${1:-}" in
     for device in ipad iphone; do
       if [[ "$device" == ipad ]]; then UDID=$(settled "$IPAD"); else UDID=$(settled "$IPHONE"); fi
       rm -rf "build/frames/$device.xcresult"
+      # The same status bar in every frame: 9:41 (simctl draws it in Latin digits in Arabic as well), full bars.
+      xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
+        --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
       TEST_RUNNER_AUN_FRAME_THEMES=dark,light xcodebuild test "${COMMON[@]}" -scheme StudioIOS \
         -parallel-testing-enabled NO -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}" \
         "-only-testing:StudioIOSUITests/$CLASS" -resultBundlePath "build/frames/$device.xcresult"

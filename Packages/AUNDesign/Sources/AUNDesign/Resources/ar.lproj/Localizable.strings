@@ -1412,6 +1412,7 @@
 
 /* الرفع مرة أخرى */
 "studio.reupload.action" = "الرفع مرة أخرى";
+"studio.reupload.rowFailed" = "تعذّر الرفع";
 "studio.reupload.title" = "الرفع مرة أخرى";
 "studio.reupload.intro" = "اختر الملف الذي رفعته أول مرة. سيعود إلى هذا المرئي بعنوانه وتفاصيله.";
 "studio.reupload.lookFor" = "ابحث عن";

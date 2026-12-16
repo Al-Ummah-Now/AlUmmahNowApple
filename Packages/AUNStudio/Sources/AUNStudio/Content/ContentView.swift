@@ -238,14 +238,16 @@ struct ContentView: View {
                                 if showsReasons, !video.attention.isEmpty {
                                     AttentionChips(video: video) { open($0, of: video) }
                                 }
+                                // Under the row, so the title keeps the whole width (owner review of the frames).
+                                if session.showsUpload && video.needsUploadAgain {
+                                    UploadAgainAction(video: video, session: session) { uploadAgain(video) }
+                                }
                             }
                             // Its own height: the reasons add a line, they never squeeze the thumbnail.
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         } action: {
-                            if session.showsUpload && video.needsUploadAgain {
-                                UploadAgainAction(video: video, session: session) { uploadAgain(video) }
-                            } else if opensOnTap && model.canEdit() {
+                            if opensOnTap && model.canEdit() && !(session.showsUpload && video.needsUploadAgain) {
                                 // The card's action at its trailing end (owner rule); a tap anywhere also opens it.
                                 Button(l10n("studio.content.edit")) { editing = video }
                                     .buttonStyle(FanousButtonStyle(.secondary))

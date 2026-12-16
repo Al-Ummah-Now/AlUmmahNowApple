@@ -1412,6 +1412,7 @@
 
 /* Upload again: a failed video's file sent again into the same video */
 "studio.reupload.action" = "Upload again";
+"studio.reupload.rowFailed" = "Upload failed";
 "studio.reupload.title" = "Upload again";
 "studio.reupload.intro" = "Choose the file you first uploaded. It goes back into this video, with its title and details.";
 "studio.reupload.lookFor" = "Look for";

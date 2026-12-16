@@ -12,6 +12,7 @@ struct ReuploadView: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let session: StudioSession
     @State var model: ReuploadModel
     @State private var importing = false
@@ -85,6 +86,16 @@ struct ReuploadView: View {
     /// A file name reads left to right in every language; a title keeps its own direction.
     private func shown(_ text: String, fileName: Bool) -> String { fileName ? "\u{2066}\(text)\u{2069}" : text }
 
+    /// A file name under the video's title, so smaller than it (body, as on Android): one line cut in the middle, where
+    /// the extension and the camera's number stay; it wraps at accessibility text sizes. A title shown in its place
+    /// gets two lines.
+    private func nameText(_ text: String, fileName: Bool = true) -> some View {
+        Text(shown(text, fileName: fileName))
+            .fanousFont(.body).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : fileName ? 1 : 2)
+            .truncationMode(fileName ? .middle : .tail)
+    }
+
     private func card<Content: View>(_ id: String, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: FanousScale.spacingSm) { content() }
             .padding(FanousScale.spacingLg)
@@ -101,8 +112,7 @@ struct ReuploadView: View {
         card("reupload-look-for") {
             Label(l10n("studio.reupload.lookFor"), systemImage: "magnifyingglass")
                 .fanousFont(.label).foregroundStyle(Fanous.textSecondary)
-            Text(shown(model.lookFor, fileName: model.lookForIsFileName))
-                .fanousFont(.headline).foregroundStyle(Fanous.textPrimary)
+            nameText(model.lookFor, fileName: model.lookForIsFileName)
                 .textSelection(.enabled)
                 .accessibilityIdentifier("reupload-look-for-name")
             Text(
@@ -212,7 +222,7 @@ struct ReuploadView: View {
         if let file = model.picked {
             card("reupload-picked") {
                 Text(l10n("studio.reupload.picked")).fanousFont(.label).foregroundStyle(Fanous.textSecondary)
-                Text(shown(file.fileName, fileName: true)).fanousFont(.headline).foregroundStyle(Fanous.textPrimary)
+                nameText(file.fileName)
                 Text(DisplayFormat.fileSize(file.fileSize, l10n.language)).fanousFont(.caption)
                     .foregroundStyle(Fanous.textSecondary)
                 if let check = model.check, !check.warn {
@@ -280,7 +290,7 @@ struct ReuploadView: View {
     @ViewBuilder private var progress: some View {
         let job = model.job
         card("reupload-progress") {
-            if let job { Text(shown(job.fileName, fileName: true)).fanousFont(.headline).foregroundStyle(Fanous.textPrimary) }
+            if let job { nameText(job.fileName) }
             switch job?.state {
             case .done?:
                 Text(l10n("studio.reupload.done")).fanousFont(.body).foregroundStyle(Fanous.successText)

@@ -65,6 +65,8 @@ final class ReuploadUITests: XCTestCase {
         let again = app.buttons["upload-again-\(Self.failed)"]
         XCTAssertTrue(again.waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["upload-again-\(Self.titleOnly)"].exists)
+        // The row says why the button is there, under the title, which keeps the row's whole width.
+        XCTAssertTrue(element(app, "upload-failed-\(Self.failed)").exists)
         shoot("01-list-upload-again")
 
         again.tap()
