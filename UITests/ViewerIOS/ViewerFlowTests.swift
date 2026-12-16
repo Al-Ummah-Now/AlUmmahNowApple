@@ -220,13 +220,11 @@ final class ViewerFlowTests: XCTestCase {
                     app.launch()
                     let title = app.staticTexts[heading].firstMatch
                     let card = app.buttons[firstCard]
-                    var swipes = 0
-                    while !(title.waitForExistence(timeout: 10) && card.exists), swipes < 4 {
+                    for _ in 0..<4 where !title.exists || !card.exists {
                         app.swipeUp()
-                        swipes += 1
                     }
-                    XCTAssertTrue(title.exists, heading)
-                    XCTAssertTrue(card.exists, firstCard)
+                    XCTAssertTrue(title.waitForExistence(timeout: 10), heading)
+                    XCTAssertTrue(card.waitForExistence(timeout: 10), firstCard)
                     headings[size] = title.frame.height
                     cards[size] = card.frame.height
                     if size == large {

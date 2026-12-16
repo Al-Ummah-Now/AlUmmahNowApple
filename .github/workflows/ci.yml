@@ -110,7 +110,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        job: [ios, ipad, tvos, mac, admin, admin-ipad, admin-mac]
+        job: [ipad, tvos, mac, admin, admin-ipad, admin-mac]
     steps: &test_steps
       - uses: actions/checkout@v5
       # The image has duplicate tvOS 27.0 registrations. simdiskimaged ejects their shared
@@ -163,6 +163,24 @@ jobs:
             UITests/*/__Snapshots__
           retention-days: 7
 
+  ios-tests:
+    if: ${{ !inputs.record_diagnostics && !inputs.review_frames }}
+    name: ${{ matrix.job }}
+    runs-on: xcode-27
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [ios-flows, ios-remaining, ios-clip]
+    steps: *test_steps
+
+  ios:
+    needs: ios-tests
+    if: ${{ always() && !inputs.record_diagnostics && !inputs.review_frames }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.ios-tests.result }}" = success
+
   studio-tests:
     if: ${{ !inputs.record_diagnostics && !inputs.review_frames }}
     name: ${{ matrix.job }}
@@ -171,7 +189,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        job: [studio-ios, studio-mac]
+        job: [studio-ios-flows, studio-ios-remaining, studio-mac]
     steps: *test_steps
 
   studio:
