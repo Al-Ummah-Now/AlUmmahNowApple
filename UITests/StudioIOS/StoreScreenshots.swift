@@ -110,6 +110,18 @@ final class StoreScreenshots: XCTestCase {
                     analytics.terminate()
                 }
                 if StoreScreenshot.reviewShots {
+                    let inbox = launch(language, theme, scrollTo: nil)
+                    let bell = inbox.buttons["notifications-bell"].firstMatch
+                    let count = language == "ar" ? "٢" : "2"
+                    XCTAssertTrue(bell.waitForExistence(timeout: 15))
+                    expectation(for: NSPredicate(format: "value == %@", count), evaluatedWith: bell)
+                    waitForExpectations(timeout: 10)
+                    StoreScreenshot.capture(inbox, self, .init(language: language, theme: theme, index: 20, name: "bell"))
+                    bell.tap()
+                    XCTAssertTrue(inbox.buttons["notifications-mark-all-read"].firstMatch.waitForExistence(timeout: 10))
+                    StoreScreenshot.capture(inbox, self, .init(language: language, theme: theme, index: 21, name: "inbox"))
+                    inbox.terminate()
+
                     // Analytics scrolled to the daily chart with its table open (`-AUNScrollTo analytics-table`).
                     let lower = launch(language, theme, scrollTo: scroll.lower)
                     open(lower, tab: tabs[2].label)

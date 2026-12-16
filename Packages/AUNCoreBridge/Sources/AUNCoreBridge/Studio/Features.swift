@@ -7,7 +7,7 @@ public enum UserFeature: String, CaseIterable, Sendable {
     case liveChat, livePremieres, liveReminders, liveEvents
     case quranEditions, quranText, audioTracks, siteDomains, socialAutopost, youtubeImport, aiCategorySuggest, bulkSchedule
     case listenMode, offlineDownloads
-    case eventCalendar, quietHours
+    case eventCalendar, quietHours, notifications
     case duplicates, studioDuplicates
     case playlistSuggestions
 }
@@ -53,5 +53,7 @@ public struct UserFeatures: Hashable, Sendable, Decodable {
             UserFeature.allCases.filter { feature in
                 (try? c.decodeIfPresent(Bool.self, forKey: AnyKey(stringValue: feature.rawValue))) == true
             })
+        // Older feature registries provide the inbox to every signed-in account.
+        if !on.isEmpty && !c.contains(AnyKey(stringValue: "notifications")) { on.insert(.notifications) }
     }
 }

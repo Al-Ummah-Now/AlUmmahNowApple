@@ -62,6 +62,11 @@ struct StudioToolbar: ToolbarContent {
     }
 
     var body: some ToolbarContent {
+        if session.shows(.notifications) {
+            ToolbarItem(placement: .primaryAction) {
+                StudioNotificationBell(session: session).id(session.account?.id)
+            }
+        }
         #if os(iOS)
             // The title is the bar's own (large, leading, in navText via FanousHeaderText); a custom leading item was
             // squeezed into a "…" bubble by the iOS 26 toolbar. Regular-width iPad places Back/Forward in the trailing

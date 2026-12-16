@@ -25,15 +25,20 @@ struct FeaturesTests {
         // Not a boolean: off. Missing: off. A key the app does not know is dropped.
         #expect(!features.isOn(.bulkSchedule))
         #expect(!features.isOn(.createChannel))
-        #expect(features.on == [.upload])
+        #expect(features.on == [.upload, .notifications])
     }
 
     @Test func readsTheFlagsUnderAnEnvelopeOrAtTheTopLevel() throws {
-        #expect(try decode(#"{"data":{"features":{"createChannel":true}}}"#).on == [.createChannel])
-        #expect(try decode(#"{"result":{"quranText":true}}"#).on == [.quranText])
-        #expect(try decode(#"{"upload":true,"live":true}"#).on == [.upload, .live])
+        #expect(try decode(#"{"data":{"features":{"createChannel":true}}}"#).on == [.createChannel, .notifications])
+        #expect(try decode(#"{"result":{"quranText":true}}"#).on == [.quranText, .notifications])
+        #expect(try decode(#"{"upload":true,"live":true}"#).on == [.upload, .live, .notifications])
         #expect(try decode("{}") == .none)
         #expect(try decode(#"{"features":null}"#) == .none)
+    }
+
+    @Test func notificationBellRespectsExplicitSwitch() throws {
+        #expect(try !decode(#"{"features":{"upload":true,"notifications":false}}"#).isOn(.notifications))
+        #expect(try decode(#"{"features":{"notifications":true}}"#).isOn(.notifications))
     }
 
     @Test func everyServerKeyIsKnown() {
@@ -44,7 +49,7 @@ struct FeaturesTests {
             "youtubeImport", "aiCategorySuggest", "bulkSchedule", "liveChat", "livePremieres", "liveReminders", "liveEvents",
             "listenMode", "offlineDownloads",
             "eventCalendar", "quietHours", "duplicates", "studioDuplicates",
-            "playlistSuggestions",
+            "playlistSuggestions", "notifications",
         ]
         #expect(Set(keys.compactMap(UserFeature.init(rawValue:))) == Set(UserFeature.allCases))
         #expect(UserFeatures.all.on.count == keys.count)
@@ -56,7 +61,7 @@ struct FeaturesTests {
             #expect(request.url?.query() == "channelId=c1")
             return (200, [:], Data(#"{"success":true,"version":1,"features":{"upload":true}}"#.utf8))
         }.features(channelID: "c1")
-        #expect(features.on == [.upload])
+        #expect(features.on == [.upload, .notifications])
         _ = try await service { request in
             #expect(request.url?.query() == nil)
             return (200, [:], Data(#"{"version":1,"features":{}}"#.utf8))
