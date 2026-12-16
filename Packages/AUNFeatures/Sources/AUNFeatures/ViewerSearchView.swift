@@ -78,6 +78,11 @@ struct ViewerSearchView: View {
                 }
             }
         }
+        .overlay {
+            if text.isEmpty && recent.isEmpty {
+                EmptyStateView(title: l10n("viewer.search.prompt")).allowsHitTesting(false)
+            }
+        }
         .navigationTitle(l10n("viewer.search.title"))
         .searchable(text: $text, prompt: l10n("viewer.search.title"))
         .onSubmit(of: .search) { submit(text) }

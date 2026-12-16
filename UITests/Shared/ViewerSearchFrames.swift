@@ -3,7 +3,7 @@ import XCTest
 @MainActor
 enum ViewerSearchFrames {
     static func record(_ test: XCTestCase, language: String, theme: String) {
-        let app = StoreScreenshot.launch(language, theme, extra: ["-AUNReviewSearch", "YES"])
+        let app = StoreScreenshot.launch(language, theme, extra: ["-AUNReviewSearch", "YES", "-viewer.recentSearches", ""])
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 30), app.debugDescription)
         func capture(_ index: Int, _ name: String) {
