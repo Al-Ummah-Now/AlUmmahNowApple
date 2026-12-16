@@ -108,7 +108,7 @@ extension UploadQueue {
                 (endpoint, headers) = try await self.endpoint(for: id)
             } catch is CancellationError {
                 throw CancellationError()
-            } catch let error as CoreError where error.refusal != nil {
+            } catch let error as CoreError where error == .cancelled || error.refusal != nil {
                 throw error
             } catch is UploadStalled {
                 // Nothing moved for the whole limit: ask the server where it is and send the chunk again, once.

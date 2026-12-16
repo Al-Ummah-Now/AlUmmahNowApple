@@ -213,8 +213,10 @@ public final class UploadQueue {
 
     private func deleteUnreferencedCopy(_ removed: UploadJob, excluding id: UUID? = nil) {
         guard removed.ownsFile,
-            !jobs.contains(where: {
-                $0.id != id && $0.file.standardizedFileURL == removed.file.standardizedFileURL
+            !peers.contains(where: { queue in
+                queue.jobs.contains { job in
+                    (queue !== self || job.id != id) && job.file.standardizedFileURL == removed.file.standardizedFileURL
+                }
             })
         else { return }
         try? FileManager.default.removeItem(at: removed.file)

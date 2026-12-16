@@ -29,7 +29,7 @@ extension UploadQueue {
         for queue in peers where queue.heldAccounts.remove(accountID) != nil { queue.kick() }
     }
 
-    private var peers: [UploadQueue] {
+    var peers: [UploadQueue] {
         let others = Self.queues.allObjects.filter { $0 !== self && $0.store.url == store.url }
         return [self] + others
     }

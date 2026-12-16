@@ -433,6 +433,22 @@ struct ReuploadFlowTests {
         #expect(queue.reportedFailures["a1"]?["c1"] == 1)
     }
 
+    @Test func removingOneWindowsJobPreservesAnotherWindowsSource() throws {
+        let source = try file()
+        let store = UploadStore(url: source.deletingLastPathComponent().appending(path: "uploads.json"))
+        let first = UploadQueue(studio: ReuploadStudio(), transfer: RecordingTransfer(), store: store)
+        let second = UploadQueue(studio: ReuploadStudio(), transfer: RecordingTransfer(), store: store)
+        let original = queued(source)
+        first.enqueue([original])
+        var other = queued(source)
+        other.reuploadVideoID = "v2"
+        second.enqueue([other])
+        first.remove(original.id)
+        #expect(FileManager.default.fileExists(atPath: source.path))
+        second.remove(other.id)
+        #expect(!FileManager.default.fileExists(atPath: source.path))
+    }
+
     @Test func retryDoesNotReloadTheFailedFilter() {
         let id = UUID()
         #expect(!ContentView.enteredTerminalState(previous: [id], current: []))
