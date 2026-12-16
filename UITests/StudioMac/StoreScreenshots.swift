@@ -65,6 +65,18 @@ final class StoreScreenshots: XCTestCase {
                 }
                 app?.terminate()
                 if StoreScreenshot.reviewShots {
+                    let inbox = launch(language, theme, height: lowerHeight)
+                    let bell = inbox.buttons["notifications-bell"].firstMatch
+                    let count = language == "ar" ? "٢" : "2"
+                    XCTAssertTrue(bell.waitForExistence(timeout: 15))
+                    expectation(for: NSPredicate(format: "value == %@", count), evaluatedWith: bell)
+                    waitForExpectations(timeout: 10)
+                    StoreScreenshot.capture(inbox, self, .init(language: language, theme: theme, index: 20, name: "bell"))
+                    bell.click()
+                    XCTAssertTrue(inbox.buttons["notifications-mark-all-read"].firstMatch.waitForExistence(timeout: 10))
+                    StoreScreenshot.capture(inbox, self, .init(language: language, theme: theme, index: 21, name: "inbox"))
+                    inbox.terminate()
+
                     let lower = launch(language, theme, height: lowerHeight, extra: ["-AUNScrollTo", "analytics-table"])
                     lower.descendants(matching: .any)["section-analytics"].click()
                     StoreScreenshot.capture(
