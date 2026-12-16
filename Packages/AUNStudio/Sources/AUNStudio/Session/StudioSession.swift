@@ -85,6 +85,7 @@ public final class StudioSession {
 
     public let services: StudioServices
     /// Uploads of every account on this device; only the active account's run.
+    private let uploadEvents = UploadQueueEvents()
     public let uploads: UploadQueue
     /// What was picked and not sent yet, in this window.
     let composer = UploadComposer()
@@ -102,18 +103,24 @@ public final class StudioSession {
     @ObservationIgnored private var removals: ObserverToken?
 
     public init(
-        services: StudioServices, authenticator: any WebAuthenticating,
+        services: StudioServices, uploads: UploadQueue, authenticator: any WebAuthenticating,
         passkeyAuthenticator: any PasskeyAuthenticating = SystemPasskeyAuthenticator(),
         defaults: UserDefaults = .standard
     ) {
         self.services = services
-        uploads = UploadQueue(services: services, defaults: defaults)
+        self.uploads = uploads
         self.authenticator = authenticator
         self.passkeyAuthenticator = passkeyAuthenticator
         self.defaults = defaults
-        uploads.onAccountState = { [weak self] in self?.accountState = $0 }
-        uploads.onFeatureOff = { [weak self] in Task { await self?.refreshFeatures() } }
-        uploads.onTermsRequired = { [weak self] accountID in self?.requireCreatorTerms(for: accountID) }
+        uploadEvents.onAccountState = { [weak self] accountID, refusal in
+            if self?.account?.id == accountID { self?.accountState = refusal }
+        }
+        uploadEvents.onFeatureOff = { [weak self] accountID in
+            guard self?.account?.id == accountID else { return }
+            Task { await self?.refreshFeatures() }
+        }
+        uploadEvents.onTermsRequired = { [weak self] accountID in self?.requireCreatorTerms(for: accountID) }
+        self.uploads.events.add(uploadEvents)
         removals = observeRemovedAccounts()
     }
 

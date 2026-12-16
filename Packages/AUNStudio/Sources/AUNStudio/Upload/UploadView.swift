@@ -247,28 +247,6 @@ struct UploadView: View {
         }
     }
 
-    /// Keeps a picked file: a copy in the app's container on iOS, a security-scoped bookmark on the Mac.
-    nonisolated static func importFile(_ url: URL) -> PickedVideo? {
-        let accessing = url.startAccessingSecurityScopedResource()
-        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-        #if os(macOS)
-            let bookmark = try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil)
-            return PickedVideo.make(file: url, ownsFile: false, bookmark: bookmark)
-        #else
-            guard let copy = try? copyIntoContainer(url) else { return nil }
-            return PickedVideo.make(file: copy, ownsFile: true)
-        #endif
-    }
-
-    nonisolated static func copyIntoContainer(_ url: URL) throws -> URL {
-        let directory = UploadStore.filesDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let safeName = SafeInput.sanitizeFileName(url.lastPathComponent, fallback: "upload.mp4")
-        let destination = directory.appending(path: safeName)
-        try FileManager.default.copyItem(at: url, to: destination)
-        return destination
-    }
-
     #if os(iOS)
         private func loadPhotos(_ items: [PhotosPickerItem]) async {
             guard !items.isEmpty else { return }

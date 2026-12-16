@@ -212,7 +212,10 @@ struct UploadQueueTests {
         let studio = RecordingStudio(refuseInitiate: .refused(Refusal(code: Refusal.accountPendingDeletion)))
         let queue = UploadQueue(studio: studio, transfer: FixtureTUSTransfer(delay: .zero), store: store())
         var reported: Refusal?
-        queue.onAccountState = { reported = $0 }
+        let observer = UploadQueueEvents()
+        defer { withExtendedLifetime(observer) {} }
+        queue.events.add(observer)
+        observer.onAccountState = { _, refusal in reported = refusal }
         queue.accountID = "a1"
         queue.enqueue([job(try file(bytes: 10), title: "Three")])
         try await waitUntilIdle(queue)
@@ -236,7 +239,10 @@ struct UploadQueueTests {
             let studio = RecordingStudio(refuseInitiate: refusal)
             let queue = UploadQueue(studio: studio, transfer: FixtureTUSTransfer(delay: .zero), store: store())
             var asked = 0
-            queue.onFeatureOff = { asked += 1 }
+            let observer = UploadQueueEvents()
+            defer { withExtendedLifetime(observer) {} }
+            queue.events.add(observer)
+            observer.onFeatureOff = { _ in asked += 1 }
             queue.accountID = "a1"
             queue.enqueue([job(try file(bytes: 10), title: "Four")])
             try await waitUntilIdle(queue)

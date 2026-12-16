@@ -153,3 +153,16 @@ struct StudioSessionTests {
         #expect(unregistered == ["fixture-account-1"])
     }
 }
+
+extension StudioSession {
+    /// Each test gets an isolated app queue unless it explicitly builds a shared-window fixture.
+    convenience init(
+        services: StudioServices, authenticator: any WebAuthenticating,
+        passkeyAuthenticator: any PasskeyAuthenticating = SystemPasskeyAuthenticator(),
+        defaults: UserDefaults = .standard
+    ) {
+        self.init(
+            services: services, uploads: UploadQueue(services: services, defaults: defaults),
+            authenticator: authenticator, passkeyAuthenticator: passkeyAuthenticator, defaults: defaults)
+    }
+}

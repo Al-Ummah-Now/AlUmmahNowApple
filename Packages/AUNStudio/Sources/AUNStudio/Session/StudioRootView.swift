@@ -12,7 +12,7 @@ public struct StudioRootView: View {
     /// `preferences` holds per-device choices such as the last channel per account. `passkeyAuthenticator` runs the
     /// platform passkey sheet (nil: the system one).
     public init(
-        services: StudioServices,
+        services: StudioServices, uploads: UploadQueue,
         authenticator: any WebAuthenticating,
         passkeyAuthenticator: (any PasskeyAuthenticating)? = nil,
         preferences: UserDefaults = .standard,
@@ -21,7 +21,7 @@ public struct StudioRootView: View {
         onForeground: ((_ activeAccountID: String?) async -> Void)? = nil
     ) {
         let created = StudioSession(
-            services: services, authenticator: authenticator,
+            services: services, uploads: uploads, authenticator: authenticator,
             passkeyAuthenticator: passkeyAuthenticator ?? SystemPasskeyAuthenticator(), defaults: preferences)
         created.onBeforeSignOut = onBeforeSignOut
         _session = State(initialValue: created)

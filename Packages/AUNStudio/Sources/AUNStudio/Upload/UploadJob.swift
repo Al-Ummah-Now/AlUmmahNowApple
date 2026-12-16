@@ -18,6 +18,8 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
     }
 
     public let id: UUID
+    /// Older saved jobs have no timestamp; their saved order breaks ties during restoration.
+    public var createdAt: Date?
     public let batchID: UUID
     public let index: Int
     /// The file to send: a copy in the app's container (iOS) or the picked file (Mac).
@@ -60,6 +62,7 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
         title: String, settings: UploadSettings, channelID: String, accountID: String
     ) {
         id = UUID()
+        self.createdAt = Date()
         self.batchID = batchID
         self.index = index
         self.file = file

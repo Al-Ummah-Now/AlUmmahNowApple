@@ -6,82 +6,6 @@ import os
 
 @testable import AUNStudio
 
-/// Records what the queue asks Studio for, so a re-upload can be told from a new upload.
-private actor ReuploadStudio: StudioServicing {
-    var calls: [String] = []
-    var reportReasons: [String] = []
-    var rejectReport = false
-    func rejectReports() { rejectReport = true }
-    var holdReport = false
-    func setHoldReport(_ held: Bool) { holdReport = held }
-    var completed = false
-    func markCompleted() { completed = true }
-    let earlier: (id: String, size: Int64)?
-
-    init(earlier: (id: String, size: Int64)? = nil) { self.earlier = earlier }
-
-    func channels() async throws -> [StudioChannel] { FixtureStudioService.channels }
-    func playlists(channelID: String) async throws -> [StudioPlaylist] { [] }
-    func initiateUpload(_ upload: UploadInitiation, channelID: String) async throws -> UploadTicket {
-        calls.append("initiate")
-        return UploadTicket(videoID: "new", tusSessionID: "s", chunkSize: 1 << 20)
-    }
-    func resumeUpload(videoID: String, channelID: String) async throws -> UploadTicket {
-        calls.append("resume:\(videoID)")
-        if completed { throw UploadAlreadyCompleted() }
-        return UploadTicket(
-            videoID: videoID, tusSessionID: "s2", chunkSize: 1 << 20, tusUploadID: earlier?.id,
-            tusUploadFileSize: earlier?.size)
-    }
-    func reportUploadFailure(videoID: String, reason: String, channelID: String, accountID: String?) async throws {
-        reportReasons.append(reason)
-        if rejectReport { throw CoreError.offline }
-        calls.append("failed:\(videoID)")
-        while holdReport && !Task.isCancelled { try await Task.sleep(for: .milliseconds(10)) }
-    }
-    func completeUpload(videoID: String, fileSize: Int64, channelID: String) async throws {
-        calls.append("complete:\(videoID):\(fileSize)")
-    }
-    func tusEndpoint() async throws -> (url: URL, headers: [String: String]) {
-        (URL(string: "https://fixtures.invalid/api/videos/tus")!, [:])
-    }
-    func setLanguage(_ language: VideoLanguage, videoID: String, channelID: String) async throws {}
-    func addToPlaylists(_ playlistIDs: [String], videoID: String, orderKey: String, channelID: String) async throws {}
-    func schedule(videoID: String, at date: Date, timeZone: TimeZone, channelID: String) async throws {
-        calls.append("schedule:" + videoID)
-    }
-}
-
-/// Accepts every chunk and records which uploads were created or asked about.
-private final class RecordingTransfer: TUSTransferring, @unchecked Sendable {
-    var onOrphanCompletion: (@Sendable () -> Void)?
-    private let lock = NSLock()
-    private var _log: [String] = []
-    var onOffset: (@Sendable () async throws -> Void)?
-    let stale: Bool
-    init(stale: Bool = false) { self.stale = stale }
-    var log: [String] { lock.withLock { _log } }
-
-    func create(endpoint: URL, headers: [String: String], size: Int64, metadata: [String: String]) async throws -> URL {
-        lock.withLock { _log.append("create:\(metadata["videoId"] ?? "")") }
-        if stale && log.count == 1 { throw CoreError.notFound }
-        return endpoint.appending(path: "fresh")
-    }
-    func offset(of url: URL, headers: [String: String]) async throws -> Int64 {
-        lock.withLock { _log.append("offset:\(url.lastPathComponent)") }
-        try await onOffset?()
-        return 0
-    }
-    func send(
-        chunk file: URL, to url: URL, offset: Int64, headers: [String: String],
-        progress: @escaping @Sendable (Int64) -> Void
-    ) async throws -> Int64 {
-        let size = ((try? FileManager.default.attributesOfItem(atPath: file.path())[.size]) as? NSNumber)?.int64Value ?? 0
-        progress(size)
-        return offset + size
-    }
-}
-
 @MainActor
 struct ReuploadFlowTests {
     private func file(_ name: String = "khutbah.mp4", bytes: Int = 1000) throws -> URL {
@@ -220,8 +144,8 @@ struct ReuploadFlowTests {
         var duplicate = job
         duplicate.state = .waiting
         queue.enqueue([duplicate])
-        #expect(queue.jobs.map(\.id) == [duplicate.id])
-        #expect(!FileManager.default.fileExists(atPath: replacement.path))
+        #expect(queue.jobs.map(\.id) == [model.jobID])
+        #expect(FileManager.default.fileExists(atPath: replacement.path))
         #expect(ReuploadModel.activeJob(for: "v1", accountID: "another", in: queue.jobs) == nil)
     }
 
@@ -239,14 +163,14 @@ struct ReuploadFlowTests {
         let url = try file()
         let job = queued(url)
         queue.enqueue([job])
-        var release = false
-        let reader = Task { @MainActor in while !release { await Task.yield() } }
+        let release = OSAllocatedUnfairLock(initialState: false)
+        let reader = Task { while !release.withLock({ $0 }) { await Task.yield() } }
         queue.preEncodeTasks[job.id] = reader
         queue.remove(job.id)
         #expect(FileManager.default.fileExists(atPath: url.path))
         let replacement = queued(url)
         queue.enqueue([replacement])
-        release = true
+        release.withLock { $0 = true }
         await reader.value
         await Task.yield()
         #expect(FileManager.default.fileExists(atPath: url.path))
@@ -268,22 +192,6 @@ struct ReuploadFlowTests {
         await studio.setHoldReport(false)
         for _ in 0..<100 where queue.reportedFailures.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         #expect(queue.reportedFailures["a1"]?["c1"] == 1)
-    }
-
-    @Test func removingOneWindowsJobPreservesAnotherWindowsSource() throws {
-        let source = try file()
-        let store = UploadStore(url: source.deletingLastPathComponent().appending(path: "uploads.json"))
-        let first = UploadQueue(studio: ReuploadStudio(), transfer: RecordingTransfer(), store: store)
-        let second = UploadQueue(studio: ReuploadStudio(), transfer: RecordingTransfer(), store: store)
-        let original = queued(source)
-        first.enqueue([original])
-        var other = queued(source)
-        other.reuploadVideoID = "v2"
-        second.enqueue([other])
-        first.remove(original.id)
-        #expect(FileManager.default.fileExists(atPath: source.path))
-        second.remove(other.id)
-        #expect(!FileManager.default.fileExists(atPath: source.path))
     }
 
     @Test func retryDoesNotReloadTheFailedFilter() {
@@ -319,13 +227,32 @@ struct ReuploadFlowTests {
         var legacy = queued(file)
         legacy.reuploadVideoID = nil
         legacy.ticket = UploadTicket(videoID: "v1", tusSessionID: "session", chunkSize: 1024)
-        let newest = queued(file)
+        let older = queued(file)
+        var newest = queued(file)
+        newest.createdAt = Date().addingTimeInterval(1)
+        legacy.createdAt = nil
         let store = UploadStore(url: file.deletingLastPathComponent().appending(path: "uploads.json"))
-        #expect(store.save([legacy, queued(file), newest]))
+        #expect(store.save([legacy, newest, older]))
         let restored = UploadQueue(studio: ReuploadStudio(), transfer: RecordingTransfer(), store: store)
         #expect(restored.jobs.map(\.id) == [legacy.id, newest.id])
         #expect(restored.jobs.first?.ticket?.tusUploadFileSize == nil)
         #expect(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test(arguments: [UploadJob.State.done, .failed, .paused]) func undatedRestoreProtectsUnfinishedJob(_ state: UploadJob.State)
+        throws
+    {
+        let source = try file()
+        let store = UploadStore(url: source.deletingLastPathComponent().appending(path: "uploads.json"))
+        var unfinished = queued(source)
+        unfinished.createdAt = nil
+        var inactive = queued(source)
+        inactive.createdAt = nil
+        inactive.state = state
+        #expect(store.save([unfinished, inactive]))
+        let restored = UploadQueue(studio: ReuploadStudio(), transfer: RecordingTransfer(), store: store)
+        #expect(restored.jobs.map(\.id) == [unfinished.id])
+        #expect(store.load().map(\.id) == [unfinished.id])
     }
 
     @Test(arguments: ["", "../other"]) func invalidTusIDFailsWithoutCreating(_ uploadID: String) async throws {
@@ -460,40 +387,118 @@ extension ReuploadFlowTests {
         queue.accountID = nil
     }
 
-    @Test func takeoverPreservesLiveWorkAndPeerRecords() throws {
-        let first = queue(ReuploadStudio())
-        let peer = UploadQueue(studio: ReuploadStudio(), transfer: RecordingTransfer(), store: first.store)
-        let live = queued(try file())
-        first.enqueue([live])
-        var other = queued(try file())
-        other.reuploadVideoID = "v2"
-        peer.enqueue([other])
-        let stale = queued(try file())
-        #expect(first.store.save([live, other, stale]))
-        #expect(first.removeJobs(of: "absent"))
-        #expect(first.jobs.map(\.id) == [live.id])
-        #expect(first.tasks[live.id]?.isCancelled == false)
-        #expect(Set(first.store.load().map(\.id)) == [live.id, other.id])
-        first.accountID = nil
+    @Test func secondWindowObservesTheRunningReupload() async throws {
+        let services = StudioServices.fixtures(signedIn: true)
+        let queue = queue(ReuploadStudio(), FixtureTUSTransfer(delay: .seconds(30)))
+        func window() -> StudioSession {
+            StudioSession(services: services, uploads: queue, authenticator: FixtureWebAuthenticator())
+        }
+        let first = window()
+        let second = window()
+        #expect(first.uploads === second.uploads)
+        let job = queued(try file())
+        first.uploads.enqueue([job])
+        for _ in 0..<100 where queue.job(job.id)?.state != .uploading { try await Task.sleep(for: .milliseconds(10)) }
+        let sheet = ReuploadModel(
+            video: reuploadVideo("Friday khutbah"), channelID: "c1", accountID: "a1", language: .en, queue: second.uploads)
+        #expect(sheet.job?.id == job.id)
+        #expect(sheet.job?.state == .uploading)
+        #expect(sheet.showsProgress)
+        sheet.picked(PickedVideo.make(file: try file(), ownsFile: true))
+        sheet.upload(language: .en)
+        #expect(queue.jobs.map(\.id) == [job.id])
+        sheet.discardPick()
+        first.uploads.remove(job.id)
     }
 
-    @Test func aPeerCannotUnlinkAnUnwindingReadersFile() async throws {
+    @Test func anotherJobCannotUnlinkAnUnwindingReadersFile() async throws {
         let first = queue(ReuploadStudio())
         first.accountID = nil
-        let peer = UploadQueue(studio: ReuploadStudio(), transfer: RecordingTransfer(), store: first.store)
         let source = try file()
         let one = queued(source)
         var two = queued(source)
         two.reuploadVideoID = "v2"
         first.enqueue([one])
-        peer.enqueue([two])
+        first.enqueue([two])
         let reader = Task { @MainActor in #expect(FileManager.default.fileExists(atPath: source.path)) }
         first.preEncodeTasks[one.id] = reader
         first.remove(one.id)
-        peer.remove(two.id)
+        first.remove(two.id)
         await reader.value
         for _ in 0..<100 where FileManager.default.fileExists(atPath: source.path) { await Task.yield() }
         #expect(!FileManager.default.fileExists(atPath: source.path))
+    }
+
+    @Test func staleJobCannotPostAReport() async throws {
+        let studio = ReuploadStudio()
+        let queue = queue(studio)
+        let job = queued(try file())
+        var failed = job
+        failed.state = .failed
+        queue.enqueue([failed])
+        queue.reportFailure(failed, videoID: "v1", reason: "Late response")
+        let report = try #require(queue.failureReports[job.id])
+        queue.enqueue([queued(try file())])
+        await report.value
+        queue.accountID = nil
+        #expect(await studio.reportReasons.isEmpty)
+    }
+
+    @Test func destroyingQueueCancelsOutstandingReport() async throws {
+        let studio = ReuploadStudio()
+        let shared = queue(studio).store
+        var queue: UploadQueue? = UploadQueue(studio: studio, transfer: RecordingTransfer(), store: shared)
+        queue?.accountID = "a1"
+        var job = queued(try file())
+        job.state = .failed
+        queue?.enqueue([job])
+        queue?.reportFailure(job, videoID: "v1", reason: "Offline")
+        let report = try #require(queue?.failureReports[job.id])
+        queue = nil
+        await report.value
+        #expect(report.isCancelled)
+        #expect(await studio.reportReasons.isEmpty)
+    }
+
+    @Test func cancelledFolderPickDoesNotStartAccessOrCopy() async throws {
+        let model = ReuploadModel(
+            video: reuploadVideo("x"), channelID: "c1", accountID: "a1", language: .en, queue: queue(ReuploadStudio()))
+        let url = try file()
+        await model.search(folder: url.deletingLastPathComponent())
+        let pick = Task {
+            await model.pickFolderHit(
+                url,
+                startAccess: { _ in
+                    Issue.record("opened cancelled scope"); return false
+                },
+                importFile: { _ in
+                    Issue.record("started cancelled copy"); return nil
+                })
+        }
+        pick.cancel()
+        await pick.value
+    }
+
+    @Test func newPickSupersedesAnUnfinishedImport() async throws {
+        let model = ReuploadModel(
+            video: reuploadVideo("x"), channelID: "c1", accountID: "a1", language: .en, queue: queue(ReuploadStudio()))
+        let old = try file()
+        let new = try file()
+        let started = OSAllocatedUnfairLock(initialState: false)
+        let finish = DispatchSemaphore(value: 0)
+        let first = Task {
+            await model.pickFile(old) { url in
+                started.withLock { $0 = true }
+                _ = finish.wait(timeout: .now() + 5)
+                return PickedVideo.make(file: url, ownsFile: true)
+            }
+        }
+        while !started.withLock({ $0 }) { await Task.yield() }
+        await model.pickFile(new) { PickedVideo.make(file: $0, ownsFile: false) }
+        finish.signal()
+        await first.value
+        #expect(model.picked?.file == new)
+        #expect(!FileManager.default.fileExists(atPath: old.path))
     }
 
     @Test func rejectedReportStillFinishesRefreshWithEnglishReason() async throws {
@@ -556,31 +561,5 @@ extension ReuploadFlowTests {
             return PickedVideo.make(file: url, ownsFile: false)
         }
         #expect(model.picked?.file == source)
-    }
-}
-
-/// The queue never calls these.
-extension ReuploadStudio {
-    func content(channelID: String, query: ContentQuery, cursor: String?) async throws -> ContentPage {
-        ContentPage(items: [], cursor: nil)
-    }
-    func contentCounts(channelID: String) async throws -> ContentCounts { [:] }
-    func updateVideo(_ id: String, _ edit: VideoEdit, channelID: String) async throws {}
-    func deleteVideos(_ ids: [String], channelID: String) async throws -> BulkResult { BulkResult(items: []) }
-    func bulkUpdate(_ ids: [String], _ changes: BulkChanges, channelID: String) async throws -> BulkResult {
-        BulkResult(items: [])
-    }
-    func bulkSchedule(_ ids: [String], startAt: Date, intervalMinutes: Int, timeZone: TimeZone) async throws -> BulkResult {
-        BulkResult(items: [])
-    }
-    func addToPlaylist(_ playlistID: String, videoIDs: [String], channelID: String) async throws {}
-    func deletedVideos(channelID: String, cursor: String?) async throws -> (items: [DeletedVideo], cursor: String?) {
-        ([], nil)
-    }
-    func restoreVideos(_ ids: [String]) async throws -> BulkResult { BulkResult(items: []) }
-    func purgeVideos(_ ids: [String]) async throws -> BulkResult { BulkResult(items: []) }
-    func channelStats(channelID: String, period: DateInterval) async throws -> ChannelStats { ChannelStats(totalViews: 0) }
-    func videoStats(videoID: String, period: DateInterval) async throws -> VideoStats {
-        VideoStats(videoID: videoID, title: "", views: 0)
     }
 }

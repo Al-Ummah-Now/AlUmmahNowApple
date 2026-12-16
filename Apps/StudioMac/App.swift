@@ -34,6 +34,7 @@ struct StudioMacApp: App {
     @NSApplicationDelegateAdaptor(StudioMacDelegate.self) private var delegate
     @State private var settings = AppSettings()
     @State private var siteTheme = SiteThemeStore.live()
+    private let uploads: UploadQueue
     private let services: StudioServices
     private let preferences: UserDefaults
     private let push: AppPushController
@@ -43,7 +44,9 @@ struct StudioMacApp: App {
         let fixtures = MainActor.assumeIsolated { StudioBootstrap.usesFixtures() }
         let builtServices = StudioBootstrap.services()
         self.services = builtServices
-        self.preferences = StudioBootstrap.preferences()
+        let preferences = StudioBootstrap.preferences()
+        self.preferences = preferences
+        uploads = UploadQueue(services: builtServices, defaults: preferences)
         let pushService: any AppPushRegistering =
             fixtures
             ? NoopAppPushService()
@@ -64,7 +67,7 @@ struct StudioMacApp: App {
     var body: some Scene {
         WindowGroup {
             StudioRootView(
-                services: services,
+                services: services, uploads: uploads,
                 authenticator: StudioBootstrap.usesFixtures()
                     ? FixtureWebAuthenticator() as any WebAuthenticating : SystemWebAuthenticator(),
                 passkeyAuthenticator: StudioBootstrap.usesFixtures() ? FixturePasskeyAuthenticator.fromLaunchArguments() : nil,

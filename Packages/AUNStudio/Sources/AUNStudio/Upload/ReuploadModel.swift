@@ -127,7 +127,8 @@ public final class ReuploadModel {
         folderFiles = files
     }
 
-    private(set) var importingHit = false
+    private var importTask: Task<PickedVideo?, Never>?
+    var importingHit: Bool { importTask != nil }
 
     func pickFolderHit(
         _ url: URL,
@@ -135,18 +136,24 @@ public final class ReuploadModel {
         stopAccess: (URL) -> Void = { $0.stopAccessingSecurityScopedResource() },
         importFile: @Sendable @escaping (URL) -> PickedVideo? = UploadView.importFile
     ) async {
-        guard let folder else { return }
+        guard !Task.isCancelled, let folder else { return }
         let scoped = startAccess(folder)
         defer { if scoped { stopAccess(folder) } }
         await pickFile(url, importFile: importFile)
     }
 
     func pickFile(_ url: URL, importFile: @Sendable @escaping (URL) -> PickedVideo? = UploadView.importFile) async {
-        guard !importingHit else { return }
-        importingHit = true
-        defer { importingHit = false }
-        let file = await Task.detached { importFile(url) }.value
-        if Task.isCancelled {
+        guard !Task.isCancelled else { return }
+        importTask?.cancel()
+        let task = Task.detached { Task.isCancelled ? nil : importFile(url) }
+        importTask = task
+        let file = await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
+        if importTask == task { importTask = nil }
+        if Task.isCancelled || task.isCancelled {
             if let file, file.ownsFile { try? FileManager.default.removeItem(at: file.file) }
         } else {
             picked(file)
