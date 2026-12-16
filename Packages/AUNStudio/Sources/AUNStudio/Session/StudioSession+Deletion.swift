@@ -48,12 +48,12 @@ extension StudioSession {
     /// Asks what became of a deletion whose answer was lost, once the app runs. `asked`: the person did, so they are told
     /// when it is still not known.
     public func checkDeletions(asked: Bool = false) async {
-        guard !isDeletingAccount, !isSigningIn, !isCheckingDeletions else { return }
+        guard !accountBusy else { return }
         // By itself at most once a minute.
         if !asked, let last = lastDeletionCheck, ContinuousClock.now - last < .seconds(60) { return }
         lastDeletionCheck = .now
-        isCheckingDeletions = true
-        defer { isCheckingDeletions = false }
+        isDeletingAccount = true
+        defer { isDeletingAccount = false }
         if asked { notice = nil }
         for id in await settleDeletions() where accounts.contains(where: { $0.id == id }) {
             composer.discard(of: id)
@@ -66,7 +66,7 @@ extension StudioSession {
 
     /// On the sign-in screen: the person settles a deletion nothing is left to ask about. The account itself is not touched.
     public func dismissDeletion(of accountID: String) {
-        guard let record = openDeletion(of: accountID), record.unsettled else { return }
+        guard !accountBusy, let record = openDeletion(of: accountID), record.unsettled else { return }
         try? services.deletionRecords.remove(accountID)
         uploads.release(accountID)
         refreshDeletions()
@@ -81,15 +81,14 @@ extension StudioSession {
     }
 
     /// Accounts whose deletion is done: never shown, also while something of them could not be removed from this device.
-    private var deletedAccounts: Set<String> {
+    var deletedAccounts: Set<String> {
         let records = (try? services.deletionRecords.all()) ?? []
         return Set(records.filter { $0.stage == .deleted }.map(\.accountID))
     }
 
     func refreshAccounts() async {
         do {
-            let gone = deletedAccounts
-            updateAccounts(try await services.accounts.accounts().filter { !gone.contains($0.id) })
+            updateAccounts(try await services.accounts.accounts())
         } catch {
             AUNLog.studio.error("Reading accounts failed: \(error)")
         }
@@ -158,6 +157,7 @@ extension StudioSession {
     /// A fresh sign-in of `accountID`, bound to its OAuth `state` and a short time. It removes nothing: the person confirms
     /// again. Uploads stand still meanwhile, so none of theirs asks for a token while someone else is active.
     public func stepUp(for accountID: String) async -> AccountStepUp {
+        guard !accountBusy, account?.id == accountID else { return .failed }
         isSigningIn = true
         defer { isSigningIn = false }
         do {

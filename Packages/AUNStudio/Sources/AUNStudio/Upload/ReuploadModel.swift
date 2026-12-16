@@ -104,12 +104,6 @@ public final class ReuploadModel {
         AUNLog.studio.info("Re-upload queued")
     }
 
-    /// A stopped upload goes on (resumable: what was sent stays sent).
-    public func retry() {
-        guard !queue.isBlocked(accountID), let job, job.state == .failed || job.state == .paused else { return }
-        queue.resume(job.id)
-    }
-
     // MARK: Searching a folder (Desktop's "Find file")
 
     /// Reads a folder's video files (its subfolders too) off the main thread.

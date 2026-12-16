@@ -396,10 +396,14 @@ struct ChannelGate<Content: View>: View {
                             ChannelGate(session: session) { AssetLibraryView(services: session.services, channelID: $0) }
                         case .encode: EncodeQueueView(queue: encodes)
                         case .editor:
+                            let generation = session.composer.pickGeneration
                             EditorView(services: session.services, channelID: session.channel?.id) { exported in
-                                session.pendingUploads = [exported]
+                                guard generation == session.composer.pickGeneration, let file = UploadView.importFile(exported)
+                                else { return }
+                                session.composer.add([file], from: generation)
                                 navigate(to: .upload)
                             }
+                            .id(generation)
                         }
                     }
                     .toolbar {

@@ -49,6 +49,24 @@ struct StudioSessionTests {
         #expect(session.uploads.jobs.isEmpty)
     }
 
+    @Test(arguments: [UploadJob.State.paused, .failed]) func expiredSignInKeepsRetryableJobsInPlace(_ state: UploadJob.State)
+        async throws
+    {
+        var services = StudioServices.fixtures(signedIn: true)
+        var expired = creator
+        expired.needsReauth = true
+        services.accounts = FixtureAccountService(signedIn: [expired])
+        let session = StudioSession(services: services, authenticator: FixtureWebAuthenticator(), defaults: defaults())
+        await session.start()
+        var job = try TermsTest.job()
+        defer { try? FileManager.default.removeItem(at: job.file) }
+        job.state = state
+        session.uploads.jobs = [job]
+        #expect(await !session.resumeUpload(job))
+        #expect(session.uploads.job(job.id)?.state == state)
+        #expect(session.notice?.key == "studio.error.signIn")
+    }
+
     @Test func startsSignedOutWithoutAccounts() async {
         let session = session()
         await session.start()

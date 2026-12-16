@@ -276,7 +276,7 @@ struct ReuploadView: View {
             Task {
                 let submitted = await session.submitUpload(for: model.accountID) { model.upload(language: l10n.language) }
                 needsSignIn =
-                    !submitted && session.account?.id == model.accountID && !session.isSigningIn && !session.isDeletingAccount
+                    !submitted && session.account?.id == model.accountID && !session.accountBusy
             }
         }
         .buttonStyle(FanousButtonStyle(.primary))
@@ -326,10 +326,15 @@ struct ReuploadView: View {
     }
 
     @ViewBuilder private var recoveryButtons: some View {
-        Button(l10n(model.job?.state == .paused ? "studio.upload.resume" : "studio.reupload.retry")) { model.retry() }
-            .buttonStyle(FanousButtonStyle(.primary))
-            .disabled(blocked != nil)
-            .accessibilityIdentifier("reupload-retry")
+        Button(l10n(model.job?.state == .paused ? "studio.upload.resume" : "studio.reupload.retry")) {
+            guard let job = model.job else { return }
+            Task {
+                needsSignIn = await !session.resumeUpload(job) && session.account?.id == job.accountID && !session.accountBusy
+            }
+        }
+        .buttonStyle(FanousButtonStyle(.primary))
+        .disabled(blocked != nil)
+        .accessibilityIdentifier("reupload-retry")
         Button(l10n("studio.reupload.chooseAnother")) { model.chooseAnother() }
             .buttonStyle(FanousButtonStyle(.secondary))
             .accessibilityIdentifier("reupload-choose-another")

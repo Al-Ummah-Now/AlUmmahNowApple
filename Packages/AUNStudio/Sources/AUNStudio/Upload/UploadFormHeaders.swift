@@ -24,3 +24,8 @@ struct FormFooter: View {
         Text(text).fanousFont(.caption).fanousSectionText()
     }
 }
+
+extension View {
+    /// Form rows on the raised card surface, as the cards elsewhere in Studio.
+    func studioRows() -> some View { listRowBackground(Rectangle().fill(Fanous.surfaceRaised)) }
+}

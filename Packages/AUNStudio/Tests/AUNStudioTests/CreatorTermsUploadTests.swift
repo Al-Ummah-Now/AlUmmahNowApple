@@ -207,9 +207,17 @@ struct CreatorTermsUploadTests {
         let job = try TermsTest.job()
         session.uploads.enqueue([job])
         await TermsTest.until { session.uploads.isBlocked(job.accountID) }
-        let second = StudioRootView(session: session)
-        await second.session.start()
-        #expect(second.session.accountState?.code == Refusal.banned)
+        let fresh = StudioSession(services: session.services, uploads: session.uploads, authenticator: FixtureWebAuthenticator())
+        await fresh.start()
+        #expect(fresh.accountState?.code == Refusal.banned)
+        await fresh.switchAccount(to: TermsTest.accountB.id)
+        #expect(fresh.accountState == nil)
+        fresh.note(CoreError.refused(Refusal(code: Refusal.accountPendingDeletion)), forAccount: job.accountID)
+        #expect(fresh.accountState == nil)
+        #expect(fresh.uploads.accountBlocks[job.accountID]?.code == Refusal.accountPendingDeletion)
+        fresh.note(CoreError.refused(Refusal(code: Refusal.banned)), forAccount: job.accountID)
+        await fresh.switchAccount(to: job.accountID)
+        #expect(fresh.accountState?.code == Refusal.banned)
     }
 
     @Test func theTermsNeverEndAnAccountBlock() async throws {

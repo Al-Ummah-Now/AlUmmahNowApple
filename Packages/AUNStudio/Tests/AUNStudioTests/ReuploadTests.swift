@@ -119,7 +119,12 @@ struct ReuploadFlowTests {
         for _ in 0..<100 where queue.reportedFailures.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         #expect(await studio.calls.contains("failed:v1"))
         try Data(repeating: 7, count: 1000).write(to: source)
-        model.retry()
+        var services = StudioServices.fixtures(signedIn: true)
+        services.accounts = FixtureAccountService(signedIn: [StudioAccount(id: "a1")])
+        let session = StudioSession(services: services, uploads: queue, authenticator: FixtureWebAuthenticator())
+        await session.start()
+        let failed = try #require(model.job)
+        #expect(await session.resumeUpload(failed))
         try await settle(queue)
         #expect(queue.jobs.first?.state == .done)
         #expect(await studio.calls.filter { $0 == "resume:v1" }.count == 2)

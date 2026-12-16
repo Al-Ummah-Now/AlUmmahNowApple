@@ -51,19 +51,17 @@ struct LabeledField: View {
     }
 }
 
-extension View {
-    /// Form rows on the raised card surface, as the cards elsewhere in Studio.
-    func studioRows() -> some View { listRowBackground(Rectangle().fill(Fanous.surfaceRaised)) }
-}
-
 /// Upload one video or many: pick files, set values for all of them, follow the queue.
 struct UploadView: View {
     @State private var needsSignIn = false
     @Environment(\.l10n) private var l10n
     let session: StudioSession
     private var composer: UploadComposer { session.composer }
+    @State private var filePick: UUID?
     @State private var importing = false
     #if os(iOS)
+        @State private var photoPick: UUID?
+        @State private var showingPhotos = false
         @State private var photoPicks: [PhotosPickerItem] = []
         @State private var loadingPhotos = false
     #endif
@@ -110,14 +108,9 @@ struct UploadView: View {
         .task {
             let count = SampleVideos.requestedCount()
             guard count > 0, composer.files.isEmpty else { return }
+            let generation = composer.pickGeneration
             let samples = await SampleVideos.make(count: count, language: l10n.language)
-            composer.add(samples.compactMap { PickedVideo.make(file: $0, ownsFile: true) })
-        }
-        .task(id: session.pendingUploads) {
-            // An export from the editor: add it like a picked file, once.
-            guard !session.pendingUploads.isEmpty else { return }
-            composer.add(session.pendingUploads.compactMap(Self.importFile))
-            session.pendingUploads = []
+            composer.add(samples.compactMap { PickedVideo.make(file: $0, ownsFile: true) }, from: generation)
         }
         .task(id: session.channel?.id) {
             if let channel = session.channel {
@@ -127,7 +120,7 @@ struct UploadView: View {
         .fileImporter(
             isPresented: $importing, allowedContentTypes: StudioVideoFileTypes.allowed, allowsMultipleSelection: true
         ) { result in
-            if case .success(let urls) = result { composer.add(urls.compactMap(Self.importFile)) }
+            if case .success(let urls) = result { composer.add(urls.compactMap(Self.importFile), from: filePick) }
         }
         #if os(macOS)
             .dropDestination(for: URL.self) { urls, _ in
@@ -137,7 +130,11 @@ struct UploadView: View {
             }
         #endif
         #if os(iOS)
-            .onChange(of: photoPicks) { _, items in Task { await loadPhotos(items) } }
+            .photosPicker(isPresented: $showingPhotos, selection: $photoPicks, matching: .videos, preferredItemEncoding: .current)
+            .onChange(of: photoPicks) { _, items in
+                let generation = photoPick
+                Task { await loadPhotos(items, from: generation) }
+            }
         #endif
     }
 
@@ -208,6 +205,7 @@ struct UploadView: View {
                     if loadingPhotos { ProgressView().accessibilityLabel(l10n("common.loading")) }
                 #endif
                 Button {
+                    filePick = composer.pickGeneration
                     importing = true
                 } label: {
                     Label(l10n("studio.upload.fromFiles"), systemImage: "folder")
@@ -219,7 +217,10 @@ struct UploadView: View {
                 #endif
                 .accessibilityIdentifier("upload-files")
                 #if os(iOS)
-                    PhotosPicker(selection: $photoPicks, matching: .videos, preferredItemEncoding: .current) {
+                    Button {
+                        photoPick = composer.pickGeneration
+                        showingPhotos = true
+                    } label: {
                         Label(l10n("studio.upload.fromPhotos"), systemImage: "photo.on.rectangle")
                     }
                     .buttonStyle(FanousButtonStyle(.primary))
@@ -251,7 +252,7 @@ struct UploadView: View {
                             composer.makeJobs(channel: channel, accountID: account.id, language: l10n.language))
                     }
                     needsSignIn =
-                        !submitted && session.account?.id == account.id && !session.isSigningIn && !session.isDeletingAccount
+                        !submitted && session.account?.id == account.id && !session.accountBusy
                 }
             } label: {
                 Text(l10n("studio.upload.send", DisplayFormat.number(composer.files.count, l10n.language)))
@@ -274,21 +275,20 @@ struct UploadView: View {
     }
 
     #if os(iOS)
-        private func loadPhotos(_ items: [PhotosPickerItem]) async {
+        private func loadPhotos(_ items: [PhotosPickerItem], from generation: UUID?) async {
             guard !items.isEmpty else { return }
             loadingPhotos = true
             defer {
                 loadingPhotos = false
                 photoPicks = []
             }
-            let account = session.account?.id
             for item in items {
                 guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else { continue }
                 let moved = try? Self.copyIntoContainer(movie.url)
                 try? FileManager.default.removeItem(at: movie.url)
                 // Copying took a while: the account it was picked under may be gone.
-                if let moved, let picked = PickedVideo.make(file: moved, ownsFile: true), session.account?.id == account {
-                    composer.add([picked])
+                if let moved, let picked = PickedVideo.make(file: moved, ownsFile: true) {
+                    composer.add([picked], from: generation)
                 } else if let moved {
                     try? FileManager.default.removeItem(at: moved)
                 }
@@ -493,7 +493,7 @@ struct UploadQueueSection: View {
         if !jobs.isEmpty {
             Section {
                 ForEach(jobs) { job in
-                    UploadJobRow(job: job, queue: session.uploads, isTermsGateOpen: session.needsCreatorTerms)
+                    UploadJobRow(job: job, session: session, isTermsGateOpen: session.needsCreatorTerms)
                 }
             } header: {
                 HStack {
@@ -519,7 +519,9 @@ struct UploadQueueSection: View {
 struct UploadJobRow: View {
     @Environment(\.l10n) private var l10n
     let job: UploadJob
-    let queue: UploadQueue
+    let session: StudioSession
+    private var queue: UploadQueue { session.uploads }
+    @State private var needsSignIn = false
     let isTermsGateOpen: Bool
 
     var body: some View {
@@ -537,6 +539,7 @@ struct UploadJobRow: View {
             if let preEncode = job.preEncode { PreEncodeRow(job: job, state: preEncode, queue: queue) }
         }
         .accessibilityElement(children: .contain)
+        .uploadSignInPrompt($needsSignIn, session: session)
         .accessibilityIdentifier("upload-job-\(job.index)")
     }
 
@@ -580,8 +583,13 @@ struct UploadJobRow: View {
                     .accessibilityIdentifier("upload-pause-\(job.index)")
             case .paused, .failed:
                 if Self.showsResumeAction(for: job, isTermsGateOpen: isTermsGateOpen) {
-                    Button(l10n(job.state == .failed ? "common.retry" : "studio.upload.resume")) { queue.resume(job.id) }
-                        .accessibilityIdentifier("upload-resume-\(job.index)")
+                    Button(l10n(job.state == .failed ? "common.retry" : "studio.upload.resume")) {
+                        Task {
+                            needsSignIn =
+                                await !session.resumeUpload(job) && session.account?.id == job.accountID && !session.accountBusy
+                        }
+                    }
+                    .accessibilityIdentifier("upload-resume-\(job.index)")
                 }
                 Button(l10n("studio.upload.remove")) { queue.remove(job.id) }
                     .accessibilityIdentifier("upload-remove-\(job.index)")

@@ -272,7 +272,21 @@ struct StudioP0ParityTests {
         #expect(session.composer.files.count == 1)
         #expect(!session.composer.playlists.isEmpty)
 
+        let form = session.composer
+        form.scheduleEnabled = true
+        form.settings.titlePattern = "Private series"
+        form.settings.description = "Private draft"
+        form.settings.visibility = .private
+        form.settings.preEncode = true
+        form.tagsText = "private"
+        let settings = form.settings
+        let generation = form.pickGeneration
         await session.switchAccount(to: accountB.id)
+        #expect(form.settings == UploadSettings())
+        #expect(form.tagsText.isEmpty && !form.scheduleEnabled)
+        let late = try TermsTest.job().file
+        form.add([try #require(PickedVideo.make(file: late, ownsFile: true))], from: generation)
+        #expect(!FileManager.default.fileExists(atPath: late.path))
         #expect(session.composer.files.isEmpty, "Account A's staged files must not leak into Account B")
         #expect(session.composer.playlists.isEmpty)
         #expect(session.composer.settings.playlistIDs.isEmpty)
@@ -280,6 +294,55 @@ struct StudioP0ParityTests {
         // Switching back restores Account A's isolated draft files.
         await session.switchAccount(to: FixtureAccountService.creator.id)
         #expect(session.composer.files.map(\.file) == [fileA])
+        #expect(form.settings == settings && form.tagsText == "private" && form.scheduleEnabled)
+        form.discard(of: FixtureAccountService.creator.id)
+        #expect(form.settings == UploadSettings() && form.tagsText.isEmpty && !form.scheduleEnabled)
+    }
+
+    @Test func sameAccountReauthenticationKeepsTheContentChannelDuringRefresh() async throws {
+        let studio = ParityStudioStub()
+        let (session, _) = makeSession(studio: studio)
+        await session.start()
+        let channel = try #require(session.channel)
+        let active = try #require(session.account)
+        let (started, signal) = AsyncStream<Void>.makeStream()
+        let (waiting, release) = AsyncStream<Void>.makeStream()
+        await studio.setChannelsHandler {
+            signal.yield(())
+            for await _ in waiting { break }
+            return [channel]
+        }
+        session.notice = StudioNotice("studio.error.signIn")
+        let refresh = Task { await session.adopt(active) }
+        for await _ in started { break }
+        #expect(session.channel == channel)
+        #expect(session.allChannels.contains(channel))
+        release.finish()
+        await refresh.value
+        #expect(session.notice == nil)
+    }
+
+    @Test func cancellingAWindowLeavesTheSharedPlaylistRequestAlive() async {
+        let (started, signal) = AsyncStream<Void>.makeStream()
+        let (waiting, release) = AsyncStream<Void>.makeStream()
+        let studio = ParityStudioStub(playlists: { _ in
+            signal.yield(())
+            for await _ in waiting { break }
+            try Task.checkCancellation()
+            return [StudioPlaylist(id: "p", title: "Talks")]
+        })
+        let composer = UploadComposer()
+        let first = Task { await composer.loadPlaylists(channelID: "c", studio: studio) }
+        for await _ in started { break }
+        let second = Task { await composer.loadPlaylists(channelID: "c", studio: studio) }
+        second.cancel()
+        release.finish()
+        await first.value
+        await second.value
+        #expect(composer.playlists.map(\.id) == ["p"])
+        #expect(!composer.playlistsLoading)
+        await composer.loadPlaylists(channelID: "c", studio: ParityStudioStub(playlists: { _ in throw CancellationError() }))
+        #expect(!composer.playlistsLoading)
     }
 
     @Test func composerLoadPlaylistsIgnoresStaleChannelResponse() async {

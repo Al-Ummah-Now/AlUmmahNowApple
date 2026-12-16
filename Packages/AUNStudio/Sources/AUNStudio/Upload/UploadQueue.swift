@@ -52,6 +52,10 @@ public final class UploadQueue {
     private(set) var termsBlocked: Set<String> = []
     weak var events: UploadQueueEvents?
 
+    func block(_ id: String, refusal: Refusal) {
+        if signedInAccounts.contains(id) { accountBlocks[id] = refusal }
+    }
+
     func isBlocked(_ accountID: String) -> Bool { accountBlocks[accountID] != nil || termsBlocked.contains(accountID) }
 
     func setSignedInAccounts(_ ids: Set<String>) {
