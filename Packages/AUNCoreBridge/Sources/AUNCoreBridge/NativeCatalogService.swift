@@ -1,7 +1,7 @@
 import Foundation
 
 /// Calls the current api-videos endpoints. Replaced by `aun-api` when the core ships.
-public struct NativeCatalogService: CatalogServicing {
+public struct NativeCatalogService: CatalogServicing, ViewerSearching {
     private let baseURL: URL
     private let session: URLSession
     private let decoder: JSONDecoder
@@ -53,6 +53,25 @@ public struct NativeCatalogService: CatalogServicing {
             AUNLog.network.error("Decoding \(String(describing: type), privacy: .public) failed: \(error)")
             throw CoreError.decoding
         }
+    }
+
+    public func search(_ query: ViewerSearchQuery) async throws -> ViewerSearchPage {
+        let data = try await get("/api/search", query: query.parameters)
+        return try decode(ViewerSearchPage.self, from: data)
+    }
+
+    public func suggestions(for text: String) async throws -> [ViewerSuggestion] {
+        let term = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return [] }
+        let data = try await get(
+            "/api/search/suggestions",
+            query: [
+                URLQueryItem(name: "q", value: String(term.prefix(100))),
+                URLQueryItem(name: "types", value: "video,channel,playlist,category"),
+                URLQueryItem(name: "limit", value: "8"),
+            ])
+        if let items = try? decoder.decode([ViewerSuggestion].self, from: data) { return items }
+        return try decode(DataEnvelope<[ViewerSuggestion]>.self, from: data).data
     }
 
     public func homeRails(limit: Int) async throws -> [HomeRail] {
