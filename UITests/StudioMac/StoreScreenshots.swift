@@ -65,7 +65,7 @@ final class StoreScreenshots: XCTestCase {
                 }
                 app?.terminate()
                 if StoreScreenshot.reviewShots {
-                    let inbox = launch(language, theme, height: lowerHeight)
+                    let inbox = launch(language, theme, height: 592)
                     let bell = inbox.buttons["notifications-bell"].firstMatch
                     let count = language == "ar" ? "٢" : "2"
                     XCTAssertTrue(bell.waitForExistence(timeout: 15))
