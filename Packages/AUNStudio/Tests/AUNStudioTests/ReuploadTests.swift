@@ -2,6 +2,7 @@ import AUNCoreBridge
 import AUNDesign
 import Foundation
 import Testing
+import os
 
 @testable import AUNStudio
 
@@ -525,6 +526,16 @@ struct ReuploadFlowTests {
         #expect(await studio.calls == ["resume:v1", "resume:v1", "complete:v1:1000"])
     }
 
+    @Test func dismissingDiscardsAnOwnedPick() throws {
+        let model = ReuploadModel(
+            video: video("Friday khutbah"), channelID: "c1", accountID: "a1", language: .en, queue: queue(ReuploadStudio()))
+        let staged = try file()
+        model.pickedCopy(staged)
+        model.discardPick()
+        #expect(model.picked == nil)
+        #expect(!FileManager.default.fileExists(atPath: staged.path))
+    }
+
     @Test func searchingAFolderRanksItsVideoFiles() async throws {
         let root = try file("khutbah-2026-12-06.mp4").deletingLastPathComponent()
         try Data(repeating: 1, count: 5).write(to: root.appending(path: "notes.txt"))
@@ -539,17 +550,24 @@ struct ReuploadFlowTests {
         #expect(names(model.results) == ["khutbah-2026-12-06.mp4"])
         #expect(model.results[0].reason == .filename)
         let hit = model.results[0].url
-        var accessed: URL?
+        let scoped = OSAllocatedUnfairLock(initialState: false)
         await model.pickFolderHit(
             hit,
-            startAccess: {
-                accessed = $0; return true
+            startAccess: { folder in
+                #expect(folder == root)
+                scoped.withLock { $0 = true }
+                return true
             },
-            stopAccess: { _ in
-                #expect(accessed == root)
-                accessed = nil
+            stopAccess: { folder in
+                #expect(folder == root)
+                scoped.withLock { $0 = false }
+            },
+            importFile: { url in
+                #expect(scoped.withLock { $0 })
+                #expect(!Thread.isMainThread)
+                return UploadView.importFile(url)
             })
-        #expect(accessed == nil)
+        #expect(!scoped.withLock { $0 })
         let picked = try #require(model.picked)
         #if os(macOS)
             #expect(!picked.ownsFile)
