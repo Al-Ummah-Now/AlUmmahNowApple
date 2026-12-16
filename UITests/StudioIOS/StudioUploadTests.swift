@@ -25,7 +25,8 @@ final class StudioUploadTests: XCTestCase {
         XCTAssertTrue(pattern.waitForExistence(timeout: 30))
         // The pattern starts as {{filename}}: replace it.
         pattern.tap()
-        pattern.typeKey("a", modifierFlags: .command)
+        pattern.typeKey(.rightArrow, modifierFlags: .command)
+        pattern.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "{{filename}}".count))
         pattern.typeText("Tafsir {{episode}}")
         XCTAssertEqual(app.textFields["upload-title-1"].placeholderValue, "Tafsir 2")
 
