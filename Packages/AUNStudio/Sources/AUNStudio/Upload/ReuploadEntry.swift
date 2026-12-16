@@ -38,22 +38,24 @@ struct UploadAgainAction: View {
                     button
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     /// The web's and Android's warning: the accent border over a 16% accent tint.
     private var failed: some View {
-        Label {
-            Text(l10n("studio.reupload.rowFailed")).foregroundStyle(Fanous.textPrimary)
-        } icon: {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Fanous.accent)
+        // Not a Label: inside a list row a Label takes the row's icon layout and squeezes its title (AttentionChips).
+        HStack(spacing: FanousScale.spacingXs) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Fanous.accent).accessibilityHidden(true)
+            Text(l10n("studio.reupload.rowFailed")).foregroundStyle(Fanous.textPrimary).lineLimit(1)
         }
         .fanousFont(.caption)
+        .fixedSize()
         .padding(.horizontal, FanousScale.spacingSm)
         .padding(.vertical, 4)
         .background(Capsule().fill(Fanous.accent.opacity(0.16)))
         .overlay(Capsule().strokeBorder(Fanous.accent, lineWidth: 1))
-        .fixedSize()
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("upload-failed-\(video.id)")
     }
 
