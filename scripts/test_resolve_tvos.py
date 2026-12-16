@@ -17,7 +17,15 @@ class TVDestinationTests(unittest.TestCase):
         def select():
             return choose(runtimes, devices, images, "27.2", "Preferred TV")
         self.assertEqual(select(), ("27.2", "chosen"))
+        fallback = devices[runtimes[2]["identifier"]]
+        fallback.extend([
+            dict(fallback[0], name="Apple TV 4K (2nd generation) (at 1080p)", udid="1080p"),
+            dict(fallback[0], name="Apple TV 4K (3rd generation)", udid="4k"),
+        ])
         images["duplicate"] = images["27.2"]
+        self.assertEqual(select(), ("27.10", "4k"))
+        fallback[-1]["isAvailable"] = False
         self.assertEqual(select(), ("27.10", "27.10"))
-        devices[runtimes[2]["identifier"]][0]["isAvailable"] = False
+        for device in fallback:
+            device["isAvailable"] = False
         self.assertEqual(select(), ("27.0", "27.0"))

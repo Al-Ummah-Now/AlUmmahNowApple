@@ -236,6 +236,7 @@ final class StudioNativeSectionsTests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 60))
         let original = title.label
         XCTAssertTrue(original.contains("0:07.0"), original)
+        XCTAssertTrue(title.wait(for: \.isHittable, toEqual: true, timeout: 10))
         let center = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         // At the fixture zoom, a 96-point drag moves the start from 7 to 9 seconds.
         center.click(forDuration: 0.2, thenDragTo: center.withOffset(CGVector(dx: 96, dy: 0)))
@@ -243,6 +244,7 @@ final class StudioNativeSectionsTests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 10), .completed, title.label)
         app.buttons["editor-undo"].click()
         XCTAssertTrue(title.wait(for: \.label, toEqual: original, timeout: 10), title.label)
+        app.terminate()
     }
 
     /// Adding a lower third opens its text; saving, undo and redo go through Core, and delete removes only the title.

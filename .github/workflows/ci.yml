@@ -272,13 +272,18 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
-      - name: Install QA cleanup tools
+      - name: Skip without the QA secret
+        id: gate
+        env:
+          AUN_QA_PASSWORD: ${{ secrets.QA_SEED_PASSWORD }}
+        run: if [ -n "$AUN_QA_PASSWORD" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.gate.outputs.run == 'true'
+        name: Install QA cleanup tools
         run: |
           python3 -m venv "$RUNNER_TEMP/qa-cleanup"
           "$RUNNER_TEMP/qa-cleanup/bin/pip" install --disable-pip-version-check playwright==1.56.0
-      - name: Remove native test uploads on QA
+      - if: steps.gate.outputs.run == 'true'
+        name: Remove native test uploads on QA
         env:
           AUN_QA_PASSWORD: ${{ secrets.QA_SEED_PASSWORD }}
-        run: |
-          if [[ -z "$AUN_QA_PASSWORD" ]]; then exit 0; fi
-          "$RUNNER_TEMP/qa-cleanup/bin/python" scripts/cleanup_live_qa.py
+        run: '"$RUNNER_TEMP/qa-cleanup/bin/python" scripts/cleanup_live_qa.py'
