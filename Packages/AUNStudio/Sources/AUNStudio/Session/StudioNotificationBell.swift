@@ -25,7 +25,7 @@
                         onOpenItem: openItem
                     ) { badge = $0 }
                     #if os(macOS)
-                        .frame(minWidth: 520, minHeight: 480)
+                        .frame(minWidth: 640, minHeight: 600)
                     #endif
                     .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
                 }

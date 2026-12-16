@@ -49,7 +49,7 @@ final class StoreScreenshots: XCTestCase {
         try XCTSkipUnless(StoreScreenshot.reviewShots)
         for language in StoreScreenshot.languages {
             for theme in StoreScreenshot.themes {
-                let inbox = launch(language, theme, height: 592)
+                let inbox = launch(language, theme, height: 790)
                 let bell = inbox.buttons["notifications-bell"].firstMatch
                 let count = language == "ar" ? "١٢" : "12"
                 XCTAssertTrue(bell.waitForExistence(timeout: 15))
