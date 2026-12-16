@@ -117,6 +117,7 @@ extension UploadQueue {
     private func takeOver(_ saved: [UploadJob]) {
         let known = Set(peers.flatMap { $0.jobs.map(\.id) })
         jobs += saved.filter { !known.contains($0.id) && !purgedAccounts.contains($0.accountID) }.map(Self.restarted)
+        deduplicateReuploads()
     }
 
     private static func removeCopy(of job: UploadJob) -> Bool {

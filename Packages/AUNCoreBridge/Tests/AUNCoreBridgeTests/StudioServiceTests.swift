@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import os
 
 @testable import AUNCoreBridge
 
@@ -34,6 +35,18 @@ struct StudioServiceTests {
             #expect(body["reason"] == "stalled")
             return (200, [:], Data())
         }.reportUploadFailure(videoID: "v1", reason: "stalled", channelID: "c", accountID: nil)
+    }
+
+    @Test(arguments: [401, 408, 429, 503, 403, 404, 422]) func failureReportsRetryOnlyTransientStatuses(_ status: Int) async {
+        let attempts = OSAllocatedUnfairLock(initialState: 0)
+        let client = service { _ in
+            let count = attempts.withLock { value in
+                value += 1; return value
+            }
+            return (count == 1 ? status : 200, [:], Data())
+        }
+        try? await client.reportUploadFailure(videoID: "v", reason: "Offline", channelID: "c", accountID: nil)
+        #expect(attempts.withLock { $0 } == ([401, 408, 429, 503].contains(status) ? 2 : 1))
     }
 
     @Test func completedConflictEndsAResume() async {

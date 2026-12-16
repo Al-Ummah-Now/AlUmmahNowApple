@@ -19,6 +19,7 @@ extension UploadQueue {
                     known, try await guardedByStall(limit: stallLimit) { try await transfer.offset(of: known, headers: headers) }
                 )
             } catch CoreError.notFound {
+                try checkHeld(id)
                 // The proxy session expired: ask for a new one and start a new TUS upload.
                 ticket = try await studio.resumeUpload(
                     videoID: ticket.videoID, channelID: job.channelID, accountID: job.accountID)
@@ -89,7 +90,7 @@ extension UploadQueue {
                 let start = offset
                 let activity = UploadActivity()
                 let sendHeaders = headers
-                offset = try await guardedByStall(limit: stallLimit, activity: activity) {
+                offset = try await guardedByStall(limit: stallLimit, activity: activity) { [weak self] in
                     try await transfer.send(chunk: chunkFile, to: location, offset: start, headers: sendHeaders) {
                         [weak self] sent in
                         activity.touch()

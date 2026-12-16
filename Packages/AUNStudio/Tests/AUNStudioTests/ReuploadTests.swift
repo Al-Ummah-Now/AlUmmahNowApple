@@ -184,6 +184,8 @@ struct ReuploadMatcherTests {
 /// Records what the queue asks Studio for, so a re-upload can be told from a new upload.
 private actor ReuploadStudio: StudioServicing {
     var calls: [String] = []
+    var holdReport = false
+    func setHoldReport(_ held: Bool) { holdReport = held }
     var completed = false
     func markCompleted() { completed = true }
     let earlier: (id: String, size: Int64)?
@@ -205,6 +207,7 @@ private actor ReuploadStudio: StudioServicing {
     }
     func reportUploadFailure(videoID: String, reason: String, channelID: String, accountID: String?) async throws {
         calls.append("failed:\(videoID)")
+        while holdReport && !Task.isCancelled { try await Task.sleep(for: .milliseconds(10)) }
     }
     func completeUpload(videoID: String, fileSize: Int64, channelID: String) async throws {
         calls.append("complete:\(videoID):\(fileSize)")
@@ -354,6 +357,7 @@ struct ReuploadFlowTests {
         model.upload(language: .en)
         try await settle(queue)
         #expect(queue.jobs.first?.state == .failed)
+        for _ in 0..<100 where queue.reportedFailures.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         #expect(await studio.calls.contains("failed:v1"))
         try Data(repeating: 7, count: 1000).write(to: source)
         model.retry()
@@ -384,6 +388,88 @@ struct ReuploadFlowTests {
         #expect(queue.jobs.map(\.id) == [duplicate.id])
         #expect(!FileManager.default.fileExists(atPath: replacement.path))
         #expect(ReuploadModel.activeJob(for: "v1", accountID: "another", in: queue.jobs) == nil)
+    }
+
+    private func queued(_ url: URL) -> UploadJob {
+        var job = UploadJob(
+            batchID: UUID(), index: 0, file: url, ownsFile: true, fileSize: 1000,
+            mimeType: "video/mp4", title: "Friday khutbah", settings: UploadSettings(), channelID: "c1", accountID: "a1")
+        job.reuploadVideoID = "v1"
+        return job
+    }
+
+    @Test func removingACopyWaitsForItsReadersAndPreservesSharedFiles() async throws {
+        let queue = queue(ReuploadStudio())
+        queue.accountID = nil
+        let url = try file()
+        let job = queued(url)
+        queue.enqueue([job])
+        var release = false
+        let reader = Task { @MainActor in while !release { await Task.yield() } }
+        queue.preEncodeTasks[job.id] = reader
+        queue.remove(job.id)
+        #expect(FileManager.default.fileExists(atPath: url.path))
+        let replacement = queued(url)
+        queue.enqueue([replacement])
+        release = true
+        await reader.value
+        await Task.yield()
+        #expect(FileManager.default.fileExists(atPath: url.path))
+        queue.enqueue([queued(url)])
+        #expect(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    @Test func slowReportReleasesTheUploadSlotBeforeItFinishes() async throws {
+        let studio = ReuploadStudio(earlier: ("", 1000))
+        await studio.setHoldReport(true)
+        let queue = queue(studio)
+        queue.enqueue([queued(try file())])
+        try await settle(queue)
+        #expect(queue.jobs.first?.state == .failed)
+        #expect(queue.tasks.isEmpty)
+        #expect(queue.reportedFailures.isEmpty)
+        await studio.setHoldReport(false)
+        for _ in 0..<100 where queue.reportedFailures.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(queue.reportedFailures["a1"]?["c1"] == 1)
+    }
+
+    @Test func retryDoesNotReloadTheFailedFilter() {
+        let id = UUID()
+        #expect(!ContentView.enteredTerminalState(previous: [id], current: []))
+        #expect(ContentView.enteredTerminalState(previous: [], current: [id]))
+    }
+
+    @Test func accountCancellationPutsAJobBack() throws {
+        let queue = queue(ReuploadStudio())
+        queue.accountID = nil
+        let job = queued(try file())
+        queue.enqueue([job])
+        queue.handleRunFailure(CoreError.cancelled, for: job)
+        #expect(queue.job(job.id)?.state == .waiting)
+        #expect(queue.job(job.id)?.failure == nil)
+    }
+
+    @Test func legacyQueueDecodesAndRestorationKeepsNewestReupload() throws {
+        let file = try file()
+        var legacy = queued(file)
+        legacy.reuploadVideoID = nil
+        legacy.ticket = UploadTicket(videoID: "v1", tusSessionID: "session", chunkSize: 1024)
+        let newest = queued(file)
+        let store = UploadStore(url: file.deletingLastPathComponent().appending(path: "uploads.json"))
+        #expect(store.save([legacy, queued(file), newest]))
+        let restored = UploadQueue(studio: ReuploadStudio(), transfer: RecordingTransfer(), store: store)
+        #expect(restored.jobs.map(\.id) == [legacy.id, newest.id])
+        #expect(restored.jobs.first?.ticket?.tusUploadFileSize == nil)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test(arguments: ["", "../other"]) func invalidTusIDFailsWithoutCreating(_ uploadID: String) async throws {
+        let transfer = RecordingTransfer()
+        let queue = queue(ReuploadStudio(earlier: (uploadID, 1000)), transfer)
+        queue.enqueue([queued(try file())])
+        try await settle(queue)
+        #expect(queue.jobs.first?.state == .failed)
+        #expect(transfer.log.isEmpty)
     }
 
     @Test func completedResumeFinishesWithoutSendingAgain() async throws {
@@ -426,23 +512,25 @@ struct ReuploadFlowTests {
         #expect(model.results[0].reason == .filename)
         let hit = model.results[0].url
         var accessed: URL?
-        model.pickFolderHit(
+        await model.pickFolderHit(
             hit,
             startAccess: {
                 accessed = $0; return true
             },
-            stopAccess: {
-                #expect(accessed == $0); accessed = nil
-            },
-            copyFile: { url in
+            stopAccess: { _ in
                 #expect(accessed == root)
-                return try UploadView.copyIntoContainer(url)
+                accessed = nil
             })
         #expect(accessed == nil)
-        let staged = try #require(model.picked?.file)
+        let picked = try #require(model.picked)
+        #if os(macOS)
+            #expect(!picked.ownsFile)
+            #expect(picked.bookmark != nil)
+        #else
+            #expect(picked.ownsFile)
+        #endif
         model.discardPick()
         #expect(model.picked == nil)
-        #expect(!FileManager.default.fileExists(atPath: staged.path))
         #expect(FileManager.default.fileExists(atPath: hit.path))
         model.query = ""
         #expect(model.results.count == 2)

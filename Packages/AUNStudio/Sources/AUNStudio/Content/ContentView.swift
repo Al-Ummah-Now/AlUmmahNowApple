@@ -128,7 +128,12 @@ struct ContentView: View {
                 $0.accountID == session.account?.id && $0.channelID == model.channelID && $0.reuploadVideoID != nil
                     && ($0.state == .done || $0.state == .failed)
             }.map(\.id)
-        ) { _, _ in model.reload() }
+        ) { previous, current in
+            if Self.enteredTerminalState(previous: previous, current: current) { model.reload() }
+        }
+        .onChange(of: session.uploads.reportedFailures[session.account?.id ?? ""]?[model.channelID]) { _, _ in
+            model.reload()
+        }
         .sheet(
             item: $editing,
             onDismiss: {
@@ -421,6 +426,8 @@ struct ContentView: View {
 }
 
 extension ContentView {
+    static func enteredTerminalState(previous: [UUID], current: [UUID]) -> Bool { !Set(current).isSubset(of: previous) }
+
     private func offersReupload(_ video: StudioVideo) -> Bool {
         session.showsUpload
             && (video.needsUploadAgain

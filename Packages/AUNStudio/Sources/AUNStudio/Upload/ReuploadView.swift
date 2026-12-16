@@ -38,7 +38,9 @@ struct ReuploadView: View {
                         .fanousFont(.title)
                         .foregroundStyle(Fanous.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    if model.showsProgress {
+                    if model.importingHit {
+                        ProgressView(l10n("studio.reupload.preparing")).fanousFont(.body)
+                    } else if model.showsProgress {
                         progress
                     } else if model.picked != nil {
                         pickedSection
@@ -46,7 +48,7 @@ struct ReuploadView: View {
                         lookForSection
                         if folderSearch { folderSection }
                     }
-                    if let blocked { Text(l10n(blocked)) }
+                    if let blocked { Text(l10n(blocked)).fanousFont(.body).foregroundStyle(Fanous.textSecondary) }
                     if let error = model.error {
                         Text(l10n(error)).fanousFont(.body).foregroundStyle(Fanous.errorText)
                             .accessibilityIdentifier("reupload-error")
@@ -210,7 +212,7 @@ struct ReuploadView: View {
                 Text(
                     l10n(
                         "studio.reupload.folderCount", DisplayFormat.number(model.folderFiles.count, l10n.language),
-                        folder.lastPathComponent)
+                        DisplayFormat.isolate(folder.lastPathComponent))
                 )
                 .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                 TextField(
@@ -226,7 +228,8 @@ struct ReuploadView: View {
                 }
                 ForEach(results, id: \.url) { hit in
                     Button {
-                        model.pickFolderHit(hit.url)
+                        pickTask?.cancel()
+                        pickTask = Task { await model.pickFolderHit(hit.url) }
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(shown(hit.url.lastPathComponent, fileName: true)).fanousFont(.body)
@@ -331,7 +334,7 @@ struct ReuploadView: View {
             case .done?:
                 Text(l10n("studio.reupload.done")).fanousFont(.body).foregroundStyle(Fanous.successText)
             case .paused?:
-                Text(l10n("studio.upload.state.paused"))
+                Text(l10n(job?.failure ?? "studio.upload.state.paused")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
             case .failed?:
                 Text(l10n(job?.failure ?? "studio.reupload.failed")).fanousFont(.body).foregroundStyle(Fanous.errorText)
             case .waiting?, .preparing?, nil:
@@ -354,7 +357,7 @@ struct ReuploadView: View {
         if job?.state == .failed || job?.state == .paused {
             ViewThatFits(in: .horizontal) {
                 HStack { recoveryButtons }
-                VStack { recoveryButtons }
+                VStack(alignment: .leading, spacing: FanousScale.spacingSm) { recoveryButtons }
             }
         }
     }

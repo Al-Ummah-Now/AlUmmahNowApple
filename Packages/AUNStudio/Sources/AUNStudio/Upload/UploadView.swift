@@ -248,7 +248,7 @@ struct UploadView: View {
     }
 
     /// Keeps a picked file: a copy in the app's container on iOS, a security-scoped bookmark on the Mac.
-    static func importFile(_ url: URL) -> PickedVideo? {
+    nonisolated static func importFile(_ url: URL) -> PickedVideo? {
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
         #if os(macOS)
