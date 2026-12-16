@@ -115,7 +115,7 @@ shoot() { # app scheme destination device themes [udid]
   # One pass per language. On a simulator the system itself switches language (and Eastern Arabic digits), so its own
   # chrome matches the app: the status bar's app name comes from the app's InfoPlist.strings and the clock uses Arabic digits.
   local lang
-  [[ -z "$udid" ]] || freeze_clock
+  [[ -z "$udid" || "$device" == tv ]] || freeze_clock
   for lang in ${AUN_SCREENSHOT_LANGUAGES//,/ }; do
     local bundle="$RESULTS/$app-$device-$lang.xcresult"
     rm -rf "$bundle" "$RESULTS/$app-$device-$lang"
@@ -145,7 +145,7 @@ shoot() { # app scheme destination device themes [udid]
       for try in 1 2; do
         xcrun simctl boot "$udid" 2>/dev/null || true
         if xcrun simctl bootstatus "$udid" -b >/dev/null && xcrun simctl list devices booted | grep -q "$udid" \
-          && status_bar_overrides "$udid" "$lang"; then
+          && { [[ "$device" == tv ]] || status_bar_overrides "$udid" "$lang"; }; then
           booted=1
           break
         fi
