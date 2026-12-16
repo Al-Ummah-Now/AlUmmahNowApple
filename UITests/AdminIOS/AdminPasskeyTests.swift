@@ -2,20 +2,7 @@ import XCTest
 
 /// Native passkey sign-in and "Add a passkey" in the Admin app, on fixtures. The system passkey sheet cannot be
 /// driven in the simulator, so the fixture ceremony builds the real requests and answers (`-AUNFixturePasskey`).
-final class AdminPasskeyTests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
-
-    override func tearDown() async throws {
-        await MainActor.run {
-            let app = XCUIApplication()
-            if app.state != .notRunning {
-                app.terminate()
-                _ = app.wait(for: .notRunning, timeout: 30)
-            }
-        }
-        try await super.tearDown()
-    }
-
+final class AdminPasskeyTests: AdminUITestCase {
     @MainActor
     private func launch(_ language: String = "en", signedIn: Bool = false, passkey: String = "success")
         -> XCUIApplication
