@@ -30,6 +30,24 @@ final class StudioShareMacTests: XCTestCase {
         menu.typeKey(.escape, modifierFlags: [])
     }
 
+    /// The Playlists sheet has a visible Close (a Mac sheet draws no cancellation toolbar item, so Esc was the only
+    /// way out), and it closes the sheet.
+    @MainActor
+    func testArabicPlaylistsSheetHasAVisibleClose() {
+        let app = launch("ar", "dark")
+        openPlaylists(app)
+        XCTAssertTrue(element(app, "playlists.row.fixture-playlist-1").waitForExistence(timeout: 15))
+        let close = element(app, "playlists.close")
+        XCTAssertTrue(close.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(close.isHittable)
+        XCTAssertEqual(close.title.isEmpty ? close.label : close.title, "إغلاق")
+        close.click()
+        let row = element(app, "playlists.row.fixture-playlist-1")
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed)
+        XCTAssertTrue(element(app, "content-playlists").isHittable)
+    }
+
     /// Frames for review (CI keeps them in the studio-screens artifact): Playlists, a playlist and the identity menu,
     /// in each language and theme.
     @MainActor
