@@ -134,6 +134,40 @@ struct DeleteAccountUploadTests {
         #expect(!FileManager.default.fileExists(atPath: others.path))
     }
 
+    @Test func signOutRejectsPicksDuringRevocationAndRebindsOnFailure() async throws {
+        let accounts = FixtureAccountService(signedIn: [creator])
+        await accounts.fail(signOut: CoreError.offline)
+        let rig = await DeleteAccountRig(accounts: accounts)
+        let form = rig.session.composer
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).mp4")
+        try Data([1]).write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let picked = try #require(PickedVideo.make(file: file, ownsFile: true))
+        rig.session.onBeforeSignOut = { _, _ in
+            #expect(form.accountID == nil)
+            form.add([picked], from: form.pickGeneration)
+            form.tagsText = "late edit"
+        }
+        await rig.session.signOut(creator.id)
+        #expect(form.accountID == creator.id)
+        #expect(form.files.isEmpty && form.tagsText.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func settlingTwoAccountsDeletesBothStagedCopies() async throws {
+        let other = StudioAccount(id: "other")
+        let rig = await DeleteAccountRig(accounts: FixtureAccountService(signedIn: [creator, other]))
+        let first = try pick(rig)
+        await rig.session.switchAccount(to: other.id)
+        let second = try pick(rig)
+        for account in [creator, other] {
+            try rig.records.save(DeletionRecord(accountID: account.id, label: account.label, stage: .deleted))
+        }
+        await rig.session.checkDeletions(asked: true)
+        #expect(!FileManager.default.fileExists(atPath: first.path))
+        #expect(!FileManager.default.fileExists(atPath: second.path))
+    }
+
     @Test func aDeletionThatStopsKeepsWhatWasPicked() async throws {
         let rig = await DeleteAccountRig(SpyDeletion(erases: [nil]))
         let copy = try pick(rig)

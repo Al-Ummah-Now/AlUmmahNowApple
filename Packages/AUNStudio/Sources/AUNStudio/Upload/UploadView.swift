@@ -112,7 +112,7 @@ struct UploadView: View {
             let samples = await SampleVideos.make(count: count, language: l10n.language)
             composer.add(samples.compactMap { PickedVideo.make(file: $0, ownsFile: true) }, from: generation)
         }
-        .task(id: session.channel?.id) {
+        .task(id: composer.playlistRequest(channelID: session.channel?.id)) {
             if let channel = session.channel {
                 await composer.loadPlaylists(channelID: channel.id, studio: session.services.studio)
             }
@@ -125,7 +125,7 @@ struct UploadView: View {
         #if os(macOS)
             .dropDestination(for: URL.self) { urls, _ in
                 let picked = urls.compactMap(Self.importFile)
-                composer.add(picked)
+                composer.add(picked, from: composer.pickGeneration)
                 return !picked.isEmpty
             }
         #endif

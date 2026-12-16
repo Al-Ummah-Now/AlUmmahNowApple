@@ -127,7 +127,12 @@ public final class UploadComposer {
             }
         }
         files.removeAll { $0.accountID == accountID }
-        if self.accountID == accountID { pickGeneration = UUID(); resetPlaylists(); restore(Draft()) }
+        if self.accountID == accountID {
+            self.accountID = nil
+            pickGeneration = UUID()
+            resetPlaylists()
+            restore(Draft())
+        }
     }
 
     public static func earliestSchedule(from now: Date = Date()) -> Date {
@@ -156,6 +161,15 @@ public final class UploadComposer {
     public func remove(_ id: UUID) {
         if let file = files.first(where: { $0.id == id }), file.ownsFile { try? FileManager.default.removeItem(at: file.file) }
         files.removeAll { $0.id == id }
+    }
+
+    struct PlaylistRequest: Equatable {
+        let generation: UUID
+        let channelID: String?
+    }
+
+    func playlistRequest(channelID: String?) -> PlaylistRequest {
+        PlaylistRequest(generation: pickGeneration, channelID: channelID)
     }
 
     public func loadPlaylists(channelID: String, studio: any StudioServicing) async {

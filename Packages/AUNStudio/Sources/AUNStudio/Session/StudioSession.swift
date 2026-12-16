@@ -274,7 +274,7 @@ public final class StudioSession {
         accounts = accounts.filter { $0.id != id }
         await refreshAccounts()
         if let next = await nextActiveAccount() {
-            if next.id != account?.id { await adopt(next) }
+            if next.id == account?.id { composer.switchAccount(to: next.id) } else { await adopt(next) }
         } else {
             resetSignedOut()
         }
@@ -507,7 +507,13 @@ extension StudioSession {
 
     func adopt(_ next: StudioAccount) async {
         await refreshAccounts()
-        if !accounts.contains(where: { $0.id == next.id }) { updateAccounts(accounts + [next]) }
+        var refreshed = accounts
+        if let index = refreshed.firstIndex(where: { $0.id == next.id }) {
+            refreshed[index] = next
+        } else {
+            refreshed.append(next)
+        }
+        updateAccounts(refreshed)
         guard let available = accounts.first(where: { $0.id == next.id }) else { return }
         if account?.id == available.id { account = available } else { selectAccount(available) }
         if notice?.key == "studio.error.signIn" { notice = nil }
@@ -532,12 +538,12 @@ extension StudioSession {
         accountState = uploads.accountBlocks[next.id]
     }
 
-    /// The last channel picked on this device, then the account's active channel, the main channel, an uploadable one,
+    /// The current channel, then the last channel picked on this device, then the account's active channel, the main channel, an uploadable one,
     /// then the first accessible channel.
     private func preferredChannel() -> StudioChannel? {
         let eligible = channels
         let remembered = account.flatMap { defaults.string(forKey: Self.channelKey($0.id)) }
-        for id in [remembered, account?.activeChannelID].compactMap({ $0 }) {
+        for id in [channel?.id, remembered, account?.activeChannelID].compactMap({ $0 }) {
             if let match = eligible.first(where: { $0.id == id }) { return match }
         }
         return eligible.first(where: \.isMain) ?? eligible.first(where: \.canUpload) ?? eligible.first

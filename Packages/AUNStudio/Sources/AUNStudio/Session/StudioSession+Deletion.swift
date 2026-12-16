@@ -55,8 +55,9 @@ extension StudioSession {
         isDeletingAccount = true
         defer { isDeletingAccount = false }
         if asked { notice = nil }
-        for id in await settleDeletions() where accounts.contains(where: { $0.id == id }) {
-            composer.discard(of: id)
+        let settled = await settleDeletions()
+        for id in settled { composer.discard(of: id) }
+        for id in settled where accounts.contains(where: { $0.id == id }) {
             await showRemaining(without: id)
         }
         if asked, notice == nil, openDeletions.contains(where: { $0.stage == .deleteSent }) {

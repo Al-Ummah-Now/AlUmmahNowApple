@@ -12,6 +12,7 @@ private actor ParityStudioStub: StudioServicing {
     var statsHandler: @Sendable (String) async throws -> ChannelStats
     var contentHandler: @Sendable (String, ContentQuery, String?) async throws -> ContentPage
     var countsHandler: @Sendable (String) async throws -> ContentCounts
+    private(set) var playlistRequests = 0
     var playlistsHandler: @Sendable (String) async throws -> [StudioPlaylist]
     var channelsHandler: (@Sendable () async throws -> [StudioChannel])?
     private(set) var statsProbedChannels: [String] = []
@@ -71,7 +72,8 @@ private actor ParityStudioStub: StudioServicing {
     }
 
     func playlists(channelID: String) async throws -> [StudioPlaylist] {
-        try await playlistsHandler(channelID)
+        playlistRequests += 1
+        return try await playlistsHandler(channelID)
     }
 
     func initiateUpload(_ upload: UploadInitiation, channelID: String) async throws -> UploadTicket {
@@ -299,6 +301,29 @@ struct StudioP0ParityTests {
         #expect(form.settings == UploadSettings() && form.tagsText.isEmpty && !form.scheduleEnabled)
     }
 
+    @Test func switchingAccountsRestartsThePlaylistTaskEvenForTheSameChannel() {
+        let composer = UploadComposer()
+        composer.switchAccount(to: "a")
+        let first = composer.playlistRequest(channelID: "shared")
+        composer.switchAccount(to: "b")
+        #expect(first != composer.playlistRequest(channelID: "shared"))
+    }
+
+    @Test func reauthenticationRestoresCredentialsAndPreservesCurrentChannel() async throws {
+        var expired = FixtureAccountService.creator
+        expired.needsReauth = true
+        let (session, defaults) = makeSession(
+            studio: ParityStudioStub(), accounts: FixtureAccountService(signedIn: [expired]))
+        await session.start()
+        let current = try #require(session.channel)
+        let other = try #require(session.channels.first { $0.id != current.id })
+        defaults.set(other.id, forKey: StudioSession.channelKey(expired.id))
+        await session.adopt(FixtureAccountService.creator)
+        #expect(session.account?.needsReauth == false)
+        #expect(session.uploads.signedInAccounts.contains(expired.id))
+        #expect(session.channel?.id == current.id)
+    }
+
     @Test func sameAccountReauthenticationKeepsTheContentChannelDuringRefresh() async throws {
         let studio = ParityStudioStub()
         let (session, _) = makeSession(studio: studio)
@@ -335,10 +360,12 @@ struct StudioP0ParityTests {
         let first = Task { await composer.loadPlaylists(channelID: "c", studio: studio) }
         for await _ in started { break }
         let second = Task { await composer.loadPlaylists(channelID: "c", studio: studio) }
-        second.cancel()
+        await Task.yield()
+        first.cancel()
         release.finish()
         await first.value
         await second.value
+        #expect(await studio.playlistRequests == 1)
         #expect(composer.playlists.map(\.id) == ["p"])
         #expect(!composer.playlistsLoading)
         await composer.loadPlaylists(channelID: "c", studio: ParityStudioStub(playlists: { _ in throw CancellationError() }))
