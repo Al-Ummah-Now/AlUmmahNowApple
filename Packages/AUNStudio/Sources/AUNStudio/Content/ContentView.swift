@@ -349,11 +349,11 @@ struct ContentView: View {
                         .tag(video.id)
                         .task { if video.id == model.items.last?.id { await model.loadMore() } }
                     }
+                    ContentListRoom(ids: model.items.map(\.id))
                 }
                 .scrollContentBackground(.hidden)
                 #if os(iOS)
-                    // The grouped list's own top margin left a band of empty page above the first card; the first card
-                    // sits a small gap under the sort row instead.
+                    // The grouped list's own top margin left a band of empty page above the first card; it sits a small gap under the sort row.
                     .contentMargins(.top, FanousScale.spacingXs, for: .scrollContent)
                     .environment(\.editMode, $editMode)
                 #else
@@ -371,6 +371,7 @@ struct ContentView: View {
                     }
                 #endif
                 .accessibilityIdentifier("content-list")
+                .landsOnRequestedVideo(ids: model.items.map(\.id), ready: model.state == .loaded)
             }
         }
     }
