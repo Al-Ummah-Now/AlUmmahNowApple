@@ -91,6 +91,7 @@ struct ViewerSearchView: View {
         }
         .navigationTitle(l10n("viewer.search.title"))
         .searchable(text: $text, prompt: l10n("viewer.search.title"))
+        .autocorrectionDisabled()
         .onSubmit(of: .search) { submit(text) }
         .task(id: text) {
             guard submitted != text else { return }
