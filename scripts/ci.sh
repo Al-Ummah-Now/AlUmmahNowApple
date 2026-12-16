@@ -56,7 +56,19 @@ dyld_cache() { # platform version
   done
   echo "dyld shared cache for $runtime: ready after ${waited} s"
 }
-settled() { local udid; udid=$(sim_udid "$@") || return; xcrun simctl bootstatus "$udid" -b >/dev/null || return; echo "$udid"; }
+# CoreSimulator can lose a runtime for a while between steps (a tvOS device booted early was "no Apple TV 4K (3rd
+# generation) simulator on tvOS 27.0" two minutes later), so the device is looked up again for up to three minutes.
+found() { # name [platform version]
+  local udid waited=0
+  until udid=$(sim_udid "$@" 2>/dev/null); do
+    ((waited >= 180)) && { sim_udid "$@"; return 1; }
+    echo "waiting for the $1 simulator (${waited} s)" >&2
+    sleep 15
+    waited=$((waited + 15))
+  done
+  echo "$udid"
+}
+settled() { local udid; udid=$(found "$@") || return; xcrun simctl bootstatus "$udid" -b >/dev/null || return; echo "$udid"; }
 # A simulator that has just booted can still be unknown to xcodebuild ("tvOS Simulator (null) doesn't match", "Unable
 # to find a destination matching"). Wait until the scheme lists it, for up to two minutes.
 listed() { # scheme udid
