@@ -223,8 +223,8 @@ final class LiveQAManageTests: StudioLiveQATestCase {
         // Search narrows the tab to this test's uploads (and shows live suggestions).
         let field = app.searchFields.firstMatch
         if !field.waitForExistence(timeout: 3) { app.swipeDown() }
+        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 10))
         field.tap()
-        XCTAssertTrue(field.wait(for: \.hasFocus, toEqual: true, timeout: 10))
         field.typeText(marker)
         let suggestion = app.buttons.matching(
             NSPredicate(format: "identifier BEGINSWITH 'suggestion-' AND label CONTAINS %@", marker))

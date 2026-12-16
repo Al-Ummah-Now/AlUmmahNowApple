@@ -22,13 +22,17 @@ def choose(runtimes, devices, images, version, name):
         parts = tuple(map(int, runtime["version"].split(".")))
         return runtime["version"] == version, parts
 
+    def device_priority(device):
+        model = device["name"]
+        return model != name, "4K" not in model or "(at 1080p)" in model, model, device["udid"]
+
     for runtime in sorted(available, key=priority, reverse=True):
         tvs = [
             d for d in devices.get(runtime["identifier"], [])
             if d.get("isAvailable") and d.get("deviceTypeIdentifier", "").startswith("com.apple.CoreSimulator.SimDeviceType.Apple-TV")
         ]
         if tvs:
-            device = min(tvs, key=lambda d: (d["name"] != name, d["name"], d["udid"]))
+            device = min(tvs, key=device_priority)
             return runtime["version"], device["udid"]
     raise SystemExit("No available Apple TV on a uniquely registered tvOS runtime")
 

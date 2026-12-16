@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 import unittest
 
-from cleanup_live_qa import MAX_VIDEOS, sweep
+from cleanup_live_qa import CleanupProgress, MAX_VIDEOS, QAHTTPError, sweep
 
 
 class CleanupTests(unittest.TestCase):
@@ -20,6 +20,7 @@ class CleanupTests(unittest.TestCase):
                 return {"summary": {"succeeded": len(data["videoIds"]), "failed": 0}}
             if path.endswith("/deleted"):
                 return {"result": {"items": [
+                    {"id": "current", "title": "E2E Native 123-1 upload 1", "deletedAt": new, "status": "deleted"},
                     {"id": "trash", "title": "E2E Native old", "deletedAt": old, "status": "deleted"},
                     {"id": "queued", "title": "E2E Native old", "deletedAt": old, "status": "queued"},
                 ]}}
@@ -34,6 +35,25 @@ class CleanupTests(unittest.TestCase):
 
         self.assertEqual(sweep(request, "123-1", now), 3)
         self.assertEqual(writes, [("delete", ["current", "stale"]), ("purge", ["current", "stale", "trash"])])
+
+    def test_invalid_batches_fail_before_any_request(self):
+        def request(*args, **kwargs):
+            self.fail("Invalid batches must not make requests")
+        now = datetime.now(timezone.utc)
+        for batch in ("", "bad"):
+            with self.subTest(batch=batch), self.assertRaises(ValueError):
+                sweep(request, batch, now)
+
+    def test_reports_stage_and_http_status_without_request_details(self):
+        progress = CleanupProgress()
+        def request(path, *args, **kwargs):
+            if path == "/api/channels/access":
+                return {"data": [{"id": "own", "role": "owner"}]}
+            raise QAHTTPError(403)
+        with self.assertRaises(QAHTTPError) as failure:
+            sweep(request, "123-1", datetime.now(timezone.utc), progress)
+        self.assertEqual(progress.failure_message(failure.exception), "Native upload cleanup failed at collect (QAHTTPError, HTTP 403).")
+        self.assertEqual(progress.failure_message(ValueError("private payload")), "Native upload cleanup failed at collect (ValueError).")
 
     def test_caps_mutations_and_surfaces_partial_failure(self):
         def request(path, channel=None, params=None, data=None):

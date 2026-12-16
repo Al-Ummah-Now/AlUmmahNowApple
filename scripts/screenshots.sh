@@ -48,7 +48,6 @@ print(subprocess.check_output(["xcrun", "simctl", "create", name, kind, runtime[
 PY
 }
 
-# Without the runtime's dyld shared cache every simulator process loads its frameworks one by one, which makes app
 # The status bar clock at 9:41 in every language. simctl's --time draws Latin digits and rejects an Arabic string, so
 # with AUN_FREEZE_CLOCK=1 (the CI workflow) the clock itself is held at 09:41 today: the simulator follows the host
 # clock, and each language's system draws it in its own digits, «٩:٤١» in Arabic. A background loop sets the host
