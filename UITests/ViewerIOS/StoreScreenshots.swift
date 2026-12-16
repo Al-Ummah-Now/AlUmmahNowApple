@@ -7,11 +7,9 @@ final class StoreScreenshots: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// iPhone home starts 95 points down (`-AUNScrollTo home-hero+94`; the hero lands 1 point under the page's top
-    /// gap): at the top, the screen's bottom edge cut the title drawn on the next card's art. This far down, the hero's
-    /// own art title is under the header and the next card's is whole, 56 points above the edge. iPad home fits.
+    /// Position the iPhone rail so its next title is fully visible above the floating tab bar.
     private var home: [String] {
-        UIDevice.current.userInterfaceIdiom == .pad ? [] : ["-AUNScrollTo", "home-hero+94"]
+        UIDevice.current.userInterfaceIdiom == .pad ? [] : ["-AUNScrollTo", "home-hero+154"]
     }
 
     @MainActor
@@ -30,7 +28,11 @@ final class StoreScreenshots: XCTestCase {
                 let card = StoreScreenshot.firstTrendingCard(app)
                 XCTAssertTrue(card.waitForExistence(timeout: 30))
                 StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: 1, name: "home"))
-                card.tap()
+                if UIDevice.current.userInterfaceIdiom == .phone {
+                    app.buttons[language == "ar" ? "شاهد الآن" : "Watch now"].tap()
+                } else {
+                    card.tap()
+                }
                 XCTAssertTrue(app.staticTexts["watch-title"].waitForExistence(timeout: 20))
                 StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: 2, name: "watch"))
                 app.terminate()
