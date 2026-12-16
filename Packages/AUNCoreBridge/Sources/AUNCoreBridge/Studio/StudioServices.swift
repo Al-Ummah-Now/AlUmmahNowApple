@@ -3,6 +3,7 @@ import Foundation
 /// What Studio needs from the outside world. Apps build the live one; tests and previews use fixtures.
 public struct StudioServices: Sendable {
     public var environment: AppEnvironment
+    public var notifications: any NotificationsServicing
     public var accounts: any AccountServicing
     public var studio: any StudioServicing
     public var transfer: any TUSTransferring
@@ -38,6 +39,7 @@ public struct StudioServices: Sendable {
         passkeys: any PasskeyServicing = NativePasskeyService()
     ) {
         self.environment = environment
+        notifications = NativeNotificationsService(baseURL: environment.apiBaseURL, auth: AccountAuthSession(accounts: accounts))
         self.accounts = accounts
         self.studio = studio
         self.transfer = transfer
@@ -66,6 +68,7 @@ public struct StudioServices: Sendable {
                 accountState: accountState, featuresOff: featuresOff, termsMode: termsMode, channels: channels),
             transfer: FixtureTUSTransfer(stalls: UserDefaults.standard.bool(forKey: "AUNFixtureStalledUploads")),
             search: FixtureSearchService(), passkeys: FixturePasskeyService(outcome: passkey))
+        services.notifications = FixtureNotificationsService()
         services.persistsUploads = false
         let duplicates = FixtureDuplicates(
             failScan: UserDefaults.standard.bool(forKey: "AUNFixtureDuplicateScanFailure"))
