@@ -372,7 +372,7 @@ struct ReuploadFlowTests {
         #expect(model.query == "khutbah-2026-12-06")
         await model.search(folder: root)
         #expect(model.folderFiles.count == 2, "the text file is left out")
-        #expect(names(model.results) == ["khutbah-2026-12-06.mp4"])
+        #expect(model.results.map(\.url.lastPathComponent) == ["khutbah-2026-12-06.mp4"])
         #expect(model.results[0].reason == .filename)
         let hit = model.results[0].url
         let scoped = OSAllocatedUnfairLock(initialState: false)
