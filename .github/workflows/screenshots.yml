@@ -9,6 +9,10 @@ on:
         type: choice
         default: all
         options: [all, viewer-ios, viewer-tv, viewer-mac, studio-ios, studio-mac]
+      review:
+        description: Review frames too (AUN_REVIEW_SHOTS), not only the store set
+        type: boolean
+        default: false
 permissions: {contents: read}
 env:
   # Xcode 27.1 (27A9275) on the xcode-27 runner image, the owner's local build. Its iOS 27.1 runtime only has the
@@ -19,6 +23,7 @@ env:
   AUN_TVOS_SIM_OS: "27.0"
   # The simulator status bar clock at 09:41 in English and Arabic alike (scripts/screenshots.sh, freeze_clock).
   AUN_FREEZE_CLOCK: "1"
+  AUN_REVIEW_SHOTS: ${{ inputs.review && '1' || '0' }}
 jobs:
   plan:
     runs-on: ubuntu-latest
