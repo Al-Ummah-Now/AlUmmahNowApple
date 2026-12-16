@@ -55,7 +55,9 @@ final class StoreScreenshots: XCTestCase {
             // the two, either the "All time" line straddled the header or a row straddled the screen bottom.
             ? Scroll(dashboard: nil, content: nil, analytics: nil, lower: "analytics-table+-21", playlist: nil)
             // iPhone: at the top, a comment straddled the tab bar whatever the offset, so the dashboard starts at its
-            // sections and ends between the comments and the drafts. Analytics starts under the range chips (56
+            // sections and ends between the comments and the drafts. 12 points in: English wraps the second comment to
+            // two lines, whose last ended at 874 against the bar at 873; it now ends at 862, and Arabic's "Drafts and
+            // scheduled" starts at 881, under the bar. Analytics starts under the range chips (56
             // points down): with the chips whole, the chart's dates met the tab bar's hairline, and they now end 42
             // points above it, with "Show as a table" just clear of the bar. The lower frame moves 12, so Nov 5 clears.
             // Content lands on its third card: from the top, the sixth card's date line met the tab bar in both
@@ -64,7 +66,7 @@ final class StoreScreenshots: XCTestCase {
             // "Your videos" 4 points in: the Suggested row above ends at the header, the ninth row ends 4 points
             // above the Add bar (862) and the tenth starts under it.
             : Scroll(
-                dashboard: "dashboard-sections", content: "fixture-content-3", analytics: "analytics-range+56",
+                dashboard: "dashboard-sections+12", content: "fixture-content-3", analytics: "analytics-range+56",
                 lower: "analytics-table+12", playlist: "playlist-videos+4")
     }
 
