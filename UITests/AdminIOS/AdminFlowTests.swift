@@ -1,22 +1,7 @@
 import XCTest
 
 /// Admin app flows on fixtures: no network, no pushes, no AI. English and Arabic.
-final class AdminFlowTests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
-
-    /// Quit the app at the end of each test and wait until it is gone, so the next launch never has to terminate a
-    /// busy instance (on a slow iPad simulator that terminate can time out and fail an unrelated test).
-    override func tearDown() async throws {
-        await MainActor.run {
-            let app = XCUIApplication()
-            if app.state != .notRunning {
-                app.terminate()
-                _ = app.wait(for: .notRunning, timeout: 30)
-            }
-        }
-        try await super.tearDown()
-    }
-
+final class AdminFlowTests: AdminUITestCase {
     @MainActor
     private func launch(
         _ language: String = "en", signedIn: Bool = true, role: String = "reviewer", theme: String = "dark",
