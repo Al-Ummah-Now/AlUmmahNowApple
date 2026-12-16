@@ -50,11 +50,7 @@ public struct DuplicatesView: View {
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(label("close")) { dismiss() }
-            }
-        }
+        .sheetCloseButton(label("close"), id: "duplicates.close") { dismiss() }
         .task { await model.load() }
         .task(id: model.job?.id) { await model.observeJob() }
         .onChange(of: model.channelID) { _, _ in Task { await model.load() } }

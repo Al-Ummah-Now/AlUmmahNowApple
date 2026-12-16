@@ -41,11 +41,7 @@ struct StudioPlaylistsView: View {
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(text("close")) { dismiss() }.accessibilityIdentifier("playlists.close")
-                }
-            }
+            .sheetCloseButton(text("close"), id: "playlists.close") { dismiss() }
             .task { await load() }
             .navigationDestination(for: Destination.self) { destination in
                 switch destination {
