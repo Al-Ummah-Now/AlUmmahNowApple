@@ -71,6 +71,7 @@ struct UploadView: View {
     private var uploadRefusal: Refusal? { session.accountState }
 
     var body: some View {
+        let request = composer.playlistRequest(channelID: session.channel?.id)
         // Two columns when there is room (iPad landscape, Mac): the files, send and queue beside Set for all. One
         // column otherwise, in the same order as before.
         GeometryReader { proxy in
@@ -112,11 +113,7 @@ struct UploadView: View {
             let samples = await SampleVideos.make(count: count, language: l10n.language)
             composer.add(samples.compactMap { PickedVideo.make(file: $0, ownsFile: true) }, from: generation)
         }
-        .task(id: composer.playlistRequest(channelID: session.channel?.id)) {
-            if let channel = session.channel {
-                await composer.loadPlaylists(channelID: channel.id, studio: session.services.studio)
-            }
-        }
+        .task(id: request) { await loadPlaylists(request) }
         .fileImporter(
             isPresented: $importing, allowedContentTypes: StudioVideoFileTypes.allowed, allowsMultipleSelection: true
         ) { result in
@@ -167,10 +164,18 @@ struct UploadView: View {
 
     @ViewBuilder private var setForAll: some View {
         if setForAllShown, let channel = session.channel {
+            let request = composer.playlistRequest(channelID: channel.id)
             SetForAllSection(composer: composer, channel: channel, canPreEncode: session.uploads.canPreEncode) {
-                Task { await composer.loadPlaylists(channelID: channel.id, studio: session.services.studio) }
+                Task { await loadPlaylists(request) }
             }
         }
+    }
+
+    private func loadPlaylists(_ request: UploadComposer.PlaylistRequest?) async {
+        guard let request, request.accountID == session.account?.id,
+            request == composer.playlistRequest(channelID: session.channel?.id)
+        else { return }
+        await composer.loadPlaylists(channelID: request.channelID, studio: session.services.studio)
     }
 
     @ViewBuilder private func mainSections(includingSetForAll: Bool) -> some View {

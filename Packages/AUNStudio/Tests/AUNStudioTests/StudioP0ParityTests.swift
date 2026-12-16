@@ -347,6 +347,42 @@ struct StudioP0ParityTests {
         #expect(session.notice == nil)
     }
 
+}
+
+extension StudioP0ParityTests {
+    @Test func detachedComposerCannotRequestPlaylists() async {
+        let composer = UploadComposer()
+        let studio = ParityStudioStub()
+        composer.switchAccount(to: "a")
+        #expect(composer.playlistRequest(channelID: nil) == nil)
+        composer.discard(of: "a")
+        #expect(composer.playlistRequest(channelID: "c") == nil)
+        await composer.loadPlaylists(channelID: "c", studio: studio)
+        #expect(await studio.playlistRequests == 0)
+        composer.switchAccount(to: "b")
+        #expect(composer.playlistRequest(channelID: "c") != nil)
+        await composer.loadPlaylists(channelID: "c", studio: studio)
+        #expect(await studio.playlistRequests == 1)
+    }
+
+    @Test func lastSignOutClearsDetachedEditsAndPlaylistState() async {
+        let studio = ParityStudioStub(playlists: { _ in [StudioPlaylist(id: "old", title: "Talks")] })
+        let (session, _) = makeSession(studio: studio)
+        await session.start()
+        let form = session.composer
+        session.onBeforeSignOut = { _, _ in
+            form.tagsText = "late edit"
+            form.scheduleEnabled = true
+            form.settings.description = "old draft"
+            await form.loadPlaylists(channelID: "c", studio: studio)
+        }
+        await session.signOut(FixtureAccountService.creator.id)
+        #expect(session.account == nil)
+        #expect(form.tagsText.isEmpty && !form.scheduleEnabled && form.settings == UploadSettings())
+        #expect(form.playlists.isEmpty && !form.playlistsLoading)
+        #expect(await studio.playlistRequests == 0)
+    }
+
     @Test func cancellingAWindowLeavesTheSharedPlaylistRequestAlive() async {
         let (started, signal) = AsyncStream<Void>.makeStream()
         let (waiting, release) = AsyncStream<Void>.makeStream()
@@ -357,6 +393,7 @@ struct StudioP0ParityTests {
             return [StudioPlaylist(id: "p", title: "Talks")]
         })
         let composer = UploadComposer()
+        composer.switchAccount(to: "a")
         let first = Task { await composer.loadPlaylists(channelID: "c", studio: studio) }
         for await _ in started { break }
         let second = Task { await composer.loadPlaylists(channelID: "c", studio: studio) }

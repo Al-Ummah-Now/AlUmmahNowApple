@@ -84,7 +84,11 @@ public final class UploadComposer {
 
     /// Isolates staged files and resets channel-scoped playlists when the active account changes.
     func switchAccount(to nextAccountID: String?) {
-        guard nextAccountID != accountID else { return }
+        guard nextAccountID == nil || nextAccountID != accountID else { return }
+        if nextAccountID == nil, let previous = accountID {
+            discard(of: previous)
+            return
+        }
         if let previous = accountID {
             drafts[previous] = Draft(
                 files: files, settings: settings, scheduleEnabled: scheduleEnabled,
@@ -165,19 +169,21 @@ public final class UploadComposer {
 
     struct PlaylistRequest: Equatable {
         let generation: UUID
-        let channelID: String?
+        let accountID: String
+        let channelID: String
     }
 
-    func playlistRequest(channelID: String?) -> PlaylistRequest {
-        PlaylistRequest(generation: pickGeneration, channelID: channelID)
+    func playlistRequest(channelID: String?) -> PlaylistRequest? {
+        guard let accountID, let channelID else { return nil }
+        return PlaylistRequest(generation: pickGeneration, accountID: accountID, channelID: channelID)
     }
 
     public func loadPlaylists(channelID: String, studio: any StudioServicing) async {
+        guard let expectedAccount = accountID else { return }
         if playlistsChannelID == channelID, let playlistsTask { return await playlistsTask.value }
         playlistsTask?.cancel()
         playlistsGeneration += 1
         let generation = playlistsGeneration
-        let expectedAccount = accountID
         if playlistsChannelID != channelID {
             playlists = []
             settings.playlistIDs = []
