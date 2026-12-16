@@ -117,10 +117,22 @@ case "${1:-}" in
       -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}"
     ;;
   tvos)
-    UDID=$(settled "$TV" tvOS "$TVOS_OS")
-    listed ViewerTV "$UDID"
-    xcodebuild test "${COMMON[@]}" -scheme ViewerTV -parallel-testing-enabled NO \
-      -destination "platform=tvOS Simulator,id=$UDID" "${UNSIGNED[@]}"
+    # On the runner the tvOS runtime can be dropped under a booted simulator (it is then Shutdown with runtime
+    # "(null)", and xcodebuild says "tvOS Simulator (null) doesn't match"). Log the runtimes and try once more: the
+    # build is reused, and found() waits for the runtime to come back.
+    log=$(mktemp)
+    for attempt in 1 2; do
+      UDID=$(settled "$TV" tvOS "$TVOS_OS")
+      listed ViewerTV "$UDID"
+      status=0
+      xcodebuild test "${COMMON[@]}" -scheme ViewerTV -parallel-testing-enabled NO \
+        -destination "platform=tvOS Simulator,id=$UDID" "${UNSIGNED[@]}" 2>&1 | tee "$log" || status=$?
+      ((status == 0)) && break
+      { ((attempt == 1)) && grep -q "Simulator (null) doesn" "$log"; } || exit "$status"
+      echo "the tvOS runtime went away under $UDID; runtimes now:" >&2
+      xcrun simctl runtime list >&2 || true
+      xcrun simctl boot "$UDID" 2>/dev/null || true
+    done
     ;;
   mac)
     xcodebuild test "${COMMON[@]}" -scheme ViewerMac -destination "platform=macOS" "${ADHOC[@]}"
