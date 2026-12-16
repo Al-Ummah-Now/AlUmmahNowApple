@@ -4,27 +4,17 @@ import Testing
 
 @testable import AUNPlayer
 
-/// Writes a short H.264 file, so playback is tested with no network.
-private func makeVideo(seconds: Int = 2) async throws -> URL {
-    let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
-    let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
-    let settings: [String: Any] = [AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 64, AVVideoHeightKey: 64]
-    let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
-    let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
-    writer.add(input)
-    writer.startWriting()
-    writer.startSession(atSourceTime: .zero)
-    for frame in 0..<(seconds * 10) {
-        while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
-        var buffer: CVPixelBuffer?
-        CVPixelBufferCreate(nil, 64, 64, kCVPixelFormatType_32BGRA, nil, &buffer)
-        let pixelBuffer = try #require(buffer)
-        adaptor.append(pixelBuffer, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 10))
+/// Leave the media clock paused. The test delivers ticks at specific points around the resume seek.
+private final class ManualPlaybackPlayer: AVPlayer, @unchecked Sendable {
+    @MainActor private(set) var requestedRate: Float?
+
+    override func playImmediately(atRate rate: Float) {
+        MainActor.assumeIsolated { requestedRate = rate }
     }
-    input.markAsFinished()
-    await writer.finishWriting()
-    #expect(writer.status == .completed)
-    return url
+}
+
+private func localVideo() throws -> URL {
+    try #require(FixtureCatalogService.playableClip)
 }
 
 @MainActor
@@ -44,7 +34,7 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
 
     @Test func loadsLocalVideoAndReportsDuration() async throws {
         let sut = controller()
-        sut.load(PlaybackItem(url: try await makeVideo(), title: "T"), autoplay: false)
+        sut.load(PlaybackItem(url: try localVideo(), title: "T"), autoplay: false)
         #expect(sut.phase == .loading)
         try await waitUntil { sut.phase == .ready && sut.duration > 1 }
         sut.stop()
@@ -59,7 +49,7 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
 
     @Test func speedAndQualityApplyToPlayer() async throws {
         let sut = controller()
-        sut.load(PlaybackItem(url: try await makeVideo(), title: "T", resolutions: ["240p"]), autoplay: false)
+        sut.load(PlaybackItem(url: try localVideo(), title: "T", resolutions: ["240p"]), autoplay: false)
         sut.setSpeed(1.5)
         #expect(sut.player.defaultRate == 1.5)
         sut.setQuality(.maximum(height: 240))
@@ -70,18 +60,18 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
 
     @Test func skipClampsToBounds() async throws {
         let sut = controller()
-        sut.load(PlaybackItem(url: try await makeVideo(), title: "T"), autoplay: false)
+        sut.load(PlaybackItem(url: try localVideo(), title: "T"), autoplay: false)
         try await waitUntil { sut.duration > 1 }
         sut.skip(by: -10)
         #expect(sut.currentTime == 0)
-        sut.skip(by: 10)
+        sut.skip(by: sut.duration + 10)
         #expect(sut.currentTime == sut.duration)
         sut.stop()
     }
 
     @Test func subtitleSelectionShowsCueAndOffClears() async throws {
         let sut = controller()
-        sut.load(PlaybackItem(url: try await makeVideo(), title: "T", subtitles: [track()]), autoplay: false)
+        sut.load(PlaybackItem(url: try localVideo(), title: "T", subtitles: [track()]), autoplay: false)
         sut.selectSubtitle(id: "ar")
         try await waitUntil { sut.currentCue?.text == "مرحبا" }
         sut.selectSubtitle(id: nil)
@@ -102,7 +92,7 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
             Commentary
             """
         }
-        sut.load(PlaybackItem(url: try await makeVideo(), title: "T", subtitles: [track()]), autoplay: false)
+        sut.load(PlaybackItem(url: try localVideo(), title: "T", subtitles: [track()]), autoplay: false)
         sut.selectSubtitle(id: "ar")
         try await waitUntil { sut.currentCue?.quranCaption.credited == true }
         #expect(sut.currentCue?.quranCaption.text == "Verse")
@@ -123,7 +113,7 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
     @Test func currentChapterFollowsTime() async throws {
         let sut = controller()
         let chapters = [Chapter(id: "a", startTime: 0, title: "A"), Chapter(id: "b", startTime: 1, title: "B")]
-        sut.load(PlaybackItem(url: try await makeVideo(), title: "T", chapters: chapters), autoplay: false)
+        sut.load(PlaybackItem(url: try localVideo(), title: "T", chapters: chapters), autoplay: false)
         try await waitUntil { sut.duration > 1 }
         sut.seek(to: 1.5)
         #expect(sut.currentChapter?.id == "b")
@@ -138,7 +128,7 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
 
     /// E20-A5: Screen Time can end the app with no warning; a new process comes back to where the video was.
     @Test func thePositionSurvivesTheAppBeingEndedWhilePlaying() async throws {
-        let (url, store) = (try await makeVideo(seconds: 40), positions())
+        let (url, store) = (try localVideo(), positions())
         let ended = PlayerController(subtitleLoader: { _ in "" }, positions: store)
         ended.load(resumable(url), autoplay: false)
         try await waitUntil { ended.phase == .ready && ended.duration > 30 }
@@ -155,7 +145,7 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
     }
 
     @Test func pausingKeepsTheExactPosition() async throws {
-        let (url, store) = (try await makeVideo(seconds: 40), positions())
+        let (url, store) = (try localVideo(), positions())
         let sut = PlayerController(subtitleLoader: { _ in "" }, positions: store)
         sut.load(resumable(url), autoplay: false)
         try await waitUntil { sut.phase == .ready && sut.duration > 30 }
@@ -166,7 +156,7 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
     }
 
     @Test func anItemWithoutAResumeIDAndPrivateMediaKeepNothing() async throws {
-        let (url, store) = (try await makeVideo(seconds: 40), positions())
+        let (url, store) = (try localVideo(), positions())
         let live = PlayerController(subtitleLoader: { _ in "" }, positions: store)
         live.load(PlaybackItem(url: url, title: "T"), autoplay: false)
         let review = PlayerController(subtitleLoader: { _ in "" }, privateMedia: true, positions: store)
@@ -181,7 +171,7 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
 
     /// The seek to the kept position is still on its way, so a tick at 0 is not where the person is.
     @Test func aTickBeforeTheResumeLandsIsIgnored() async throws {
-        let (url, store) = (try await makeVideo(seconds: 40), positions())
+        let (url, store) = (try localVideo(), positions())
         store.save(20, duration: 40, of: "v1")
         let sut = PlayerController(subtitleLoader: { _ in "" }, positions: store)
         sut.load(resumable(url), autoplay: true)
@@ -195,22 +185,28 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
 
     /// Playing starts at once; the first ticks (at 0, before the seek lands) must not replace the kept position.
     @Test func autoplayResumesWithoutLosingTheKeptPosition() async throws {
-        let (url, store) = (try await makeVideo(seconds: 40), positions())
+        let (url, store) = (try localVideo(), positions())
         store.save(20, duration: 40, of: "v1")
-        let sut = PlayerController(subtitleLoader: { _ in "" }, positions: store)
+        let player = ManualPlaybackPlayer()
+        let sut = PlayerController(subtitleLoader: { _ in "" }, positions: store, player: player)
         sut.load(resumable(url), autoplay: true)
-        for _ in 0..<100 where sut.player.currentTime().seconds < 20.3 {
-            #expect((store.position(of: "v1") ?? 0) >= 20)
-            #expect(sut.currentTime >= 20)
-            try await Task.sleep(for: .milliseconds(50))
-        }
-        #expect(sut.currentTime >= 20)
+        #expect(player.requestedRate == 1)
+        #expect(sut.isResuming)
+        sut.applyTime(0)
+        #expect(sut.currentTime == 20)
+        #expect(store.position(of: "v1") == 20)
+
+        try await waitUntil { sut.phase == .ready && sut.duration > 30 && !sut.isResuming }
+        #expect(player.currentTime().seconds == 20)
+        sut.applyTime(20.5)
+        #expect(sut.currentTime == 20.5)
+        #expect(store.position(of: "v1") == 20)
         sut.stop()
-        #expect((store.position(of: "v1") ?? 0) >= 20)
+        #expect(store.position(of: "v1") == 20.5)
     }
 
     @Test func pausingWhilePlayingSavesAtOnce() async throws {
-        let (url, store) = (try await makeVideo(seconds: 40), positions())
+        let (url, store) = (try localVideo(), positions())
         let sut = PlayerController(subtitleLoader: { _ in "" }, positions: store)
         sut.load(resumable(url), autoplay: false)
         try await waitUntil { sut.phase == .ready && sut.duration > 30 }

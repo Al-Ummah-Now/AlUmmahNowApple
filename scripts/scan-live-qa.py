@@ -44,6 +44,7 @@ TEST_MESSAGES = (
     "The upload button stayed out of reach after scrolling.",
     "The upload button was disabled.",
     "Timed out selecting test uploads.",
+    "The matching upload row disappeared before selection.",
     "The QA sign-in form was still open after submitting.",
     "The QA sign-in password field was still empty after paste.",
     "Studio showed a notice after the browser closed.",

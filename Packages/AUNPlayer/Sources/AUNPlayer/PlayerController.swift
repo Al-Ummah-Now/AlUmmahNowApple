@@ -59,7 +59,7 @@ public final class PlayerController {
     public nonisolated static let speeds: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
     public nonisolated static let skipInterval: Double = 10
 
-    public let player = AVPlayer()
+    public let player: AVPlayer
     public private(set) var item: PlaybackItem?
     public private(set) var phase: PlayerPhase = .idle
     public private(set) var isPlaying = false
@@ -97,12 +97,20 @@ public final class PlayerController {
     private let positions: PlaybackPositionStore?
     @ObservationIgnored private var savedTime: Double = 0
     /// True until the seek to the kept position lands, so an early tick at 0 never replaces it.
-    @ObservationIgnored private var isResuming = false
+    @ObservationIgnored private(set) var isResuming = false
 
-    public init(
+    public convenience init(
         subtitleLoader: @escaping @Sendable (URL) async throws -> String, privateMedia: Bool = false,
         positions: PlaybackPositionStore? = nil
     ) {
+        self.init(subtitleLoader: subtitleLoader, privateMedia: privateMedia, positions: positions, player: AVPlayer())
+    }
+
+    init(
+        subtitleLoader: @escaping @Sendable (URL) async throws -> String, privateMedia: Bool = false,
+        positions: PlaybackPositionStore?, player: AVPlayer
+    ) {
+        self.player = player
         self.subtitleLoader = subtitleLoader
         self.positions = privateMedia ? nil : positions
         isPrivateMedia = privateMedia
