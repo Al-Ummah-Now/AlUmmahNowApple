@@ -2,7 +2,7 @@
     import AUNCoreBridge
     import SwiftUI
 
-    /// Header notification bell showing `unseenCount` capped at `9+` / `٩+` (`Core#40`).
+    /// Header notification bell showing the localized unseen count (`Core#40`).
     public struct NotificationBellButton: View {
         @Environment(\.l10n) private var l10n
         let unseenCount: Int
@@ -13,6 +13,8 @@
             self.action = action
         }
 
+        private var badgeText: String? { unseenCount > 0 ? DisplayFormat.number(unseenCount, l10n.language) : nil }
+
         public var body: some View {
             Button(action: action) {
                 HStack(spacing: 2) {
@@ -20,7 +22,7 @@
                         .font(.system(size: 17, weight: .medium))
                         .foregroundStyle(Fanous.part(\.navIcon))
                         .padding(.vertical, 4)
-                    if let badge = DisplayFormat.badgeCap9(unseenCount, l10n.language) {
+                    if let badge = badgeText {
                         Text(badge)
                             .fanousFont(.caption)
                             .fontWeight(.bold)
@@ -33,7 +35,7 @@
                 }
             }
             .accessibilityLabel(l10n("notifications.title"))
-            .accessibilityValue(DisplayFormat.badgeCap9(unseenCount, l10n.language) ?? "")
+            .accessibilityValue(badgeText ?? "")
             .accessibilityIdentifier("notifications-bell")
         }
     }
@@ -41,6 +43,7 @@
     /// Notification inbox & quiet-hours sheet (`Core#40` + `E22-D6`).
     public struct NotificationsSheetView: View {
         @Environment(\.l10n) private var l10n
+        @Environment(\.fanous) private var theme
         @Environment(\.dismiss) private var dismiss
         let service: any NotificationsServicing
         let quietHoursEnabled: Bool
@@ -106,8 +109,8 @@
                 func iso(_ text: String) -> String {
                     text.isEmpty ? "" : DisplayFormat.isolate(text)
                 }
-                video = iso(param("videoTitle"))
-                let rawStream = param("streamTitle")
+                video = iso(localizedParam("videoTitle"))
+                let rawStream = localizedParam("streamTitle")
                 stream = rawStream.isEmpty ? video : iso(rawStream)
                 let rawChannel = localizedParam("channelName")
                 channel = iso(rawChannel.isEmpty ? localizedParam("channel") : rawChannel)
@@ -215,13 +218,15 @@
                 .navigationTitle(l10n("notifications.title"))
                 #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
-                    .fanousHeaderBar(title: l10n("notifications.title"))
+                    .toolbarBackground(Color(theme.colors.background), for: .navigationBar)
+                    .toolbarBackground(.visible, for: .navigationBar)
+                    .toolbarColorScheme(theme.isDark ? .dark : .light, for: .navigationBar)
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(l10n("common.done")) { dismiss() }
                             #if os(iOS)
-                                .tint(Fanous.part(\.navIcon))
+                                .tint(Fanous.link)
                             #endif
                     }
                 }
@@ -307,7 +312,7 @@
                         .fanousFont(.body)
                         .fontWeight(item.isRead ? .regular : .semibold)
                         .foregroundStyle(Fanous.textPrimary)
-                    Text(DisplayFormat.shortDay(item.createdAt, l10n.language))
+                    Text(DisplayFormat.dateTime(item.createdAt, l10n.language))
                         .fanousFont(.caption)
                         .foregroundStyle(Fanous.textSecondary)
                 }
@@ -400,6 +405,7 @@
                     .fanousFont(.caption)
                     .foregroundStyle(Fanous.textSecondary)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(FanousScale.spacingLg)
             .fanousMaterial(.card) { .rounded($0.lg) }
             .accessibilityIdentifier("notifications-quiet-section")
