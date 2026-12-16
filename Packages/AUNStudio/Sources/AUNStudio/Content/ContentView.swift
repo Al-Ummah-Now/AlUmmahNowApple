@@ -101,9 +101,11 @@ struct ContentView: View {
             .fullScreenCover(isPresented: $showPlaylists) { playlistsScreen(model) }
             .fullScreenCover(isPresented: $showDuplicates, onDismiss: { model.reload() }) { duplicatesScreen }
         #else
-            .sheet(isPresented: $showPlaylists) { playlistsScreen(model).frame(minWidth: 820, minHeight: 650) }
+            // A sheet hangs under the toolbar and doesn't grow the window: 600 keeps its bottom bar (Add, Share) inside
+            // Studio's smallest window.
+            .sheet(isPresented: $showPlaylists) { playlistsScreen(model).frame(minWidth: 820, minHeight: 600) }
             .sheet(isPresented: $showDuplicates, onDismiss: { model.reload() }) {
-                duplicatesScreen.frame(minWidth: 820, minHeight: 650)
+                duplicatesScreen.frame(minWidth: 820, minHeight: 600)
             }
         #endif
         .sheet(isPresented: $showFilterSheet) {
