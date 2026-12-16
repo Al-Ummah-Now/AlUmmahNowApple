@@ -88,7 +88,7 @@ final class StoreScreenshots: XCTestCase {
                 open(inbox, tab: (tabs[language] ?? tabs["en"]!)[0].label)
                 open(inbox, tab: dashboard[language] ?? "Dashboard")
                 let bell = inbox.buttons["notifications-bell"].firstMatch
-                let count = language == "ar" ? "٢" : "2"
+                let count = language == "ar" ? "١٢" : "12"
                 XCTAssertTrue(bell.waitForExistence(timeout: 15))
                 expectation(for: NSPredicate(format: "value == %@", count), evaluatedWith: bell)
                 waitForExpectations(timeout: 10)
