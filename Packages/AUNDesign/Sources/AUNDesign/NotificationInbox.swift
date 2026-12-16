@@ -15,11 +15,11 @@
 
         public var body: some View {
             Button(action: action) {
-                ZStack(alignment: .topTrailing) {
+                HStack(spacing: 2) {
                     Image(systemName: "bell")
                         .font(.system(size: 17, weight: .medium))
                         .foregroundStyle(Fanous.part(\.navIcon))
-                        .padding(4)
+                        .padding(.vertical, 4)
                     if let badge = DisplayFormat.badgeCap9(unseenCount, l10n.language) {
                         Text(badge)
                             .fanousFont(.caption)
