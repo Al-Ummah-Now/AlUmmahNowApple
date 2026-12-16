@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One entry point shared by CI and local runs:
-# scripts/ci.sh lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa [studio|viewer|all]|boot <job>
+# scripts/ci.sh lint|ios|ipad|tvos|mac|studio|studio-ios|studio-mac|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa [studio|viewer|all]|boot <job>
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -109,11 +109,17 @@ case "${1:-}" in
     xcodebuild test "${COMMON[@]}" -scheme ViewerMac -destination "platform=macOS" "${ADHOC[@]}"
     ;;
   studio)
+    "$0" studio-ios
+    "$0" studio-mac
+    ;;
+  studio-ios)
     UDID=$(settled "$IPHONE")
     xcodebuild test "${COMMON[@]}" -scheme StudioIOS -parallel-testing-enabled NO -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}"
     # Shut down the iOS simulator before Mac UI tests so simulator daemons (e.g. MobileCal) cannot crash and pop a
     # system alert over the Mac window.
     xcrun simctl shutdown "$UDID" 2>/dev/null || true
+    ;;
+  studio-mac)
     if [[ -n "${CI:-}" ]]; then killall UserNotificationCenter 2>/dev/null || true; fi
     # A UI test that hangs fails after its allowance (with a hang report) instead of using up the job.
     xcodebuild test "${COMMON[@]}" -scheme StudioMac -destination "platform=macOS" \
@@ -123,7 +129,7 @@ case "${1:-}" in
   boot)
     # CI runs this first, so the simulator settles while the job installs tools and builds.
     case "${2:-}" in
-      ios | studio | admin | live-qa) boot_early "$IPHONE" ;;
+      ios | studio | studio-ios | admin | live-qa) boot_early "$IPHONE" ;;
       ipad | admin-ipad) boot_early "$IPAD" ;;
       # The tvOS lane booted cold when its tests started, without its runtime's dyld cache: the UI test runner and
       # the unit test host died mid-test (TVFocusTests, PlaylistSuggestionsModelTests) and the destination was unknown.
@@ -195,5 +201,5 @@ case "${1:-}" in
       xcrun simctl shutdown "$UDID" 2>/dev/null || true
     done
     ;;
-  *) echo "usage: $0 lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa [studio|viewer|all]|boot <job>" >&2; exit 2 ;;
+  *) echo "usage: $0 lint|ios|ipad|tvos|mac|studio|studio-ios|studio-mac|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa [studio|viewer|all]|boot <job>" >&2; exit 2 ;;
 esac

@@ -64,7 +64,7 @@ final class StudioUploadTests: XCTestCase {
                     language, theme: theme, extra: ["-AUNFixtureStalledUploads", "YES", "-AUNUploadStallSeconds", "3"])
                 app.openStudioTab(named: tab)
                 let send = app.buttons["upload-send"]
-                while !send.waitForExistence(timeout: 2) || !send.isHittable { app.swipeUp() }
+                while !send.exists || !send.isHittable { app.swipeUp() }
                 send.tap()
                 let text = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", stopped))
                 let deadline = Date().addingTimeInterval(60)
@@ -144,7 +144,7 @@ final class StudioUploadTests: XCTestCase {
         let app = launch("ar")
         app.openStudioTab(named: "رفع")
         let send = app.buttons["upload-send"]
-        while !send.waitForExistence(timeout: 2) || !send.isHittable { app.swipeUp() }
+        while !send.exists || !send.isHittable { app.swipeUp() }
         XCTAssertTrue(send.label.hasPrefix("بدء الرفع ("), send.label)
         XCTAssertTrue(send.label.contains("2"), send.label)
         keep("upload-form-ar")

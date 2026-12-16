@@ -106,13 +106,12 @@ jobs:
     if: ${{ !inputs.record_diagnostics && !inputs.review_frames }}
     name: ${{ matrix.job }}
     runs-on: xcode-27
-    # studio took 46-60 min on main on 2026-11-26/28 and was cancelled at 60 min mid-tests
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        job: [ios, ipad, tvos, mac, studio, admin, admin-ipad, admin-mac]
-    steps:
+        job: [ios, ipad, tvos, mac, admin, admin-ipad, admin-mac]
+    steps: &test_steps
       - uses: actions/checkout@v5
       # The image has duplicate tvOS 27.0 registrations. simdiskimaged ejects their shared
       # volume during tests. Use the installed 27.2 SDK, runtime and matching Apple TV.
@@ -149,7 +148,7 @@ jobs:
           retention-days: 7
       - name: Studio screens (UI test window screenshots) for owner review
         uses: actions/upload-artifact@v4
-        if: always() && matrix.job == 'studio'
+        if: always() && matrix.job == 'studio-mac'
         with:
           name: studio-screens
           path: build/DerivedData/Logs/Test/*StudioMac*.xcresult
@@ -163,6 +162,24 @@ jobs:
             Packages/*/Tests/*/__Snapshots__
             UITests/*/__Snapshots__
           retention-days: 7
+
+  studio-tests:
+    if: ${{ !inputs.record_diagnostics && !inputs.review_frames }}
+    name: ${{ matrix.job }}
+    runs-on: xcode-27
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [studio-ios, studio-mac]
+    steps: *test_steps
+
+  studio:
+    needs: studio-tests
+    if: ${{ always() && !inputs.record_diagnostics && !inputs.review_frames }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.studio-tests.result }}" = success
 
   # Review frames on CI (Actions → CI → Run workflow on the branch, review_frames = the test class). The frames are
   # attachments in the uploaded result bundles: `xcrun xcresulttool export attachments --path <bundle> ...`.
