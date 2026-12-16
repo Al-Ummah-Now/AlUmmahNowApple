@@ -251,7 +251,7 @@ public struct NativeStudioService: StudioServicing {
             } catch {
                 guard delay < 30 else { throw error }
                 switch error {
-                case CoreError.offline, CoreError.signInRequired, is URLError: continue
+                case CoreError.offline, is URLError: continue
                 case CoreError.http(let status) where status >= 500 || [408, 429].contains(status): continue
                 default: throw error
                 }

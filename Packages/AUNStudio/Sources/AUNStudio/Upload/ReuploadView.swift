@@ -85,7 +85,7 @@ struct ReuploadView: View {
                 if mode == .folder {
                     pickTask = Task { await model.search(folder: url) }
                 } else {
-                    model.picked(UploadView.importFile(url))
+                    pickTask = Task { await model.pickFile(url) }
                 }
             case .failure(let error):
                 if (error as NSError).code != NSUserCancelledError { model.picked(nil) }

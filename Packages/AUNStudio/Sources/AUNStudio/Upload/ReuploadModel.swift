@@ -135,11 +135,16 @@ public final class ReuploadModel {
         stopAccess: (URL) -> Void = { $0.stopAccessingSecurityScopedResource() },
         importFile: @Sendable @escaping (URL) -> PickedVideo? = UploadView.importFile
     ) async {
-        guard let folder, !importingHit else { return }
-        importingHit = true
-        defer { importingHit = false }
+        guard let folder else { return }
         let scoped = startAccess(folder)
         defer { if scoped { stopAccess(folder) } }
+        await pickFile(url, importFile: importFile)
+    }
+
+    func pickFile(_ url: URL, importFile: @Sendable @escaping (URL) -> PickedVideo? = UploadView.importFile) async {
+        guard !importingHit else { return }
+        importingHit = true
+        defer { importingHit = false }
         let file = await Task.detached { importFile(url) }.value
         if Task.isCancelled {
             if let file, file.ownsFile { try? FileManager.default.removeItem(at: file.file) }

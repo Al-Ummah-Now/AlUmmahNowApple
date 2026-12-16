@@ -35,8 +35,10 @@ public final class UploadQueue {
     var preEncodeTasks: [UUID: Task<Void, Never>] = [:]
     /// The account each running task belongs to, also once its job is off the list.
     private var reuploadsInFlight: [UUID: String] = [:]
-    private var failureReports: [UUID: Task<Void, Never>] = [:]
-    private(set) var reportedFailures: [String: [String: Int]] = [:]
+    var failureReports: [UUID: Task<Void, Never>] = [:]
+    var removingJobs: [UUID: UploadJob] = [:]
+    var finishedFailureReports: [String: [String: Int]] = [:]
+    var reportedFailures: [String: [String: Int]] = [:]
     var taskAccounts: [UUID: String] = [:]
     /// Accounts whose uploads stand still while they are being deleted, or while another account signs in for that.
     var heldAccounts: Set<String> = []
@@ -54,7 +56,10 @@ public final class UploadQueue {
             blockedByTerms = false
             // A running upload belongs to its own account: stop the ones of any other account now, so none of them
             // asks for a token (or retries a chunk) as the account that just became active.
-            for job in jobs where job.accountID != accountID { tasks[job.id]?.cancel() }
+            for job in jobs where job.accountID != accountID {
+                tasks[job.id]?.cancel()
+                failureReports.removeValue(forKey: job.id)?.cancel()
+            }
             kick()
         }
     }
@@ -87,8 +92,8 @@ public final class UploadQueue {
         self.preEncoder = preEncoder
         self.encoderName = encoderName
         purgedAccounts = Set(defaults.stringArray(forKey: Self.pendingPurgesKey) ?? [])
-        jobs = store.load().map(Self.restarted)
-        deduplicateReuploads()
+        jobs = []
+        takeOver(store.load())
         // Finish what an app that was killed, or a file that could not be removed, left of a purge.
         for id in purgedAccounts { removeJobs(of: id) }
         Self.queues.add(self)
@@ -150,7 +155,7 @@ public final class UploadQueue {
             if let videoID = job.reuploadVideoID,
                 jobs.contains(where: {
                     $0.reuploadVideoID == videoID && $0.accountID == job.accountID
-                        && $0.file.standardizedFileURL == job.file.standardizedFileURL
+                        && ($0.state == .waiting || $0.isActive) && $0.file.standardizedFileURL == job.file.standardizedFileURL
                 })
             {
                 continue
@@ -199,22 +204,25 @@ public final class UploadQueue {
         failureReports.removeValue(forKey: id)?.cancel()
         jobs.removeAll { $0.id == id }
         termsResumes[id] = nil
-        save()
+        save(removing: id)
         if upload == nil && encode == nil {
             deleteUnreferencedCopy(job)
         } else {
+            removingJobs[id] = job
             Task {
                 await upload?.value
                 await encode?.value
+                removingJobs[id] = nil
                 deleteUnreferencedCopy(job)
             }
         }
     }
 
     private func deleteUnreferencedCopy(_ removed: UploadJob, excluding id: UUID? = nil) {
-        guard removed.ownsFile,
+        guard removed.ownsFile, let saved = try? store.read(),
+            !saved.contains(where: { $0.id != id && $0.file.standardizedFileURL == removed.file.standardizedFileURL }),
             !peers.contains(where: { queue in
-                queue.jobs.contains { job in
+                (queue.jobs + queue.removingJobs.values).contains { job in
                     (queue !== self || job.id != id) && job.file.standardizedFileURL == removed.file.standardizedFileURL
                 }
             })
@@ -273,7 +281,11 @@ public final class UploadQueue {
         if persist { save() }
     }
 
-    private func save() { store.save(jobs) }
+    private func save(removing id: UUID? = nil) {
+        guard let saved = try? store.read() else { return }
+        let ids = Set(jobs.map(\.id))
+        store.save(saved.filter { $0.id != id && !ids.contains($0.id) } + jobs)
+    }
 
     private func run(_ id: UUID) async {
         #if canImport(UIKit)
@@ -284,14 +296,15 @@ public final class UploadQueue {
         let scoped = job.bookmark.flatMap(Self.resolve) ?? job.file
         let accessing = scoped.startAccessingSecurityScopedResource()
         defer { if accessing { scoped.stopAccessingSecurityScopedResource() } }
-        // However the run ends, a pre-encode still going stops with it (it is never resumed).
-        defer { preEncodeTasks[id]?.cancel() }
+
         do {
             do {
                 let ticket = try await prepare(id)
                 startPreEncode(id, ticket: ticket, file: scoped)
                 try await transmit(id, ticket: ticket, file: scoped)
             } catch is UploadAlreadyCompleted {
+                preEncodeTasks[id]?.cancel()
+                await waitForPreEncode(id)
                 update(id) {
                     $0.completed = true
                     $0.offset = $0.fileSize
@@ -300,17 +313,13 @@ public final class UploadQueue {
             }
             try await publish(id, videoID: self.job(id)?.ticket?.videoID ?? job.reuploadVideoID ?? job.videoID)
         } catch {
+            preEncodeTasks[id]?.cancel()
             handleRunFailure(error, for: job)
             if let videoID = job.reuploadVideoID, let current = self.job(id), current.state == .failed, let key = current.failure
             {
-                failureReports[id] = Task {
-                    try? await studio.reportUploadFailure(
-                        videoID: videoID, reason: L10n(.en)(key), channelID: job.channelID, accountID: job.accountID)
-                    guard !Task.isCancelled else { return }
-                    reportedFailures[job.accountID, default: [:]][job.channelID, default: 0] += 1
-                    failureReports[id] = nil
-                }
+                reportFailure(job, videoID: videoID, reason: L10n(.en)(key))
             }
+            await waitForPreEncode(id)
             return
         }
         update(id) {

@@ -34,9 +34,34 @@ extension UploadQueue {
         return [self] + others
     }
 
+    func completedReuploads(accountID: String?, channelID: String) -> [UUID] {
+        jobs.filter { $0.accountID == accountID && $0.channelID == channelID && $0.reuploadVideoID != nil && $0.state == .done }
+            .map(\.id)
+    }
+
+    func reportFailure(_ job: UploadJob, videoID: String, reason: String) {
+        guard accountID == job.accountID, !heldAccounts.contains(job.accountID), !purgedAccounts.contains(job.accountID) else {
+            return
+        }
+        failureReports[job.id] = Task { [weak self, studio] in
+            let success: Bool
+            do {
+                try Task.checkCancellation()
+                try await studio.reportUploadFailure(
+                    videoID: videoID, reason: reason, channelID: job.channelID, accountID: job.accountID)
+                success = true
+            } catch { success = false }
+            guard !Task.isCancelled, let self else { return }
+            if success { reportedFailures[job.accountID, default: [:]][job.channelID, default: 0] += 1 }
+            finishedFailureReports[job.accountID, default: [:]][job.channelID, default: 0] += 1
+            failureReports[job.id] = nil
+        }
+    }
+
     private func stop(_ accountID: String) {
         heldAccounts.insert(accountID)
         for job in jobs where job.accountID == accountID {
+            failureReports.removeValue(forKey: job.id)?.cancel()
             preEncodeTasks[job.id]?.cancel()
             if job.state == .uploading { tasks[job.id]?.cancel() }
         }
@@ -51,10 +76,12 @@ extension UploadQueue {
     /// next start.
     @discardableResult
     public func discardJobs(of accountID: String) -> Bool {
-        mark(accountID)
-        guard removeJobs(of: accountID) else { return false }
-        unmark(accountID)
-        return true
+        var clean = true
+        for queue in peers {
+            queue.mark(accountID)
+            if queue.removeJobs(of: accountID) { queue.unmark(accountID) } else { clean = false }
+        }
+        return clean
     }
 
     /// Drops the uploads of a deleted account in every window, and keeps the mark: an upload that was still running, or
@@ -90,6 +117,11 @@ extension UploadQueue {
     /// windows, also ones closed since, keep theirs. False when a staged file or the saved queue could not be changed.
     @discardableResult
     func removeJobs(of accountID: String) -> Bool {
+        for job in jobs where job.accountID == accountID {
+            tasks[job.id]?.cancel()
+            failureReports.removeValue(forKey: job.id)?.cancel()
+            preEncodeTasks[job.id]?.cancel()
+        }
         let saved: [UploadJob]
         do {
             saved = try store.read()
@@ -97,13 +129,24 @@ extension UploadQueue {
             AUNLog.studio.error("The saved upload queue can't be read: \(error)")
             return false
         }
-        for job in jobs where job.accountID == accountID {
-            tasks[job.id]?.cancel()
-            preEncodeTasks[job.id]?.cancel()
-        }
         let mine = jobs.filter { $0.accountID == accountID }
         let theirs = saved.filter { job in job.accountID == accountID && !mine.contains { $0.id == job.id } }
-        let left = Set((mine + theirs).filter { !Self.removeCopy(of: $0) }.map(\.id))
+        let protected = Set(
+            (peers.flatMap { $0.jobs + $0.removingJobs.values } + saved)
+                .filter { $0.accountID != accountID }.map { $0.file.standardizedFileURL })
+        let readers = Set(
+            peers.flatMap { queue in
+                queue.removingJobs.values + queue.jobs.filter { queue.tasks[$0.id] != nil || queue.preEncodeTasks[$0.id] != nil }
+            }.map { $0.file.standardizedFileURL })
+        let left = Set(
+            (mine + theirs).filter { job in
+                if tasks[job.id] != nil || preEncodeTasks[job.id] != nil {
+                    remove(job.id)
+                    return false
+                }
+                return !protected.contains(job.file.standardizedFileURL) && !readers.contains(job.file.standardizedFileURL)
+                    && !Self.removeCopy(of: job)
+            }.map(\.id))
         // A file that can't be removed keeps its job, so the next start finds it again.
         jobs.removeAll { $0.accountID == accountID && !left.contains($0.id) }
         termsResumes = termsResumes.filter { id, _ in jobs.contains { $0.id == id } }
@@ -114,9 +157,19 @@ extension UploadQueue {
     }
 
     /// Jobs of a window that was closed: this one goes on with them, so its next save keeps them too.
-    private func takeOver(_ saved: [UploadJob]) {
-        let known = Set(peers.flatMap { $0.jobs.map(\.id) })
-        jobs += saved.filter { !known.contains($0.id) && !purgedAccounts.contains($0.accountID) }.map(Self.restarted)
+    func takeOver(_ saved: [UploadJob]) {
+        let live = peers.flatMap(\.jobs)
+        let known = Set(live.map(\.id))
+        let restored = saved.filter { !known.contains($0.id) && !purgedAccounts.contains($0.accountID) }.map(Self.restarted)
+        jobs.insert(contentsOf: restored, at: 0)
+        for stale in restored
+        where stale.reuploadVideoID != nil
+            && live.contains(where: {
+                $0.accountID == stale.accountID && $0.reuploadVideoID == stale.reuploadVideoID
+            })
+        {
+            remove(stale.id)
+        }
         deduplicateReuploads()
     }
 
@@ -136,7 +189,7 @@ extension UploadQueue {
     /// known any more, and nobody can send them.
     private func removeForgottenCopies() {
         guard let saved = try? store.read() else { return }
-        let wanted = (saved + jobs).map(\.file) + UploadComposer.pickedFiles
+        let wanted = (saved + peers.flatMap { $0.jobs + $0.removingJobs.values }).map(\.file) + UploadComposer.pickedFiles
         let folders =
             (try? FileManager.default.contentsOfDirectory(at: store.copies, includingPropertiesForKeys: [.creationDateKey])) ?? []
         for folder in folders {

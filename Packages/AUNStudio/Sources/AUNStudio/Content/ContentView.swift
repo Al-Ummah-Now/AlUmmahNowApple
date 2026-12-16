@@ -124,15 +124,15 @@ struct ContentView: View {
             }
         }
         .onChange(
-            of: session.uploads.jobs.filter {
-                $0.accountID == session.account?.id && $0.channelID == model.channelID && $0.reuploadVideoID != nil
-                    && ($0.state == .done || $0.state == .failed)
-            }.map(\.id)
+            of: session.uploads.completedReuploads(accountID: session.account?.id, channelID: model.channelID)
         ) { previous, current in
             if Self.enteredTerminalState(previous: previous, current: current) { model.reload() }
         }
-        .onChange(of: session.uploads.reportedFailures[session.account?.id ?? ""]?[model.channelID]) { _, _ in
-            model.reload()
+        .onChange(of: session.uploads.finishedFailureReports[session.account?.id ?? ""]?[model.channelID]) { _, _ in
+            let failed = session.uploads.jobs.filter {
+                $0.accountID == session.account?.id && $0.channelID == model.channelID && $0.state == .failed
+            }
+            model.reload(retainingFailedIDs: Set(failed.compactMap(\.reuploadVideoID)))
         }
         .sheet(
             item: $editing,

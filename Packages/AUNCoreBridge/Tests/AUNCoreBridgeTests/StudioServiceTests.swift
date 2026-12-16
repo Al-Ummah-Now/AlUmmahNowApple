@@ -46,7 +46,7 @@ struct StudioServiceTests {
             return (count == 1 ? status : 200, [:], Data())
         }
         try? await client.reportUploadFailure(videoID: "v", reason: "Offline", channelID: "c", accountID: nil)
-        #expect(attempts.withLock { $0 } == ([401, 408, 429, 503].contains(status) ? 2 : 1))
+        #expect(attempts.withLock { $0 } == ([408, 429, 503].contains(status) ? 2 : 1))
     }
 
     @Test func completedConflictEndsAResume() async {
