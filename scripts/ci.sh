@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # One entry point shared by CI and local runs:
-# scripts/ci.sh lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa|boot <job>
+# scripts/ci.sh lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa [studio|viewer|all]|boot <job>
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 IOS_OS="${AUN_IOS_SIM_OS:-27.0}"
-TVOS_OS="${AUN_TVOS_SIM_OS:-27.0}"
+source scripts/simulator-runtime.sh
 DERIVED="${AUN_DERIVED_DATA:-build/DerivedData}"
 COMMON=(-workspace AlUmmahNow.xcworkspace -derivedDataPath "$DERIVED" -configuration Debug
         -skipPackagePluginValidation -skipMacroValidation)
@@ -14,7 +14,6 @@ UNSIGNED=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
 ADHOC=(CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= AUN_ENTITLEMENTS_VARIANT=.debug)
 IPHONE="iPhone 17"
 IPAD="iPad Pro 11-inch (M5)"
-TV="${AUN_TVOS_SIM_DEVICE:-Apple TV 4K (3rd generation)}"
 
 # Resolve an available simulator by device name, platform and runtime version.
 sim_udid() {
@@ -37,24 +36,6 @@ PY
 boot_early() { # name [platform version]
   dyld_cache "${2:-iOS}" "${3:-$IOS_OS}"
   local udid; udid=$(sim_udid "$@"); xcrun simctl boot "$udid" 2>/dev/null || true; echo "$udid"
-}
-# Without the runtime's dyld shared cache every simulator process loads its frameworks one by one, which made app
-# launches several times slower. Build it when the runner image lacks it (a no-op when it exists) and log which.
-# iOS and tvOS runtimes share version numbers (27.0), so the runtime is chosen by platform as well.
-dyld_cache() { # platform version
-  local runtime waited=0
-  runtime=$(xcrun simctl list -j runtimes | python3 -c 'import json,sys; p,v=sys.argv[1:]; print(next(r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r["identifier"].startswith(f"com.apple.CoreSimulator.SimRuntime.{p}-") and r.get("version") == v))' "$1" "$2")
-  if compgen -G "/Library/Developer/CoreSimulator/Caches/dyld/*/$runtime.*" >/dev/null; then
-    echo "dyld shared cache for $runtime: present"
-    return
-  fi
-  echo "dyld shared cache for $runtime: missing, building"
-  xcrun simctl runtime dyld_shared_cache update "$runtime"
-  until compgen -G "/Library/Developer/CoreSimulator/Caches/dyld/*/$runtime.*" >/dev/null || ((waited >= 900)); do
-    sleep 10
-    waited=$((waited + 10))
-  done
-  echo "dyld shared cache for $runtime: ready after ${waited} s"
 }
 # CoreSimulator can lose a runtime for a while between steps (a tvOS device booted early was "no Apple TV 4K (3rd
 # generation) simulator on tvOS 27.0" two minutes later), so the device is looked up again for up to three minutes.
@@ -117,7 +98,9 @@ case "${1:-}" in
       -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}"
     ;;
   tvos)
-    UDID=$(settled "$TV" tvOS "$TVOS_OS")
+    if [[ -z "${AUN_TVOS_UDID:-}" ]]; then resolve_tv; else tv_udid="$AUN_TVOS_UDID"; fi
+    UDID="$tv_udid"
+    xcrun simctl bootstatus "$UDID" -b
     listed ViewerTV "$UDID"
     xcodebuild test "${COMMON[@]}" -scheme ViewerTV -parallel-testing-enabled NO \
       -destination "platform=tvOS Simulator,id=$UDID" "${UNSIGNED[@]}"
@@ -144,7 +127,12 @@ case "${1:-}" in
       ipad | admin-ipad) boot_early "$IPAD" ;;
       # The tvOS lane booted cold when its tests started, without its runtime's dyld cache: the UI test runner and
       # the unit test host died mid-test (TVFocusTests, PlaylistSuggestionsModelTests) and the destination was unknown.
-      tvos) boot_early "$TV" tvOS "$TVOS_OS" ;;
+      tvos)
+        resolve_tv
+        dyld_cache tvOS "$tv_version"
+        xcrun simctl bootstatus "$tv_udid" -b
+        if [[ -n "${GITHUB_ENV:-}" ]]; then echo "AUN_TVOS_UDID=$tv_udid" >> "$GITHUB_ENV"; fi
+        ;;
       *) echo "boot: nothing to boot early for ${2:-}" ;;
     esac
     ;;
@@ -180,7 +168,7 @@ case "${1:-}" in
       *) echo "usage: $0 live-qa [studio|viewer|all]" >&2; exit 2 ;;
     esac
     batch=$(uuidgen)
-    export TEST_RUNNER_AUN_QA_UPLOAD_BATCH="${batch:0:8}"
+    export TEST_RUNNER_AUN_QA_UPLOAD_BATCH="${AUN_QA_UPLOAD_BATCH:-${batch:0:8}}"
     for tests in "${stages[@]}"; do
       scheme=StudioIOS
       if [[ "$tests" == LiveQAViewerSignInTests ]]; then scheme=ViewerIOS; fi
@@ -207,5 +195,5 @@ case "${1:-}" in
       xcrun simctl shutdown "$UDID" 2>/dev/null || true
     done
     ;;
-  *) echo "usage: $0 lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa|boot <job>" >&2; exit 2 ;;
+  *) echo "usage: $0 lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa [studio|viewer|all]|boot <job>" >&2; exit 2 ;;
 esac

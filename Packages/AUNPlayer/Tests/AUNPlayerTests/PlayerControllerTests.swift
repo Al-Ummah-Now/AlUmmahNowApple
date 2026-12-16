@@ -178,6 +178,7 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
         // Nothing has been awaited since load, so the seek cannot have reported back yet.
         sut.applyTime(0)
         #expect(sut.currentTime == 20)
+        #expect(store.position(of: "v1") == 20)
         try await waitUntil { sut.phase == .ready && sut.currentTime > 20 }
         sut.stop()
         #expect((store.position(of: "v1") ?? 0) >= 20)

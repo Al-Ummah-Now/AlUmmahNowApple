@@ -42,7 +42,9 @@ final class StudioSignInTests: XCTestCase {
             XCTAssertTrue(search.wait(for: \.hasFocus, toEqual: true, timeout: 10))
             search.typeText("Quran")
             let entered = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Quran"), object: search)
-            XCTAssertEqual(XCTWaiter.wait(for: [entered], timeout: 10), .completed)
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [entered], timeout: 10), .completed,
+                "Search field contained \(String(describing: search.value))")
             XCTAssertEqual(search.value as? String, "Quran")
             app.terminate()
         }

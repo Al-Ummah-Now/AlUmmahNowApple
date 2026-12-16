@@ -6,7 +6,8 @@ import XCTest
 class StudioLiveQATestCase: LiveQATestCase {
     /// All Studio stages in one live pass share a title prefix. Standalone runs use the usual QA prefix.
     var marker: String {
-        ProcessInfo.processInfo.environment["AUN_QA_UPLOAD_BATCH"].map { "E2E Native " + $0 } ?? "E2E Native"
+        guard let batch = ProcessInfo.processInfo.environment["AUN_QA_UPLOAD_BATCH"], !batch.isEmpty else { return "E2E Native" }
+        return "E2E Native " + batch
     }
 
     override func tearDown() async throws {
@@ -223,6 +224,7 @@ final class LiveQAManageTests: StudioLiveQATestCase {
         let field = app.searchFields.firstMatch
         if !field.waitForExistence(timeout: 3) { app.swipeDown() }
         field.tap()
+        XCTAssertTrue(field.wait(for: \.hasFocus, toEqual: true, timeout: 10))
         field.typeText(marker)
         let suggestion = app.buttons.matching(
             NSPredicate(format: "identifier BEGINSWITH 'suggestion-' AND label CONTAINS %@", marker))

@@ -203,6 +203,10 @@ class ScanLiveQATests(unittest.TestCase):
                 [f"::warning title=Live QA sign-in::{note}" for note in data["signInRetries"]],
             )
 
+    def test_reports_disappearing_upload_row(self):
+        message = "XCTAssertTrue failed - The matching upload row disappeared before selection."
+        self.assertEqual(scanner.failure_message(message, PASSWORD), message)
+
     def test_keeps_the_sheet_failure_descriptions(self):
         for known in ["The QA sign-in sheet stopped responding.",
                       "The QA sign-in sheet stopped responding with no time left to retry."]:
