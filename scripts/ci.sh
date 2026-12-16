@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One entry point shared by CI and local runs:
-# scripts/ci.sh lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa [studio|viewer|all]|boot <job>
+# scripts/ci.sh lint|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-remaining|studio-mac|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa [studio|viewer|all]|boot <job>
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -61,14 +61,35 @@ listed() { # scheme udid
   done
 }
 
+# Each selected class runs on one runner. Its complement includes every remaining test, including new classes.
+split_ios_scheme() {
+  local scheme=$1 selection=$2 class
+  shift 2
+  local filters=()
+  for class in "$@"; do filters+=("-${selection}-testing:${scheme}UITests/$class"); done
+  local udid
+  udid=$(settled "$IPHONE") || return
+  xcodebuild test "${COMMON[@]}" -scheme "$scheme" -destination "platform=iOS Simulator,id=$udid" \
+    -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 \
+    "${filters[@]}" "${UNSIGNED[@]}"
+}
+
 case "${1:-}" in
   lint)
     "${SWIFTLINT:-swiftlint}" lint --strict --quiet
     find Apps Packages UITests -name "*.swift" -not -name Package.swift -not -path "*/.build/*" -print0 | xargs -0 xcrun swift-format lint --strict
     ;;
   ios)
-    UDID=$(settled "$IPHONE")
-    xcodebuild test "${COMMON[@]}" -scheme ViewerIOS -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}"
+    "$0" ios-flows
+    "$0" ios-remaining
+    "$0" ios-clip
+    ;;
+  ios-flows | ios-remaining)
+    selection=skip
+    if [[ "$1" == ios-flows ]]; then selection=only; fi
+    split_ios_scheme ViewerIOS "$selection" ViewerFlowTests DiagnosticsSnapshotTests
+    ;;
+  ios-clip)
     # Build the release App Clip for device arm64 and enforce the <= 15 MB payload limit (E22-D8).
     xcodebuild build -workspace AlUmmahNow.xcworkspace -derivedDataPath "$DERIVED" -configuration Release \
       -scheme ViewerClip -destination "generic/platform=iOS" \
@@ -109,11 +130,19 @@ case "${1:-}" in
     xcodebuild test "${COMMON[@]}" -scheme ViewerMac -destination "platform=macOS" "${ADHOC[@]}"
     ;;
   studio)
-    UDID=$(settled "$IPHONE")
-    xcodebuild test "${COMMON[@]}" -scheme StudioIOS -parallel-testing-enabled NO -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}"
+    "$0" studio-ios-flows
+    "$0" studio-ios-remaining
+    "$0" studio-mac
+    ;;
+  studio-ios-flows | studio-ios-remaining)
+    selection=skip
+    if [[ "$1" == studio-ios-flows ]]; then selection=only; fi
+    split_ios_scheme StudioIOS "$selection" StudioSignInTests StudioManageTests StudioUploadTests
     # Shut down the iOS simulator before Mac UI tests so simulator daemons (e.g. MobileCal) cannot crash and pop a
     # system alert over the Mac window.
-    xcrun simctl shutdown "$UDID" 2>/dev/null || true
+    xcrun simctl shutdown "$(found "$IPHONE")" 2>/dev/null || true
+    ;;
+  studio-mac)
     if [[ -n "${CI:-}" ]]; then killall UserNotificationCenter 2>/dev/null || true; fi
     # A UI test that hangs fails after its allowance (with a hang report) instead of using up the job.
     xcodebuild test "${COMMON[@]}" -scheme StudioMac -destination "platform=macOS" \
@@ -123,7 +152,7 @@ case "${1:-}" in
   boot)
     # CI runs this first, so the simulator settles while the job installs tools and builds.
     case "${2:-}" in
-      ios | studio | admin | live-qa) boot_early "$IPHONE" ;;
+      ios | ios-flows | ios-remaining | studio | studio-ios-flows | studio-ios-remaining | admin | live-qa) boot_early "$IPHONE" ;;
       ipad | admin-ipad) boot_early "$IPAD" ;;
       # The tvOS lane booted cold when its tests started, without its runtime's dyld cache: the UI test runner and
       # the unit test host died mid-test (TVFocusTests, PlaylistSuggestionsModelTests) and the destination was unknown.
@@ -195,5 +224,5 @@ case "${1:-}" in
       xcrun simctl shutdown "$UDID" 2>/dev/null || true
     done
     ;;
-  *) echo "usage: $0 lint|ios|ipad|tvos|mac|studio|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa [studio|viewer|all]|boot <job>" >&2; exit 2 ;;
+  *) echo "usage: $0 lint|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-remaining|studio-mac|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa [studio|viewer|all]|boot <job>" >&2; exit 2 ;;
 esac
