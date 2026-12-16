@@ -47,7 +47,7 @@ struct OfflineAndListenTests {
         let store = try OfflineDownloadStore(rootURL: dir, offlineDownloadsEnabled: true)
         let src = try writeTempFile(Data(repeating: 1, count: 64), dir: dir, name: "in.mp4")
         _ = try await store.saveFromFile(
-            OfflineDownloadRequest(userId: "u1", videoId: "v1", title: "Lesson"), sourceURL: src)
+            OfflineDownloadRequest(userId: "u1", videoId: "v1", title: "Seerah, part 1"), sourceURL: src)
 
         await store.setFeatureEnabled(false)
         await #expect(throws: OfflineDownloadError.featureOff) {

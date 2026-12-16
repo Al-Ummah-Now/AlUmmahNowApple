@@ -57,7 +57,7 @@ private func tempFile(_ data: Data) throws -> URL {
 }
 
 private let endpoint = UploadDestination(
-    endpoint: URL(string: "https://tus.test/files")!, headers: ["AuthorizationSignature": "sig"], metadata: ["title": "محاضرة"])
+    endpoint: URL(string: "https://tus.test/files")!, headers: ["AuthorizationSignature": "sig"], metadata: ["title": "خطبة"])
 
 @Suite struct TUSUploadTests {
     private let payload = Data((0..<100).map { UInt8($0) })
@@ -74,7 +74,7 @@ private let endpoint = UploadDestination(
             file: file, to: endpoint, resumeURL: nil, onCreated: { _ in }, onProgress: { _ in })
         #expect(server.received == payload)
         #expect(location.absoluteString == "https://tus.test/files/1")
-        #expect(server.metadata == "title \(Data("محاضرة".utf8).base64EncodedString())")
+        #expect(server.metadata == "title \(Data("خطبة".utf8).base64EncodedString())")
     }
 
     @Test func resumesFromServerOffsetWithoutCreating() async throws {

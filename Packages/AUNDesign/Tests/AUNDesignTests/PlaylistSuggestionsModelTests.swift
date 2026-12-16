@@ -25,8 +25,8 @@ struct PlaylistSuggestionsModelTests {
         await model.review(try #require(model.items.first))
         let draft = try #require(model.draft)
         #expect(draft.ticked.count == 12)
-        #expect(draft.titleEN == "Fiqh of Purification")
-        #expect(draft.titleAR == "فقه الطهارة")
+        #expect(draft.titleEN == "Fiqh of Prayer")
+        #expect(draft.titleAR == "فقه الصلاة")
         #expect(draft.visibility == .public)
         // A second press hides the review.
         await model.review(try #require(model.items.first))
@@ -52,7 +52,7 @@ struct PlaylistSuggestionsModelTests {
         model.draft?.visibility = .unlisted
         await model.create()
         let created = try #require(model.created)
-        #expect(created.title == LocalizedText(en: "Fiqh of Purification", ar: "فقه الطهارة"))
+        #expect(created.title == LocalizedText(en: "Fiqh of Prayer", ar: "فقه الصلاة"))
         #expect(!model.items.contains { $0.id == "fiqh" })
         #expect(model.draft == nil)
         #expect(await service.createdPlaylists.count == 1)
@@ -69,7 +69,7 @@ struct PlaylistSuggestionsModelTests {
         model.draft?.titleAR = ""
         await model.create()
         #expect(model.draft?.problem == "nameRequired")
-        model.draft?.titleAR = "فقه الطهارة"
+        model.draft?.titleAR = "فقه الصلاة"
         model.toggleAll()
         #expect(model.draft?.ticked.isEmpty == true)
         await model.create()

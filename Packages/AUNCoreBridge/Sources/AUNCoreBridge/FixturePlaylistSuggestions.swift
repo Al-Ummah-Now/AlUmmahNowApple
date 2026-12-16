@@ -106,7 +106,7 @@ public actor FixturePlaylistSuggestions: PlaylistSuggestServicing {
         if mode == .loadFailure { throw PlaylistSuggestError("service_unavailable") }
         guard mode != .empty, playlistID != nil || !seed.isEmpty else { return [] }
         let series = Self.series(
-            prefix: "fiqh", thumb: "fiqh", en: "Fiqh of Purification — Lesson %d", ar: "فقه الطهارة — الدرس %d",
+            prefix: "fiqh", thumb: "fiqh", en: "Fiqh of Prayer — part %d", ar: "فقه الصلاة — الحلقة %d",
             count: 6)
         let ramadan = Self.ramadan()
         let picks: [SuggestedVideo] =
@@ -141,7 +141,7 @@ public actor FixturePlaylistSuggestions: PlaylistSuggestServicing {
             members: suggestion.members, moreCount: suggestion.moreCount)
     }
 
-    /// Creators' Arabic titles carry Arabic-Indic digits: «الدرس ١٢».
+    /// Creators' Arabic titles carry Arabic-Indic digits: «الحلقة ١٢».
     static func arabicDigits(_ value: Int) -> String {
         String(
             String(value).unicodeScalars.map { scalar in
@@ -206,12 +206,12 @@ public actor FixturePlaylistSuggestions: PlaylistSuggestServicing {
 
     private static func seed() -> [PlaylistSuggestion] {
         let fiqh = series(
-            prefix: "fiqh", thumb: nil, en: "Fiqh of Purification — Lesson %d", ar: "فقه الطهارة — الدرس %d", count: 12
+            prefix: "fiqh", thumb: "fiqh", en: "Fiqh of Prayer — part %d", ar: "فقه الصلاة — الحلقة %d", count: 12
         ) { n in
             let base = SuggestionMember(
                 id: "fiqh-\(n)",
-                title: LocalizedText(en: "Fiqh of Purification — Lesson \(n)", ar: "فقه الطهارة — الدرس \(arabicDigits(n))"),
-                thumbnailURL: FixtureLibrary.thumbnail(thumbs[(n - 1) % thumbs.count]),
+                title: LocalizedText(en: "Fiqh of Prayer — part \(n)", ar: "فقه الصلاة — الحلقة \(arabicDigits(n))"),
+                thumbnailURL: FixtureLibrary.thumbnail("fiqh"),
                 durationSeconds: Double(900 + n * 97), number: n)
             switch n {
             case 3:
@@ -258,7 +258,7 @@ public actor FixturePlaylistSuggestions: PlaylistSuggestServicing {
                 thumbnailURL: FixtureLibrary.thumbnail("khutbah"), durationSeconds: Double(1800 + n * 60), number: nil)
         }
         return [
-            summary("fiqh", .series, LocalizedText(en: "Fiqh of Purification", ar: "فقه الطهارة"), fiqh),
+            summary("fiqh", .series, LocalizedText(en: "Fiqh of Prayer", ar: "فقه الصلاة"), fiqh),
             summary(
                 "prophets", .series,
                 LocalizedText(
