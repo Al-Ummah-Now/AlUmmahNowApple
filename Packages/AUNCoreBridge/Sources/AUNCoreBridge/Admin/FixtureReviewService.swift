@@ -44,7 +44,7 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
         if role == .senior {
             items.insert(
                 ReviewItem(
-                    id: "fx-minor", subjectID: "v-minor", title: "Swimming lesson", channelID: "c-5",
+                    id: "fx-minor", subjectID: "v-minor", title: "Swimming for beginners", channelID: "c-5",
                     channelName: "Sports Club", channelTrust: "new", risk: 0.7, escalate: true, minor: true,
                     holdCause: .escalation, topCategory: "minor_present", slaDueAt: due(5)),
                 at: 0)
