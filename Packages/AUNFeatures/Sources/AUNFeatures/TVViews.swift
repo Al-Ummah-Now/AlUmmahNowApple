@@ -12,6 +12,7 @@
         @Environment(\.scenePhase) private var scenePhase
         @State private var path: [ViewerDestination] = []
         @Environment(\.l10n) private var l10n
+        @State private var tab = ViewerBootstrap.reviewSearch ? "search" : "home"
         private let core: CoreBridge
 
         public init(core: CoreBridge, initial: ViewerDestination? = .launch()) {
@@ -21,12 +22,12 @@
 
         public var body: some View {
             NavigationStack(path: $path) {
-                TabView {
+                TabView(selection: $tab) {
                     TVHomeView(core: core) { path.append($0) }
-                        .tabItem { Label(l10n("home.title"), systemImage: "house") }
+                        .tabItem { Label(l10n("home.title"), systemImage: "house") }.tag("home")
                     if let search = core.catalog as? any ViewerSearching {
                         ViewerSearchView(service: search, environment: core.environment) { path.append(.video($0)) }
-                            .tabItem { Label(l10n("viewer.search.title"), systemImage: "magnifyingglass") }
+                            .tabItem { Label(l10n("viewer.search.title"), systemImage: "magnifyingglass") }.tag("search")
                     }
                 }
                 .navigationDestination(for: ViewerDestination.self) { destination in

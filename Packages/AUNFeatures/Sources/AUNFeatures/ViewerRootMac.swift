@@ -10,7 +10,7 @@
         @Environment(\.l10n) private var l10n
         @Environment(\.openWindow) private var openWindow
         @Environment(\.scenePhase) private var scenePhase
-        @State private var selection: String? = "home"
+        @State private var selection: String? = ViewerBootstrap.reviewSearch ? "search" : "home"
         /// Something is on air or coming: the Live section is there.
         @State private var hasLive = false
         @State private var duplicateCollections: [DuplicateLibraryCollection] = []

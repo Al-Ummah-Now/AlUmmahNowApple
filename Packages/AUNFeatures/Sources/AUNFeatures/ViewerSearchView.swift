@@ -45,6 +45,7 @@ struct ViewerSearchView: View {
                         Text(l10n("viewer.search." + $0)).tag($0)
                     }
                 }
+                .accessibilityIdentifier("viewer-search-results")
                 .onChange(of: kind) { resetResults() }
                 ForEach(results, id: \.identity) { item in
                     let title = item.displayTitle(l10n.language)

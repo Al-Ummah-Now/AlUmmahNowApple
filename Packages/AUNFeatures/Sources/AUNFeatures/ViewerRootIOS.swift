@@ -17,7 +17,7 @@
         @State private var showDuplicateLibrary = false
         @State private var duplicateCollections: [DuplicateLibraryCollection] = []
         @State private var showEvents = false
-        @State private var showingSearch = false
+        @State private var showingSearch = ViewerBootstrap.reviewSearch
         private let core: CoreBridge
         private let session: ViewerSession
 
