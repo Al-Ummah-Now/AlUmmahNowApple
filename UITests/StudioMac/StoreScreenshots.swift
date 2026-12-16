@@ -14,9 +14,8 @@ final class StoreScreenshots: XCTestCase {
     private let sections: [(name: String, height: CGFloat)] = [
         // Between Recent uploads (to 584) and Drafts and scheduled (from 600).
         ("home", 592),
-        // All seven videos whole: the seventh card ends at 718 and its shadow by 728. The cards are 82 points apart
-        // with 8 between them, too little for a window edge with the shadow above it and a clear gap.
-        ("content", 740),
+        // The window ends in the gap between the fourth and fifth visible cards.
+        ("content", 718),
         ("upload", 680),
         // Between the daily chart (to 648) and Top videos (from 665).
         ("analytics", 656),
@@ -62,7 +61,7 @@ final class StoreScreenshots: XCTestCase {
                 }
                 app?.terminate()
                 if StoreScreenshot.reviewShots {
-                    let inbox = launch(language, theme, height: lowerHeight)
+                    let inbox = launch(language, theme, height: 592)
                     let bell = inbox.buttons["notifications-bell"].firstMatch
                     let count = language == "ar" ? "٢" : "2"
                     XCTAssertTrue(bell.waitForExistence(timeout: 15))
