@@ -6,8 +6,8 @@ final class StudioShareUITests: XCTestCase {
     @MainActor
     func testArabicShareChannelAndPlaylists() {
         continueAfterFailure = false
-        let app = launch("ar", "dark")
-        openPlaylists(app, content: "المحتوى")
+        let app = ShareSteps.launch("ar", "dark")
+        ShareSteps.openPlaylists(app, content: "المحتوى")
 
         // The public playlist can be shared; the private one has no Share, as on the web.
         let share = app.buttons["playlists.share.fixture-playlist-1"]
@@ -22,42 +22,18 @@ final class StudioShareUITests: XCTestCase {
         XCTAssertEqual(toolbarShare.label, "مشاركة")
 
         app.terminate()
-        let again = launch("ar", "dark")
-        openIdentityMenu(again)
+        let again = ShareSteps.launch("ar", "dark")
+        ShareSteps.openIdentityMenu(again)
         let channel = again.channelShareMenuItem
         XCTAssertTrue(channel.waitForExistence(timeout: 10))
         XCTAssertEqual(channel.label, "مشاركة القناة")
     }
+}
 
-    /// Review frames (`AUN_SHARE_REVIEW=1`, never in the store run): Playlists, a playlist and the identity menu, in
-    /// each language and theme.
+/// The steps to the Share buttons, shared by the Arabic test and the review frames in `StoreScreenshots`.
+enum ShareSteps {
     @MainActor
-    func testShareReviewFrames() throws {
-        try XCTSkipUnless(ProcessInfo.processInfo.environment["AUN_SHARE_REVIEW"] == "1", "review frames only on request")
-        continueAfterFailure = false
-        let content = ["en": "Content", "ar": "المحتوى"]
-        for language in StoreScreenshot.languages {
-            for theme in ["dark", "light"] {
-                let app = launch(language, theme)
-                openPlaylists(app, content: content[language]!)
-                XCTAssertTrue(app.buttons["playlists.share.fixture-playlist-1"].waitForExistence(timeout: 10))
-                StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: 1, name: "share-playlists"))
-                app.buttons["playlists.row.fixture-playlist-1"].tap()
-                XCTAssertTrue(app.buttons["playlist.share"].waitForExistence(timeout: 10))
-                StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: 2, name: "share-playlist"))
-                app.terminate()
-
-                let menu = launch(language, theme)
-                openIdentityMenu(menu)
-                XCTAssertTrue(menu.channelShareMenuItem.waitForExistence(timeout: 10))
-                StoreScreenshot.capture(menu, self, .init(language: language, theme: theme, index: 3, name: "share-channel"))
-                menu.terminate()
-            }
-        }
-    }
-
-    @MainActor
-    private func launch(_ language: String, _ theme: String) -> XCUIApplication {
+    static func launch(_ language: String, _ theme: String) -> XCUIApplication {
         let app = StoreScreenshot.launch(language, theme, extra: ["-AUNFixtureSignedIn", "YES"])
         XCTAssertTrue(
             app.descendants(matching: .any).matching(identifier: "account-button").firstMatch.waitForExistence(timeout: 30))
@@ -65,7 +41,7 @@ final class StudioShareUITests: XCTestCase {
     }
 
     @MainActor
-    private func openPlaylists(_ app: XCUIApplication, content: String) {
+    static func openPlaylists(_ app: XCUIApplication, content: String) {
         let candidates = [app.tabBars.buttons[content], app.buttons[content].firstMatch, app.cells[content].firstMatch]
         let deadline = ProcessInfo.processInfo.systemUptime + 15
         while ProcessInfo.processInfo.systemUptime < deadline {
@@ -81,7 +57,7 @@ final class StudioShareUITests: XCTestCase {
     }
 
     @MainActor
-    private func openIdentityMenu(_ app: XCUIApplication) {
+    static func openIdentityMenu(_ app: XCUIApplication) {
         let button = app.descendants(matching: .any).matching(identifier: "account-button").firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 15))
         // The menu is built when it opens: wait until the channel has loaded (the card then names it), or the menu
@@ -90,5 +66,25 @@ final class StudioShareUITests: XCTestCase {
         let loaded = XCTNSPredicateExpectation(predicate: channelLoaded, object: button)
         XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 30), .completed, button.value as? String ?? "")
         button.tap()
+    }
+
+    /// Review frames (`AUN_REVIEW_SHOTS=1`): Playlists, a playlist and the identity menu, from frame `first` on.
+    @MainActor
+    static func captureFrames(_ test: XCTestCase, language: String, theme: String, first: Int) {
+        let content = ["en": "Content", "ar": "المحتوى"]
+        let app = launch(language, theme)
+        openPlaylists(app, content: content[language] ?? "Content")
+        XCTAssertTrue(app.buttons["playlists.share.fixture-playlist-1"].waitForExistence(timeout: 10))
+        StoreScreenshot.capture(app, test, .init(language: language, theme: theme, index: first, name: "share-playlists"))
+        app.buttons["playlists.row.fixture-playlist-1"].tap()
+        XCTAssertTrue(app.buttons["playlist.share"].waitForExistence(timeout: 10))
+        StoreScreenshot.capture(app, test, .init(language: language, theme: theme, index: first + 1, name: "share-playlist"))
+        app.terminate()
+
+        let menu = launch(language, theme)
+        openIdentityMenu(menu)
+        XCTAssertTrue(menu.channelShareMenuItem.waitForExistence(timeout: 10))
+        StoreScreenshot.capture(menu, test, .init(language: language, theme: theme, index: first + 2, name: "share-channel"))
+        menu.terminate()
     }
 }

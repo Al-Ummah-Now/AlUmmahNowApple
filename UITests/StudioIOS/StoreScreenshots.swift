@@ -97,6 +97,7 @@ final class StoreScreenshots: XCTestCase {
                     StoreScreenshot.capture(
                         lower, self, .init(language: language, theme: theme, index: 5, name: "analytics-lower"))
                     lower.terminate()
+                    ShareSteps.captureFrames(self, language: language, theme: theme, first: 6)
                 }
             }
         }
