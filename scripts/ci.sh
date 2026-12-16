@@ -128,25 +128,33 @@ case "${1:-}" in
       -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}"
     ;;
   tvos)
-    # On the runner the tvOS runtime can be dropped under a booted simulator (it is then Shutdown with runtime
-    # "(null)", and xcodebuild says "tvOS Simulator (null) doesn't match"). Log the runtimes and try once more on
-    # the same build.
+    # On the runner the tvOS 27.0 runtime comes and goes: a simulator can fail to boot ("runtime is not available",
+    # "runtime profile not found"), be dropped under the tests ("tvOS Simulator (null) doesn't match"), or the test
+    # process is killed before it connects ("crashed with signal term before establishing connection"). Each time the
+    # runtimes are logged and the tests run once more, on the same build, on the newest tvOS runtime CoreSimulator
+    # still offers (a new Apple TV there when it has none). A test that fails is never run again.
     log=$(mktemp)
     TV_FALLBACK=0
+    tv_runtime_lost() {
+      echo "the tvOS runtime went away ($1); runtimes now:" >&2
+      xcrun simctl runtime list >&2 || true
+      xcrun simctl list runtimes >&2 || true
+      TV_FALLBACK=1
+    }
     for attempt in 1 2; do
-      if ((TV_FALLBACK)); then UDID=$(any_tv); else UDID=$(settled "$TV" tvOS "$TVOS_OS"); fi
+      if ((TV_FALLBACK)); then
+        UDID=$(any_tv)
+      elif ! UDID=$(settled "$TV" tvOS "$TVOS_OS"); then
+        tv_runtime_lost "the Apple TV on tvOS $TVOS_OS did not boot"
+        UDID=$(any_tv)
+      fi
       listed ViewerTV "$UDID"
       status=0
       xcodebuild test "${COMMON[@]}" -scheme ViewerTV -parallel-testing-enabled NO \
         -destination "platform=tvOS Simulator,id=$UDID" "${UNSIGNED[@]}" 2>&1 | tee "$log" || status=$?
       ((status == 0)) && break
-      { ((attempt == 1)) && grep -q "Simulator (null) doesn" "$log"; } || exit "$status"
-      echo "the tvOS runtime went away under $UDID; runtimes now:" >&2
-      xcrun simctl runtime list >&2 || true
-      xcrun simctl list runtimes >&2 || true
-      # The disk image stays Ready while CoreSimulator no longer offers the runtime, so the second try runs on any
-      # tvOS runtime it does offer, on a new Apple TV when that runtime has none.
-      TV_FALLBACK=1
+      { ((attempt == 1)) && ((TV_FALLBACK == 0)) && grep -qE "Simulator \(null\) doesn|runtime is not available|before establishing connection" "$log" && ! grep -qE "Test Case .* failed|✘ Test .* failed" "$log"; } || exit "$status"
+      tv_runtime_lost "under $UDID"
     done
     ;;
   mac)
