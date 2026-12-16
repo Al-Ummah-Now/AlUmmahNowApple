@@ -16,11 +16,11 @@ on:
 permissions: {contents: read}
 env:
   # Xcode 27.1 (27A9275) on the xcode-27 runner image, the owner's local build. Its iOS 27.1 runtime only has the
-  # iPhone Duo, so simulators run iOS/tvOS 27.0.
+  # iPhone Duo, so iOS simulators run 27.0.
   XCODE_VERSION: "27.1"
   XCODEGEN_VERSION: "2.45.3"
   AUN_IOS_SIM_OS: "27.0"
-  AUN_TVOS_SIM_OS: "27.0"
+  AUN_TVOS_SIM_OS: "27.2"
   # The simulator status bar clock at 09:41 in English and Arabic alike (scripts/screenshots.sh, freeze_clock).
   AUN_FREEZE_CLOCK: "1"
   AUN_REVIEW_SHOTS: ${{ inputs.review && '1' || '0' }}
@@ -50,6 +50,8 @@ jobs:
         app: ${{ fromJSON(needs.plan.outputs.apps) }}
     steps:
       - uses: actions/checkout@v5
+      - if: matrix.app == 'viewer-tv'
+        run: bash scripts/tvos-xcode.sh
       - name: Xcode ${{ env.XCODE_VERSION }}
         run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app" && xcodebuild -version && xcrun swift --version
       - run: bash scripts/install-xcodegen.sh

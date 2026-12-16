@@ -229,6 +229,22 @@ final class StudioNativeSectionsTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testDraggingLowerThirdChangesItsStart() {
+        let app = launch("editor", "en", "dark")
+        let title = app.buttons["title-1"]
+        XCTAssertTrue(title.waitForExistence(timeout: 60))
+        let original = title.label
+        XCTAssertTrue(original.contains("0:07.0"), original)
+        let center = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        // At the fixture zoom, a 96-point drag moves the start from 7 to 9 seconds.
+        center.click(forDuration: 0.2, thenDragTo: center.withOffset(CGVector(dx: 96, dy: 0)))
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "0:09.0"), object: title)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 10), .completed, title.label)
+        app.buttons["editor-undo"].click()
+        XCTAssertTrue(title.wait(for: \.label, toEqual: original, timeout: 10), title.label)
+    }
+
     /// Adding a lower third opens its text; saving, undo and redo go through Core, and delete removes only the title.
     @MainActor
     func testEditorTitleEditsAndUndoInArabic() {

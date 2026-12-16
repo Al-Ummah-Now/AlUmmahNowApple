@@ -8,9 +8,11 @@ uploads by hand, and nothing is ever submitted for App Review by CI.
 git fetch origin && git tag -a v0.1.0 -m "v0.1.0" origin/main && git push origin v0.1.0
 ```
 
-The release workflows use Xcode 27.1 (27A9275) on the GitHub `xcode-27` image. Each job selects
-`XCODE_VERSION` and logs `xcodebuild -version`. Screenshots and iOS tests use the 27.0 simulators.
-The tvOS CI lane uses Xcode 27.2 with its tvOS 27.2 Apple TV 4K (4th generation).
+The iOS and Mac release workflows use Xcode 27.1 (27A9275) on the GitHub `xcode-27` image. Each job selects
+`XCODE_VERSION` and logs `xcodebuild -version`. iOS screenshots and tests use the 27.0 simulators.
+ViewerTV release, CI and screenshot builds all prefer Xcode 27.2 and fall back to the workflow toolchain
+when it is absent. Tests and screenshots prefer tvOS 27.2 and Apple TV 4K (4th generation). Setup picks
+the newest available tvOS with an Apple TV if needed and excludes runtimes with duplicate registrations.
 When upgrading the release toolchain, update `XCODE_VERSION` in `ci.yml`, `release.yml`, `admin-release.yml`
 and `screenshots.yml` together and re-record the snapshot references on CI.
 

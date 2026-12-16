@@ -25,6 +25,7 @@ env:
   SWIFTLINT_VERSION: 0.65.1
   XCODEGEN_VERSION: 2.45.3
   AUN_IOS_SIM_OS: "27.0"
+  AUN_QA_UPLOAD_BATCH: ${{ github.run_id }}-${{ github.run_attempt }}
   AUN_TVOS_SIM_OS: "27.2"
   AUN_TVOS_SIM_DEVICE: Apple TV 4K (4th generation)
 jobs:
@@ -41,7 +42,7 @@ jobs:
           curl -fsSL -o /tmp/swiftlint.zip "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/portable_swiftlint.zip"
           unzip -q /tmp/swiftlint.zip -d /tmp/swiftlint
       - run: SWIFTLINT=/tmp/swiftlint/swiftlint scripts/ci.sh lint
-      - run: python3 -B -m unittest discover -s scripts -p test_scan_live_qa.py
+      - run: python3 -B -m unittest discover -s scripts -p 'test_*.py'
   fanous:
     if: ${{ !inputs.record_diagnostics && !inputs.review_frames }}
     name: fanous registry
@@ -116,7 +117,7 @@ jobs:
       # The image has duplicate tvOS 27.0 registrations. simdiskimaged ejects their shared
       # volume during tests. Use the installed 27.2 SDK, runtime and matching Apple TV.
       - if: matrix.job == 'tvos'
-        run: echo "XCODE_VERSION=27.2" >> "$GITHUB_ENV"
+        run: bash scripts/tvos-xcode.sh
       - name: Xcode ${{ env.XCODE_VERSION }}
         run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app" && xcodebuild -version && xcrun swift --version
       - name: Suppress macOS CrashReporter dialogs
@@ -263,3 +264,21 @@ jobs:
           path: build/live-qa-report.json
           if-no-files-found: error
           retention-days: 7
+
+  live-qa-cleanup:
+    needs: live-qa
+    if: ${{ always() && github.event_name != 'pull_request' && !inputs.record_diagnostics && !inputs.review_frames }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install QA cleanup tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/qa-cleanup"
+          "$RUNNER_TEMP/qa-cleanup/bin/pip" install --disable-pip-version-check playwright==1.56.0
+      - name: Remove native test uploads on QA
+        env:
+          AUN_QA_PASSWORD: ${{ secrets.QA_SEED_PASSWORD }}
+        run: |
+          if [[ -z "$AUN_QA_PASSWORD" ]]; then exit 0; fi
+          "$RUNNER_TEMP/qa-cleanup/bin/python" scripts/cleanup_live_qa.py

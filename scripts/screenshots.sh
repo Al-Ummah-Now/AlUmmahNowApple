@@ -14,7 +14,7 @@ cd "$(dirname "$0")/.."
 WHAT="${1:-all}"
 OUT="${2:-build/screenshots}"
 IOS_OS="${AUN_IOS_SIM_OS:-27.0}"
-TVOS_OS="${AUN_TVOS_SIM_OS:-27.0}"
+source scripts/simulator-runtime.sh
 DERIVED="${AUN_DERIVED_DATA:-build/DerivedData}"
 RESULTS="build/screenshot-results"
 COMMON=(-workspace AlUmmahNow.xcworkspace -derivedDataPath "$DERIVED" -configuration Debug
@@ -23,7 +23,6 @@ COMMON=(-workspace AlUmmahNow.xcworkspace -derivedDataPath "$DERIVED" -configura
         AUN_DISPLAY_SUFFIX=)
 IPHONE="iPhone 17 Pro Max"
 IPAD="iPad Pro 13-inch (M5)"
-TV="Apple TV 4K (3rd generation)"
 AUN_SCREENSHOT_LANGUAGES="${AUN_SCREENSHOT_LANGUAGES:-en,ar}"
 mkdir -p "$OUT" "$RESULTS"
 
@@ -50,23 +49,6 @@ PY
 }
 
 # Without the runtime's dyld shared cache every simulator process loads its frameworks one by one, which makes app
-# launches several times slower (see scripts/ci.sh). Built once per run when the runner image lacks it.
-dyld_cache() { # platform version
-  local runtime waited=0
-  runtime=$(xcrun simctl list -j runtimes | python3 -c 'import json,sys; p,v=sys.argv[1:]; print(next(r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r.get("platform") == p and r.get("version","").startswith(v)))' "$1" "$2")
-  if compgen -G "/Library/Developer/CoreSimulator/Caches/dyld/*/$runtime.*" >/dev/null; then
-    echo "dyld shared cache for $runtime: present"
-    return
-  fi
-  echo "dyld shared cache for $runtime: missing, building"
-  xcrun simctl runtime dyld_shared_cache update "$runtime"
-  until compgen -G "/Library/Developer/CoreSimulator/Caches/dyld/*/$runtime.*" >/dev/null || ((waited >= 900)); do
-    sleep 10
-    waited=$((waited + 10))
-  done
-  echo "dyld shared cache for $runtime: ready after ${waited} s"
-}
-
 # The status bar clock at 9:41 in every language. simctl's --time draws Latin digits and rejects an Arabic string, so
 # with AUN_FREEZE_CLOCK=1 (the CI workflow) the clock itself is held at 09:41 today: the simulator follows the host
 # clock, and each language's system draws it in its own digits, «٩:٤١» in Arabic. A background loop sets the host
@@ -204,9 +186,9 @@ viewer_ios() {
     "$(simulator "$IPHONE" iOS "$IOS_OS")"
 }
 viewer_tv() {
-  local udid
-  dyld_cache tvOS "$TVOS_OS"
-  udid=$(simulator "$TV" tvOS "$TVOS_OS")
+  resolve_tv
+  dyld_cache tvOS "$tv_version"
+  local udid="$tv_udid"
   shoot viewer-tv ViewerTV "platform=tvOS Simulator,id=$udid" tv dark "$udid"
 }
 # Mac review frames at the window's native 2x. GitHub's hosted runner has one 1x display (1024x768, 1x modes up to

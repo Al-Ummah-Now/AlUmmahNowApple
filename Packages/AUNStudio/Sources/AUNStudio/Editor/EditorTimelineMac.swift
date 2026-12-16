@@ -78,6 +78,7 @@
                     .overlay(alignment: .topLeading) { playhead }
                 }
             }
+            .coordinateSpace(name: "editor-timeline")
             .padding(FanousScale.spacingSm)
             .background(Fanous.surface, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Fanous.outline, lineWidth: 1))
@@ -145,54 +146,55 @@
             let selected = model.selection == clip.clipID
             let frame = previewFrame(clip)
             let name = model.sourceNames[clip.sourceID] ?? clip.sourceID
-            return VStack(alignment: .leading, spacing: 0) {
-                Rectangle().fill(selected ? Fanous.onPrimary : Fanous.accent).frame(height: 4).opacity(0.9)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(name).fanousFont(.label).lineLimit(1)
-                    Text(clock(frame.durationMs)).fanousFont(.caption).monospacedDigit().opacity(0.8)
+            return Button {
+                model.selection = clip.clipID
+            } label: {
+                VStack(alignment: .leading, spacing: 0) {
+                    Rectangle().fill(selected ? Fanous.onPrimary : Fanous.accent).frame(height: 4).opacity(0.9)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(name).fanousFont(.label).lineLimit(1)
+                        Text(clock(frame.durationMs)).fanousFont(.caption).monospacedDigit().opacity(0.8)
+                    }
+                    .foregroundStyle(selected ? Fanous.onPrimary : Fanous.textPrimary)
+                    .padding(.horizontal, FanousScale.spacingSm)
+                    .padding(.vertical, FanousScale.spacingXs)
+                    Spacer(minLength: 0)
                 }
-                .foregroundStyle(selected ? Fanous.onPrimary : Fanous.textPrimary)
-                .padding(.horizontal, FanousScale.spacingSm)
-                .padding(.vertical, FanousScale.spacingXs)
-                Spacer(minLength: 0)
+                .frame(width: max(8, geometry.x(frame.durationMs) - 2), height: rowHeight - 8, alignment: .topLeading)
+                .background(selected ? AnyShapeStyle(Fanous.primary) : AnyShapeStyle(Fanous.surfaceRaised))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(
+                            selected ? AnyShapeStyle(Fanous.focusRing) : AnyShapeStyle(Fanous.outline),
+                            lineWidth: selected ? 2 : 1)
+                )
+                .contentShape(Rectangle())
             }
-            .frame(width: max(8, geometry.x(frame.durationMs) - 2), height: rowHeight - 8, alignment: .topLeading)
-            .background(selected ? AnyShapeStyle(Fanous.primary) : AnyShapeStyle(Fanous.surfaceRaised))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            .overlay(
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(
-                        selected ? AnyShapeStyle(Fanous.focusRing) : AnyShapeStyle(Fanous.outline),
-                        lineWidth: selected ? 2 : 1)
-            )
-            .overlay(alignment: .leading) { trimHandle(clip, start: true) }
-            .overlay(alignment: .trailing) { trimHandle(clip, start: false) }
-            .offset(x: geometry.x(frame.startMs) + 1, y: 4)
-            .onTapGesture { model.selection = clip.clipID }
-            .gesture(
-                DragGesture(minimumDistance: 3)
-                    .onChanged { value in
-                        model.selection = clip.clipID
-                        drag = (clip.clipID, .move, signedMs(value.translation.width))
-                    }
-                    .onEnded { _ in
-                        if let drag, drag.clipID == clip.clipID {
-                            model.move(clip.clipID, toMs: clip.timelineStartMs + drag.deltaMs)
-                        }
-                        drag = nil
-                    }
-            )
-            .accessibilityElement(children: .ignore)
+            .buttonStyle(.plain)
             .accessibilityLabel(
                 l10n(
                     "studio.editor.clip.label", DisplayFormat.number(index + 1, l10n.language), name,
                     clock(clip.timelineStartMs), clock(clip.timelineDurationMs))
             )
-            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { model.selection = clip.clipID }
+            .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityAction(named: l10n("studio.editor.earlier")) { model.nudge(clip.clipID, by: -EditorModel.nudgeMs) }
             .accessibilityAction(named: l10n("studio.editor.later")) { model.nudge(clip.clipID, by: EditorModel.nudgeMs) }
             .accessibilityIdentifier("clip-\(index)")
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 3, coordinateSpace: .named("editor-timeline"))
+                    .onChanged { value in
+                        model.selection = clip.clipID
+                        drag = (clip.clipID, .move, signedMs(value.translation.width))
+                    }
+                    .onEnded { value in
+                        model.move(clip.clipID, toMs: clip.timelineStartMs + signedMs(value.translation.width))
+                        drag = nil
+                    }
+            )
+            .overlay(alignment: .leading) { trimHandle(clip, start: true) }
+            .overlay(alignment: .trailing) { trimHandle(clip, start: false) }
+            .offset(x: geometry.x(frame.startMs) + 1, y: 4)
         }
 
         /// A horizontal drag distance as signed milliseconds.
@@ -226,16 +228,14 @@
                 .contentShape(Rectangle())
                 .onHover { inside in inside ? NSCursor.resizeLeftRight.push() : NSCursor.pop() }
                 .gesture(
-                    DragGesture(minimumDistance: 1)
+                    DragGesture(minimumDistance: 1, coordinateSpace: .named("editor-timeline"))
                         .onChanged { value in
                             model.selection = clip.clipID
                             drag = (clip.clipID, start ? .trimStart : .trimEnd, signedMs(value.translation.width))
                         }
-                        .onEnded { _ in
-                            if let drag, drag.clipID == clip.clipID {
-                                let range = trimmedRange(clip, start: start, deltaMs: drag.deltaMs)
-                                model.trim(clip.clipID, inMs: range.inMs, outMs: range.outMs)
-                            }
+                        .onEnded { value in
+                            let range = trimmedRange(clip, start: start, deltaMs: signedMs(value.translation.width))
+                            model.trim(clip.clipID, inMs: range.inMs, outMs: range.outMs)
                             drag = nil
                         }
                 )
@@ -301,36 +301,13 @@
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .simultaneousGesture(
-                TapGesture(count: 2).onEnded {
-                    model.selection = title.titleID
-                    onEditTitle(title.titleID)
-                }
-            )
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 3)
-                    .onChanged { value in
-                        model.selection = title.titleID
-                        drag = (title.titleID, .move, signedMs(value.translation.width))
-                    }
-                    .onEnded { _ in
-                        if let drag, drag.clipID == title.titleID {
-                            model.moveTitle(title.titleID, toMs: title.startMs + drag.deltaMs)
-                        }
-                        drag = nil
-                    }
-            )
-            .overlay(alignment: .leading) { titleHandle(title, start: true) }
-            .overlay(alignment: .trailing) { titleHandle(title, start: false) }
-            .accessibilityElement(children: .ignore)
             .accessibilityLabel(
                 l10n(
                     "studio.editor.titles.label", kind, DisplayFormat.number(index + 1, l10n.language),
                     title.lines.map(\.text).joined(separator: DisplayFormat.separator(l10n.language)),
                     clock(title.startMs), clock(title.durationMs))
             )
-            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction { model.selection = title.titleID }
+            .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityAction(named: l10n("studio.editor.titles.editText")) {
                 model.selection = title.titleID
                 onEditTitle(title.titleID)
@@ -344,6 +321,25 @@
                 model.titleEdgeToPlayhead(title.titleID, start: false)
             }
             .accessibilityIdentifier("title-\(index)")
+            .simultaneousGesture(
+                TapGesture(count: 2).onEnded {
+                    model.selection = title.titleID
+                    onEditTitle(title.titleID)
+                }
+            )
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 3, coordinateSpace: .named("editor-timeline"))
+                    .onChanged { value in
+                        model.selection = title.titleID
+                        drag = (title.titleID, .move, signedMs(value.translation.width))
+                    }
+                    .onEnded { value in
+                        model.moveTitle(title.titleID, toMs: title.startMs + signedMs(value.translation.width))
+                        drag = nil
+                    }
+            )
+            .overlay(alignment: .leading) { titleHandle(title, start: true) }
+            .overlay(alignment: .trailing) { titleHandle(title, start: false) }
             .offset(x: geometry.x(frame.startMs) + 1, y: 4)
         }
 
@@ -361,16 +357,15 @@
                 .contentShape(Rectangle())
                 .onHover { inside in inside ? NSCursor.resizeLeftRight.push() : NSCursor.pop() }
                 .gesture(
-                    DragGesture(minimumDistance: 1)
+                    DragGesture(minimumDistance: 1, coordinateSpace: .named("editor-timeline"))
                         .onChanged { value in
                             model.selection = title.titleID
                             drag = (title.titleID, start ? .trimStart : .trimEnd, signedMs(value.translation.width))
                         }
-                        .onEnded { _ in
-                            if let drag, drag.clipID == title.titleID {
-                                let next = TimelineGeometry.retimed(title, kind: drag.kind, deltaMs: drag.deltaMs)
-                                model.retimeTitle(title.titleID, startMs: next.startMs, endMs: next.startMs + next.durationMs)
-                            }
+                        .onEnded { value in
+                            let next = TimelineGeometry.retimed(
+                                title, kind: start ? .trimStart : .trimEnd, deltaMs: signedMs(value.translation.width))
+                            model.retimeTitle(title.titleID, startMs: next.startMs, endMs: next.startMs + next.durationMs)
                             drag = nil
                         }
                 )
