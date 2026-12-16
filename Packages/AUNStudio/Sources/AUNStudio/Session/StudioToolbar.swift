@@ -62,7 +62,7 @@ struct StudioToolbar: ToolbarContent {
     }
 
     var body: some ToolbarContent {
-        if session.shows(.notifications) {
+        if session.phase == .signedIn {
             ToolbarItem(placement: .primaryAction) {
                 StudioNotificationBell(session: session).id(session.account?.id)
             }
