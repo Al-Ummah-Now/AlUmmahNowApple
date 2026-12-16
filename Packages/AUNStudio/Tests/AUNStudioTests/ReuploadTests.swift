@@ -439,6 +439,18 @@ struct ReuploadFlowTests {
         #expect(ContentView.enteredTerminalState(previous: [], current: [id]))
     }
 
+    @Test func pauseBeforeTransferStartsKeepsTheJobPaused() async throws {
+        let studio = ReuploadStudio()
+        let queue = queue(studio)
+        let job = queued(try file())
+        queue.enqueue([job])
+        let task = try #require(queue.tasks[job.id])
+        queue.pause(job.id)
+        await task.value
+        #expect(queue.job(job.id)?.state == .paused)
+        #expect(await studio.calls.isEmpty)
+    }
+
     @Test func accountCancellationPutsAJobBack() throws {
         let queue = queue(ReuploadStudio())
         queue.accountID = nil

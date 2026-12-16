@@ -278,7 +278,7 @@ public final class UploadQueue {
             let background = UIApplication.shared.beginBackgroundTask(withName: "studio-upload")
             defer { UIApplication.shared.endBackgroundTask(background) }
         #endif
-        guard let job = job(id), !heldAccounts.contains(job.accountID) else { return }
+        guard !Task.isCancelled, let job = job(id), !heldAccounts.contains(job.accountID) else { return }
         let scoped = job.bookmark.flatMap(Self.resolve) ?? job.file
         let accessing = scoped.startAccessingSecurityScopedResource()
         defer { if accessing { scoped.stopAccessingSecurityScopedResource() } }
