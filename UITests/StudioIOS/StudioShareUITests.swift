@@ -33,8 +33,9 @@ final class StudioShareUITests: XCTestCase {
 /// The steps to the Share buttons, shared by the Arabic test and the review frames in `StoreScreenshots`.
 enum ShareSteps {
     @MainActor
-    static func launch(_ language: String, _ theme: String) -> XCUIApplication {
-        let app = StoreScreenshot.launch(language, theme, extra: ["-AUNFixtureSignedIn", "YES"])
+    static func launch(_ language: String, _ theme: String, scrollTo: String? = nil) -> XCUIApplication {
+        let target = scrollTo.map { ["-AUNScrollTo", $0] } ?? []
+        let app = StoreScreenshot.launch(language, theme, extra: ["-AUNFixtureSignedIn", "YES"] + target)
         XCTAssertTrue(
             app.descendants(matching: .any).matching(identifier: "account-button").firstMatch.waitForExistence(timeout: 30))
         return app
@@ -70,9 +71,10 @@ enum ShareSteps {
 
     /// Review frames (`AUN_REVIEW_SHOTS=1`): Playlists, a playlist and the identity menu, from frame `first` on.
     @MainActor
-    static func captureFrames(_ test: XCTestCase, language: String, theme: String, first: Int) {
+    /// `playlistScroll` lands Choose videos so its rows end whole at the Add bar (StoreScreenshots' `Scroll`).
+    static func captureFrames(_ test: XCTestCase, language: String, theme: String, first: Int, playlistScroll: String? = nil) {
         let content = ["en": "Content", "ar": "المحتوى"]
-        let app = launch(language, theme)
+        let app = launch(language, theme, scrollTo: playlistScroll)
         openPlaylists(app, content: content[language] ?? "Content")
         XCTAssertTrue(app.buttons["playlists.share.fixture-playlist-1"].waitForExistence(timeout: 10))
         StoreScreenshot.capture(app, test, .init(language: language, theme: theme, index: first, name: "share-playlists"))

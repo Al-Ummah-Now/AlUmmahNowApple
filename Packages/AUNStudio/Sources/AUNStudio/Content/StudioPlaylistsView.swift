@@ -202,21 +202,32 @@ struct PlaylistChooseVideosView: View {
     @State private var adding = false
     @State private var message: (key: String, values: [String])?
 
+    /// The channel's videos' heading (`-AUNScrollTo playlist-videos`): the iPhone review frame starts there, so its
+    /// rows end whole at the Add bar instead of under it.
+    private static let videosSection = "playlist-videos"
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
-                Text(text("chooseHelp")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let suggested {
-                    SuggestedVideosSection(model: suggested, selected: Set(picked)) { toggle($0.id) }
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
+                    Text(text("chooseHelp")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let suggested {
+                        SuggestedVideosSection(model: suggested, selected: Set(picked)) { toggle($0.id) }
+                    }
+                    Text(text("yourVideos")).fanousFont(.label).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                        .scrollSection(Self.videosSection)
+                    channelVideos
+                    ScrollTargetRoom(among: [Self.videosSection])
                 }
-                Text(text("yourVideos")).fanousFont(.label).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                channelVideos
+                .padding(FanousScale.spacingLg)
+                .frame(maxWidth: 1000, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
-            .padding(FanousScale.spacingLg)
-            .frame(maxWidth: 1000, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            // After the Suggested rows are in too: they sit above the heading and would push it down after the scroll.
+            .scrollsToRequestedSection(
+                proxy, among: [Self.videosSection], ready: !videos.isEmpty && suggested?.isEmpty != true)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
         .fanousPage()

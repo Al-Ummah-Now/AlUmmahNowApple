@@ -40,8 +40,11 @@ final class StoreScreenshots: XCTestCase {
     /// the page. The table's rows are 36 points apart, so the lower frame lands a few points past the chart's edge.
     private struct Scroll {
         let dashboard: String?
+        let content: String?
         let analytics: String?
         let lower: String
+        /// The playlist's Choose videos frame (ShareSteps).
+        let playlist: String?
     }
 
     private var scroll: Scroll {
@@ -50,12 +53,19 @@ final class StoreScreenshots: XCTestCase {
             // header's gold line: the "All time" line shows under the gold line with the card under it, and the last
             // row's line box ends 8 points above the screen bottom (its glyphs 13), the next row just below it. Between
             // the two, either the "All time" line straddled the header or a row straddled the screen bottom.
-            ? Scroll(dashboard: nil, analytics: nil, lower: "analytics-table+-21")
+            ? Scroll(dashboard: nil, content: nil, analytics: nil, lower: "analytics-table+-21", playlist: nil)
             // iPhone: at the top, a comment straddled the tab bar whatever the offset, so the dashboard starts at its
             // sections and ends between the comments and the drafts. Analytics starts under the range chips (56
             // points down): with the chips whole, the chart's dates met the tab bar's hairline, and they now end 42
             // points above it, with "Show as a table" just clear of the bar. The lower frame moves 12, so Nov 5 clears.
-            : Scroll(dashboard: "dashboard-sections", analytics: "analytics-range+56", lower: "analytics-table+12")
+            // Content lands on its third card: from the top, the sixth card's date line met the tab bar in both
+            // languages (the status chips take two rows), and no offset clears both ends. From the third card the
+            // seventh ends 96 points above the bar, the first two wholly above the list. Choose videos lands on
+            // "Your videos" 4 points in: the Suggested row above ends at the header, the ninth row ends 4 points
+            // above the Add bar (862) and the tenth starts under it.
+            : Scroll(
+                dashboard: "dashboard-sections", content: "fixture-content-3", analytics: "analytics-range+56",
+                lower: "analytics-table+12", playlist: "playlist-videos+4")
     }
 
     @MainActor
@@ -79,11 +89,18 @@ final class StoreScreenshots: XCTestCase {
                 open(app, tab: tabs[0].label)
                 open(app, tab: dashboard[language] ?? "Dashboard")
                 StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: 1, name: "dashboard"))
-                for (offset, tab) in tabs.enumerated() where scroll.analytics == nil || tab.key != "analytics" {
+                for (offset, tab) in tabs.enumerated()
+                where (scroll.analytics == nil || tab.key != "analytics") && (scroll.content == nil || tab.key != "content") {
                     open(app, tab: tab.label)
                     StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: offset + 2, name: tab.key))
                 }
                 app.terminate()
+                if let target = scroll.content {
+                    let content = launch(language, theme, scrollTo: target)
+                    open(content, tab: tabs[0].label)
+                    StoreScreenshot.capture(content, self, .init(language: language, theme: theme, index: 2, name: "content"))
+                    content.terminate()
+                }
                 if let target = scroll.analytics {
                     let analytics = launch(language, theme, scrollTo: target)
                     open(analytics, tab: tabs[2].label)
@@ -97,7 +114,7 @@ final class StoreScreenshots: XCTestCase {
                     StoreScreenshot.capture(
                         lower, self, .init(language: language, theme: theme, index: 5, name: "analytics-lower"))
                     lower.terminate()
-                    ShareSteps.captureFrames(self, language: language, theme: theme, first: 6)
+                    ShareSteps.captureFrames(self, language: language, theme: theme, first: 6, playlistScroll: scroll.playlist)
                 }
             }
         }
