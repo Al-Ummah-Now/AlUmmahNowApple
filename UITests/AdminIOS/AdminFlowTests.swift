@@ -55,6 +55,28 @@ final class AdminFlowTests: XCTestCase {
         XCTAssertTrue(element.isHittable, "\(element) is on screen")
     }
 
+    /// Taps the part of `element` that is on screen below the navigation bar, once a scroll has come to rest. A row
+    /// taller than the screen can rest with its top under the bar: a tap near its top then lands on the bar, and the
+    /// review page never opens.
+    @MainActor
+    private func tapVisiblePart(of element: XCUIElement, in app: XCUIApplication) {
+        var frame = element.frame
+        for _ in 0..<10 {
+            Thread.sleep(forTimeInterval: 0.3)
+            let now = element.frame
+            if now == frame { break }
+            frame = now
+        }
+        let window = app.windows.firstMatch.frame
+        let bar = app.navigationBars.firstMatch
+        let top = max(frame.minY, bar.exists ? bar.frame.maxY : window.minY)
+        // Keep clear of the bottom edge, where the home indicator and the list's bottom inset sit.
+        let bottom = min(frame.maxY, window.maxY - window.height * 0.15)
+        XCTAssertGreaterThan(bottom - top, 44, "\(element) has a visible part below the navigation bar")
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: frame.minX + frame.width * 0.3, dy: (top + bottom) / 2)).tap()
+    }
+
     @MainActor
     func testSignInShowsTheQueueSortedByDeadline() {
         let app = launch(signedIn: false)
@@ -130,15 +152,15 @@ final class AdminFlowTests: XCTestCase {
     func testRejectSheetAtTheLargestTextSize() {
         let app = launch(
             theme: "light", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
-        // At this size the review page's decision buttons are below the fold (its list is lazy), so scroll to them
+        // At this size the row is below the fold of the queue (its list is lazy), so scroll to it
         let item = row(app, "fx-risk")
         XCTAssertTrue(item.waitForExistence(timeout: 30))
         scrollTo(item, in: app)
-        // A row taller than the screen: tap near its top, which is on screen, not its centre
-        item.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.1)).tap()
-        let approve = app.buttons["approve"]
+        // A row taller than the screen: tap the part of it that is on screen, not its centre
+        tapVisiblePart(of: item, in: app)
+        // The decision buttons are pinned under the review page, so they exist as soon as it opens.
+        XCTAssertTrue(app.buttons["approve"].waitForExistence(timeout: 15), "the review page opens")
         let reject = app.buttons["reject"]
-        XCTAssertTrue(approve.waitForExistence(timeout: 5) || app.navigationBars.firstMatch.exists, "the review page opens")
         scrollTo(reject, in: app)
         reject.tap()
         let title = app.staticTexts["decision-title"]
