@@ -64,6 +64,13 @@ struct ReuploadView: View {
                 .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
+                #if os(iOS)
+                    ToolbarItem(placement: .principal) {
+                        Text(l10n("studio.reupload.title"))
+                            .font(.headline).foregroundStyle(Fanous.textPrimary)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                #endif
                 ToolbarItem(placement: .cancellationAction) {
                     Button(l10n("studio.reupload.close")) { dismiss() }.accessibilityIdentifier("reupload-close")
                 }
