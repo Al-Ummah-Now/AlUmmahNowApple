@@ -68,14 +68,18 @@ struct VideoEditView: View {
                 }
                 Section {
                     TextField(l10n("studio.edit.title"), text: $title, prompt: fanousPrompt(l10n("studio.edit.title")))
-                        .fanousFieldAlignment()
+                        #if os(iOS)
+                            .fanousFieldAlignment()
+                        #endif
                         .accessibilityIdentifier("edit-title")
                     TextField(
                         l10n("studio.upload.description"), text: $description,
-                        prompt: fanousPrompt(l10n("studio.upload.description")), axis: .vertical
+                        prompt: fanousPrompt(descriptionPrompt), axis: .vertical
                     )
                     .lineLimit(3...10)
-                    .fanousFieldAlignment()
+                    #if os(iOS)
+                        .fanousFieldAlignment()
+                    #endif
                     .accessibilityIdentifier("edit-description")
                     Toggle(l10n("visibility.public"), isOn: $isPublic).accessibilityIdentifier("edit-public")
                     Picker(l10n("studio.upload.category"), selection: $category) {
@@ -148,6 +152,14 @@ struct VideoEditView: View {
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         #if os(macOS)
             .frame(width: 560, height: 520)
+        #endif
+    }
+
+    private var descriptionPrompt: String {
+        #if os(macOS)
+            l10n("studio.edit.descriptionPrompt")
+        #else
+            l10n("studio.upload.description")
         #endif
     }
 
