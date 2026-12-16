@@ -2,6 +2,16 @@ import Foundation
 
 /// Videos that fixture actions change, shared by every copy of one `FixtureStudioService`.
 actor FixtureContentStore {
+    func markReupload(_ id: String, failed: Bool) {
+        guard let i = videos.firstIndex(where: { $0.id == id }) else { return }
+        videos[i].uploadStatus = failed ? "failed" : "uploading"
+        videos[i].studioStatus = failed ? .failed : .processing
+        videos[i].failureKind = failed ? "upload" : nil
+        videos[i].failureRecovery = failed ? "upload_again" : nil
+        videos[i].attention.removeAll { $0 == .failed }
+        if failed { videos[i].attention.append(.failed) }
+    }
+
     var videos: [StudioVideo]
     var deleted: [DeletedVideo] = []
 
@@ -377,7 +387,12 @@ public struct FixtureStudioService: StudioServicing {
 
     public func resumeUpload(videoID: String, channelID: String) async throws -> UploadTicket {
         // A server-sized chunk: a review frame of a file sent again shows how far it got, not 0 %.
-        UploadTicket(videoID: videoID, tusSessionID: "fixture", chunkSize: 64 << 20)
+        await store.markReupload(videoID, failed: false)
+        return UploadTicket(videoID: videoID, tusSessionID: "fixture", chunkSize: 64 << 20)
+    }
+
+    public func reportUploadFailure(videoID: String, reason: String, channelID: String, accountID: String?) async throws {
+        await store.markReupload(videoID, failed: true)
     }
 
     public func completeUpload(videoID: String, fileSize: Int64, channelID: String) async throws {}

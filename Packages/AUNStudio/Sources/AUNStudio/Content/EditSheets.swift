@@ -64,7 +64,7 @@ struct VideoEditView: View {
                         }
                         .buttonStyle(FanousButtonStyle(.primary))
                         .accessibilityIdentifier("edit-upload-again")
-                    }
+                    }.studioRows()
                 }
                 Section {
                     TextField(l10n("studio.edit.title"), text: $title, prompt: fanousPrompt(l10n("studio.edit.title")))

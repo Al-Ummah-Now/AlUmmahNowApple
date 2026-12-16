@@ -260,7 +260,7 @@ struct UploadView: View {
         #endif
     }
 
-    static func copyIntoContainer(_ url: URL) throws -> URL {
+    nonisolated static func copyIntoContainer(_ url: URL) throws -> URL {
         let directory = UploadStore.filesDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let safeName = SafeInput.sanitizeFileName(url.lastPathComponent, fallback: "upload.mp4")

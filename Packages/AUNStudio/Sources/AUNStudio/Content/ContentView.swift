@@ -10,7 +10,8 @@ struct ContentView: View {
     @State private var showDuplicates = false
     @State private var showPlaylists = false
     @State private var editing: StudioVideo?
-    /// "Upload again" open for this failed video.
+    /// Promoted when the editor finishes dismissing.
+    @State private var pendingReupload: StudioVideo?
     @State private var reuploading: StudioVideo?
     @State private var sheet: BulkSheet?
     @State private var confirmingDelete: [String]?
@@ -116,12 +117,32 @@ struct ContentView: View {
                     .presentationDetents([.medium, .large])
                 #endif
         }
-        .sheet(item: $editing) { video in
+        .onChange(of: session.showsUpload) { _, enabled in
+            if !enabled {
+                pendingReupload = nil
+                reuploading = nil
+            }
+        }
+        .onChange(
+            of: session.uploads.jobs.filter {
+                $0.accountID == session.account?.id && $0.channelID == model.channelID && $0.reuploadVideoID != nil
+                    && ($0.state == .done || $0.state == .failed)
+            }.map(\.id)
+        ) { _, _ in model.reload() }
+        .sheet(
+            item: $editing,
+            onDismiss: {
+                if let pendingReupload {
+                    reuploading = pendingReupload
+                    self.pendingReupload = nil
+                }
+            }
+        ) { video in
             VideoEditView(
                 model: model, video: video, onDelete: { ids in confirmingDelete = ids },
                 onUploadAgain: session.showsUpload ? { failed in uploadAgain(failed) } : nil)
         }
-        .sheet(item: $reuploading, onDismiss: { model.reload() }) { video in
+        .sheet(item: $reuploading, onDismiss: { if model.list == .all { model.reload() } }) { video in
             ReuploadSheet(video: video, channelID: model.channelID, session: session)
         }
         .sheet(item: $sheet) { kind in
@@ -239,7 +260,7 @@ struct ContentView: View {
                                     AttentionChips(video: video) { open($0, of: video) }
                                 }
                                 // Under the row, so the title keeps the whole width (owner review of the frames).
-                                if session.showsUpload && video.needsUploadAgain {
+                                if offersReupload(video) {
                                     UploadAgainAction(video: video, session: session) { uploadAgain(video) }
                                 }
                             }
@@ -247,7 +268,7 @@ struct ContentView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         } action: {
-                            if opensOnTap && model.canEdit() && !(session.showsUpload && video.needsUploadAgain) {
+                            if opensOnTap && model.canEdit() && !offersReupload(video) {
                                 // The card's action at its trailing end (owner rule); a tap anywhere also opens it.
                                 Button(l10n("studio.content.edit")) { editing = video }
                                     .buttonStyle(FanousButtonStyle(.secondary))
@@ -270,7 +291,7 @@ struct ContentView: View {
                                 if model.canEdit() {
                                     Button(l10n("studio.content.edit")) { editing = video }
                                 }
-                                if session.showsUpload && video.needsUploadAgain {
+                                if offersReupload(video) {
                                     Button(l10n("studio.reupload.action")) { uploadAgain(video) }
                                 }
                                 if model.canDelete() {
@@ -303,6 +324,9 @@ struct ContentView: View {
                     .contextMenu(forSelectionType: String.self) { ids in
                         if model.canEdit(), ids.count == 1, let video = model.items.first(where: { ids.contains($0.id) }) {
                             Button(l10n("studio.content.edit")) { editing = video }
+                        }
+                        if ids.count == 1, let video = model.items.first(where: { ids.contains($0.id) }), offersReupload(video) {
+                            Button(l10n("studio.reupload.action")) { uploadAgain(video) }
                         }
                         if model.canDelete(), !ids.isEmpty {
                             Button(l10n("studio.content.delete"), role: .destructive) { confirmingDelete = Array(ids) }
@@ -397,14 +421,17 @@ struct ContentView: View {
 }
 
 extension ContentView {
+    private func offersReupload(_ video: StudioVideo) -> Bool {
+        session.showsUpload
+            && (video.needsUploadAgain
+                || ReuploadModel.activeJob(for: video.id, accountID: session.account?.id, in: session.uploads.jobs) != nil)
+    }
+
     /// Opens Upload again, from the list or (closing it first) the editor.
     fileprivate func uploadAgain(_ video: StudioVideo) {
         if editing != nil {
+            pendingReupload = video
             editing = nil
-            Task {
-                try? await Task.sleep(for: .milliseconds(400))
-                reuploading = video
-            }
         } else {
             reuploading = video
         }

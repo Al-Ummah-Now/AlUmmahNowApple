@@ -13,6 +13,43 @@ struct StudioServiceTests {
             session: StubURLProtocol.session(handler: handler))
     }
 
+    @Test func resumeDecodesEarlierFileSize() async throws {
+        let ticket = try await service { _ in
+            (
+                200, [:],
+                Data(
+                    #"{"result":{"videoId":"v","tusSessionId":"s","chunkSize":1024,"tusUploadId":"old","tusUploadFileSize":4294967296}}"#
+                        .utf8)
+            )
+        }.resumeUpload(videoID: "v", channelID: "c")
+        #expect(ticket.tusUploadFileSize == 4294967296)
+    }
+
+    @Test func reportingFailurePostsTheReasonForThisVideo() async throws {
+        try await service { request in
+            #expect(request.httpMethod == "POST")
+            #expect(request.url?.path == "/api/videos/upload/failed/v1")
+            #expect(request.value(forHTTPHeaderField: "channelId") == "c")
+            let body = try JSONDecoder().decode([String: String].self, from: StubURLProtocol.body(of: request))
+            #expect(body["reason"] == "stalled")
+            return (200, [:], Data())
+        }.reportUploadFailure(videoID: "v1", reason: "stalled", channelID: "c", accountID: nil)
+    }
+
+    @Test func completedConflictEndsAResume() async {
+        await #expect(throws: UploadAlreadyCompleted.self) {
+            try await service { _ in (409, [:], Data(#"{"completed":true}"#.utf8)) }.resumeUpload(videoID: "v", channelID: "c")
+        }
+    }
+
+    @Test func createRecognizesDisabledUploads() async {
+        let control = StubURLProtocol.session { _ in (404, [:], Data(#"{"code":"feature_off"}"#.utf8)) }
+        let transfer = TUSTransfer(chunkConfiguration: .ephemeral, control: control)
+        await #expect(throws: CoreError.featureOff) {
+            try await transfer.create(endpoint: base, headers: [:], size: 1, metadata: [:])
+        }
+    }
+
     @Test func channelsUseTheBearerTokenAndNoChannelHeader() async throws {
         let body = """
             {"success":true,"data":[

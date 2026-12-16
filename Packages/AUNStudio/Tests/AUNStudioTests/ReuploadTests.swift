@@ -184,6 +184,8 @@ struct ReuploadMatcherTests {
 /// Records what the queue asks Studio for, so a re-upload can be told from a new upload.
 private actor ReuploadStudio: StudioServicing {
     var calls: [String] = []
+    var completed = false
+    func markCompleted() { completed = true }
     let earlier: (id: String, size: Int64)?
 
     init(earlier: (id: String, size: Int64)? = nil) { self.earlier = earlier }
@@ -196,9 +198,13 @@ private actor ReuploadStudio: StudioServicing {
     }
     func resumeUpload(videoID: String, channelID: String) async throws -> UploadTicket {
         calls.append("resume:\(videoID)")
+        if completed { throw UploadAlreadyCompleted() }
         return UploadTicket(
             videoID: videoID, tusSessionID: "s2", chunkSize: 1 << 20, tusUploadID: earlier?.id,
             tusUploadFileSize: earlier?.size)
+    }
+    func reportUploadFailure(videoID: String, reason: String, channelID: String, accountID: String?) async throws {
+        calls.append("failed:\(videoID)")
     }
     func completeUpload(videoID: String, fileSize: Int64, channelID: String) async throws {
         calls.append("complete:\(videoID):\(fileSize)")
@@ -216,10 +222,13 @@ private final class RecordingTransfer: TUSTransferring, @unchecked Sendable {
     var onOrphanCompletion: (@Sendable () -> Void)?
     private let lock = NSLock()
     private var _log: [String] = []
+    let stale: Bool
+    init(stale: Bool = false) { self.stale = stale }
     var log: [String] { lock.withLock { _log } }
 
     func create(endpoint: URL, headers: [String: String], size: Int64, metadata: [String: String]) async throws -> URL {
         lock.withLock { _log.append("create:\(metadata["videoId"] ?? "")") }
+        if stale && log.count == 1 { throw CoreError.notFound }
         return endpoint.appending(path: "fresh")
     }
     func offset(of url: URL, headers: [String: String]) async throws -> Int64 {
@@ -282,7 +291,6 @@ struct ReuploadFlowTests {
         #expect(model.error == "studio.reupload.unreadable")
         model.chooseAnother()
         #expect(model.picked == nil && model.check == nil && model.error == nil)
-        #expect(!model.choosingAgain)
     }
 
     @Test func uploadingAgainGoesIntoTheSameVideoWithoutANewOne() async throws {
@@ -308,7 +316,7 @@ struct ReuploadFlowTests {
         #expect(queue.jobs[0].state == .done)
         #expect(await studio.calls == ["resume:v1", "complete:v1:1000"])
         // A done job of before is not this upload any more
-        #expect(ReuploadModel.activeJob(for: "v1", in: queue.jobs) == nil)
+        #expect(ReuploadModel.activeJob(for: "v1", accountID: "a1", in: queue.jobs) == nil)
     }
 
     @Test func anEarlierUploadOfAnotherSizeIsNotContinued() async throws {
@@ -336,6 +344,73 @@ struct ReuploadFlowTests {
         #expect(!transfer.log.contains { $0.hasPrefix("create") })
     }
 
+    @Test func retryReopensAfterReportingFailure() async throws {
+        let studio = ReuploadStudio()
+        let queue = queue(studio)
+        let model = ReuploadModel(video: video("x"), channelID: "c1", accountID: "a1", language: .en, queue: queue)
+        let source = try file()
+        model.picked(PickedVideo.make(file: source, ownsFile: true))
+        try FileManager.default.removeItem(at: source)
+        model.upload(language: .en)
+        try await settle(queue)
+        #expect(queue.jobs.first?.state == .failed)
+        #expect(await studio.calls.contains("failed:v1"))
+        try Data(repeating: 7, count: 1000).write(to: source)
+        model.retry()
+        try await settle(queue)
+        #expect(queue.jobs.first?.state == .done)
+        #expect(await studio.calls.filter { $0 == "resume:v1" }.count == 2)
+
+    }
+
+    @Test func replacementRemovesTheOldJobAndItsOwnedCopy() throws {
+        let queue = queue(ReuploadStudio())
+        queue.accountID = nil
+        let paused = try file()
+        let model = ReuploadModel(video: video("x"), channelID: "c1", accountID: "a1", language: .en, queue: queue)
+        model.picked(PickedVideo.make(file: paused, ownsFile: true))
+        model.upload(language: .en)
+        let job = try #require(model.job)
+        queue.pause(job.id)
+        model.chooseAnother()
+        #expect(queue.jobs.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: paused.path))
+        let replacement = try file()
+        model.picked(PickedVideo.make(file: replacement, ownsFile: true))
+        model.upload(language: .en)
+        var duplicate = job
+        duplicate.state = .waiting
+        queue.enqueue([duplicate])
+        #expect(queue.jobs.map(\.id) == [duplicate.id])
+        #expect(!FileManager.default.fileExists(atPath: replacement.path))
+        #expect(ReuploadModel.activeJob(for: "v1", accountID: "another", in: queue.jobs) == nil)
+    }
+
+    @Test func completedResumeFinishesWithoutSendingAgain() async throws {
+        let studio = ReuploadStudio()
+        await studio.markCompleted()
+        let queue = queue(studio)
+        let model = ReuploadModel(video: video("x"), channelID: "c1", accountID: "a1", language: .en, queue: queue)
+        let source = try file()
+        model.picked(PickedVideo.make(file: source, ownsFile: true))
+        model.upload(language: .en)
+        try await settle(queue)
+        #expect(await studio.calls == ["resume:v1"])
+        #expect(model.job?.state == .done)
+        #expect(!FileManager.default.fileExists(atPath: source.path))
+    }
+
+    @Test func expiredCreateGetsANewResumeTicket() async throws {
+        let studio = ReuploadStudio()
+        let queue = queue(studio, RecordingTransfer(stale: true))
+        let model = ReuploadModel(video: video("x"), channelID: "c1", accountID: "a1", language: .en, queue: queue)
+        model.picked(PickedVideo.make(file: try file(), ownsFile: true))
+        model.upload(language: .en)
+        try await settle(queue)
+        #expect(model.job?.state == .done)
+        #expect(await studio.calls == ["resume:v1", "resume:v1", "complete:v1:1000"])
+    }
+
     @Test func searchingAFolderRanksItsVideoFiles() async throws {
         let root = try file("khutbah-2026-12-06.mp4").deletingLastPathComponent()
         try Data(repeating: 1, count: 5).write(to: root.appending(path: "notes.txt"))
@@ -349,6 +424,26 @@ struct ReuploadFlowTests {
         #expect(model.folderFiles.count == 2, "the text file is left out")
         #expect(names(model.results) == ["khutbah-2026-12-06.mp4"])
         #expect(model.results[0].reason == .filename)
+        let hit = model.results[0].url
+        var accessed: URL?
+        model.pickFolderHit(
+            hit,
+            startAccess: {
+                accessed = $0; return true
+            },
+            stopAccess: {
+                #expect(accessed == $0); accessed = nil
+            },
+            copyFile: { url in
+                #expect(accessed == root)
+                return try UploadView.copyIntoContainer(url)
+            })
+        #expect(accessed == nil)
+        let staged = try #require(model.picked?.file)
+        model.discardPick()
+        #expect(model.picked == nil)
+        #expect(!FileManager.default.fileExists(atPath: staged.path))
+        #expect(FileManager.default.fileExists(atPath: hit.path))
         model.query = ""
         #expect(model.results.count == 2)
     }

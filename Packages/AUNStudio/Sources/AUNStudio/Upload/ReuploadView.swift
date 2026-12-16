@@ -16,11 +16,19 @@ struct ReuploadView: View {
     let session: StudioSession
     @State var model: ReuploadModel
     @State private var importing = false
-    @State private var choosingFolder = false
-    @State private var loading = false
+    enum ImportMode { case file, folder }
+    @State private var mode = ImportMode.file
+    @State private var pickTask: Task<Void, Never>?
     #if os(iOS)
         @State private var photoPick: PhotosPickerItem?
     #endif
+
+    private var blocked: String? {
+        if let refusal = session.accountState { return StudioFailure.refusalMessage(refusal) }
+        if let gate = session.creatorTerms.gate { return gate.updated ? "studio.terms.updatedBody" : "studio.terms.body" }
+        if session.uploads.blockedByTerms { return "studio.terms.body" }
+        return session.uploads.isBlocked ? UploadQueue.accountStateKey : nil
+    }
 
     var body: some View {
         NavigationStack {
@@ -38,6 +46,7 @@ struct ReuploadView: View {
                         lookForSection
                         if folderSearch { folderSection }
                     }
+                    if let blocked { Text(l10n(blocked)) }
                     if let error = model.error {
                         Text(l10n(error)).fanousFont(.body).foregroundStyle(Fanous.errorText)
                             .accessibilityIdentifier("reupload-error")
@@ -58,16 +67,30 @@ struct ReuploadView: View {
                 }
             }
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: StudioVideoFileTypes.allowed) { result in
-            if case .success(let url) = result { model.picked(UploadView.importFile(url)) }
+        .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
+        .fileImporter(isPresented: $importing, allowedContentTypes: mode == .folder ? [.folder] : StudioVideoFileTypes.allowed) {
+            result in
+            switch result {
+            case .success(let url):
+                pickTask?.cancel()
+                if mode == .folder {
+                    pickTask = Task { await model.search(folder: url) }
+                } else {
+                    model.picked(UploadView.importFile(url))
+                }
+            case .failure(let error):
+                if (error as NSError).code != NSUserCancelledError { model.picked(nil) }
+            }
         }
-        .fileImporter(isPresented: $choosingFolder, allowedContentTypes: [.folder]) { result in
-            if case .success(let url) = result { Task { await model.search(folder: url) } }
+        .onDisappear {
+            pickTask?.cancel()
+            model.discardPick()
         }
         #if os(iOS)
             .onChange(of: photoPick) { _, item in
                 guard let item else { return }
-                Task { await loadPhoto(item) }
+                pickTask?.cancel()
+                pickTask = Task { await loadPhoto(item) }
             }
         #endif
         .accessibilityIdentifier("reupload")
@@ -90,7 +113,8 @@ struct ReuploadView: View {
     /// the extension and the camera's number stay; it wraps at accessibility text sizes. A title shown in its place
     /// gets two lines.
     private func nameText(_ text: String, fileName: Bool = true) -> some View {
-        Text(shown(text, fileName: fileName))
+        Text(text)
+            .environment(\.layoutDirection, fileName || !l10n.language.isRTL ? .leftToRight : .rightToLeft)
             .fanousFont(.body).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary)
             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : fileName ? 1 : 2)
             .truncationMode(fileName ? .middle : .tail)
@@ -145,6 +169,7 @@ struct ReuploadView: View {
                 .accessibilityIdentifier("reupload-pick-videos")
             }
             Button {
+                mode = .file
                 importing = true
             } label: {
                 Label(l10n("studio.reupload.browse"), systemImage: "folder")
@@ -153,7 +178,12 @@ struct ReuploadView: View {
             .accessibilityIdentifier("reupload-pick-files")
         #else
             Button {
-                if let name = Self.fixturePick { Task { await fixturePick(name) } } else { importing = true }
+                if let name = Self.fixturePick {
+                    Task { await fixturePick(name) }
+                } else {
+                    mode = .file
+                    importing = true
+                }
             } label: {
                 Label(l10n("studio.reupload.chooseFile"), systemImage: "doc")
             }
@@ -162,7 +192,8 @@ struct ReuploadView: View {
         #endif
         if folderSearch {
             Button {
-                choosingFolder = true
+                mode = .folder
+                importing = true
             } label: {
                 Label(l10n("studio.reupload.searchFolder"), systemImage: "folder.badge.magnifyingglass")
             }
@@ -179,30 +210,34 @@ struct ReuploadView: View {
                 Text(
                     l10n(
                         "studio.reupload.folderCount", DisplayFormat.number(model.folderFiles.count, l10n.language),
-                        shown(folder.lastPathComponent, fileName: true))
+                        folder.lastPathComponent)
                 )
                 .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                TextField(l10n("studio.reupload.searchPrompt"), text: $model.query)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityIdentifier("reupload-folder-query")
+                TextField(
+                    l10n("studio.reupload.searchPrompt"), text: $model.query,
+                    prompt: fanousPrompt(l10n("studio.reupload.searchPrompt"))
+                )
+                .fanousFieldAlignment()
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("reupload-folder-query")
                 let results = model.results
                 if results.isEmpty {
                     Text(l10n("studio.reupload.noMatches")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
                 }
                 ForEach(results, id: \.url) { hit in
                     Button {
-                        model.picked(UploadView.importFile(hit.url))
+                        model.pickFolderHit(hit.url)
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(shown(hit.url.lastPathComponent, fileName: true)).fanousFont(.body)
                                 .foregroundStyle(Fanous.textPrimary)
                             Text(
-                                [
-                                    hit.folder.isEmpty ? nil : shown(hit.folder, fileName: true),
-                                    DisplayFormat.fileSize(hit.size, l10n.language),
-                                    hit.reason.map { l10n("studio.reupload.reason.\($0.rawValue)") },
-                                ]
-                                .compactMap { $0 }.joined(separator: l10n.language == .ar ? "، " : " · ")
+                                DisplayFormat.meta(
+                                    [
+                                        hit.folder.isEmpty ? nil : hit.folder,
+                                        DisplayFormat.fileSize(hit.size, l10n.language),
+                                        hit.reason.map { l10n("studio.reupload.reason.\($0.rawValue)") },
+                                    ], l10n.language)
                             )
                             .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                         }
@@ -228,9 +263,9 @@ struct ReuploadView: View {
                 if let check = model.check, !check.warn {
                     Label(
                         l10n(check.reason.map { "studio.reupload.reason.\($0.rawValue)" } ?? "studio.reupload.unknown"),
-                        systemImage: "checkmark.circle.fill"
+                        systemImage: check.reason == nil ? "info.circle" : "checkmark.circle.fill"
                     )
-                    .fanousFont(.body).foregroundStyle(Fanous.successText)
+                    .fanousFont(.body).foregroundStyle(check.reason == nil ? Fanous.textSecondary : Fanous.successText)
                     .accessibilityIdentifier("reupload-match")
                 }
             }
@@ -279,6 +314,7 @@ struct ReuploadView: View {
             model.upload(language: l10n.language)
         }
         .buttonStyle(FanousButtonStyle(.primary))
+        .disabled(blocked != nil)
         .accessibilityIdentifier("reupload-upload")
         Button(l10n("studio.reupload.chooseAnother")) { model.chooseAnother() }
             .buttonStyle(FanousButtonStyle(.secondary))
@@ -294,45 +330,62 @@ struct ReuploadView: View {
             switch job?.state {
             case .done?:
                 Text(l10n("studio.reupload.done")).fanousFont(.body).foregroundStyle(Fanous.successText)
+            case .paused?:
+                Text(l10n("studio.upload.state.paused"))
             case .failed?:
-                Text(l10n("studio.reupload.failed")).fanousFont(.body).foregroundStyle(Fanous.errorText)
+                Text(l10n(job?.failure ?? "studio.reupload.failed")).fanousFont(.body).foregroundStyle(Fanous.errorText)
             case .waiting?, .preparing?, nil:
                 Text(l10n("studio.reupload.preparing")).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
-                ProgressView().progressViewStyle(.linear).tint(Fanous.primary)
+                ProgressView().progressViewStyle(.linear).tint(Fanous.primary).accessibilityHidden(true)
             default:
                 let fraction = job?.fraction ?? 0
                 Text(l10n("studio.reupload.uploading", DisplayFormat.percent(fraction, l10n.language)))
                     .fanousFont(.body).foregroundStyle(Fanous.textPrimary)
+                    .accessibilityHidden(true)
                 ProgressView(value: fraction).progressViewStyle(.linear).tint(Fanous.primary)
+                    .accessibilityLabel(l10n("studio.reupload.title"))
+                    .accessibilityValue(DisplayFormat.percent(fraction, l10n.language))
+                    .accessibilityIdentifier("reupload-upload-percent")
             }
-            if job?.state != .done && job?.state != .failed {
+            if job?.state != .done && job?.state != .failed && job?.state != .paused {
                 Text(l10n("studio.reupload.background")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
             }
         }
         if job?.state == .failed || job?.state == .paused {
-            HStack(spacing: FanousScale.spacingSm) {
-                Button(l10n("studio.reupload.retry")) { model.retry() }
-                    .buttonStyle(FanousButtonStyle(.primary))
-                    .accessibilityIdentifier("reupload-retry")
-                Button(l10n("studio.reupload.chooseAnother")) { model.chooseAnother() }
-                    .buttonStyle(FanousButtonStyle(.secondary))
-                    .accessibilityIdentifier("reupload-choose-another")
+            ViewThatFits(in: .horizontal) {
+                HStack { recoveryButtons }
+                VStack { recoveryButtons }
             }
         }
+    }
+
+    @ViewBuilder private var recoveryButtons: some View {
+        Button(l10n(model.job?.state == .paused ? "studio.upload.resume" : "studio.reupload.retry")) { model.retry() }
+            .buttonStyle(FanousButtonStyle(.primary))
+            .disabled(blocked != nil)
+            .accessibilityIdentifier("reupload-retry")
+        Button(l10n("studio.reupload.chooseAnother")) { model.chooseAnother() }
+            .buttonStyle(FanousButtonStyle(.secondary))
+            .accessibilityIdentifier("reupload-choose-another")
     }
 
     // MARK: Picking
 
     #if os(iOS)
         private func loadPhoto(_ item: PhotosPickerItem) async {
-            defer { photoPick = nil }
+            defer { if !Task.isCancelled { photoPick = nil } }
             guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else {
-                model.picked(nil)
+                if !Task.isCancelled { model.picked(nil) }
                 return
             }
-            let moved = try? UploadView.copyIntoContainer(movie.url)
-            try? FileManager.default.removeItem(at: movie.url)
-            model.picked(moved.flatMap { PickedVideo.make(file: $0, ownsFile: true) })
+            defer { try? FileManager.default.removeItem(at: movie.url) }
+            guard !Task.isCancelled else { return }
+            let moved = await Task.detached { try? UploadView.copyIntoContainer(movie.url) }.value
+            guard !Task.isCancelled else {
+                if let moved { try? FileManager.default.removeItem(at: moved) }
+                return
+            }
+            model.pickedCopy(moved)
         }
     #endif
 

@@ -3,6 +3,7 @@ import Foundation
 /// Default `accountID:` overloads forward to the account-implicit methods so fixtures and test stubs keep conforming
 /// without boilerplate, while `NativeStudioService` verifies the active account and token before sending.
 extension StudioServicing {
+    public func reportUploadFailure(videoID: String, reason: String, channelID: String, accountID: String?) async throws {}
     public func channels(accountID: String?) async throws -> [StudioChannel] { try await channels() }
 
     public func playlists(channelID: String, accountID: String?) async throws -> [StudioPlaylist] {

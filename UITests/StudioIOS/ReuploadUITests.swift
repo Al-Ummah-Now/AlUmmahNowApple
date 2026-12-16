@@ -12,16 +12,17 @@ final class ReuploadUITests: XCTestCase {
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     @MainActor
-    private func launch(_ language: String, theme: String = "dark") -> XCUIApplication {
+    private func launch(_ language: String, theme: String = "dark", stalls: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "YES", "-AUNLanguage", language, "-AUNTheme", theme,
-            "-ApplePersistenceIgnoreState", "YES", "-AUNFixtureFailedUploads", "YES", "-AUNVideoFilters", "status=failed",
+            "-ApplePersistenceIgnoreState", "YES", "-AUNFixtureFailedUploads", "YES",
             "-AUNReuploadSamplePick", "VID_20261206_1142.mp4",
             // The fixture upload holds partway through its first chunk, so the frames catch it going; it stops after a
             // while, which shows Try again.
-            "-AUNFixtureStalledUploads", "YES", "-AUNUploadStallSeconds", "20",
+            "-AUNFixtureStalledUploads", stalls ? "YES" : "NO", "-AUNUploadStallSeconds", "20",
         ]
+        if !stalls { app.launchArguments += ["-AUNVideoFilters", "status=failed"] }
         app.launch()
         app.openStudioTab(named: language == "ar" ? "المحتوى" : "Content")
         return app
@@ -38,6 +39,34 @@ final class ReuploadUITests: XCTestCase {
         shot.name = "frame_\(isPad ? "ipad" : "iphone")_\(name)"
         shot.lifetime = .keepAlways
         add(shot)
+    }
+
+    @MainActor
+    func testBrowseFilesPresentsDocumentPicker() {
+        let app = launch("en")
+        let open = app.buttons["upload-again-\(Self.failed)"]
+        XCTAssertTrue(open.waitForExistence(timeout: 20))
+        open.tap()
+        app.buttons["reupload-pick-files"].firstMatch.tap()
+        XCTAssertTrue(element(app, "Browse View (Picker)").waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testFinishedBackgroundUploadLeavesFailedList() {
+        let app = launch("en", stalls: false)
+        let row = element(app, "content-card-\(Self.failed)")
+        let again = app.buttons["upload-again-\(Self.failed)"]
+        XCTAssertTrue(again.waitForExistence(timeout: 20))
+        again.tap()
+        app.buttons["reupload-pick-videos"].firstMatch.tap()
+        let upload = app.buttons["reupload-upload"]
+        XCTAssertTrue(upload.waitForExistence(timeout: 10))
+        if !upload.isHittable { app.swipeUp() }
+        upload.tap()
+        app.buttons["reupload-close"].tap()
+        let removed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [removed], timeout: 20), .completed)
+        XCTAssertTrue(app.buttons["upload-again-\(Self.titleOnly)"].exists)
     }
 
     /// Arabic: Upload again from the list, the warning for another file, the upload going, the editor's Upload again,
@@ -72,8 +101,7 @@ final class ReuploadUITests: XCTestCase {
         again.tap()
         let name = app.staticTexts["reupload-look-for-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10))
-        let isolates = CharacterSet(charactersIn: "\u{2066}\u{2069}")
-        XCTAssertEqual(name.label.trimmingCharacters(in: isolates), "khutbah-2026-12-06.mp4")
+        XCTAssertEqual(name.label, "khutbah-2026-12-06.mp4")
         XCTAssertEqual(isPad, app.buttons["reupload-search-folder"].exists, "folder search on iPad only")
         shoot("02-look-for")
 
@@ -87,8 +115,9 @@ final class ReuploadUITests: XCTestCase {
         upload.tap()
         XCTAssertTrue(element(app, "reupload-progress").waitForExistence(timeout: 10))
         // The first chunk's half is reported, then the fixture holds: a percentage above zero.
-        let going = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", ".*[1-9٠-٩].*"))
-        _ = going.firstMatch.waitForExistence(timeout: 10)
+        let going = app.progressIndicators.matching(identifier: "reupload-upload-percent").matching(
+            NSPredicate(format: "value MATCHES %@", ".*[1-9١-٩].*"))
+        XCTAssertTrue(going.firstMatch.waitForExistence(timeout: 10))
         shoot("04-uploading")
 
         app.buttons["reupload-close"].tap()

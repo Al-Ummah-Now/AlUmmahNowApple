@@ -48,6 +48,7 @@ struct StudioHTTPClient: Sendable {
     private struct ErrorBody: Decodable {
         let error: String?
         let code: String?
+        let completed: Bool?
         let missing: [String]?
     }
 
@@ -129,6 +130,9 @@ struct StudioHTTPClient: Sendable {
             )
             if let refusal = Refusal.parse(data) { throw CoreError.refused(refusal) }
             if status == 404 && body?.code == Refusal.featureOff { throw CoreError.featureOff }
+            if status == 409 && path.hasPrefix("/api/videos/upload/resume/") && body?.completed == true {
+                throw UploadAlreadyCompleted()
+            }
             switch status {
             case 401: throw CoreError.signInRequired
             case 403: throw CoreError.forbidden

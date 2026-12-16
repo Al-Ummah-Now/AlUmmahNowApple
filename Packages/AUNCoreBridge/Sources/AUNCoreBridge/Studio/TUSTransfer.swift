@@ -109,6 +109,12 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
         if !(200..<300).contains(http.statusCode), let body, let refusal = Refusal.parse(body) {
             throw CoreError.refused(refusal)
         }
+        if http.statusCode == 404, let body,
+            let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+            object["code"] as? String == Refusal.featureOff
+        {
+            throw CoreError.featureOff
+        }
         switch http.statusCode {
         case 200..<300: return http
         case 401: throw CoreError.signInRequired

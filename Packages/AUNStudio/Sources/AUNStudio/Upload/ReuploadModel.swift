@@ -20,8 +20,6 @@ public final class ReuploadModel {
     public var error: String?
     /// The job queued from here.
     public private(set) var jobID: UUID?
-    /// After a stopped upload, the person chose to pick another file.
-    public private(set) var choosingAgain = false
 
     /// A searched folder (Mac and iPad, Desktop's "Find file"): its video files and the search.
     public private(set) var folder: URL?
@@ -35,6 +33,7 @@ public final class ReuploadModel {
         self.channelID = channelID
         self.accountID = accountID
         self.queue = queue
+        jobID = Self.activeJob(for: video.id, accountID: accountID, in: queue.jobs)?.id
         let target = ReuploadMatcher.lookFor(video, language: language)
         lookFor = target.text
         lookForIsFileName = target.isFileName
@@ -44,16 +43,16 @@ public final class ReuploadModel {
     /// The queue's job of this video's file: the one queued from here, else one still going from before.
     public var job: UploadJob? {
         if let jobID, let job = queue.jobs.first(where: { $0.id == jobID }) { return job }
-        return Self.activeJob(for: video.id, in: queue.jobs)
+        return Self.activeJob(for: video.id, accountID: accountID, in: queue.jobs)
     }
 
     /// A job going back into `videoID` that has not ended (done jobs of before are not this upload).
-    public static func activeJob(for videoID: String, in jobs: [UploadJob]) -> UploadJob? {
-        jobs.last { $0.reuploadVideoID == videoID && $0.state != .done }
+    public static func activeJob(for videoID: String, accountID: String?, in jobs: [UploadJob]) -> UploadJob? {
+        jobs.last { $0.accountID == accountID && $0.reuploadVideoID == videoID && $0.state != .done }
     }
 
     /// The job's progress (or its end) is shown instead of the picker.
-    public var showsProgress: Bool { job != nil && !choosingAgain }
+    public var showsProgress: Bool { job != nil }
 
     /// The picker's answer; nil when nothing could be read from it.
     public func picked(_ file: PickedVideo?) {
@@ -71,20 +70,21 @@ public final class ReuploadModel {
     /// Back to choosing a file.
     public func chooseAnother() {
         discardPick()
-        picked = nil
-        check = nil
         error = nil
-        choosingAgain = job != nil
+        if let job, job.state == .failed || job.state == .paused { queue.remove(job.id) }
+        jobID = nil
     }
 
     /// A copy Studio made for a pick that was not uploaded goes away.
-    private func discardPick() {
+    public func discardPick() {
         if let picked, picked.ownsFile { try? FileManager.default.removeItem(at: picked.file) }
+        picked = nil
+        check = nil
     }
 
     /// Queues the picked file into the video, with the video's own details.
     public func upload(language: AppLanguage) {
-        guard let file = picked, !(showsProgress && job?.state != .failed) else { return }
+        guard !queue.isBlocked, let file = picked, job == nil else { return }
         let settings = UploadSettings(
             description: video.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
             visibility: video.isPublic ? .public : .private,
@@ -101,13 +101,12 @@ public final class ReuploadModel {
         // The queue owns the copy now.
         picked = nil
         check = nil
-        choosingAgain = false
         AUNLog.studio.info("Re-upload queued")
     }
 
     /// A stopped upload goes on (resumable: what was sent stays sent).
     public func retry() {
-        guard let job, job.state == .failed || job.state == .paused else { return }
+        guard !queue.isBlocked, let job, job.state == .failed || job.state == .paused else { return }
         queue.resume(job.id)
     }
 
@@ -116,10 +115,35 @@ public final class ReuploadModel {
     /// Reads a folder's video files (its subfolders too) off the main thread.
     public func search(folder: URL) async {
         let accessing = folder.startAccessingSecurityScopedResource()
-        let files = await Task.detached { Self.videoFiles(in: folder) }.value
+        let scan = Task.detached { Self.videoFiles(in: folder) }
+        let files = await withTaskCancellationHandler {
+            await scan.value
+        } onCancel: {
+            scan.cancel()
+        }
         if accessing { folder.stopAccessingSecurityScopedResource() }
+        guard !Task.isCancelled else { return }
         self.folder = folder
         folderFiles = files
+    }
+
+    func pickFolderHit(
+        _ url: URL,
+        startAccess: (URL) -> Bool = { $0.startAccessingSecurityScopedResource() },
+        stopAccess: (URL) -> Void = { $0.stopAccessingSecurityScopedResource() },
+        copyFile: @MainActor (URL) throws -> URL = UploadView.copyIntoContainer
+    ) {
+        guard let folder else { return }
+        let scoped = startAccess(folder)
+        defer { if scoped { stopAccess(folder) } }
+        let copy = try? copyFile(url)
+        pickedCopy(copy)
+    }
+
+    func pickedCopy(_ url: URL?) {
+        let file = url.flatMap { PickedVideo.make(file: $0, ownsFile: true) }
+        if file == nil, let url { try? FileManager.default.removeItem(at: url) }
+        picked(file)
     }
 
     /// The folder's files that fit the search, best first (at most 200, as Desktop).
@@ -136,6 +160,7 @@ public final class ReuploadModel {
         else { return [] }
         var found: [(url: URL, size: Int64)] = []
         for case let url as URL in walk {
+            if Task.isCancelled { break }
             guard let values = try? url.resourceValues(forKeys: Set(keys)), values.isRegularFile == true,
                 PickedVideo.make(file: url, ownsFile: false) != nil
             else { continue }
