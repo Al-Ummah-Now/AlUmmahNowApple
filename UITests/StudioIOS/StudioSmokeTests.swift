@@ -40,7 +40,10 @@ final class StudioSignInTests: XCTestCase {
             try assertSearchMagnifier(screenshot, rightToLeft: language == "ar")
             search.tap()
             search.typeText("Quran")
-            XCTAssertEqual(search.value as? String, "Quran")
+            // The field can still be taking the last keys when typeText returns (CI read "Qur" once): wait for the
+            // whole word rather than reading it once.
+            let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Quran"), object: search)
+            XCTAssertEqual(XCTWaiter().wait(for: [typed], timeout: 10), .completed, "search reads \(search.value ?? "nil")")
             app.terminate()
         }
     }
