@@ -14,7 +14,7 @@ UNSIGNED=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
 ADHOC=(CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= AUN_ENTITLEMENTS_VARIANT=.debug)
 IPHONE="iPhone 17"
 IPAD="iPad Pro 11-inch (M5)"
-TV="Apple TV 4K (3rd generation)"
+TV="${AUN_TVOS_SIM_DEVICE:-Apple TV 4K (3rd generation)}"
 
 # Resolve an available simulator by device name, platform and runtime version.
 sim_udid() {
@@ -69,17 +69,6 @@ found() { # name [platform version]
   echo "$udid"
 }
 settled() { local udid; udid=$(found "$@") || return; xcrun simctl bootstatus "$udid" -b >/dev/null || return; echo "$udid"; }
-# An Apple TV on the newest tvOS runtime CoreSimulator offers, created if that runtime has none, booted and settled.
-any_tv() {
-  local runtime udid
-  runtime=$(xcrun simctl list -j runtimes | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.tvOS-") and x.get("isAvailable")]; print(max(r, key=lambda x: [int(n) for n in x["version"].split(".")])["identifier"])') || return
-  udid=$(xcrun simctl list -j devices available | python3 -c 'import json,sys; n,r=sys.argv[1:]; print(next(d["udid"] for d in json.load(sys.stdin)["devices"].get(r, []) if d["name"] == n))' "$TV" "$runtime" 2>/dev/null) \
-    || udid=$(xcrun simctl create "$TV" com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K "$runtime") || return
-  echo "testing on $runtime, $udid" >&2
-  xcrun simctl boot "$udid" 2>/dev/null || true
-  xcrun simctl bootstatus "$udid" -b >/dev/null || return
-  echo "$udid"
-}
 # A simulator that has just booted can still be unknown to xcodebuild ("tvOS Simulator (null) doesn't match", "Unable
 # to find a destination matching"). Wait until the scheme lists it, for up to two minutes.
 listed() { # scheme udid
@@ -128,34 +117,10 @@ case "${1:-}" in
       -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}"
     ;;
   tvos)
-    # On the runner the tvOS 27.0 runtime comes and goes: a simulator can fail to boot ("runtime is not available",
-    # "runtime profile not found"), be dropped under the tests ("tvOS Simulator (null) doesn't match"), or the test
-    # process is killed before it connects ("crashed with signal term before establishing connection"). Each time the
-    # runtimes are logged and the tests run once more, on the same build, on the newest tvOS runtime CoreSimulator
-    # still offers (a new Apple TV there when it has none). A test that fails is never run again.
-    log=$(mktemp)
-    TV_FALLBACK=0
-    tv_runtime_lost() {
-      echo "the tvOS runtime went away ($1); runtimes now:" >&2
-      xcrun simctl runtime list >&2 || true
-      xcrun simctl list runtimes >&2 || true
-      TV_FALLBACK=1
-    }
-    for attempt in 1 2; do
-      if ((TV_FALLBACK)); then
-        UDID=$(any_tv)
-      elif ! UDID=$(settled "$TV" tvOS "$TVOS_OS"); then
-        tv_runtime_lost "the Apple TV on tvOS $TVOS_OS did not boot"
-        UDID=$(any_tv)
-      fi
-      listed ViewerTV "$UDID"
-      status=0
-      xcodebuild test "${COMMON[@]}" -scheme ViewerTV -parallel-testing-enabled NO \
-        -destination "platform=tvOS Simulator,id=$UDID" "${UNSIGNED[@]}" 2>&1 | tee "$log" || status=$?
-      ((status == 0)) && break
-      { ((attempt == 1)) && ((TV_FALLBACK == 0)) && grep -qE "Simulator \(null\) doesn|runtime is not available|before establishing connection" "$log" && ! grep -qE "Test Case .* failed|✘ Test .* failed" "$log"; } || exit "$status"
-      tv_runtime_lost "under $UDID"
-    done
+    UDID=$(settled "$TV" tvOS "$TVOS_OS")
+    listed ViewerTV "$UDID"
+    xcodebuild test "${COMMON[@]}" -scheme ViewerTV -parallel-testing-enabled NO \
+      -destination "platform=tvOS Simulator,id=$UDID" "${UNSIGNED[@]}"
     ;;
   mac)
     xcodebuild test "${COMMON[@]}" -scheme ViewerMac -destination "platform=macOS" "${ADHOC[@]}"
@@ -207,23 +172,25 @@ case "${1:-}" in
     # Xcode may rotate its default bundles. Keep one explicit private result per stage for the report.
     RESULTS="${AUN_LIVE_QA_RESULTS:-$DERIVED/LiveQAResults/$(uuidgen)}"
     mkdir -p "$RESULTS"
-    # Allow for the upload (240 s) and content indexing (180 s), but bound every XCTest.
-    for tests in LiveQASignInTests LiveQAUploadTests LiveQAManageTests; do
+    # Studio stages share the simulator, sign-in and upload title. Viewer has its own client and session.
+    case "${2:-all}" in
+      studio) stages=(LiveQASignInTests LiveQAUploadTests LiveQAManageTests) ;;
+      viewer) stages=(LiveQAViewerSignInTests) ;;
+      all) stages=(LiveQASignInTests LiveQAUploadTests LiveQAManageTests LiveQAViewerSignInTests) ;;
+      *) echo "usage: $0 live-qa [studio|viewer|all]" >&2; exit 2 ;;
+    esac
+    batch=$(uuidgen)
+    export TEST_RUNNER_AUN_QA_UPLOAD_BATCH="${batch:0:8}"
+    for tests in "${stages[@]}"; do
+      scheme=StudioIOS
+      if [[ "$tests" == LiveQAViewerSignInTests ]]; then scheme=ViewerIOS; fi
       echo "Live QA stage: $tests"
-      TEST_RUNNER_AUN_EXPECT_TEST_UPLOADS=1 xcodebuild test "${COMMON[@]}" -scheme StudioIOS \
-        "-only-testing:StudioIOSUITests/$tests" \
-        -destination "platform=iOS Simulator,id=$UDID" \
+      TEST_RUNNER_AUN_EXPECT_TEST_UPLOADS=1 xcodebuild test "${COMMON[@]}" -scheme "$scheme" \
+        "-only-testing:${scheme}UITests/$tests" -destination "platform=iOS Simulator,id=$UDID" \
         -parallel-testing-enabled NO -collect-test-diagnostics never \
         -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 \
         -resultBundlePath "$RESULTS/$tests.xcresult" "${ADHOC[@]}"
     done
-    # The viewer app: the same QA account signs in through the Viewer client, then signs out.
-    echo "Live QA stage: LiveQAViewerSignInTests"
-    xcodebuild test "${COMMON[@]}" -scheme ViewerIOS "-only-testing:ViewerIOSUITests/LiveQAViewerSignInTests" \
-      -destination "platform=iOS Simulator,id=$UDID" \
-      -parallel-testing-enabled NO -collect-test-diagnostics never \
-      -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 \
-      -resultBundlePath "$RESULTS/LiveQAViewerSignInTests.xcresult" "${ADHOC[@]}"
     ;;
   frames)
     # Review frames from one StudioIOS UI test class (its frames test runs only with AUN_FRAME_THEMES), on the CI iPad

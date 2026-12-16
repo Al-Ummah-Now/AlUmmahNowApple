@@ -275,37 +275,39 @@
             let frame = titleFrame(title)
             let text = title.lines.first?.text ?? ""
             let kind = l10n(title.kind.labelKey)
-            return HStack(spacing: FanousScale.spacingXs) {
-                Image(systemName: title.style.position == .lowerThird ? "rectangle.bottomthird.inset.filled" : "textformat")
-                    .font(.system(size: 11)).accessibilityHidden(true)
-                Text(text).fanousFont(.label).lineLimit(1)
-                    .environment(
-                        \.layoutDirection,
-                        TitleRenderer.isRightToLeft(text) ? .rightToLeft : .leftToRight)
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(selected ? Fanous.onPrimary : Fanous.textPrimary)
-            .padding(.horizontal, FanousScale.spacingSm)
-            .frame(width: max(8, geometry.x(frame.durationMs) - 2), height: laneHeight - 8, alignment: .leading)
-            .background(selected ? AnyShapeStyle(Fanous.primary) : AnyShapeStyle(Fanous.surfaceRaised))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            .overlay(
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(
-                        selected ? AnyShapeStyle(Fanous.focusRing) : AnyShapeStyle(Fanous.accent),
-                        lineWidth: selected ? 2 : 1)
-            )
-            .overlay(alignment: .leading) { titleHandle(title, start: true) }
-            .overlay(alignment: .trailing) { titleHandle(title, start: false) }
-            .offset(x: geometry.x(frame.startMs) + 1, y: 4)
-            .onTapGesture(count: 2) {
+            return Button {
                 model.selection = title.titleID
-                onEditTitle(title.titleID)
+            } label: {
+                HStack(spacing: FanousScale.spacingXs) {
+                    Image(systemName: title.style.position == .lowerThird ? "rectangle.bottomthird.inset.filled" : "textformat")
+                        .font(.system(size: 11)).accessibilityHidden(true)
+                    Text(text).fanousFont(.label).lineLimit(1)
+                        .environment(
+                            \.layoutDirection,
+                            TitleRenderer.isRightToLeft(text) ? .rightToLeft : .leftToRight)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(selected ? Fanous.onPrimary : Fanous.textPrimary)
+                .padding(.horizontal, FanousScale.spacingSm)
+                .frame(width: max(8, geometry.x(frame.durationMs) - 2), height: laneHeight - 8, alignment: .leading)
+                .background(selected ? AnyShapeStyle(Fanous.primary) : AnyShapeStyle(Fanous.surfaceRaised))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(
+                            selected ? AnyShapeStyle(Fanous.focusRing) : AnyShapeStyle(Fanous.accent),
+                            lineWidth: selected ? 2 : 1)
+                )
+                .contentShape(Rectangle())
             }
-            // Selects on the first click, at once. A plain `onTapGesture` after the double-click one waits out the
-            // double-click interval (about 0.5 s) first, so a click then Delete removed nothing.
-            .simultaneousGesture(TapGesture().onEnded { model.selection = title.titleID })
-            .gesture(
+            .buttonStyle(.plain)
+            .simultaneousGesture(
+                TapGesture(count: 2).onEnded {
+                    model.selection = title.titleID
+                    onEditTitle(title.titleID)
+                }
+            )
+            .simultaneousGesture(
                 DragGesture(minimumDistance: 3)
                     .onChanged { value in
                         model.selection = title.titleID
@@ -318,6 +320,8 @@
                         drag = nil
                     }
             )
+            .overlay(alignment: .leading) { titleHandle(title, start: true) }
+            .overlay(alignment: .trailing) { titleHandle(title, start: false) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
                 l10n(
@@ -340,6 +344,7 @@
                 model.titleEdgeToPlayhead(title.titleID, start: false)
             }
             .accessibilityIdentifier("title-\(index)")
+            .offset(x: geometry.x(frame.startMs) + 1, y: 4)
         }
 
         /// Where a title is drawn while it is being dragged or retimed.

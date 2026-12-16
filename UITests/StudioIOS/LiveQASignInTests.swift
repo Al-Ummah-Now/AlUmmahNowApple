@@ -4,6 +4,11 @@ import XCTest
 /// Studio against QA, as the QA creator: the shared sign-in (UITests/Shared/LiveQASignIn.swift), what Studio showed when a
 /// test failed, and signing every account out.
 class StudioLiveQATestCase: LiveQATestCase {
+    /// All Studio stages in one live pass share a title prefix. Standalone runs use the usual QA prefix.
+    var marker: String {
+        ProcessInfo.processInfo.environment["AUN_QA_UPLOAD_BATCH"].map { "E2E Native " + $0 } ?? "E2E Native"
+    }
+
     override func tearDown() async throws {
         if (testRun?.totalFailureCount ?? 0) > 0 {
             await MainActor.run {
@@ -83,7 +88,7 @@ final class LiveQAUploadTests: StudioLiveQATestCase {
         pattern.tap()
         pattern.press(forDuration: 1.2)
         if app.menuItems["Select All"].waitForExistence(timeout: 3) { app.menuItems["Select All"].tap() }
-        pattern.typeText("E2E Native upload {{date}} {{n}}\n")
+        pattern.typeText("\(marker) upload {{date}} {{n}}\n")
         app.swipeUp()
         keep("upload-form-en")
         app.segmentedControls["upload-visibility"].buttons["Private"].tap()
@@ -124,8 +129,6 @@ final class LiveQAUploadTests: StudioLiveQATestCase {
 /// Manage against QA on the creator's own test uploads ("E2E Native …"): find them, bulk edit, delete, then
 /// queue them for permanent deletion, which also cleans up after the upload test. Then analytics.
 final class LiveQAManageTests: StudioLiveQATestCase {
-    private let marker = "E2E Native"
-
     @MainActor
     private func noLoadError(_ app: XCUIApplication) {
         XCTAssertEqual(
@@ -152,14 +155,14 @@ final class LiveQAManageTests: StudioLiveQATestCase {
                 XCTFail("Timed out selecting test uploads.")
                 return
             }
-            let candidates = query.allElementsBoundByIndex
-            if let next = candidates.first(where: { !$0.identifier.isEmpty && !tapped.contains($0.identifier) }) {
+            let remaining = query.matching(NSPredicate(format: "identifier != '' AND NOT (identifier IN %@)", Array(tapped)))
+            let next = remaining.firstMatch
+            if next.exists {
                 let id = next.identifier
                 let target = query.matching(identifier: id).firstMatch
-                if target.exists {
-                    target.tap()
-                    tapped.insert(id)
-                }
+                XCTAssertTrue(target.exists, "The matching upload row disappeared before selection.")
+                target.tap()
+                tapped.insert(id)
                 continue
             }
             guard tapped.count >= 4, swipes < 6 else { break }
@@ -168,10 +171,7 @@ final class LiveQAManageTests: StudioLiveQATestCase {
             guard container.exists else { break }
             container.swipeUp()
             swipes += 1
-            let hasMore = query.allElementsBoundByIndex.contains {
-                !$0.identifier.isEmpty && !tapped.contains($0.identifier)
-            }
-            if !hasMore { break }
+            if !remaining.firstMatch.exists { break }
         }
     }
 
@@ -214,7 +214,7 @@ final class LiveQAManageTests: StudioLiveQATestCase {
         guard openTabWithTestUploads(app) else {
             // Right after the upload test (ci.sh live-qa) the uploads must be there; on their own, skip.
             if ProcessInfo.processInfo.environment["AUN_EXPECT_TEST_UPLOADS"] == "1" {
-                XCTFail("The upload test's \(marker) videos never appeared in the channel's content.")
+                XCTFail("The upload test's E2E Native videos never appeared in the channel's content.")
                 return
             }
             throw XCTSkip("No \(marker) uploads on QA; run LiveQAUploadTests first.")
@@ -251,7 +251,7 @@ final class LiveQAManageTests: StudioLiveQATestCase {
         // Soft delete.
         if !testRows(app).firstMatch.waitForExistence(timeout: 5) {
             // A clip that was still processing during bulk edit may have finished and moved to Published.
-            XCTAssertTrue(openTabWithTestUploads(app), "The upload test's \(marker) videos disappeared after bulk edit.")
+            XCTAssertTrue(openTabWithTestUploads(app), "The upload test's E2E Native videos disappeared after bulk edit.")
         }
         if !app.buttons["bulk-delete"].exists {
             if !app.buttons["Done"].exists { app.buttons["content-select"].tap() }
