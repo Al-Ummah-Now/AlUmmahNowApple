@@ -35,6 +35,11 @@
                         selection = "home"
                     }
                     .accessibilityIdentifier("section-home")
+                    if core.catalog is any ViewerSearching {
+                        FanousSidebarRow(l10n("viewer.search.title"), icon: "magnifyingglass", selected: selection == "search") {
+                            selection = "search"
+                        }
+                    }
                     if !duplicateCollections.isEmpty {
                         FanousSidebarRow(l10n("duplicates.library"), icon: "books.vertical", selected: false) {
                             showDuplicateLibrary = true
@@ -123,7 +128,11 @@
         }
 
         @ViewBuilder private var detail: some View {
-            if selection == "live" {
+            if selection == "search", let search = core.catalog as? any ViewerSearching {
+                NavigationStack {
+                    ViewerSearchView(service: search, environment: core.environment) { open(.video($0)) }
+                }
+            } else if selection == "live" {
                 LiveListView(live: core.live) { open(.live($0.id)) }
             } else {
                 HomeView(core: core, hasLive: $hasLive, open: open)

@@ -1291,3 +1291,14 @@
 "viewer.account.deleted" = "حُذف حسابك وسُجّل خروجك من جميع التطبيقات.";
 "viewer.account.signOutTitle" = "أتريد تسجيل الخروج؟";
 "viewer.account.signOutMessage" = "سيُسجَّل خروجك على هذا الجهاز وتنتهي هذه الجلسة على الخادم. تبقى اشتراكاتك وقوائم تشغيلك وتعليقاتك في حسابك.";
+"viewer.search.title" = "بحث";
+"viewer.search.recent" = "عمليات البحث الأخيرة";
+"viewer.search.clear" = "محو عمليات البحث الأخيرة";
+"viewer.search.type" = "نوع المحتوى";
+"viewer.search.all" = "الكل";
+"viewer.search.video" = "مرئيات";
+"viewer.search.short" = "مرئيات قصيرة";
+"viewer.search.channel" = "قنوات";
+"viewer.search.playlist" = "قوائم تشغيل";
+"viewer.search.empty" = "لا توجد نتائج";
+"viewer.search.more" = "عرض المزيد";

@@ -1291,3 +1291,14 @@
 "viewer.account.deleted" = "Your account was deleted and you are signed out of all apps.";
 "viewer.account.signOutTitle" = "Sign out?";
 "viewer.account.signOutMessage" = "This signs you out on this device and ends this session on the server. Your subscriptions, playlists and comments stay with your account.";
+"viewer.search.title" = "Search";
+"viewer.search.recent" = "Recent searches";
+"viewer.search.clear" = "Clear recent searches";
+"viewer.search.type" = "Content type";
+"viewer.search.all" = "All";
+"viewer.search.video" = "Videos";
+"viewer.search.short" = "Shorts";
+"viewer.search.channel" = "Channels";
+"viewer.search.playlist" = "Playlists";
+"viewer.search.empty" = "No results";
+"viewer.search.more" = "Show more";

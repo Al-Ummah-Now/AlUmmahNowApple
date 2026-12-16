@@ -81,3 +81,26 @@ public struct FixtureCatalogService: CatalogServicing {
 
     private static let subtitleURL = URL(string: "https://fixtures.invalid/subtitles.vtt")!
 }
+
+extension FixtureCatalogService: ViewerSearching {
+    public func search(_ query: ViewerSearchQuery) async throws -> ViewerSearchPage {
+        let matches = Self.videos.filter { video in
+            [video.title, video.titleLocalized?.ar, video.titleLocalized?.en].compactMap { $0 }
+                .contains { $0.localizedCaseInsensitiveContains(query.text) }
+        }
+        let videos = matches.filter { _ in (query.type == nil || query.type == "video") && query.format != "short" }
+        return ViewerSearchPage(
+            results: videos.map { video in
+                let payload = ViewerSearchItem.Content(
+                    title: video.title, titleLocalized: video.titleLocalized,
+                    name: nil, nameLocalized: nil, isShort: false, handle: nil, content: nil)
+                return ViewerSearchItem(type: "video", id: video.id, video: payload, channel: nil, playlist: nil, post: nil)
+            }, nextCursor: nil)
+    }
+
+    public func suggestions(for text: String) async throws -> [ViewerSuggestion] {
+        try await search(ViewerSearchQuery(text: text)).results.prefix(8).map {
+            ViewerSuggestion(text: $0.video?.title ?? "", titleLocalized: $0.video?.titleLocalized, type: $0.type, id: $0.id)
+        }
+    }
+}

@@ -43,6 +43,7 @@ public struct ViewerSearchItem: Decodable, Sendable {
         public let nameLocalized: LocalizedText?
         public let isShort: Bool?
         public let handle: String?
+        public let content: String?
     }
 }
 
