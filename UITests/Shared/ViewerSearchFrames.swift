@@ -29,7 +29,7 @@ enum ViewerSearchFrames {
         XCTAssertTrue(app.buttons[resultTitle].firstMatch.waitForExistence(timeout: 15), app.debugDescription)
         capture(31, "search-suggestions")
         #if os(tvOS)
-            let submit = app.buttons["viewer-submit-search"]
+            let submit = app.cells.containing(.button, identifier: "viewer-submit-search").firstMatch
             for _ in 0..<4 where !submit.hasFocus { XCUIRemote.shared.press(.down) }
             XCTAssertTrue(submit.hasFocus, app.debugDescription)
             XCUIRemote.shared.press(.select)
