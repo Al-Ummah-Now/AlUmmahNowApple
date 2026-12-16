@@ -15,6 +15,7 @@ struct ReuploadView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let session: StudioSession
     @State var model: ReuploadModel
+    @State private var needsSignIn = false
     @State private var importing = false
     enum ImportMode { case file, folder }
     @State private var mode = ImportMode.file
@@ -27,7 +28,7 @@ struct ReuploadView: View {
         if let refusal = session.accountState { return StudioFailure.refusalMessage(refusal) }
         if let gate = session.creatorTerms.gate { return gate.updated ? "studio.terms.updatedBody" : "studio.terms.body" }
         if session.uploads.termsBlocked.contains(model.accountID) { return "studio.terms.body" }
-        return session.uploads.isBlocked(model.accountID) ? UploadQueue.accountStateKey : nil
+        return session.uploads.accountBlocks[model.accountID].flatMap(StudioFailure.refusalMessage)
     }
 
     var body: some View {
@@ -91,6 +92,7 @@ struct ReuploadView: View {
                 if (error as NSError).code != NSUserCancelledError { model.picked(nil) }
             }
         }
+        .uploadSignInPrompt($needsSignIn, session: session)
         .onDisappear {
             pickTask?.cancel()
             model.discardPick()
@@ -271,7 +273,11 @@ struct ReuploadView: View {
 
     @ViewBuilder private var pickedButtons: some View {
         Button(l10n(model.check?.warn == true ? "studio.reupload.uploadAnyway" : "studio.reupload.upload")) {
-            model.upload(language: l10n.language)
+            Task {
+                let submitted = await session.submitUpload(for: model.accountID) { model.upload(language: l10n.language) }
+                needsSignIn =
+                    !submitted && session.account?.id == model.accountID && !session.isSigningIn && !session.isDeletingAccount
+            }
         }
         .buttonStyle(FanousButtonStyle(.primary))
         .disabled(blocked != nil)

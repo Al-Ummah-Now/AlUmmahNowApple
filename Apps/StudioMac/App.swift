@@ -34,19 +34,15 @@ struct StudioMacApp: App {
     @NSApplicationDelegateAdaptor(StudioMacDelegate.self) private var delegate
     @State private var settings = AppSettings()
     @State private var siteTheme = SiteThemeStore.live()
-    private let uploads: UploadQueue
-    private let services: StudioServices
-    private let preferences: UserDefaults
+    private let session: StudioSession
     private let push: AppPushController
 
     init() {
         AppKitLayoutDirection.match(AppSettings().language)
         let fixtures = MainActor.assumeIsolated { StudioBootstrap.usesFixtures() }
         let builtServices = StudioBootstrap.services()
-        self.services = builtServices
         let preferences = StudioBootstrap.preferences()
-        self.preferences = preferences
-        uploads = UploadQueue(services: builtServices, defaults: preferences)
+        let uploads = UploadQueue(services: builtServices, defaults: preferences)
         let pushService: any AppPushRegistering =
             fixtures
             ? NoopAppPushService()
@@ -59,6 +55,14 @@ struct StudioMacApp: App {
                 pendingStore: fixtures ? NoopPendingPushUnregisterStore() : KeychainPendingPushUnregisterStore(appRole: "studio"),
                 monitorNetwork: !fixtures)
         }
+        session = StudioSession(
+            services: builtServices, uploads: uploads,
+            authenticator: fixtures ? FixtureWebAuthenticator() as any WebAuthenticating : SystemWebAuthenticator(),
+            passkeyAuthenticator: fixtures ? FixturePasskeyAuthenticator.fromLaunchArguments() : SystemPasskeyAuthenticator(),
+            defaults: preferences)
+        session.onBeforeSignOut = { _, bearer in
+            if !fixtures { await controller.unregisterOnSignOut(bearerToken: bearer) }
+        }
         self.push = controller
         MainActor.assumeIsolated { StudioMacDelegate.push = controller }
         AutomationWindow.forgetSavedFrames()
@@ -67,11 +71,7 @@ struct StudioMacApp: App {
     var body: some Scene {
         WindowGroup {
             StudioRootView(
-                services: services, uploads: uploads,
-                authenticator: StudioBootstrap.usesFixtures()
-                    ? FixtureWebAuthenticator() as any WebAuthenticating : SystemWebAuthenticator(),
-                passkeyAuthenticator: StudioBootstrap.usesFixtures() ? FixturePasskeyAuthenticator.fromLaunchArguments() : nil,
-                preferences: preferences,
+                session: session,
                 onActiveAccountChanged: { _ in
                     guard !StudioBootstrap.usesFixtures() else { return }
                     StudioMacDelegate.language = settings.language
@@ -79,10 +79,6 @@ struct StudioMacApp: App {
                         NSApplication.shared.registerForRemoteNotifications()
                         await push.syncRegistration(language: settings.language)
                     }
-                },
-                onBeforeSignOut: { _, bearerToken in
-                    guard !StudioBootstrap.usesFixtures() else { return }
-                    await push.unregisterOnSignOut(bearerToken: bearerToken)
                 },
                 onForeground: { activeAccountID in
                     guard !StudioBootstrap.usesFixtures() else { return }

@@ -4,8 +4,6 @@ import Foundation
 /// Account deletion in the session: what this device keeps of an account (`DeletionDevice`), the records that are open, and
 /// the fresh sign-in. `AccountDeletion` is the flow, `DeleteAccountModel` the dialog.
 extension StudioSession {
-    static let accountRemoved = Notification.Name("AUNStudioAccountRemoved")
-
     /// Number of channels the active account owns, once channels are loaded (nil while loading or failed).
     public var ownedChannelCount: Int? {
         channelsState == .loaded ? allChannels.filter { $0.role == .owner }.count : nil
@@ -60,7 +58,6 @@ extension StudioSession {
         for id in await settleDeletions() where accounts.contains(where: { $0.id == id }) {
             composer.discard(of: id)
             await showRemaining(without: id)
-            tellOtherWindows(id)
         }
         if asked, notice == nil, openDeletions.contains(where: { $0.stage == .deleteSent }) {
             notice = StudioNotice("studio.deleteAccount.stillUnknown")
@@ -92,7 +89,7 @@ extension StudioSession {
     func refreshAccounts() async {
         do {
             let gone = deletedAccounts
-            accounts = try await services.accounts.accounts().filter { !gone.contains($0.id) }
+            updateAccounts(try await services.accounts.accounts().filter { !gone.contains($0.id) })
         } catch {
             AUNLog.studio.error("Reading accounts failed: \(error)")
         }
@@ -152,31 +149,6 @@ extension StudioSession {
         composer.discard(of: accountID)
         await showRemaining(without: accountID)
         notice = Self.deletedNotice(leftover: leftover, contentErased: contentErased)
-        tellOtherWindows(accountID)
-    }
-
-    private func tellOtherWindows(_ accountID: String) {
-        NotificationCenter.default.post(
-            name: Self.accountRemoved, object: self, userInfo: ["account": accountID, "uploads": uploads.store.url])
-    }
-
-    /// Other windows of this process on the same uploads (Mac) are told when an account is gone.
-    func observeRemovedAccounts() -> ObserverToken {
-        let name = Self.accountRemoved
-        let token = NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
-            let account = note.userInfo?["account"] as? String
-            let store = note.userInfo?["uploads"] as? URL
-            let sender = (note.object as AnyObject?).map(ObjectIdentifier.init)
-            MainActor.assumeIsolated {
-                guard let self, let account, sender != ObjectIdentifier(self), store == self.uploads.store.url else { return }
-                Task {
-                    self.refreshDeletions()
-                    self.composer.discard(of: account)
-                    await self.showRemaining(without: account)
-                }
-            }
-        }
-        return ObserverToken(token)
     }
 
     // MARK: Fresh sign-in
@@ -251,12 +223,4 @@ extension StudioSession: DeletionDevice {
     }
 
     public func forgetChoices(of accountID: String) { defaults.removeObject(forKey: Self.channelKey(accountID)) }
-}
-
-/// Stops observing when it goes away.
-final class ObserverToken {
-    private let token: any NSObjectProtocol
-
-    init(_ token: any NSObjectProtocol) { self.token = token }
-    deinit { NotificationCenter.default.removeObserver(token) }
 }

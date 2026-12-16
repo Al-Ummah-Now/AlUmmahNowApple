@@ -50,7 +50,7 @@ public final class UploadQueue {
     private(set) var signedInAccounts: Set<String> = []
     private(set) var accountBlocks: [String: Refusal] = [:]
     private(set) var termsBlocked: Set<String> = []
-    let events = NSHashTable<UploadQueueEvents>.weakObjects()
+    weak var events: UploadQueueEvents?
 
     func isBlocked(_ accountID: String) -> Bool { accountBlocks[accountID] != nil || termsBlocked.contains(accountID) }
 
@@ -529,7 +529,7 @@ extension UploadQueue {
                 $0.inFlight = 0
                 $0.failure = Self.termsRequiredKey
             }
-            for observer in events.allObjects { observer.onTermsRequired?(job.accountID) }
+            StudioUploadAccount.$id.withValue(nil) { events?.onTermsRequired?(job.accountID) }
             return
         }
         if let coreError = error as? CoreError, let refusal = coreError.refusal, refusal.isAccountState {
@@ -540,13 +540,13 @@ extension UploadQueue {
                 $0.inFlight = 0
                 $0.failure = Self.accountStateKey
             }
-            for observer in events.allObjects { observer.onAccountState?(job.accountID, refusal) }
+            StudioUploadAccount.$id.withValue(nil) { events?.onAccountState?(job.accountID, refusal) }
             return
         }
         AUNLog.studio.error("Upload \(id, privacy: .public) failed: \(error)")
         guard let key = Self.failureKey(error) else {
             remove(id)
-            for observer in events.allObjects { observer.onFeatureOff?(job.accountID) }
+            StudioUploadAccount.$id.withValue(nil) { events?.onFeatureOff?(job.accountID) }
             return
         }
         update(id) {
@@ -559,7 +559,6 @@ extension UploadQueue {
 
 @MainActor
 final class UploadQueueEvents {
-    var onAccountsChanged: (([StudioAccount], StudioAccount?) -> Void)?
     /// Called when the server refuses for the whole account (pending deletion, ban). The queue pauses rather than
     /// fails its jobs, and runs nothing until `unblock()`.
     var onAccountState: ((String, Refusal) -> Void)?

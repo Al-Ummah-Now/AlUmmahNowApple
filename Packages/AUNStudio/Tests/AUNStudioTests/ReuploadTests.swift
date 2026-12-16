@@ -391,9 +391,17 @@ extension ReuploadFlowTests {
         let services = StudioServices.fixtures(signedIn: true)
         let uploads = queue(ReuploadStudio())
         let first = StudioSession(services: services, uploads: uploads, authenticator: FixtureWebAuthenticator())
-        let second = StudioSession(services: services, uploads: uploads, authenticator: FixtureWebAuthenticator())
+        let second = StudioRootView(session: first).session
         await first.start()
         let original = try #require(second.account?.id)
+        let picked = try file()
+        first.composer.add([try #require(PickedVideo.make(file: picked, ownsFile: true))])
+        first.isDeletingAccount = true
+        await second.signOut(original)
+        await second.signIn(addingAccount: true)
+        await second.start()
+        #expect(first.account?.id == original && first.accounts.count == 1)
+        first.isDeletingAccount = false
         await second.signIn(addingAccount: true)
         let added = try #require(first.account?.id)
         #expect(added != original)
@@ -401,6 +409,8 @@ extension ReuploadFlowTests {
         await first.switchAccount(to: original)
         #expect(second.account?.id == original)
         await second.signOut(original)
+        #expect(!FileManager.default.fileExists(atPath: picked.path))
+        #expect(first.composer.files.isEmpty)
         #expect(first.account?.id == added)
         #expect(uploads.signedInAccounts == [added])
         await first.signOut(added)
@@ -411,11 +421,9 @@ extension ReuploadFlowTests {
     @Test func secondWindowObservesTheRunningReupload() async throws {
         let services = StudioServices.fixtures(signedIn: true)
         let queue = queue(ReuploadStudio(), FixtureTUSTransfer(delay: .seconds(30)))
-        func window() -> StudioSession {
-            StudioSession(services: services, uploads: queue, authenticator: FixtureWebAuthenticator())
-        }
-        let first = window()
-        let second = window()
+        let session = StudioSession(services: services, uploads: queue, authenticator: FixtureWebAuthenticator())
+        let first = StudioRootView(session: session).session
+        let second = StudioRootView(session: session).session
         #expect(first.uploads === second.uploads)
         let job = queued(try file())
         first.uploads.enqueue([job])

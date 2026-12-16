@@ -97,9 +97,12 @@ extension StudioSession {
     /// version is shown before the person agrees. A late refusal of another account is ignored.
     public func requireCreatorTerms(for accountID: String? = nil) {
         if let accountID, account?.id != accountID { return }
-        guard account != nil else { return }
+        guard let target = account?.id else { return }
         if !needsCreatorTerms { creatorTerms = .required(.init(version: knownTermsVersion)) }
-        Task { await refreshCreatorAccess(afterRefusal: true) }
+        Task {
+            guard account?.id == target else { return }
+            await refreshCreatorAccess(afterRefusal: true)
+        }
     }
 
     /// Reads `GET /api/me/creator`: after sign-in, on return to the app, and after a `403 terms_required`. A failed read

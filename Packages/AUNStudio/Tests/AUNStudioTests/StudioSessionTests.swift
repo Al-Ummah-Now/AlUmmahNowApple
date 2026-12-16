@@ -28,6 +28,27 @@ struct StudioSessionTests {
         StudioSession(services: .fixtures(signedIn: signedIn), authenticator: authenticator, defaults: defaults())
     }
 
+    @Test func expiredSignInPreservesThePickedFileAndAsksToSignIn() async throws {
+        var services = StudioServices.fixtures(signedIn: true)
+        var expired = FixtureAccountService.creator
+        expired.needsReauth = true
+        services.accounts = FixtureAccountService(signedIn: [expired])
+        let session = StudioSession(services: services, authenticator: FixtureWebAuthenticator(), defaults: defaults())
+        await session.start()
+        let file = try TermsTest.job().file
+        defer { session.composer.discard(of: expired.id) }
+        session.composer.add([try #require(PickedVideo.make(file: file, ownsFile: true))])
+        let channel = try #require(session.channel)
+        let submitted = await session.submitUpload(for: expired.id) {
+            session.uploads.enqueue(session.composer.makeJobs(channel: channel, accountID: expired.id, language: .en))
+        }
+        #expect(!submitted)
+        #expect(session.notice?.key == "studio.error.signIn")
+        #expect(session.composer.files.first?.file == file)
+        #expect(FileManager.default.fileExists(atPath: file.path))
+        #expect(session.uploads.jobs.isEmpty)
+    }
+
     @Test func startsSignedOutWithoutAccounts() async {
         let session = session()
         await session.start()
@@ -67,34 +88,36 @@ struct StudioSessionTests {
     }
 
     @Test func aStudioLinkPicksItsChannelAndSection() async {
+        let window = StudioWindowState()
         let session = session(signedIn: true)
         await session.start()
-        await session.open(StudioLink(channelID: "fixture-channel-2", section: .analytics))
+        await window.open(StudioLink(channelID: "fixture-channel-2", section: .analytics), in: session)
         #expect(session.channel?.id == "fixture-channel-2")
-        #expect(session.linkedSection == .analytics)
-        let serial = session.linkSerial
-        session.consumeLink()
-        #expect(session.linkedSection == nil)
+        #expect(window.linkedSection == .analytics)
+        let serial = window.linkSerial
+        window.linkedSection = nil
+        #expect(window.linkedSection == nil)
 
         // A moderator channel is accessible and can be opened directly.
-        await session.open(StudioLink(channelID: "fixture-channel-3", section: .home))
+        await window.open(StudioLink(channelID: "fixture-channel-3", section: .home), in: session)
         #expect(session.channel?.id == "fixture-channel-3")
-        #expect(session.linkedSection == .home)
-        #expect(session.linkSerial == serial + 1)
+        #expect(window.linkedSection == .home)
+        #expect(window.linkSerial == serial + 1)
 
         // A channel that does not belong to the signed-in account keeps the current one; the section still opens.
-        await session.open(StudioLink(channelID: "other-account-channel", section: .content))
+        await window.open(StudioLink(channelID: "other-account-channel", section: .content), in: session)
         #expect(session.channel?.id == "fixture-channel-3")
-        #expect(session.linkedSection == .content)
-        #expect(session.linkSerial == serial + 2)
+        #expect(window.linkedSection == .content)
+        #expect(window.linkSerial == serial + 2)
     }
 
     @Test func aLinkBeforeTheChannelsLoadAppliesOnceTheyDo() async {
+        let window = StudioWindowState()
         let session = session(signedIn: true)
-        await session.open(StudioLink(channelID: "fixture-channel-2", section: .content))
+        await window.open(StudioLink(channelID: "fixture-channel-2", section: .content), in: session)
         await session.start()
         #expect(session.channel?.id == "fixture-channel-2")
-        #expect(session.linkedSection == .content)
+        #expect(window.linkedSection == .content)
     }
 
     @Test func linkSectionsMapToTheShells() {

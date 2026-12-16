@@ -14,6 +14,7 @@ actor TermsStudioStub: StudioServicing {
     private var uploadError: CoreError = .refused(Refusal(code: Refusal.termsRequired))
     private var held: Set<Call> = []
     private var waiting: [Call: [CheckedContinuation<Void, Never>]] = [:]
+    private(set) var readOwners: [String?] = []
     private(set) var reads = 0
     private(set) var posted: [String] = []
     private(set) var initiated = 0
@@ -42,6 +43,7 @@ actor TermsStudioStub: StudioServicing {
     }
 
     func creatorAccess() async throws -> CreatorAccess {
+        readOwners.append(StudioUploadAccount.id)
         reads += 1
         // The server answers when it is asked; a held answer arrives late.
         let answer = access

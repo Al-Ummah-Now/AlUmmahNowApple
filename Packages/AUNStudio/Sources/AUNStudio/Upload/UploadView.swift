@@ -58,6 +58,7 @@ extension View {
 
 /// Upload one video or many: pick files, set values for all of them, follow the queue.
 struct UploadView: View {
+    @State private var needsSignIn = false
     @Environment(\.l10n) private var l10n
     let session: StudioSession
     private var composer: UploadComposer { session.composer }
@@ -103,6 +104,7 @@ struct UploadView: View {
                 }
             }
         }
+        .uploadSignInPrompt($needsSignIn, session: session)
         .fanousPage()
         .navigationTitle(l10n("studio.upload.title"))
         .task {
@@ -242,7 +244,15 @@ struct UploadView: View {
             let problem = composer.problem()
             Button {
                 guard let account = session.account else { return }
-                session.uploads.enqueue(composer.makeJobs(channel: channel, accountID: account.id, language: l10n.language))
+                Task {
+                    let submitted = await session.submitUpload(for: account.id) {
+                        guard session.channel?.id == channel.id else { return }
+                        session.uploads.enqueue(
+                            composer.makeJobs(channel: channel, accountID: account.id, language: l10n.language))
+                    }
+                    needsSignIn =
+                        !submitted && session.account?.id == account.id && !session.isSigningIn && !session.isDeletingAccount
+                }
             } label: {
                 Text(l10n("studio.upload.send", DisplayFormat.number(composer.files.count, l10n.language)))
                     .frame(maxWidth: .infinity)

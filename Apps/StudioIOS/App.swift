@@ -48,18 +48,14 @@ struct StudioIOSApp: App {
     @UIApplicationDelegateAdaptor(StudioAppDelegate.self) private var delegate
     @State private var settings = AppSettings()
     @State private var siteTheme = SiteThemeStore.live()
-    private let uploads: UploadQueue
-    private let services: StudioServices
-    private let preferences: UserDefaults
+    private let session: StudioSession
     private let push: AppPushController
 
     init() {
         let fixtures = MainActor.assumeIsolated { StudioBootstrap.usesFixtures() }
         let builtServices = StudioBootstrap.services()
-        self.services = builtServices
         let preferences = StudioBootstrap.preferences()
-        self.preferences = preferences
-        uploads = UploadQueue(services: builtServices, defaults: preferences)
+        let uploads = UploadQueue(services: builtServices, defaults: preferences)
         let pushService: any AppPushRegistering =
             fixtures
             ? NoopAppPushService()
@@ -72,6 +68,14 @@ struct StudioIOSApp: App {
                 pendingStore: fixtures ? NoopPendingPushUnregisterStore() : KeychainPendingPushUnregisterStore(appRole: "studio"),
                 monitorNetwork: !fixtures)
         }
+        session = StudioSession(
+            services: builtServices, uploads: uploads,
+            authenticator: fixtures ? FixtureWebAuthenticator() as any WebAuthenticating : SystemWebAuthenticator(),
+            passkeyAuthenticator: fixtures ? FixturePasskeyAuthenticator.fromLaunchArguments() : SystemPasskeyAuthenticator(),
+            defaults: preferences)
+        session.onBeforeSignOut = { _, bearer in
+            if !fixtures { await controller.unregisterOnSignOut(bearerToken: bearer) }
+        }
         self.push = controller
         MainActor.assumeIsolated { StudioAppDelegate.push = controller }
     }
@@ -79,11 +83,7 @@ struct StudioIOSApp: App {
     var body: some Scene {
         WindowGroup {
             StudioRootView(
-                services: services, uploads: uploads,
-                authenticator: StudioBootstrap.usesFixtures()
-                    ? FixtureWebAuthenticator() as any WebAuthenticating : SystemWebAuthenticator(),
-                passkeyAuthenticator: StudioBootstrap.usesFixtures() ? FixturePasskeyAuthenticator.fromLaunchArguments() : nil,
-                preferences: preferences,
+                session: session,
                 onActiveAccountChanged: { _ in
                     guard !StudioBootstrap.usesFixtures() else { return }
                     StudioAppDelegate.language = settings.language
@@ -91,10 +91,6 @@ struct StudioIOSApp: App {
                         UIApplication.shared.registerForRemoteNotifications()
                         await push.syncRegistration(language: settings.language)
                     }
-                },
-                onBeforeSignOut: { _, bearerToken in
-                    guard !StudioBootstrap.usesFixtures() else { return }
-                    await push.unregisterOnSignOut(bearerToken: bearerToken)
                 },
                 onForeground: { activeAccountID in
                     guard !StudioBootstrap.usesFixtures() else { return }

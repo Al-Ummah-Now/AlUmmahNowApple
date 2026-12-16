@@ -214,7 +214,7 @@ struct UploadQueueTests {
         var reported: Refusal?
         let observer = UploadQueueEvents()
         defer { withExtendedLifetime(observer) {} }
-        queue.events.add(observer)
+        queue.events = observer
         observer.onAccountState = { _, refusal in reported = refusal }
         queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 10), title: "Three")])
@@ -241,8 +241,11 @@ struct UploadQueueTests {
             var asked = 0
             let observer = UploadQueueEvents()
             defer { withExtendedLifetime(observer) {} }
-            queue.events.add(observer)
-            observer.onFeatureOff = { _ in asked += 1 }
+            queue.events = observer
+            observer.onFeatureOff = { _ in
+                #expect(StudioUploadAccount.id == nil)
+                asked += 1
+            }
             queue.setSignedInAccounts(["a1"])
             queue.enqueue([job(try file(bytes: 10), title: "Four")])
             try await waitUntilIdle(queue)

@@ -11,6 +11,15 @@ struct CreatorTermsUploadTests {
         session.uploads.jobs.first { $0.id == job.id }?.state
     }
 
+    @Test func termsRefreshLeavesTheUploadCredentialContext() async throws {
+        let studio = TermsStudioStub(.terms(false))
+        let session = await TermsTest.started(studio)
+        await studio.refuseUploads()
+        session.uploads.enqueue([try TermsTest.job()])
+        await TermsTest.until { await studio.reads >= 2 }
+        #expect(await studio.readOwners == [nil, nil])
+    }
+
     @Test func aRefusedUploadWaitsUnderTheGateAndGoesOnOnceAccepted() async throws {
         let studio = TermsStudioStub(.terms(true))
         let session = await TermsTest.started(studio)
@@ -185,6 +194,22 @@ struct CreatorTermsUploadTests {
         #expect(session.uploads.isBlocked(job.accountID))
         #expect(session.creatorTerms == .accepted)
         #expect(!session.uploads.isBlocked(session.account!.id))
+        await studio.failReads()
+        await session.switchAccount(to: job.accountID)
+        #expect(session.creatorTerms.gate != nil)
+        #expect(session.uploads.isBlocked(job.accountID))
+    }
+
+    @Test func aNewWindowKeepsTheBannedAccountsReason() async throws {
+        let studio = TermsStudioStub(.terms(true))
+        let session = await TermsTest.started(studio)
+        await studio.refuseUploads(with: .refused(Refusal(code: Refusal.banned)))
+        let job = try TermsTest.job()
+        session.uploads.enqueue([job])
+        await TermsTest.until { session.uploads.isBlocked(job.accountID) }
+        let second = StudioRootView(session: session)
+        await second.session.start()
+        #expect(second.session.accountState?.code == Refusal.banned)
     }
 
     @Test func theTermsNeverEndAnAccountBlock() async throws {
