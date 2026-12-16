@@ -132,7 +132,7 @@ shoot() { # app scheme destination device themes [udid]
         TEST_RUNNER_AUN_SCREENSHOT_THEMES="${AUN_SCREENSHOT_THEMES:-$themes}" \
         TEST_RUNNER_AUN_SCREENSHOT_LANGUAGES="$lang" \
         xcodebuild "${test_command[@]}" -destination "$destination" \
-        -collect-test-diagnostics never -only-testing:"${scheme}UITests/StoreScreenshots" \
+        -collect-test-diagnostics never -only-testing:"${scheme}UITests/StoreScreenshots${AUN_SCREENSHOT_TEST:-}" \
         -resultBundlePath "$bundle"; then
         break
       fi

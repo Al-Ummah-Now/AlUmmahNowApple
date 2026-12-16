@@ -15,7 +15,7 @@ final class StoreScreenshots: XCTestCase {
         // Between Recent uploads (to 584) and Drafts and scheduled (from 600).
         ("home", 592),
         // The window ends in the gap between the fourth and fifth visible cards.
-        ("content", 718),
+        ("content", 726),
         ("upload", 680),
         // Between the daily chart (to 648) and Top videos (from 665).
         ("analytics", 656),
@@ -42,6 +42,26 @@ final class StoreScreenshots: XCTestCase {
     }
 
     @MainActor
+    func testNotificationScreenshots() throws {
+        try XCTSkipUnless(StoreScreenshot.reviewShots)
+        for language in StoreScreenshot.languages {
+            for theme in StoreScreenshot.themes {
+                let inbox = launch(language, theme, height: 592)
+                let bell = inbox.buttons["notifications-bell"].firstMatch
+                let count = language == "ar" ? "٢" : "2"
+                XCTAssertTrue(bell.waitForExistence(timeout: 15))
+                expectation(for: NSPredicate(format: "value == %@", count), evaluatedWith: bell)
+                waitForExpectations(timeout: 10)
+                StoreScreenshot.capture(inbox, self, .init(language: language, theme: theme, index: 20, name: "bell"))
+                bell.click()
+                XCTAssertTrue(inbox.buttons["notifications-mark-all-read"].firstMatch.waitForExistence(timeout: 10))
+                StoreScreenshot.capture(inbox, self, .init(language: language, theme: theme, index: 21, name: "inbox"))
+                inbox.terminate()
+            }
+        }
+    }
+
+    @MainActor
     func testStoreScreenshots() {
         for language in StoreScreenshot.languages {
             for theme in StoreScreenshot.themes {
@@ -61,18 +81,6 @@ final class StoreScreenshots: XCTestCase {
                 }
                 app?.terminate()
                 if StoreScreenshot.reviewShots {
-                    let inbox = launch(language, theme, height: 592)
-                    let bell = inbox.buttons["notifications-bell"].firstMatch
-                    let count = language == "ar" ? "٢" : "2"
-                    XCTAssertTrue(bell.waitForExistence(timeout: 15))
-                    expectation(for: NSPredicate(format: "value == %@", count), evaluatedWith: bell)
-                    waitForExpectations(timeout: 10)
-                    StoreScreenshot.capture(inbox, self, .init(language: language, theme: theme, index: 20, name: "bell"))
-                    bell.click()
-                    XCTAssertTrue(inbox.buttons["notifications-mark-all-read"].firstMatch.waitForExistence(timeout: 10))
-                    StoreScreenshot.capture(inbox, self, .init(language: language, theme: theme, index: 21, name: "inbox"))
-                    inbox.terminate()
-
                     let lower = launch(language, theme, height: lowerHeight, extra: ["-AUNScrollTo", "analytics-table"])
                     lower.descendants(matching: .any)["section-analytics"].click()
                     StoreScreenshot.capture(
