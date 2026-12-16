@@ -69,6 +69,17 @@ found() { # name [platform version]
   echo "$udid"
 }
 settled() { local udid; udid=$(found "$@") || return; xcrun simctl bootstatus "$udid" -b >/dev/null || return; echo "$udid"; }
+# An Apple TV on the newest tvOS runtime CoreSimulator offers, created if that runtime has none, booted and settled.
+any_tv() {
+  local runtime udid
+  runtime=$(xcrun simctl list -j runtimes | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.tvOS-") and x.get("isAvailable")]; print(max(r, key=lambda x: [int(n) for n in x["version"].split(".")])["identifier"])') || return
+  udid=$(xcrun simctl list -j devices available | python3 -c 'import json,sys; n,r=sys.argv[1:]; print(next(d["udid"] for d in json.load(sys.stdin)["devices"].get(r, []) if d["name"] == n))' "$TV" "$runtime" 2>/dev/null) \
+    || udid=$(xcrun simctl create "$TV" com.apple.CoreSimulator.SimDeviceType.Apple-TV-4K-3rd-generation-4K "$runtime") || return
+  echo "testing on $runtime, $udid" >&2
+  xcrun simctl boot "$udid" 2>/dev/null || true
+  xcrun simctl bootstatus "$udid" -b >/dev/null || return
+  echo "$udid"
+}
 # A simulator that has just booted can still be unknown to xcodebuild ("tvOS Simulator (null) doesn't match", "Unable
 # to find a destination matching"). Wait until the scheme lists it, for up to two minutes.
 listed() { # scheme udid
@@ -118,11 +129,12 @@ case "${1:-}" in
     ;;
   tvos)
     # On the runner the tvOS runtime can be dropped under a booted simulator (it is then Shutdown with runtime
-    # "(null)", and xcodebuild says "tvOS Simulator (null) doesn't match"). Log the runtimes and try once more: the
-    # build is reused, and found() waits for the runtime to come back.
+    # "(null)", and xcodebuild says "tvOS Simulator (null) doesn't match"). Log the runtimes and try once more on
+    # the same build.
     log=$(mktemp)
+    TV_FALLBACK=0
     for attempt in 1 2; do
-      UDID=$(settled "$TV" tvOS "$TVOS_OS")
+      if ((TV_FALLBACK)); then UDID=$(any_tv); else UDID=$(settled "$TV" tvOS "$TVOS_OS"); fi
       listed ViewerTV "$UDID"
       status=0
       xcodebuild test "${COMMON[@]}" -scheme ViewerTV -parallel-testing-enabled NO \
@@ -131,7 +143,10 @@ case "${1:-}" in
       { ((attempt == 1)) && grep -q "Simulator (null) doesn" "$log"; } || exit "$status"
       echo "the tvOS runtime went away under $UDID; runtimes now:" >&2
       xcrun simctl runtime list >&2 || true
-      xcrun simctl boot "$UDID" 2>/dev/null || true
+      xcrun simctl list runtimes >&2 || true
+      # The disk image stays Ready while CoreSimulator no longer offers the runtime, so the second try runs on any
+      # tvOS runtime it does offer, on a new Apple TV when that runtime has none.
+      TV_FALLBACK=1
     done
     ;;
   mac)
