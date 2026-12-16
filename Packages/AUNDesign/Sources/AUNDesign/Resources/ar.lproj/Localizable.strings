@@ -1422,8 +1422,14 @@
 "studio.reupload.browse" = "تصفّح الملفات";
 "studio.reupload.chooseFile" = "اختيار ملف…";
 "studio.reupload.searchFolder" = "البحث في مجلد…";
-"studio.reupload.searchPrompt" = "اسم الملف";
-"studio.reupload.folderCount" = "%1$@ من ملفات المرئيات في %2$@";
+"studio.reupload.searchPrompt" = "تصفية بالاسم";
+"studio.reupload.clearFilter" = "مسح التصفية";
+"studio.reupload.folderCount.zero" = "في مجلد ‹%1$@›: لا ملفات مرئيات";
+"studio.reupload.folderCount.one" = "في مجلد ‹%1$@›: ملف مرئي واحد";
+"studio.reupload.folderCount.two" = "في مجلد ‹%1$@›: ملفّا مرئي";
+"studio.reupload.folderCount.few" = "في مجلد ‹%1$@›: %2$@ ملفات مرئيات";
+"studio.reupload.folderCount.many" = "في مجلد ‹%1$@›: %2$@ ملفًا مرئيًا";
+"studio.reupload.folderCount.other" = "في مجلد ‹%1$@›: %2$@ ملف مرئي";
 "studio.reupload.noMatches" = "لا يوجد في هذا المجلد ملف يطابق البحث.";
 "studio.reupload.picked" = "الملف المختار";
 "studio.reupload.reason.nameAndSize" = "الاسم والحجم نفسهما";

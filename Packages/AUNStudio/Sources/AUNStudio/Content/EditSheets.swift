@@ -124,27 +124,43 @@ struct VideoEditView: View {
             #else
                 .navigationTitle(l10n("studio.edit.heading"))
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(l10n("common.cancel")) { dismiss() }.accessibilityIdentifier("edit-cancel")
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(l10n("studio.edit.save")) {
-                        Task {
-                            saving = true
-                            if await model.save(video.id, edit) { dismiss() }
-                            saving = false
-                        }
+            #if os(macOS)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    HStack {
+                        Spacer()
+                        Button(l10n("common.cancel")) { dismiss() }
+                        .keyboardShortcut(.cancelAction).accessibilityIdentifier("edit-cancel")
+                        saveButton.keyboardShortcut(.defaultAction)
                     }
-                    .disabled(!hasChanges || saving || title.trimmingCharacters(in: .whitespaces).isEmpty)
-                    .accessibilityIdentifier("edit-save")
+                    .padding().fanousMaterial(.card)
                 }
-            }
+            #else
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(l10n("common.cancel")) { dismiss() }.accessibilityIdentifier("edit-cancel")
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        saveButton
+                    }
+                }
+            #endif
         }
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         #if os(macOS)
-            .frame(minWidth: 520, minHeight: 600)
+            .frame(width: 560, height: 520)
         #endif
+    }
+
+    private var saveButton: some View {
+        Button(l10n("studio.edit.save")) {
+            Task {
+                saving = true
+                if await model.save(video.id, edit) { dismiss() }
+                saving = false
+            }
+        }
+        .disabled(!hasChanges || saving || title.trimmingCharacters(in: .whitespaces).isEmpty)
+        .accessibilityIdentifier("edit-save")
     }
 
     #if os(iOS)

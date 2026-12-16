@@ -204,60 +204,10 @@ struct ReuploadView: View {
                 mode = .folder
                 importing = true
             } label: {
-                Label(l10n("studio.reupload.searchFolder"), systemImage: "folder.badge.magnifyingglass")
+                Label(l10n("studio.reupload.searchFolder"), systemImage: "magnifyingglass")
             }
             .buttonStyle(FanousButtonStyle(.secondary))
             .accessibilityIdentifier("reupload-search-folder")
-        }
-    }
-
-    // MARK: A searched folder (Desktop's "Find file")
-
-    @ViewBuilder private var folderSection: some View {
-        if let folder = model.folder {
-            card("reupload-folder") {
-                Text(
-                    l10n(
-                        "studio.reupload.folderCount", DisplayFormat.number(model.folderFiles.count, l10n.language),
-                        DisplayFormat.isolate(folder.lastPathComponent))
-                )
-                .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                TextField(
-                    l10n("studio.reupload.searchPrompt"), text: $model.query,
-                    prompt: fanousPrompt(l10n("studio.reupload.searchPrompt"))
-                )
-                .fanousFieldAlignment()
-                .textFieldStyle(.roundedBorder)
-                .accessibilityIdentifier("reupload-folder-query")
-                let results = model.results
-                if results.isEmpty {
-                    Text(l10n("studio.reupload.noMatches")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
-                }
-                ForEach(results, id: \.url) { hit in
-                    Button {
-                        pickTask?.cancel()
-                        pickTask = Task { await model.pickFolderHit(hit.url) }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(shown(hit.url.lastPathComponent, fileName: true)).fanousFont(.body)
-                                .foregroundStyle(Fanous.textPrimary)
-                            Text(
-                                DisplayFormat.meta(
-                                    [
-                                        hit.folder.isEmpty ? nil : hit.folder,
-                                        DisplayFormat.fileSize(hit.size, l10n.language),
-                                        hit.reason.map { l10n("studio.reupload.reason.\($0.rawValue)") },
-                                    ], l10n.language)
-                            )
-                            .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("reupload-hit-\(hit.url.lastPathComponent)")
-                }
-            }
         }
     }
 
@@ -424,6 +374,86 @@ struct ReuploadView: View {
             model.picked(PickedVideo.make(file: file, ownsFile: true))
         } catch {
             model.picked(nil)
+        }
+    }
+}
+
+extension ReuploadView {
+    // MARK: A searched folder (Desktop's "Find file")
+
+    @ViewBuilder private var folderSection: some View {
+        if let folder = model.folder {
+            card("reupload-folder") {
+                let count = model.folderFiles.count
+                Text(
+                    l10n(
+                        "studio.reupload.folderCount.\(DisplayFormat.pluralCategory(count, l10n.language))",
+                        DisplayFormat.isolate(folder.lastPathComponent), DisplayFormat.number(count, l10n.language))
+                )
+                .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                HStack {
+                    Image(systemName: "magnifyingglass").accessibilityHidden(true)
+                    TextField(
+                        l10n("studio.reupload.searchPrompt"), text: $model.query,
+                        prompt: fanousPrompt(l10n("studio.reupload.searchPrompt"))
+                    )
+                    .textFieldStyle(.plain).fanousFieldAlignment()
+                    .foregroundStyle(Fanous.textPrimary)
+                    .accessibilityIdentifier("reupload-folder-query")
+                    if !model.query.isEmpty {
+                        Button {
+                            model.query = ""
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                        }
+                        .buttonStyle(.plain).accessibilityLabel(l10n("studio.reupload.clearFilter"))
+                    }
+                }
+                .fanousFont(.body).foregroundStyle(Fanous.textSecondary)
+                .padding(FanousScale.spacingSm)
+                .fanousMaterial(.control) { .rounded($0.sm) }
+                let results = model.results
+                if results.isEmpty {
+                    Text(l10n("studio.reupload.noMatches")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
+                }
+                ForEach(results, id: \.url) { hit in
+                    Button {
+                        pickTask?.cancel()
+                        pickTask = Task { await model.pickFolderHit(hit.url) }
+                    } label: {
+                        let exact = hit.reason == .nameAndSize
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(shown(hit.url.lastPathComponent, fileName: true)).fanousFont(.body)
+                                    .foregroundStyle(Fanous.textPrimary)
+                                Text(
+                                    DisplayFormat.meta(
+                                        [
+                                            hit.folder.isEmpty ? nil : hit.folder,
+                                            DisplayFormat.fileSize(hit.size, l10n.language),
+                                        ], l10n.language)
+                                )
+                                .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                                if let reason = hit.reason {
+                                    Label(
+                                        l10n("studio.reupload.reason.\(reason.rawValue)"),
+                                        systemImage: exact ? "checkmark.circle.fill" : "info.circle"
+                                    )
+                                    .fanousFont(.caption).foregroundStyle(exact ? Fanous.successText : Fanous.textSecondary)
+                                }
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.forward").foregroundStyle(Fanous.textSecondary).accessibilityHidden(true)
+                        }
+                        .padding(FanousScale.spacingSm)
+                        .fanousMaterial(.raised) { .rounded($0.sm) }
+                        .accessibilityElement(children: .combine)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("reupload-hit-\(hit.url.lastPathComponent)")
+                }
+            }
         }
     }
 }

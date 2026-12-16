@@ -1422,8 +1422,14 @@
 "studio.reupload.browse" = "Browse files";
 "studio.reupload.chooseFile" = "Choose file…";
 "studio.reupload.searchFolder" = "Search a folder…";
-"studio.reupload.searchPrompt" = "File name";
-"studio.reupload.folderCount" = "%1$@ video files in %2$@";
+"studio.reupload.searchPrompt" = "Filter by name";
+"studio.reupload.clearFilter" = "Clear filter";
+"studio.reupload.folderCount.zero" = "%2$@ video files in %1$@";
+"studio.reupload.folderCount.one" = "%2$@ video file in %1$@";
+"studio.reupload.folderCount.two" = "%2$@ video files in %1$@";
+"studio.reupload.folderCount.few" = "%2$@ video files in %1$@";
+"studio.reupload.folderCount.many" = "%2$@ video files in %1$@";
+"studio.reupload.folderCount.other" = "%2$@ video files in %1$@";
 "studio.reupload.noMatches" = "No file in this folder fits the search.";
 "studio.reupload.picked" = "Chosen file";
 "studio.reupload.reason.nameAndSize" = "Same name and size";

@@ -176,7 +176,8 @@ public enum ReuploadMatcher {
                 ReuploadFileHit(url: url, size: size, folder: folder, score: score, reason: reason(byFilename, byTitle, bySize)))
         }
         return hits.sorted {
-            $0.score != $1.score
+            if ($0.reason == .nameAndSize) != ($1.reason == .nameAndSize) { return $0.reason == .nameAndSize }
+            return $0.score != $1.score
                 ? $0.score > $1.score
                 : $0.url.lastPathComponent.localizedStandardCompare($1.url.lastPathComponent) == .orderedAscending
         }
