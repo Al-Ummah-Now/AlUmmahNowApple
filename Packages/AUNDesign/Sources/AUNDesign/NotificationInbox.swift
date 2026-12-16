@@ -54,8 +54,6 @@
         @State private var loadFailed = false
         @State private var quietHoursLoaded = false
 
-        private static let halfHours = stride(from: 0, to: 1440, by: 30).map { $0 }
-
         public init(
             service: any NotificationsServicing,
             quietHoursEnabled: Bool = false,
@@ -212,11 +210,19 @@
                     }
                     .padding(FanousScale.spacingLg)
                 }
+                .tint(Fanous.link)
                 .fanousPage()
                 .navigationTitle(l10n("notifications.title"))
+                #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .fanousHeaderBar(title: l10n("notifications.title"))
+                #endif
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(l10n("common.done")) { dismiss() }
+                            #if os(iOS)
+                                .tint(Fanous.part(\.navIcon))
+                            #endif
                     }
                 }
             }
@@ -432,9 +438,24 @@
             loaded = true
         }
 
+        private func saveQuietHours(_ next: NotificationQuietHours) {
+            guard next.startMinute != next.endMinute else { return }
+            let previous = quietHours
+            quietHours = next
+            Task {
+                do {
+                    quietHours = try await service.updateQuietHours(next)
+                } catch {
+                    quietHours = previous
+                }
+            }
+        }
+    }
+
+    extension NotificationsSheetView {
         /// Half-hour options plus any stored off-grid minute (web's `buildQuietMinuteOptions(extra)`), sorted.
         public static func quietMinuteOptions(including extra: [Int] = []) -> [Int] {
-            var set = Set(halfHours)
+            var set = Set(stride(from: 0, to: 1440, by: 30))
             for minute in extra where (0..<1440).contains(minute) { set.insert(minute) }
             return set.sorted()
         }
@@ -449,17 +470,5 @@
             quietMinuteOptions(including: current.map { [$0] } ?? []).filter { $0 != startMinute }
         }
 
-        private func saveQuietHours(_ next: NotificationQuietHours) {
-            guard next.startMinute != next.endMinute else { return }
-            let previous = quietHours
-            quietHours = next
-            Task {
-                do {
-                    quietHours = try await service.updateQuietHours(next)
-                } catch {
-                    quietHours = previous
-                }
-            }
-        }
     }
 #endif
