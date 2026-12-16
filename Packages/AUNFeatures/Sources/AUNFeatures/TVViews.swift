@@ -49,6 +49,7 @@
 
     struct TVHomeView: View {
         @Environment(\.l10n) private var l10n
+        @FocusState private var heroFocused: Bool
         @State private var model: HomeViewModel
         @State private var live: LiveListModel
         let telemetry: any TelemetryServicing
@@ -82,7 +83,11 @@
         private func content(_ rails: [HomeRail]) -> some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 48) {
-                    if let hero = rails.first?.videos.first { TVHero(video: hero) { open(.video(hero.id)) } }
+                    if let hero = rails.first?.videos.first {
+                        TVHero(video: hero) { open(.video(hero.id)) }
+                            .focused($heroFocused)
+                            .onAppear { heroFocused = true }
+                    }
                     if !live.isEmpty { liveRail }
                     ForEach(rails) { rail in
                         VStack(alignment: .leading, spacing: 20) {
