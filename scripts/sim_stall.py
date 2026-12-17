@@ -27,6 +27,11 @@ SIM_FAILURE = re.compile(
     r"|Failed to install or launch the test runner"
     r"|Unable to boot the Simulator"
     r"|Invalid parameter not satisfying: devicePair"
+    # The UI test runner never started: testmanagerd on the simulator did not answer.
+    r"|The test runner timed out while preparing to run tests"
+    r"|Timed out after [0-9.]+s while initiating control session with daemon"
+    r"|Test runner exited before starting test execution"
+    r"|The test runner failed to initialize for UI testing"
 )
 
 CASE = re.compile(r"Test Case '-\[(\w+)\.(\w+) (\w+)\]' (passed|failed)")
