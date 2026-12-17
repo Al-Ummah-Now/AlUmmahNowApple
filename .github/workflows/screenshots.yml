@@ -21,8 +21,6 @@ env:
   XCODEGEN_VERSION: "2.45.3"
   AUN_IOS_SIM_OS: "27.0"
   AUN_TVOS_SIM_OS: "27.2"
-  # The simulator status bar clock at 09:41 in English and Arabic alike (scripts/screenshots.sh, freeze_clock).
-  AUN_FREEZE_CLOCK: "1"
   AUN_SCREENSHOT_THEMES: ${{ inputs.review && 'light,dark' || '' }}
   AUN_REVIEW_SHOTS: ${{ inputs.review && '1' || '0' }}
 jobs:

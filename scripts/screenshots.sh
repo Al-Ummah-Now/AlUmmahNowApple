@@ -48,50 +48,15 @@ print(subprocess.check_output(["xcrun", "simctl", "create", name, kind, runtime[
 PY
 }
 
-# The status bar clock at 9:41 in every language. simctl's --time draws Latin digits and rejects an Arabic string, so
-# with AUN_FREEZE_CLOCK=1 (the CI workflow) the clock itself is held at 09:41 today: the simulator follows the host
-# clock, and each language's system draws it in its own digits, «٩:٤١» in Arabic. A background loop sets the host
-# back to 09:41:00 every 20 seconds during the simulator passes, so the minute never turns, and network time is
-# restored when the script exits. Only on an ephemeral GitHub-hosted runner, never on someone's own Mac.
-freeze_clock_pid=""
-freeze_real_start=0
-freeze_mono_start=0
-freeze_clock() {
-  [[ "${AUN_FREEZE_CLOCK:-0}" == 1 ]] || return 0
-  if [[ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]]; then
-    echo "AUN_FREEZE_CLOCK needs a GitHub-hosted runner; keeping the live clock" >&2
-    return 0
-  fi
-  # The real time and a monotonic reading, so thaw_clock can put the real time back without the network.
-  freeze_real_start=$(date -u +%s)
-  freeze_mono_start=$(python3 -I -c 'import time; print(int(time.monotonic()))')
-  sudo systemsetup -setusingnetworktime off >/dev/null 2>&1 || true
-  (while :; do sudo date "$(date +%m%d)0941$(date +%y)" >/dev/null; sleep 20; done) &
-  freeze_clock_pid=$!
-  sleep 1
-  echo "clock held at $(date)"
-}
-thaw_clock() {
-  [[ -n "$freeze_clock_pid" ]] || return 0
-  kill "$freeze_clock_pid" 2>/dev/null || true
-  wait "$freeze_clock_pid" 2>/dev/null || true
-  freeze_clock_pid=""
-  local real
-  real=$((freeze_real_start + $(python3 -I -c 'import time; print(int(time.monotonic()))') - freeze_mono_start))
-  sudo date -u "$(date -u -r "$real" +%m%d%H%M%Y.%S)" >/dev/null
-  sudo sntp -sS time.apple.com >/dev/null 2>&1 || true
-  sudo systemsetup -setusingnetworktime on >/dev/null 2>&1 || true
-  echo "clock restored: $(date)"
-}
 virtual_display_pid=""
 stop_virtual_display() { [[ -z "$virtual_display_pid" ]] || kill "$virtual_display_pid" 2>/dev/null || true; }
-trap 'thaw_clock; stop_virtual_display' EXIT
+trap stop_virtual_display EXIT
 
-# Battery, signal and, unless the clock is held (above), a 9:41 override for English. Errors are not hidden: a pass
-# without its overrides fails instead of filing wrong frames.
+# Override battery and signal for both locales and set the English clock to 9:41. Let SpringBoard format
+# the live Arabic clock with Arabic-Indic digits. Changing the host clock disrupts XCTest timeouts.
 status_bar_overrides() { # udid lang
   local clock=()
-  [[ "$2" == ar || -n "$freeze_clock_pid" ]] || clock=(--time "9:41")
+  [[ "$2" == ar ]] || clock=(--time "9:41")
   xcrun simctl status_bar "$1" clear &&
     xcrun simctl status_bar "$1" override ${clock[@]+"${clock[@]}"} --dataNetwork wifi --wifiMode active --wifiBars 3 \
       --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
@@ -115,7 +80,6 @@ shoot() { # app scheme destination device themes [udid]
   # One pass per language. On a simulator the system itself switches language (and Eastern Arabic digits), so its own
   # chrome matches the app: the status bar's app name comes from the app's InfoPlist.strings and the clock uses Arabic digits.
   local lang
-  [[ -z "$udid" || "$device" == tv ]] || freeze_clock
   for lang in ${AUN_SCREENSHOT_LANGUAGES//,/ }; do
     local bundle="$RESULTS/$app-$device-$lang.xcresult"
     rm -rf "$bundle" "$RESULTS/$app-$device-$lang"
@@ -173,7 +137,6 @@ shoot() { # app scheme destination device themes [udid]
     python3 scripts/file-screenshots.py "$RESULTS/$app-$device-$lang" "$OUT/$app" "$device" || filing_failed=1
   done
   if [[ -n "$udid" ]]; then xcrun simctl shutdown "$udid" 2>/dev/null || true; fi
-  thaw_clock
 }
 
 viewer_ios() {
