@@ -106,7 +106,7 @@ jobs:
     if: ${{ !inputs.record_diagnostics && !inputs.review_frames }}
     name: ${{ matrix.job }}
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -137,9 +137,10 @@ jobs:
         with:
           path: build/DerivedData/SourcePackages
           key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
-      # A step limit under the job's, so a hung test still leaves its logs and results below.
+      # Cold simulator builds can take over 75 minutes on the hosted runner. Leave time for
+      # XCTest and keep the step limit below the job's so failures can still upload results.
       - run: scripts/ci.sh ${{ matrix.job }}
-        timeout-minutes: 80
+        timeout-minutes: 135
       - uses: actions/upload-artifact@v4
         if: failure() || cancelled()
         with:
@@ -167,7 +168,7 @@ jobs:
     if: ${{ !inputs.record_diagnostics && !inputs.review_frames }}
     name: ${{ matrix.job }}
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -185,7 +186,7 @@ jobs:
     if: ${{ !inputs.record_diagnostics && !inputs.review_frames }}
     name: ${{ matrix.job }}
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:

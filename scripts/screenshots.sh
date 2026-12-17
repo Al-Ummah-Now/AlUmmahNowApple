@@ -118,6 +118,7 @@ shoot() { # app scheme destination device themes [udid]
       done
       ((booted)) || { echo "simulator $udid failed to boot twice" >&2; return 1; }
     fi
+    # Keep screenshots and XCTest results, but skip verbose diagnostics, which can stall after the tests.
     # One retry: the shared runner sometimes loses the test runner while it bootstraps, or an app won't terminate.
     local attempt
     for attempt in 1 2; do
@@ -126,7 +127,8 @@ shoot() { # app scheme destination device themes [udid]
         TEST_RUNNER_AUN_SCREENSHOT_THEMES="${AUN_SCREENSHOT_THEMES:-$themes}" \
         TEST_RUNNER_AUN_SCREENSHOT_LANGUAGES="$lang" \
         xcodebuild test-without-building "${COMMON[@]}" -scheme "$scheme" -destination "$destination" \
-        -only-testing:"${scheme}UITests/StoreScreenshots" -resultBundlePath "$bundle" "${signing[@]}"; then
+        -collect-test-diagnostics never -only-testing:"${scheme}UITests/StoreScreenshots" \
+        -resultBundlePath "$bundle" "${signing[@]}"; then
         break
       fi
       ((attempt == 2)) && return 1
