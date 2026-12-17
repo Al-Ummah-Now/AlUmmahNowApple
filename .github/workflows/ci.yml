@@ -224,8 +224,11 @@ jobs:
             echo "::error::Snapshot references were recorded in this run: commit them from the snapshots-${{ matrix.job }} artifact."
             exit 1
           fi
+      # Upload limits keep a slow runner (snapshot uploads took 25 min on 2026-12-17) inside the job's limit, so the
+      # job ends on its own and GitHub keeps its log.
       - uses: actions/upload-artifact@v4
         if: failure() || cancelled()
+        timeout-minutes: 8
         with:
           name: results-${{ matrix.job }}
           path: build/DerivedData/Logs/Test/*.xcresult
@@ -233,6 +236,7 @@ jobs:
       - name: Studio screens (UI test window screenshots) for owner review
         uses: actions/upload-artifact@v4
         if: always() && matrix.job == 'studio-mac'
+        timeout-minutes: 8
         with:
           name: studio-screens
           path: build/DerivedData/Logs/Test/*StudioMac*.xcresult
@@ -240,6 +244,7 @@ jobs:
       - name: Snapshots recorded on this simulator, to review and commit
         uses: actions/upload-artifact@v4
         if: failure()
+        timeout-minutes: 8
         with:
           name: snapshots-${{ matrix.job }}
           path: |
