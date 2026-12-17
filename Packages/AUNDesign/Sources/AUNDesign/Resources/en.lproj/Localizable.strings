@@ -1143,7 +1143,7 @@
 "duplicates.cancel" = "Cancel";
 "duplicates.playlists" = "Playlists";
 "duplicates.allChannels" = "All channels";
-"duplicates.library" = "Library";
+"duplicates.library" = "You";
 "duplicates.watchLater" = "Watch later";
 "duplicates.entriesToRemove" = "Playlist entries to remove";
 "duplicates.openPlaylists" = "Find duplicates in playlists";
