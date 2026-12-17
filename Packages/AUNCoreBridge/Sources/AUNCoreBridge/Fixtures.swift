@@ -93,7 +93,9 @@ extension FixtureCatalogService: ViewerSearching {
             results: videos.map { video in
                 let payload = ViewerSearchItem.Content(
                     title: video.title, titleLocalized: video.titleLocalized,
-                    name: nil, nameLocalized: nil, isShort: false, handle: nil, content: nil)
+                    name: nil, nameLocalized: nil, isShort: false, handle: nil, content: nil,
+                    thumbnailUrl: video.thumbnailURL, channelName: video.channelName,
+                    channelNameLocalized: video.channelNameLocalized, duration: video.durationSeconds, views: video.views)
                 return ViewerSearchItem(type: "video", id: video.id, video: payload, channel: nil, playlist: nil, post: nil)
             }, nextCursor: nil)
     }

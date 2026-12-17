@@ -1297,7 +1297,7 @@
 "viewer.search.type" = "نوع المحتوى";
 "viewer.search.all" = "الكل";
 "viewer.search.video" = "مرئيات";
-"viewer.search.short" = "مرئيات قصيرة";
+"viewer.search.short" = "المقاطع القصيرة";
 "viewer.search.channel" = "قنوات";
 "viewer.search.playlist" = "قوائم تشغيل";
 "viewer.search.empty" = "لا توجد نتائج";

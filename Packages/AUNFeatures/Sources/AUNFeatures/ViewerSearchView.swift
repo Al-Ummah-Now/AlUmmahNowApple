@@ -53,11 +53,16 @@ struct ViewerSearchView: View {
                 }
                 .accessibilityIdentifier("viewer-search-results")
                 .onChange(of: kind) { resetResults() }
-                ForEach(results, id: \.identity) { item in
+                ViewerPosterGrid {
+                    ForEach(results.filter { $0.type == "video" }, id: \.identity) { item in
+                        if let video = item.video {
+                            ViewerPosterButton(video: video.card(id: item.id)) { openVideo(item.id) }
+                        }
+                    }
+                }
+                ForEach(results.filter { $0.type != "video" }, id: \.identity) { item in
                     let title = item.displayTitle(l10n.language)
-                    if item.type == "video" {
-                        Button(title) { openVideo(item.id) }
-                    } else if let url = item.webURL(environment, language: l10n.language) {
+                    if let url = item.webURL(environment, language: l10n.language) {
                         #if os(tvOS)
                             NavigationLink(title) {
                                 VStack {
