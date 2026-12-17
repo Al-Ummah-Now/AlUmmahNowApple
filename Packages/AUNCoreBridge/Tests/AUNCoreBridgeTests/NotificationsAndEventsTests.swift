@@ -26,7 +26,7 @@ struct NotificationsAndEventsTests {
         let (readItems, readCounts) = try await service.list(limit: 20)
         #expect(cleared == readCounts)
         #expect(cleared.unreadCount == 0)
-        #expect(readItems.allSatisfy(\.isRead))
+        #expect(readItems.allSatisfy { $0.isRead })
     }
 
     @Test func notificationBadgeFallsBackAndMarksSeen() async throws {
