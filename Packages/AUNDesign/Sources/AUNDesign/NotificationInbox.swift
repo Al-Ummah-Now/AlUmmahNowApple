@@ -2,18 +2,22 @@
     import AUNCoreBridge
     import SwiftUI
 
-    /// Header notification bell showing the localized unseen count (`Core#40`).
+    /// Header notification bell showing the localized notification count (`Core#40`).
     public struct NotificationBellButton: View {
         @Environment(\.l10n) private var l10n
-        let unseenCount: Int
+        let badgeCount: Int
         let action: () -> Void
 
         public init(unseenCount: Int, action: @escaping () -> Void) {
-            self.unseenCount = unseenCount
+            self.init(count: unseenCount, action: action)
+        }
+
+        public init(count: Int, action: @escaping () -> Void) {
+            self.badgeCount = count
             self.action = action
         }
 
-        private var badgeText: String? { unseenCount > 0 ? DisplayFormat.number(unseenCount, l10n.language) : nil }
+        private var badgeText: String? { badgeCount > 0 ? DisplayFormat.number(badgeCount, l10n.language) : nil }
 
         public var body: some View {
             Button(action: action) {
@@ -225,6 +229,7 @@
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(l10n("common.done")) { dismiss() }
+                            .accessibilityIdentifier("notifications-done")
                             #if os(iOS)
                                 .tint(Fanous.link)
                             #endif
@@ -415,7 +420,8 @@
             loaded = false
             loadFailed = false
             do {
-                let (list, _) = try await service.list(limit: 20)
+                let (list, counts) = try await service.list(limit: 20)
+                onBadgeUpdate(counts)
                 items = list
                 if !list.isEmpty, let (cleared, readIDs) = try? await service.markSeen(ids: list.map(\.id)) {
                     onBadgeUpdate(cleared)

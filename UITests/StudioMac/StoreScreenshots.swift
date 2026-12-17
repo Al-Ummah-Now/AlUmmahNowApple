@@ -51,7 +51,7 @@ final class StoreScreenshots: XCTestCase {
             for theme in StoreScreenshot.themes {
                 let inbox = launch(language, theme, height: language == "ar" ? 770 : 790)
                 let bell = inbox.buttons["notifications-bell"].firstMatch
-                let count = language == "ar" ? "١٢" : "12"
+                let count = language == "ar" ? "٢" : "2"
                 XCTAssertTrue(bell.waitForExistence(timeout: 15))
                 expectation(for: NSPredicate(format: "value == %@", count), evaluatedWith: bell)
                 waitForExpectations(timeout: 10)
@@ -59,6 +59,9 @@ final class StoreScreenshots: XCTestCase {
                 bell.click()
                 XCTAssertTrue(inbox.buttons["notifications-mark-all-read"].firstMatch.waitForExistence(timeout: 10))
                 StoreScreenshot.capture(inbox, self, .init(language: language, theme: theme, index: 21, name: "inbox"))
+                inbox.buttons["notifications-done"].firstMatch.click()
+                XCTAssertTrue(bell.waitForExistence(timeout: 10))
+                XCTAssertEqual(bell.value as? String, count)
                 inbox.terminate()
             }
         }

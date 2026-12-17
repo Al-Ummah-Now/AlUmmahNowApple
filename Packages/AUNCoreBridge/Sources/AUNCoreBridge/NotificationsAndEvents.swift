@@ -482,9 +482,8 @@ public actor FixtureNotificationsService: NotificationsServicing {
     private var unseen: Int
     private var items: [NotificationEntry]
 
-    public init(unseenCount: Int = 2) {
-        unseen = unseenCount
-        let now = Date.now
+    public init(initiallySeen: Bool = false) {
+        let now = Date(timeIntervalSince1970: 1_797_414_060)
         items = [
             NotificationEntry(
                 id: "fixture-upload", category: "uploads", notificationType: "video", notificationKey: "uploadReady",
@@ -503,10 +502,11 @@ public actor FixtureNotificationsService: NotificationsServicing {
                 ],
                 actionUrl: "/live/fixture-live", readAt: now, createdAt: now.addingTimeInterval(-7200)),
         ]
+        unseen = initiallySeen ? 0 : items.filter { !$0.isRead }.count
     }
 
     public func badge() async throws -> NotificationBadge {
-        NotificationBadge(unreadCount: max(unseen, items.filter { !$0.isRead }.count), unseenCount: unseen, menuOpen: .seen)
+        NotificationBadge(unreadCount: items.filter { !$0.isRead }.count, unseenCount: unseen, menuOpen: .seen)
     }
 
     public func list(limit: Int) async throws -> ([NotificationEntry], NotificationBadge) {
