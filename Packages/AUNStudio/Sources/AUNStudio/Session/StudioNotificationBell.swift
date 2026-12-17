@@ -12,7 +12,7 @@
         @State private var showingInbox = false
 
         var body: some View {
-            NotificationBellButton(unseenCount: badge.unseenCount) { showingInbox = true }
+            NotificationBellButton(count: badge.unreadCount) { showingInbox = true }
                 .task(id: scenePhase) {
                     guard scenePhase == .active, let counts = try? await session.services.notifications.badge(),
                         !Task.isCancelled

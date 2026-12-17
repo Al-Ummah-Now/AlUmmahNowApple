@@ -162,7 +162,7 @@ public struct CoreBridge: Sendable {
         uploads: any UploadEngine, siteTheme: any SiteThemeServicing,
         telemetry: any TelemetryServicing = NullTelemetryService.shared,
         offlineDownloads: any OfflineDownloadsServicing = NoopOfflineDownloadsService(),
-        notifications: any NotificationsServicing = FixtureNotificationsService(unseenCount: 0),
+        notifications: any NotificationsServicing = FixtureNotificationsService(initiallySeen: true),
         events: any EventsServicing = FixtureEventsService(eventCalendarEnabled: false),
         appPush: any AppPushRegistering = NoopAppPushService()
     ) {
@@ -210,7 +210,7 @@ public struct CoreBridge: Sendable {
             environment: .qa, catalog: FixtureCatalogService(playable: playable),
             live: FixtureLiveService(isOff: !live, playable: playable, language: language), auth: GuestAuthSession(),
             uploads: NativeTUSUploadEngine(session: .shared), siteTheme: FixedSiteThemeService(siteTheme),
-            notifications: FixtureNotificationsService(unseenCount: 0),
+            notifications: FixtureNotificationsService(initiallySeen: true),
             events: FixtureEventsService(eventCalendarEnabled: eventCalendarEnabled),
             appPush: NoopAppPushService())
         bridge.subscriptions = FixtureSubscriptionFeed()
