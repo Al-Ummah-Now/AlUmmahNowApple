@@ -9,6 +9,11 @@ source scripts/simulator-runtime.sh
 DERIVED="${AUN_DERIVED_DATA:-build/DerivedData}"
 COMMON=(-workspace AlUmmahNow.xcworkspace -derivedDataPath "$DERIVED" -configuration Debug
         -skipPackagePluginValidation -skipMacroValidation)
+# With the package checkouts restored from the CI cache (keyed by Package.resolved), never ask the remotes again: on
+# 2026-12-17 runners with slow networks spent 55-74 minutes in "Resolve Package Graph" with every checkout present.
+if [[ -d "$DERIVED/SourcePackages/checkouts" ]]; then
+  COMMON+=(-skipPackageUpdates -onlyUsePackageVersionsFromResolvedFile)
+fi
 UNSIGNED=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
 # Ad hoc Mac builds drop Associated Domains: macOS kills an app claiming it without a provisioning profile.
 ADHOC=(CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= AUN_ENTITLEMENTS_VARIANT=.debug)
