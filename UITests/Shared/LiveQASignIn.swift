@@ -273,11 +273,13 @@
             let pasteboard = UIPasteboard.general
             defer { pasteboard.items = [] }
 
-            // If the first paste is interrupted, retry the input only. The form has not been submitted.
+            // If the first paste is interrupted, retry the input only. The form has not been submitted. On a slow
+            // simulator the long press, the edit menu and Paste took over 30 s (run 49910735178), so the item lives
+            // for two minutes; the defer clears it either way.
             for _ in 0..<2 {
                 pasteboard.setItems(
                     [["public.utf8-plain-text": password]],
-                    options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(30)]
+                    options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)]
                 )
                 scrollPasswordClearOfKeyboard(field, in: web)
                 field.press(forDuration: 0.65)

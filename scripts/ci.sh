@@ -79,24 +79,83 @@ listed() { # scheme udid
   done
 }
 
+# Simulator UI tests under a watchdog. The iOS 27.0 simulator can wedge mid-run on a slow runner: launches go from 2 s
+# to over a minute, then a screenshot times out, the next launch gets no "launch progress", and xcodebuild writes
+# nothing until the step limit (2026-12-16, run 49910735178: 48 silent minutes). Once tests have started, a run that
+# writes nothing for STALL_LIMIT seconds (over the 600 s test allowance) is stopped. When the log shows only simulator
+# failures (scripts/sim_stall.py), the simulator is rebooted and the tests that did not pass run once more. A test
+# that failed any other way keeps the job red.
+STALL_LIMIT="${AUN_STALL_LIMIT:-720}"
+# A hung test fails after its allowance (with a hang report) instead of running into the watchdog.
+UI_TIMEOUTS=(-test-timeouts-enabled YES -maximum-test-execution-time-allowance 600)
+bounded() { perl -e 'alarm shift @ARGV; exec @ARGV' "$@"; } # seconds command...
+watched_xcodebuild() { # log xcodebuild-args... ; returns xcodebuild's status, 124 when it stalled
+  local log=$1 pid tail_pid size last=-1 idle=0 status=0
+  shift
+  : >"$log"
+  xcodebuild "$@" >"$log" 2>&1 &
+  pid=$!
+  tail -n +1 -f "$log" &
+  tail_pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    sleep 10
+    size=$(wc -c <"$log")
+    if ((size != last)); then last=$size idle=0; else idle=$((idle + 10)); fi
+    if ((idle >= STALL_LIMIT)) && grep -q "^Test Suite '" "$log"; then
+      echo "::warning::xcodebuild wrote nothing for ${idle} s with tests running; stopping it (simulator stall)"
+      echo "Busiest processes:"; ps -Ao pid,pcpu,pmem,etime,comm -r | head -15
+      kill -TERM "$pid" 2>/dev/null || true
+      sleep 20
+      kill -KILL "$pid" 2>/dev/null || true
+      wait "$pid" 2>/dev/null || true
+      sleep 1; kill "$tail_pid" 2>/dev/null || true
+      return 124
+    fi
+  done
+  wait "$pid" || status=$?
+  sleep 1; kill "$tail_pid" 2>/dev/null || true
+  return "$status"
+}
+ui_test() { # udid xcodebuild-command-and-args... (RESULT_BUNDLE: the -resultBundlePath in them, if any)
+  local udid=$1 status=0 stalled=() skips=() name
+  shift
+  local log
+  log=$(mktemp -t aun-ui-test)
+  watched_xcodebuild "$log" "$@" || status=$?
+  ((status == 0)) && return 0
+  ((status == 124)) && stalled=(--stalled)
+  if ! python3 -B scripts/sim_stall.py verdict "$log" ${stalled[@]+"${stalled[@]}"}; then return "$status"; fi
+  echo "::warning::The simulator stopped answering (not a test failure); rebooting it and running the tests that did not pass once more"
+  bounded 120 xcrun simctl shutdown "$udid" 2>/dev/null || true
+  bounded 120 xcrun simctl boot "$udid" 2>/dev/null || true
+  bounded 600 xcrun simctl bootstatus "$udid" -b >/dev/null || true
+  while IFS= read -r name; do [[ -n "$name" ]] && skips+=("-skip-testing:$name"); done \
+    < <(python3 -B scripts/sim_stall.py passed "$log")
+  status=0
+  # xcodebuild refuses a result bundle path that exists; keep the first run's bundle (uploaded on failure) beside it.
+  if [[ -n "${RESULT_BUNDLE:-}" && -e "$RESULT_BUNDLE" ]]; then mv "$RESULT_BUNDLE" "${RESULT_BUNDLE%.xcresult}-stalled.xcresult"; fi
+  watched_xcodebuild "$log.retry" "$@" ${skips[@]+"${skips[@]}"} || status=$?
+  return "$status"
+}
+
 # CI provides an already built test plan. Keep the workspace entry point for local runs.
 run_ios_tests() { # scheme destination [test filters]
   local scheme="$1" udid="$2"
   shift 2
   local command=(test "${COMMON[@]}" -scheme "$scheme" "${UNSIGNED[@]}")
   local retry=()
+  RESULT_BUNDLE=""
   if [[ -n "${AUN_TEST_XCTESTRUN:-}" ]]; then
     [[ -f "$AUN_TEST_XCTESTRUN" ]] || return 1
     mkdir -p "$DERIVED/Logs/Test"
-    command=(test-without-building -xctestrun "$AUN_TEST_XCTESTRUN"
-      -resultBundlePath "$DERIVED/Logs/Test/$scheme.xcresult")
+    RESULT_BUNDLE="$DERIVED/Logs/Test/$scheme.xcresult"
+    command=(test-without-building -xctestrun "$AUN_TEST_XCTESTRUN" -resultBundlePath "$RESULT_BUNDLE")
     # A simulator launch or AX snapshot can fail transiently. Repeat only a failed test
     # in a fresh process. A persistent failure still fails the check.
     retry=(-retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES)
   fi
-  xcodebuild "${command[@]}" -destination "platform=iOS Simulator,id=$udid" \
-    -parallel-testing-enabled NO -collect-test-diagnostics never \
-    -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 \
+  ui_test "$udid" "${command[@]}" -destination "platform=iOS Simulator,id=$udid" \
+    -parallel-testing-enabled NO -collect-test-diagnostics never "${UI_TIMEOUTS[@]}" \
     ${retry[@]+"${retry[@]}"} "$@"
 }
 
