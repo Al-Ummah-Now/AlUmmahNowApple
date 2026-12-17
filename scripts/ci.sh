@@ -95,7 +95,7 @@ STALL_LIMIT="${AUN_STALL_LIMIT:-720}"
 UI_TIMEOUTS=(-test-timeouts-enabled YES -maximum-test-execution-time-allowance 600)
 bounded() { perl -e 'alarm shift @ARGV; exec @ARGV' "$@"; } # seconds command...
 watched_xcodebuild() { # log xcodebuild-args... ; returns xcodebuild's status, 124 when it stalled
-  local log=$1 pid tail_pid size last=-1 idle=0 status=0
+  local log=$1 pid tail_pid size last=-1 idle=0 status=0 ticks=0
   shift
   : >"$log"
   xcodebuild "$@" >"$log" 2>&1 &
@@ -104,6 +104,13 @@ watched_xcodebuild() { # log xcodebuild-args... ; returns xcodebuild's status, 1
   tail_pid=$!
   while kill -0 "$pid" 2>/dev/null; do
     sleep 10
+    # On CI, name what uses the CPU every 10 minutes: some runners built and tested several times slower than others
+    # (2026-12-17), and the log is all that is left of them.
+    ticks=$((ticks + 1))
+    if [[ -n "${CI:-}" ]] && ((ticks % 60 == 0)); then
+      echo "Load $(sysctl -n vm.loadavg) after $((ticks / 6)) min; busiest processes:"
+      ps -Ao pcpu,pmem,etime,comm -r | head -8 | cut -c1-160
+    fi
     size=$(wc -c <"$log")
     if ((size != last)); then last=$size idle=0; else idle=$((idle + 10)); fi
     if ((idle >= STALL_LIMIT)) && grep -q "^Test Suite '" "$log"; then
