@@ -102,8 +102,40 @@ jobs:
         with:
           name: diagnostics-review-results
           path: build/diagnostics/*.xcresult
-  test:
+  ios-build:
     if: ${{ !inputs.record_diagnostics && !inputs.review_frames }}
+    name: Build ${{ matrix.scheme }} simulator tests
+    runs-on: xcode-27
+    timeout-minutes: 135
+    strategy:
+      fail-fast: false
+      matrix:
+        scheme: [ViewerIOS, StudioIOS, AdminIOS]
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app"
+      - run: bash scripts/install-xcodegen.sh
+      - run: xcodegen generate
+      - id: spmkey
+        run: echo "key=$(shasum Packages/*/Package.swift AlUmmahNow.xcworkspace/xcshareddata/swiftpm/Package.resolved | shasum | cut -c1-40)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        timeout-minutes: 8
+        continue-on-error: true
+        with:
+          path: build/DerivedData/SourcePackages
+          key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
+      - run: scripts/build-ios-tests.sh "${{ matrix.scheme }}" build/ios-tests.tar.gz
+        timeout-minutes: 115
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulator-tests-${{ matrix.scheme }}
+          path: build/ios-tests.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+  test:
+    needs: ios-build
+    if: ${{ always() && !cancelled() && !inputs.record_diagnostics && !inputs.review_frames }}
     name: ${{ matrix.job }}
     runs-on: xcode-27
     timeout-minutes: 150
@@ -111,6 +143,13 @@ jobs:
       fail-fast: false
       matrix:
         job: [ipad, tvos, mac, admin, admin-ipad, admin-mac]
+        include:
+          - job: ipad
+            scheme: ViewerIOS
+          - job: admin
+            scheme: AdminIOS
+          - job: admin-ipad
+            scheme: AdminIOS
     steps: &test_steps
       - uses: actions/checkout@v5
       # The image has duplicate tvOS 27.0 registrations. simdiskimaged ejects their shared
@@ -128,19 +167,35 @@ jobs:
           killall UserNotificationCenter 2>/dev/null || true
       - name: Boot the simulator early, so it settles while the job builds
         run: scripts/ci.sh boot ${{ matrix.job }}
-      - run: bash scripts/install-xcodegen.sh
-      - run: xcodegen generate
+      - if: ${{ !matrix.scheme }}
+        run: bash scripts/install-xcodegen.sh
+      - if: ${{ !matrix.scheme }}
+        run: xcodegen generate
       - id: spmkey
+        if: ${{ !matrix.scheme }}
         # hashFiles walks the whole workspace (DerivedData included) and timed out at 120 s on 2026-11-28
         run: echo "key=$(shasum Packages/*/Package.swift AlUmmahNow.xcworkspace/xcshareddata/swiftpm/Package.resolved | shasum | cut -c1-40)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
+        if: ${{ !matrix.scheme }}
         with:
           path: build/DerivedData/SourcePackages
           key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
-      # Cold simulator builds can take over 75 minutes on the hosted runner. Leave time for
-      # XCTest and keep the step limit below the job's so failures can still upload results.
+      - uses: actions/download-artifact@v4
+        if: matrix.scheme
+        timeout-minutes: 10
+        with:
+          name: simulator-tests-${{ matrix.scheme }}
+          path: build
+      - name: Unpack simulator tests
+        if: matrix.scheme
+        run: |
+          mkdir -p build/ios-tests
+          tar -xzf build/ios-tests.tar.gz -C build/ios-tests
+          plans=(build/ios-tests/*.xctestrun)
+          test "${#plans[@]}" = 1 && test -f "${plans[0]}"
+          echo "AUN_TEST_XCTESTRUN=${plans[0]}" >> "$GITHUB_ENV"
       - run: scripts/ci.sh ${{ matrix.job }}
-        timeout-minutes: 135
+        timeout-minutes: ${{ matrix.scheme && 50 || 135 }}
       - uses: actions/upload-artifact@v4
         if: failure() || cancelled()
         with:
@@ -165,7 +220,8 @@ jobs:
           retention-days: 7
 
   ios-tests:
-    if: ${{ !inputs.record_diagnostics && !inputs.review_frames }}
+    needs: ios-build
+    if: ${{ always() && !cancelled() && !inputs.record_diagnostics && !inputs.review_frames }}
     name: ${{ matrix.job }}
     runs-on: xcode-27
     timeout-minutes: 150
@@ -173,6 +229,11 @@ jobs:
       fail-fast: false
       matrix:
         job: [ios-flows, ios-remaining, ios-clip]
+        include:
+          - job: ios-flows
+            scheme: ViewerIOS
+          - job: ios-remaining
+            scheme: ViewerIOS
     steps: *test_steps
 
   ios:
@@ -183,7 +244,8 @@ jobs:
       - run: test "${{ needs.ios-tests.result }}" = success
 
   studio-tests:
-    if: ${{ !inputs.record_diagnostics && !inputs.review_frames }}
+    needs: ios-build
+    if: ${{ always() && !cancelled() && !inputs.record_diagnostics && !inputs.review_frames }}
     name: ${{ matrix.job }}
     runs-on: xcode-27
     timeout-minutes: 150
@@ -191,6 +253,11 @@ jobs:
       fail-fast: false
       matrix:
         job: [studio-ios-flows, studio-ios-remaining, studio-mac]
+        include:
+          - job: studio-ios-flows
+            scheme: StudioIOS
+          - job: studio-ios-remaining
+            scheme: StudioIOS
     steps: *test_steps
 
   studio:

@@ -63,20 +63,22 @@ status_bar_overrides() { # udid lang
 }
 
 # Runs one target's StoreScreenshots test and files its attachments as <app>/<locale>/<device>-….png.
-# On a simulator: only that simulator runs (the previous pass's one is shut down), it boots before the build so its
-# first-boot system work settles while xcodebuild compiles, and the test starts once it has finished booting.
-# Two simulators, or a freshly booted one, on the 3-vCPU runner timed out the iPad pass ("Timed out waiting for AX
-# loaded notification", "Timed out while requesting screenshot"; #47).
 filing_failed=0
 shoot() { # app scheme destination device themes [udid]
   local app="$1" scheme="$2" destination="$3" device="$4" themes="$5" udid="${6:-}"
   local signing=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
   [[ "$destination" == "platform=macOS" ]] && signing=(CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM=)
-  if [[ -n "$udid" ]]; then
-    xcrun simctl shutdown all 2>/dev/null || true
-    xcrun simctl boot "$udid" 2>/dev/null || true
+  local test_command=(test-without-building "${COMMON[@]}" -scheme "$scheme" "${signing[@]}")
+  if [[ -n "${AUN_TEST_XCTESTRUN:-}" ]]; then
+    [[ -f "$AUN_TEST_XCTESTRUN" ]] || return 1
+    test_command=(test-without-building -xctestrun "$AUN_TEST_XCTESTRUN" -parallel-testing-enabled NO)
+  else
+    if [[ -n "$udid" ]]; then
+      xcrun simctl shutdown all 2>/dev/null || true
+      xcrun simctl boot "$udid" 2>/dev/null || true
+    fi
+    xcodebuild build-for-testing "${COMMON[@]}" -scheme "$scheme" -destination "$destination" "${signing[@]}"
   fi
-  xcodebuild build-for-testing "${COMMON[@]}" -scheme "$scheme" -destination "$destination" "${signing[@]}"
   # One pass per language. On a simulator the system itself switches language (and Eastern Arabic digits), so its own
   # chrome matches the app: the status bar's app name comes from the app's InfoPlist.strings and the clock uses Arabic digits.
   local lang
@@ -126,9 +128,9 @@ shoot() { # app scheme destination device themes [udid]
       if TEST_RUNNER_AUN_SCREENSHOTS=1 TEST_RUNNER_AUN_REVIEW_SHOTS="${AUN_REVIEW_SHOTS:-0}" \
         TEST_RUNNER_AUN_SCREENSHOT_THEMES="${AUN_SCREENSHOT_THEMES:-$themes}" \
         TEST_RUNNER_AUN_SCREENSHOT_LANGUAGES="$lang" \
-        xcodebuild test-without-building "${COMMON[@]}" -scheme "$scheme" -destination "$destination" \
+        xcodebuild "${test_command[@]}" -destination "$destination" \
         -collect-test-diagnostics never -only-testing:"${scheme}UITests/StoreScreenshots" \
-        -resultBundlePath "$bundle" "${signing[@]}"; then
+        -resultBundlePath "$bundle"; then
         break
       fi
       ((attempt == 2)) && return 1
