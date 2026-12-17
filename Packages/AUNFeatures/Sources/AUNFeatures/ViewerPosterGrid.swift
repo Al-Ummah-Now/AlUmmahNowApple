@@ -31,5 +31,6 @@ struct ViewerPosterButton: View {
         #else
             .buttonStyle(VideoCardButtonStyle())
         #endif
+        .accessibilityIdentifier("video-card-\(video.id)")
     }
 }
