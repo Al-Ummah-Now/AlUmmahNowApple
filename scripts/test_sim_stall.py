@@ -49,6 +49,15 @@ class VerdictTests(unittest.TestCase):
         line = "reason: 'Invalid parameter not satisfying: devicePair'"
         self.assertTrue(sim_stall.verdict([line])[0])
 
+    def test_a_ui_test_runner_that_never_started_is_retried(self):
+        lines = [
+            "Testing failed:",
+            "\tAdminIOSUITests-Runner (20704) encountered an error (The test runner timed out while preparing to run "
+            "tests.)",
+            "** TEST FAILED **",
+        ]
+        self.assertTrue(sim_stall.verdict(lines)[0])
+
     def test_launch_progress_after_the_allowance(self):
         line = (
             "/w/UITests/StudioIOS/StudioSmokeTests.swift:15: error: -[StudioIOSUITests.StudioSignInTests "
