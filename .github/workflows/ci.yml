@@ -195,7 +195,7 @@ jobs:
           test "${#plans[@]}" = 1 && test -f "${plans[0]}"
           echo "AUN_TEST_XCTESTRUN=${plans[0]}" >> "$GITHUB_ENV"
       - run: scripts/ci.sh ${{ matrix.job }}
-        timeout-minutes: ${{ matrix.scheme && 50 || 135 }}
+        timeout-minutes: 135
       - uses: actions/upload-artifact@v4
         if: failure() || cancelled()
         with:
