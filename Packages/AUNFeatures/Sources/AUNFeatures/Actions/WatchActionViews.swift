@@ -137,7 +137,9 @@
                 Task { await model.toggleLike() }
             } label: {
                 Label {
+                    // One line: in the Mac watch window's side column the count broke as «39.1 / K».
                     Text(DisplayFormat.count(model.like.likesCount, l10n.language))
+                        .lineLimit(1).fixedSize()
                 } icon: {
                     Image(systemName: model.like.isLiked ? "hand.thumbsup.fill" : "hand.thumbsup")
                 }
