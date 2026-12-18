@@ -154,6 +154,10 @@ public struct CoreBridge: Sendable {
     public var notifications: any NotificationsServicing
     public var events: any EventsServicing
     public var appPush: any AppPushRegistering
+    /// Likes, subscriptions, bells and reports of the signed-in viewer.
+    public var engagement: any EngagementServicing
+    /// Playlists, Watch later, history, liked videos and subscriptions of the signed-in viewer.
+    public var library: any LibraryServicing
     public var duplicates: (any DuplicateServicing)?
     public var duplicateLibrary: (any ViewerDuplicateLibraryServicing)?
 
@@ -164,8 +168,12 @@ public struct CoreBridge: Sendable {
         offlineDownloads: any OfflineDownloadsServicing = NoopOfflineDownloadsService(),
         notifications: any NotificationsServicing = FixtureNotificationsService(unseenCount: 0),
         events: any EventsServicing = FixtureEventsService(eventCalendarEnabled: false),
-        appPush: any AppPushRegistering = NoopAppPushService()
+        appPush: any AppPushRegistering = NoopAppPushService(),
+        engagement: (any EngagementServicing)? = nil, library: (any LibraryServicing)? = nil
     ) {
+        let viewer = FixtureViewerService(seeded: false)
+        self.engagement = engagement ?? viewer
+        self.library = library ?? viewer
         self.environment = environment
         self.catalog = catalog
         self.live = live
@@ -194,7 +202,9 @@ public struct CoreBridge: Sendable {
             offlineDownloads: NativeOfflineDownloadsService(baseURL: environment.apiBaseURL, auth: auth, session: session),
             notifications: NativeNotificationsService(baseURL: environment.apiBaseURL, auth: auth, session: session),
             events: NativeEventsService(baseURL: environment.apiBaseURL, auth: auth, session: session),
-            appPush: NativeAppPushService(baseURL: environment.apiBaseURL, auth: auth, session: session)
+            appPush: NativeAppPushService(baseURL: environment.apiBaseURL, auth: auth, session: session),
+            engagement: NativeEngagementService(baseURL: environment.apiBaseURL, auth: auth, session: session),
+            library: NativeLibraryService(baseURL: environment.apiBaseURL, auth: auth, session: session)
         )
         bridge.subscriptions = NativeSubscriptionFeed(baseURL: environment.apiBaseURL, auth: auth, session: session)
         return bridge
@@ -204,15 +214,17 @@ public struct CoreBridge: Sendable {
     /// `playable` streams a bundled clip (store screenshots); without `live` nothing is on air and its switches are off.
     public static func fixtures(
         siteTheme: String = "fawanees", playable: Bool = false, live: Bool = false, language: AppLanguage = .en,
-        eventCalendarEnabled: Bool = false, signedIn: Bool = false, duplicateLibraryEnabled: Bool = false
+        eventCalendarEnabled: Bool = false, signedIn: Bool = false, duplicateLibraryEnabled: Bool = false,
+        additionalViewerPlaylist: Bool = false
     ) -> CoreBridge {
+        let viewer = FixtureViewerService(additionalPlaylist: additionalViewerPlaylist)
         var bridge = CoreBridge(
             environment: .qa, catalog: FixtureCatalogService(playable: playable),
             live: FixtureLiveService(isOff: !live, playable: playable, language: language), auth: GuestAuthSession(),
             uploads: NativeTUSUploadEngine(session: .shared), siteTheme: FixedSiteThemeService(siteTheme),
             notifications: FixtureNotificationsService(unseenCount: 0),
             events: FixtureEventsService(eventCalendarEnabled: eventCalendarEnabled),
-            appPush: NoopAppPushService())
+            appPush: NoopAppPushService(), engagement: viewer, library: viewer)
         bridge.subscriptions = FixtureSubscriptionFeed()
         if signedIn { bridge.auth = FixtureDuplicateViewer() }
         bridge.duplicates = FixtureDuplicates()

@@ -37,7 +37,7 @@
                         ViewerSearchView(service: search, environment: core.environment) { path.append(.video($0)) }
                             .tabItem { Label(l10n("viewer.search.title"), systemImage: "magnifyingglass") }.tag("search")
                     }
-                    ViewerMoreView(core: core, signedIn: signedIn, features: features) { path.append($0) }
+                    ViewerMoreView(core: core, signedIn: signedIn, features: features, open: { path.append($0) })
                         .tabItem { Label(l10n("viewer.more.title"), systemImage: "ellipsis") }.tag("more")
                 }
                 .navigationDestination(for: ViewerDestination.self) { destination in
@@ -45,7 +45,7 @@
                     case .video(let id):
                         TVWatchView(videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL)
                     case .live(let id): TVLiveWatchView(streamID: id, core: core)
-                    case .liveList: EmptyView()
+                    case .liveList, .library: EmptyView()
                     }
                 }
             }

@@ -8,7 +8,8 @@
     public struct ViewerRootView: View {
         @Environment(\.l10n) private var l10n
         @Environment(\.scenePhase) private var scenePhase
-        @State private var path: [ViewerDestination] = []
+        /// A path of any screen: the app's destinations and the library's own pages (`LibraryRoute`).
+        @State private var path = NavigationPath()
         @State private var showingBlocked = false
         @State private var badge = NotificationBadge()
         @State private var features = UserFeatures.none
@@ -17,6 +18,7 @@
         @State private var showEvents = false
         @Environment(\.horizontalSizeClass) private var sizeClass
         @State private var section: String? = ViewerBootstrap.reviewDestination
+        @State private var actions: ViewerActions
         private let core: CoreBridge
         private let session: ViewerSession
 
@@ -24,7 +26,8 @@
         public init(core: CoreBridge, session: ViewerSession, initial: ViewerDestination? = .launch()) {
             self.core = core
             self.session = session
-            _path = State(initialValue: initial.map { [$0] } ?? [])
+            _actions = State(initialValue: ViewerActions(core: core, session: session))
+            _path = State(initialValue: NavigationPath(initial.map { [$0] } ?? []))
         }
 
         /// Room for iPadOS's window resize corner under scrolled content.
@@ -55,6 +58,7 @@
                 }
             }
             .environment(\.viewerSubscriptionSession, .init(generation: session.generation) { showingAccount = true })
+            .environment(actions)
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)
             }
@@ -92,8 +96,12 @@
                 if phase == .background { core.telemetry.persist() }
                 if phase == .active { Task { await core.telemetry.flush() } }
             }
+            // Signing out closes the library and every page under it.
+            .onChange(of: session.isSignedIn) { _, signedIn in
+                if !signedIn, section == "more" { path = NavigationPath() }
+            }
             .onOpenURL { url in
-                if let destination = ViewerLinks.destination(for: url) { path = [destination] }
+                if let destination = ViewerLinks.destination(for: url) { path = NavigationPath([destination]) }
             }
         }
 
@@ -115,25 +123,38 @@
                     Rectangle().fill(selected ? AnyShapeStyle(Fanous.part(\.drawerActiveBg)) : AnyShapeStyle(Color.clear))
                 )
                 .tag(item.id)
+                .accessibilityIdentifier("section-\(item.id)")
         }
 
         @ViewBuilder private func sectionStack(_ id: String) -> some View {
-            NavigationStack(path: Binding(get: { section == id ? path : [] }, set: { if section == id { path = $0 } })) {
+            NavigationStack(
+                path: Binding(get: { section == id ? path : NavigationPath() }, set: { if section == id { path = $0 } })
+            ) {
                 Group {
                     switch id {
                     case "search":
                         if let service = core.catalog as? any ViewerSearching {
-                            ViewerSearchView(service: service, environment: core.environment) { path.append(.video($0)) }
+                            ViewerSearchView(service: service, environment: core.environment) {
+                                path.append(ViewerDestination.video($0))
+                            }
                         }
                     case "explore":
                         if let service = core.catalog as? any ViewerExploring {
-                            ViewerExploreView(live: core.live, openLive: { path.append(.live($0)) }, service: service) {
-                                path.append(.video($0))
+                            ViewerExploreView(
+                                live: core.live, openLive: { path.append(ViewerDestination.live($0)) }, service: service
+                            ) {
+                                path.append(ViewerDestination.video($0))
                             }
                         }
                     case "more":
-                        ViewerMoreView(core: core, signedIn: session.isSignedIn, features: features) { path.append($0) }
-                            .id(session.generation)
+                        ViewerMoreView(
+                            core: core, signedIn: session.isSignedIn, features: features,
+                            openLibrary: { route in
+                                path.append(ViewerDestination.library)
+                                if let route { path.append(route) }
+                            }
+                        ) { path.append($0) }
+                        .id(session.generation)
                     default: HomeView(core: core) { path.append($0) }
                     }
                 }
@@ -169,8 +190,9 @@
                         .fanousHeaderBar()
                         .fanousBottomEdge(corner: Self.corner)
                 }
+                .libraryDestinations(actions: actions) { path.append(ViewerDestination.video($0)) }
             }
-            .onChange(of: section) { path = [] }
+            .onChange(of: section) { path = NavigationPath() }
         }
 
         @ViewBuilder private func screen(_ destination: ViewerDestination) -> some View {
@@ -179,11 +201,12 @@
                 WatchView(
                     videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL,
                     siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads, auth: core.auth,
-                    openVideo: { path.append(.video($0)) }
+                    openVideo: { path.append(ViewerDestination.video($0)) }
                 )
                 .toolbar(.hidden, for: .tabBar)
             case .live(let id): LiveWatchView(streamID: id, core: core)
-            case .liveList: LiveListView(live: core.live) { path.append(.live($0.id)) }
+            case .liveList: LiveListView(live: core.live) { path.append(ViewerDestination.live($0.id)) }
+            case .library: ViewerLibraryView(actions: actions) { path.append(ViewerDestination.video($0)) }
             }
         }
     }

@@ -9,16 +9,21 @@ public struct ConfirmSheet: View {
     @Environment(\.dismiss) private var dismiss
     @FocusState private var cancelFocused: Bool
     @AccessibilityFocusState private var cancelSpoken: Bool
+    @State private var contentHeight: CGFloat = 240
 
     let title: String
     let message: String
     let actionTitle: String
+    let fitsContent: Bool
     let action: () -> Void
 
-    public init(title: String, message: String, actionTitle: String, action: @escaping () -> Void) {
+    public init(
+        title: String, message: String, actionTitle: String, fitsContent: Bool = false, action: @escaping () -> Void
+    ) {
         self.title = title
         self.message = message
         self.actionTitle = actionTitle
+        self.fitsContent = fitsContent
         self.action = action
     }
 
@@ -41,6 +46,13 @@ public struct ConfirmSheet: View {
             .padding(FanousScale.spacingXl)
             .frame(maxWidth: 480)
             .frame(maxWidth: .infinity)
+            #if os(iOS)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: { height in
+                    if fitsContent, height > 0 { contentHeight = ceil(height) }
+                }
+            #endif
         }
         .scrollBounceBehavior(.basedOnSize)
         .onAppear {
@@ -51,7 +63,7 @@ public struct ConfirmSheet: View {
         .fanousPage()
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         #if os(iOS)
-            .presentationDetents([.medium, .large])
+            .presentationDetents(fitsContent ? [.height(contentHeight)] : [.medium, .large])
             .presentationBackground { FanousSurfaceKind(kind: .page, shape: .rect) }
         #endif
     }

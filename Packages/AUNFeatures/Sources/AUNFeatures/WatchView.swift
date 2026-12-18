@@ -13,8 +13,10 @@
     struct WatchDetails: View {
         @Environment(\.l10n) private var l10n
         @Environment(\.fanous) private var theme
+        @Environment(ViewerActions.self) private var actions: ViewerActions?
         @State private var confirmBlockChannel = false
         @State private var linkCopied = false
+        @State private var reporting: ReportSubject?
         let content: WatchContent
         let webBaseURL: URL
         var share: (() -> URL?)?
@@ -68,23 +70,11 @@
                             }
                             .accessibilityIdentifier("watch-copy-link")
                         }
+                        // Never on your own video or channel: no Report and no Block there.
                         if !isOwn {
-                            Link(
-                                destination: ViewerReportURL.video(
-                                    id: content.video.id, language: l10n.language.rawValue, webBaseURL: webBaseURL)
-                            ) {
-                                Label(l10n("safety.report.video"), systemImage: "flag")
-                            }
-                            .accessibilityIdentifier("report-video")
-                            if let channelID {
-                                Link(
-                                    destination: ViewerReportURL.channel(
-                                        id: channelID, language: l10n.language.rawValue, webBaseURL: webBaseURL)
-                                ) {
-                                    Label(l10n("safety.report.channel"), systemImage: "flag")
-                                }
-                                .accessibilityIdentifier("report-channel")
-                            }
+                            ReportMenuItems(
+                                videoID: content.video.id, channelID: channelID, webBaseURL: webBaseURL, actions: actions,
+                                reporting: $reporting)
                             if blockLabel != nil, !isBlocked {
                                 Button {
                                     confirmBlockChannel = true
@@ -107,6 +97,7 @@
                     .accessibilityIdentifier("watch-actions-menu")
                 }
                 WatchChannelRow(video: content.video, collections: collections, openVideo: openVideo)
+                if let actions { WatchActionBar(video: content.video, actions: actions) }
                 let description = content.video.displayDescription(l10n.language)
                 if !description.isEmpty {
                     Text(description).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
@@ -120,6 +111,9 @@
             .frame(maxWidth: .infinity, alignment: .leading)
             .alert(l10n("watch.linkCopied"), isPresented: $linkCopied) {
                 Button(l10n("common.dismiss"), role: .cancel) {}
+            }
+            .sheet(item: $reporting) { subject in
+                if let actions { ReportSheet(subject: subject, actions: actions) }
             }
             .sheet(isPresented: $confirmBlockChannel) {
                 if let label = blockLabel {
@@ -208,6 +202,8 @@
         @Environment(\.l10n) private var l10n
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
         @Environment(\.isKidsMode) private var envKidsMode
+        @Environment(ViewerActions.self) private var actions: ViewerActions?
+        @State private var reporting: ReportSubject?
         #if os(iOS)
             @Environment(\.horizontalSizeClass) private var sizeClass
         #endif
@@ -330,6 +326,8 @@
                     Task { await refreshListenContext() }
                 }
             }
+            .task(id: watchedVideoID) { await recordHistory() }
+            .overlay(alignment: .bottom) { if let actions { ViewerActionToast(actions: actions) } }
             .onDisappear {
                 listenMode.cancelSleepTimer()
                 model.player.stop()
@@ -362,22 +360,9 @@
                     HStack {
                         Spacer(minLength: 0)
                         Menu {
-                            Link(
-                                destination: ViewerReportURL.video(
-                                    id: content.video.id, language: l10n.language.rawValue, webBaseURL: webBaseURL)
-                            ) {
-                                Label(l10n("safety.report.video"), systemImage: "flag")
-                            }
-                            .accessibilityIdentifier("report-video")
-                            if let channelID, !channelID.isEmpty {
-                                Link(
-                                    destination: ViewerReportURL.channel(
-                                        id: channelID, language: l10n.language.rawValue, webBaseURL: webBaseURL)
-                                ) {
-                                    Label(l10n("safety.report.channel"), systemImage: "flag")
-                                }
-                                .accessibilityIdentifier("report-channel")
-                            }
+                            ReportMenuItems(
+                                videoID: content.video.id, channelID: channelID, webBaseURL: webBaseURL,
+                                actions: actions, reporting: $reporting)
                         } label: {
                             Image(systemName: "ellipsis.circle")
                                 .font(.system(size: 22))
@@ -401,6 +386,9 @@
                 }
                 .padding()
                 .frame(maxWidth: .infinity)
+            }
+            .sheet(item: $reporting) { subject in
+                if let actions { ReportSheet(subject: subject, actions: actions) }
             }
         }
 
@@ -483,6 +471,47 @@
                 collections: collections, openVideo: openVideo
             ) {
                 model.player.seek(to: $0.startTime)
+            }
+        }
+
+        /// The playable video on the page, whose watch is saved to the signed-in viewer's history.
+        private var watchedVideoID: String? {
+            if case .loaded(let content) = model.state, content.video.isPlayable, !isChannelBlocked(content) {
+                return content.video.id
+            }
+            return nil
+        }
+
+        /// Saves the watch as the web does (`HistoryCadence`): when playback starts, every 30 seconds of playback, and
+        /// the last position when the page closes. Nothing is saved for a guest; the server skips a paused history.
+        private func recordHistory() async {
+            guard let actions, case .loaded(let content) = model.state, content.video.isPlayable else { return }
+            var cadence = HistoryCadence()
+            var position = model.player.currentTime
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                guard !Task.isCancelled else { break }
+                position = model.player.currentTime
+                if cadence.tick(time: position, isPlaying: model.player.isPlaying) {
+                    await saveWatch(content.video, at: position, actions: actions)
+                }
+            }
+            // The page closed and the player stopped: the last save runs on its own, at the last position read.
+            if cadence.leaves() {
+                let video = content.video
+                Task { [position] in await saveWatch(video, at: position, actions: actions) }
+            }
+        }
+
+        private func saveWatch(_ video: Video, at position: Double, actions: ViewerActions) async {
+            guard actions.isSignedIn, !actions.isHidden(.history) else { return }
+            let duration = video.durationSeconds ?? model.player.duration
+            do {
+                try await actions.library.recordWatch(
+                    videoID: video.id, durationSeconds: duration, progressSeconds: position)
+            } catch {
+                if (error as? CoreError)?.hidesEntryPoint == true { await actions.failed(error, .history) }
+                AUNLog.network.error("Watch history not saved: \(String(describing: error), privacy: .public)")
             }
         }
 

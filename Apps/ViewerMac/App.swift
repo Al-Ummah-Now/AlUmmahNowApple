@@ -36,19 +36,26 @@ struct ViewerMacApp: App {
     var body: some Scene {
         WindowGroup {
             ViewerRootView(core: core, session: session)
+                .background {
+                    AutomationWindow.reviewPlacement(height: AutomationWindow.height(700), rightToLeft: settings.language.isRTL)
+                }
                 .fanousRoot(settings, siteTheme: siteTheme)
                 .environment(settings)
         }
         // Fits a 1280x800 screen, so the first rail is on screen in a fresh window.
-        .defaultSize(width: 1100, height: AutomationWindow.height(700))
+        .defaultSize(width: AutomationWindow.width(1100), height: AutomationWindow.height(700))
         WindowGroup(id: ViewerRootView.watchWindowID, for: ViewerDestination.self) { $destination in
             if let destination {
-                WatchWindow(destination: destination, core: core)
+                WatchWindow(destination: destination, core: core, session: session)
+                    .background {
+                        AutomationWindow.reviewPlacement(
+                            height: AutomationWindow.watchHeight(680), rightToLeft: settings.language.isRTL)
+                    }
                     .fanousRoot(settings, siteTheme: siteTheme)
                     .environment(settings)
             }
         }
         // Wide enough for the player with the title, channel and chapters beside it.
-        .defaultSize(width: 1100, height: AutomationWindow.watchHeight(680))
+        .defaultSize(width: AutomationWindow.width(1100), height: AutomationWindow.watchHeight(680))
     }
 }

@@ -247,6 +247,11 @@ public enum DisplayFormat {
     /// "7 days", «٧ أيام», «٢٨ يومًا», «يومان», with the noun agreeing with the count (keys `count.days.*`).
     public static func days(_ count: Int, _ l10n: L10n) -> String { counted(count, "count.days", l10n) }
 
+    /// "12 videos", «١٢ مرئيًا», «مرئيان», with the noun agreeing with the count (keys `count.videos.*`).
+    public static func videos(_ count: Int, _ l10n: L10n) -> String {
+        counted(count, "count.videos", l10n, spellMillions: true)
+    }
+
     /// A count with its noun from the plural keys `<key>.zero|one|two|few|many|other`.
     static func counted(_ count: Int, _ key: String, _ l10n: L10n, spellMillions: Bool = false) -> String {
         // A compact number ("1.2K", «١٫٢ ألف», «٨ آلاف») takes the "other" form in both languages: after ألف/م/مليار

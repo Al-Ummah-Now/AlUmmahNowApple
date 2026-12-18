@@ -11,12 +11,12 @@ on:
       review_frames:
         description: >-
           Record review frames instead of the full run: a StudioIOS UI test class (for example StudioVideoFiltersTests),
-          or ViewerIOS/<class> for the viewer
-          on the CI iPad and iPhone, dark and light
+          or ViewerIOS/<class> for the viewer, on the CI iPad and iPhone, dark and light. The viewer actions: on iPhone
+          and Mac (true), Mac only (ViewerMacReviewFrames) or iPhone only (ViewerIOSReviewFrames).
         type: string
         default: ""
 concurrency:
-  group: ci-${{ github.ref }}-${{ inputs.record_diagnostics && 'diagnostics' || inputs.review_frames && 'frames' || 'verify' }}
+  group: ci-${{ github.ref }}-${{ inputs.record_diagnostics && 'diagnostics' || inputs.review_frames && format('frames-{0}', inputs.review_frames) || 'verify' }}
   cancel-in-progress: true
 permissions: {contents: read}
 env:
@@ -306,7 +306,7 @@ jobs:
   frames:
     if: ${{ inputs.review_frames }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - name: Xcode ${{ env.XCODE_VERSION }}
@@ -319,15 +319,22 @@ jobs:
         with:
           path: build/DerivedData/SourcePackages
           key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
+      - name: Keep the Dock out of Mac viewer frames
+        if: ${{ inputs.review_frames == 'true' || inputs.review_frames == 'ViewerReviewFrames' || inputs.review_frames == 'ViewerMacReviewFrames' }}
+        run: |
+          defaults write com.apple.dock autohide -bool true
+          killall Dock 2>/dev/null || true
       - run: scripts/ci.sh frames "$FRAME_CLASS"
-        timeout-minutes: 50
+        timeout-minutes: 75
         env:
           FRAME_CLASS: ${{ inputs.review_frames }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: review-frames
-          path: build/frames/*.xcresult
+          path: |
+            build/frames/*.xcresult
+            build/frames/viewer/*.png
           retention-days: 14
 
   # Real sign-in through auth.qa with the seeded QA creator. Runs on main and by hand, never on fork PRs.

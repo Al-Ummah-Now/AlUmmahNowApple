@@ -82,7 +82,7 @@ public struct ViewerChannelSubscription: Decodable, Sendable {
     public let subscriberCount: Int
 }
 
-public struct ViewerPlaylist: Decodable, Sendable {
+public struct ViewerPlaylistDetails: Decodable, Sendable {
     public let title: String?
     public let titleLocalized: LocalizedText?
     public let channelName: String?
@@ -101,7 +101,7 @@ public protocol ViewerCollectionsServing: ViewerSearching, CatalogServicing {
     func setChannelSubscription(id: String, subscribed: Bool) async throws -> ViewerChannelSubscription
     func ownsChannel(profile: ViewerChannelProfile) async throws -> Bool
     func channelProfile(id: String) async throws -> ViewerChannelProfile
-    func viewerPlaylist(id: String) async throws -> ViewerPlaylist
+    func viewerPlaylist(id: String) async throws -> ViewerPlaylistDetails
     func channelSections(id: String) async throws -> [ViewerChannelSection]
 }
 
@@ -147,7 +147,7 @@ extension FixtureCatalogService: ViewerCollectionsServing {
         return .init(data: data, cursor: nil)
     }
 
-    public func viewerPlaylist(id: String) async throws -> ViewerPlaylist {
+    public func viewerPlaylist(id: String) async throws -> ViewerPlaylistDetails {
         guard id == "fixture-playlist" else { throw CoreError.notFound }
         return .init(
             title: fixturePlaylistCard.title, titleLocalized: fixturePlaylistCard.titleLocalized,

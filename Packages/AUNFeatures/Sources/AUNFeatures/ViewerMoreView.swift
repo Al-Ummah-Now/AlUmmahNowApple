@@ -8,6 +8,8 @@ struct ViewerMoreView: View {
     let core: CoreBridge
     let signedIn: Bool
     let features: UserFeatures
+    /// The native library, or one of its pages; without it the library rows open the web.
+    var openLibrary: ((LibraryRoute?) -> Void)?
     let open: (ViewerDestination) -> Void
 
     var body: some View {
@@ -43,7 +45,11 @@ struct ViewerMoreView: View {
             }
             if signedIn || !collections.isEmpty {
                 Section {
-                    destinations(accountLinks)
+                    if signedIn, let openLibrary {
+                        libraryRows(openLibrary)
+                    } else {
+                        destinations(accountLinks)
+                    }
                     if !collections.isEmpty, let service = core.duplicates {
                         NavigationLink {
                             ViewerDuplicateLibrary(service: service, collections: collections) {
@@ -99,6 +105,26 @@ struct ViewerMoreView: View {
         }
         .padding(.vertical, 5)
         .contentShape(Rectangle())
+    }
+
+    /// The signed-in viewer's library in the app: the same rows as on the web, opening native pages.
+    @ViewBuilder private func libraryRows(_ openLibrary: @escaping (LibraryRoute?) -> Void) -> some View {
+        let rows: [(key: String, route: LibraryRoute?, icon: String, identifier: String)] = [
+            ("viewer.more.library", nil, "person.crop.circle", "more-library"),
+            ("viewer.more.history", .history, "clock.arrow.circlepath", "more-library-history"),
+            ("viewer.more.later", .watchLater, "clock", "more-library-watch-later"),
+            ("viewer.more.liked", .liked, "hand.thumbsup", "more-library-liked"),
+        ]
+        ForEach(rows, id: \.identifier) { item in
+            Button {
+                openLibrary(item.route)
+            } label: {
+                row(item.key, icon: item.icon)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(item.identifier)
+        }
+        destinations(accountLinks.filter { $0.path == "upload" })
     }
 
     private func destinations(_ links: [Destination]) -> some View {

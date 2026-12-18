@@ -1,5 +1,10 @@
 import XCTest
 
+#if os(macOS)
+    import AppKit
+    import CoreGraphics
+#endif
+
 /// App Store screenshots from the UI tests (`make screenshots`, scripts/screenshots.sh). They run only when the script
 /// sets `AUN_SCREENSHOTS=1`, on fixture data (`-AUNUseFixtures YES`): never a QA or production account.
 /// Each one is a kept attachment named `store_<language>_<theme>_<NN>_<name>`, which the script files into the fastlane
@@ -66,20 +71,28 @@ enum StoreScreenshot {
     /// Saves the screen (the app's front window on the Mac) as a kept attachment.
     @MainActor
     static func capture(
-        _ app: XCUIApplication, _ test: XCTestCase, _ shot: Shot,
+        _ app: XCUIApplication, _ test: XCTestCase, _ shot: Shot, windowWithMenu: Bool = false,
         edgeAttempts: Int = 3, adjustEdges: ((Int, FrameEdges.Reading) -> Void)? = nil, wholeScreen: Bool = false
     ) {
-        var screenshot = settledScreenshot(app, wholeScreen: wholeScreen)
-        var edges = FrameEdges.read(app)
-        if let adjustEdges {
-            for attempt in 0..<edgeAttempts where !edges.cuts.isEmpty {
-                adjustEdges(attempt, edges)
-                screenshot = settledScreenshot(app, wholeScreen: wholeScreen)
-                edges = FrameEdges.read(app)
-            }
-        }
         let name = "\(shot.language)_\(shot.theme)_\(String(format: "%02d", shot.index))_\(shot.name)"
-        let attachment = XCTAttachment(screenshot: screenshot)
+        let attachment: XCTAttachment
+        func checked() -> XCUIScreenshot {
+            edgeCheckedScreenshot(app, edgeAttempts, adjustEdges, wholeScreen: wholeScreen)
+        }
+        #if os(macOS)
+            if windowWithMenu {
+                pause(0.5)
+                guard let png = menuWindowScreenshot(app) else {
+                    XCTFail("The open menu could not be captured with the full Mac window")
+                    return
+                }
+                attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+            } else {
+                attachment = XCTAttachment(screenshot: checked())
+            }
+        #else
+            attachment = XCTAttachment(screenshot: checked())
+        #endif
         attachment.name = "store_\(name)"
         attachment.lifetime = .keepAlways
         test.add(attachment)
@@ -119,7 +132,84 @@ enum StoreScreenshot {
         #endif
     }
 
-    /// XCTest's own waiter: spinning the run loop by hand stalled XCUITest on CI (the app "failed to terminate").
+    /// The settled screen, after `adjustEdges` has had up to `attempts` tries to clear content cut by an edge.
+    @MainActor
+    private static func edgeCheckedScreenshot(
+        _ app: XCUIApplication, _ attempts: Int, _ adjustEdges: ((Int, FrameEdges.Reading) -> Void)?,
+        wholeScreen: Bool = false
+    ) -> XCUIScreenshot {
+        var screenshot = settledScreenshot(app, wholeScreen: wholeScreen)
+        guard let adjustEdges else { return screenshot }
+        var edges = FrameEdges.read(app)
+        for attempt in 0..<attempts where !edges.cuts.isEmpty {
+            adjustEdges(attempt, edges)
+            screenshot = settledScreenshot(app, wholeScreen: wholeScreen)
+            edges = FrameEdges.read(app)
+        }
+        return screenshot
+    }
+
+    #if os(macOS)
+        /// Native menus float outside the app window's screenshot. Keep their visible bounds and the entire
+        /// app window while leaving the rest of the desktop transparent.
+        @MainActor
+        private static func menuWindowScreenshot(_ app: XCUIApplication) -> Data? {
+            let window = app.windows.firstMatch.frame
+            let desktop = CGDisplayBounds(CGMainDisplayID())
+            let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
+            func bounds(_ info: [String: Any]) -> CGRect {
+                guard let dictionary = info[kCGWindowBounds as String] as? [String: Any] else { return .zero }
+                return CGRect(dictionaryRepresentation: dictionary as CFDictionary) ?? .zero
+            }
+            guard let base = windows.firstIndex(where: { bounds($0) == window }),
+                let owner = windows[base][kCGWindowOwnerPID as String] as? Int
+            else { return nil }
+            let menus = windows[..<base].filter {
+                $0[kCGWindowOwnerPID as String] as? Int == owner
+                    && ($0[kCGWindowLayer as String] as? Int ?? 0) > 0
+                    && bounds($0).width > 20 && bounds($0).height > 20
+            }.map(bounds)
+            guard !menus.isEmpty else { return nil }
+            let visibleMenus = menus.map { $0.intersection(desktop) }.filter { !$0.isEmpty }
+            let frame = visibleMenus.reduce(window) { $0.union($1) }
+            let screen = XCUIScreen.main.screenshot().image
+            var screenBounds = CGRect(origin: .zero, size: screen.size)
+            guard let pixels = screen.cgImage(forProposedRect: &screenBounds, context: nil, hints: nil) else { return nil }
+            let scale = CGFloat(pixels.width) / desktop.width
+            guard
+                let context = CGContext(
+                    data: nil, width: Int(frame.width * scale), height: Int(frame.height * scale),
+                    bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                )
+            else { return nil }
+            var windowBounds = CGRect(origin: .zero, size: window.size)
+            let windowImage = app.windows.firstMatch.screenshot().image
+            guard let windowPixels = windowImage.cgImage(forProposedRect: &windowBounds, context: nil, hints: nil) else {
+                return nil
+            }
+            context.draw(
+                windowPixels,
+                in: CGRect(
+                    x: (window.minX - frame.minX) * scale, y: (frame.maxY - window.maxY) * scale,
+                    width: window.width * scale, height: window.height * scale))
+            for rect in visibleMenus {
+                let source = CGRect(
+                    x: (rect.minX - desktop.minX) * scale, y: (rect.minY - desktop.minY) * scale,
+                    width: rect.width * scale, height: rect.height * scale)
+                guard let piece = pixels.cropping(to: source) else { continue }
+                context.draw(
+                    piece,
+                    in: CGRect(
+                        x: (rect.minX - frame.minX) * scale, y: (frame.maxY - rect.maxY) * scale,
+                        width: source.width, height: source.height))
+            }
+            return context.makeImage().flatMap { NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }
+        }
+    #endif
+
+    /// XCTest's own waiter: spinning the run loop by hand stalled XCUITest on CI (the app "failed to terminate"). CI's
+    /// held clock only ever steps back, so a pause can run long, never short.
     private static func pause(_ seconds: TimeInterval) {
         _ = XCTWaiter().wait(for: [XCTestExpectation(description: "settle")], timeout: seconds)
     }

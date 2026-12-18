@@ -18,12 +18,16 @@
         @State private var showNotifications = false
         @State private var badge = NotificationBadge()
         @State private var features = UserFeatures.none
+        @State private var actions: ViewerActions
+        /// The library's own pages, under its list.
+        @State private var libraryPath: [LibraryRoute] = []
         private let core: CoreBridge
         private let session: ViewerSession
 
         public init(core: CoreBridge, session: ViewerSession) {
             self.core = core
             self.session = session
+            _actions = State(initialValue: ViewerActions(core: core, session: session))
         }
 
         public var body: some View {
@@ -45,6 +49,14 @@
                     }
                     FanousSidebarRow(l10n("viewer.more.title"), icon: "ellipsis", selected: selection == "more") {
                         selection = "more"
+                    }
+                    if session.isSignedIn {
+                        FanousSidebarRow(
+                            l10n("viewer.library.title"), icon: "play.square.stack", selected: selection == "library"
+                        ) {
+                            openLibrary(nil)
+                        }
+                        .accessibilityIdentifier("library-button")
                     }
                     if hasLive || selection == "live" {
                         FanousSidebarRow(
@@ -75,6 +87,7 @@
                     .fanousHeaderBar()
             }
             .environment(\.viewerSubscriptionSession, .init(generation: session.generation) { showingAccount = true })
+            .environment(actions)
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)
             }
@@ -96,6 +109,7 @@
             }
             // Again after every sign-in and sign-out.
             .task(id: session.generation) {
+                if !session.isSignedIn, selection == "library" { selection = "home" }
                 if let loaded = try? await core.events.viewerFeatures() { features = loaded }
                 badge = NotificationBadge()
                 if session.isSignedIn, let loaded = try? await core.notifications.badge() { badge = loaded }
@@ -117,8 +131,16 @@
 
         @ViewBuilder private var detail: some View {
             if selection == "more" {
-                NavigationStack { ViewerMoreView(core: core, signedIn: session.isSignedIn, features: features, open: open) }
-                    .id(session.generation)
+                NavigationStack {
+                    ViewerMoreView(
+                        core: core, signedIn: session.isSignedIn, features: features, openLibrary: openLibrary, open: open)
+                }
+                .id(session.generation)
+            } else if selection == "library", session.isSignedIn {
+                NavigationStack(path: $libraryPath) {
+                    ViewerLibraryView(actions: actions) { open(.video($0)) }
+                        .libraryDestinations(actions: actions) { open(.video($0)) }
+                }
             } else if selection == "explore", let service = core.catalog as? any ViewerExploring {
                 NavigationStack {
                     ViewerExploreView(live: core.live, openLive: { open(.live($0)) }, service: service) { open(.video($0)) }
@@ -137,8 +159,14 @@
         private func open(_ destination: ViewerDestination) {
             switch destination {
             case .liveList: selection = "live"
+            case .library: openLibrary(nil)
             case .video, .live: openWindow(id: Self.watchWindowID, value: destination)
             }
+        }
+
+        private func openLibrary(_ route: LibraryRoute?) {
+            libraryPath = route.map { [$0] } ?? []
+            selection = "library"
         }
 
         public static let watchWindowID = "watch"
@@ -148,12 +176,15 @@
     public struct WatchWindow: View {
         @Environment(\.l10n) private var l10n
         @Environment(\.openWindow) private var openWindow
+        @State private var actions: ViewerActions
         private let destination: ViewerDestination
         private let core: CoreBridge
 
-        public init(destination: ViewerDestination, core: CoreBridge) {
+        /// `session`: the app's one viewer session, so like, subscribe, save and report act as the signed-in viewer.
+        public init(destination: ViewerDestination, core: CoreBridge, session: ViewerSession) {
             self.destination = destination
             self.core = core
+            _actions = State(initialValue: ViewerActions(core: core, session: session))
         }
 
         public var body: some View {
@@ -169,9 +200,10 @@
                             openVideo: { openWindow(id: ViewerRootView.watchWindowID, value: ViewerDestination.video($0)) })
                     }
                 case .live(let id): LiveWatchView(streamID: id, core: core)
-                case .liveList: EmptyView()
+                case .liveList, .library: EmptyView()
                 }
             }
+            .environment(actions)
             .frame(minWidth: 860, minHeight: 480)
             // The window title in the app's language («الأمة الآن»), not the system's bundle name.
             .navigationTitle(l10n("app.name"))

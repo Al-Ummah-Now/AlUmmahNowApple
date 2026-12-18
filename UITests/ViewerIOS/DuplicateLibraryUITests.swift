@@ -9,7 +9,8 @@ final class DuplicateLibraryUITests: XCTestCase {
         XCTAssertTrue(library.waitForExistence(timeout: 10))
         library.tap()
         clean(app, collection: "duplicates-watch-later")
-        let back = app.navigationBars["Remove duplicates"].buttons["Manage playlists"]
+        // The system may abbreviate the back title on a smaller viewport.
+        let back = app.navigationBars["Remove duplicates"].buttons.firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 10))
         back.tap()
         clean(app, collection: "duplicates-personal")
