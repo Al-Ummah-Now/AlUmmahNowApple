@@ -286,6 +286,10 @@ jobs:
   # Review frames on CI (Actions → CI → Run workflow on the branch, review_frames = the test class). The frames are
   # attachments in the uploaded result bundles: `xcrun xcresulttool export attachments --path <bundle> ...`.
   frames:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(startsWith(inputs.review_frames, 'Viewer') && '["ipad","iphone","mac"]' || '["all"]') }}
     if: ${{ inputs.review_frames }}
     runs-on: xcode-27
     timeout-minutes: 60
@@ -305,10 +309,11 @@ jobs:
         timeout-minutes: 50
         env:
           FRAME_CLASS: ${{ inputs.review_frames }}
+          AUN_FRAME_PLATFORM: ${{ matrix.platform }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: review-frames
+          name: ${{ matrix.platform == 'all' && 'review-frames' || format('review-frames-{0}', matrix.platform) }}
           path: build/frames/*.xcresult
           retention-days: 14
 

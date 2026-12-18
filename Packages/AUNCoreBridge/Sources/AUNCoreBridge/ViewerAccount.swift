@@ -4,16 +4,19 @@ import Foundation
 public struct ViewerAccountServices: Sendable {
     public var environment: AppEnvironment
     public var accounts: any AccountServicing
+    public var profilePhoto: @Sendable (String) async throws -> URL?
     public var deletion: any DeletionServicing
     public var deletionRecords: any DeletionRecordStoring
 
     public init(
         environment: AppEnvironment, accounts: any AccountServicing,
         deletion: any DeletionServicing = UnavailableDeletionService(),
-        deletionRecords: any DeletionRecordStoring = MemoryDeletionRecords()
+        deletionRecords: any DeletionRecordStoring = MemoryDeletionRecords(),
+        profilePhoto: @escaping @Sendable (String) async throws -> URL? = { _ in nil }
     ) {
         self.environment = environment
         self.accounts = accounts
+        self.profilePhoto = profilePhoto
         self.deletion = deletion
         self.deletionRecords = deletionRecords
     }
@@ -29,7 +32,8 @@ public struct ViewerAccountServices: Sendable {
         ViewerAccountServices(
             environment: environment,
             accounts: FixtureAccountService(signedIn: signedIn ? [fixtureViewer] : [], firstAccount: fixtureViewer),
-            deletion: FixtureDeletionService(mode: deletion), deletionRecords: MemoryDeletionRecords())
+            deletion: FixtureDeletionService(mode: deletion), deletionRecords: MemoryDeletionRecords(),
+            profilePhoto: { _ in Bundle.module.url(forResource: "profile-moon", withExtension: "png", subdirectory: "thumbs") })
     }
 }
 

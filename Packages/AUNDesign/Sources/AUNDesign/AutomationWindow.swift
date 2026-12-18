@@ -5,6 +5,8 @@ import Foundation
 /// instead of its default, so a review frame of the window ends below whole content rather than through a card. The
 /// width never changes, so the layout above the bottom edge is the same at every height.
 public enum AutomationWindow {
+    public static func width(_ standard: CGFloat) -> CGFloat { value("AUNWindowWidth") ?? standard }
+
     /// The main window's height: the automation value when there is one, else `standard`.
     public static func height(_ standard: CGFloat) -> CGFloat { value("AUNWindowHeight") ?? standard }
 

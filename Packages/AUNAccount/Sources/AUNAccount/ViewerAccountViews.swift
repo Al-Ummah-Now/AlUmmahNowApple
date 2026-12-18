@@ -38,7 +38,7 @@
                     showingAccount = true
                 } label: {
                     AvatarView(
-                        name: session.account?.label ?? "?", url: session.account?.avatarURL,
+                        name: session.account?.label ?? "?", url: session.profilePhotoURL,
                         size: 30, ring: false, inHeader: true
                     )
                     .frame(width: 44, height: 44)
@@ -48,6 +48,7 @@
                 .accessibilityLabel(l10n("viewer.account.title"))
                 .accessibilityValue(session.account?.label ?? "")
                 .accessibilityIdentifier("account-button")
+                .task(id: session.account?.id) { await session.refreshProfilePhoto() }
             }
         }
     }
@@ -115,6 +116,7 @@
                 #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
                 #endif
+                .task { await session.refreshProfilePhoto() }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button(l10n("common.dismiss")) { dismiss() }.accessibilityIdentifier("account-done")
@@ -144,7 +146,7 @@
 
         private func identity(_ account: StudioAccount) -> some View {
             HStack(spacing: FanousScale.spacingMd) {
-                AvatarView(name: account.label, url: account.avatarURL, size: 56)
+                AvatarView(name: account.label, url: session.profilePhotoURL, size: 56)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(account.label).fanousFont(.title).foregroundStyle(Fanous.textPrimary)
                         .accessibilityIdentifier("account-name")

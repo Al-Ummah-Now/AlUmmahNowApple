@@ -35,6 +35,18 @@ public final class ViewerSession {
         auth = AccountAuthSession(accounts: services.accounts)
     }
 
+    public private(set) var profilePhotoURL: URL?
+
+    public func refreshProfilePhoto() async {
+        guard let id = account?.id else { return }
+        do {
+            let url = try await services.profilePhoto(id)
+            if account?.id == id { profilePhotoURL = url }
+        } catch {
+            AUNLog.network.error("Reading the viewer profile photo failed")
+        }
+    }
+
     public var isSignedIn: Bool { phase == .signedIn }
 
     /// Settles what an earlier run left of a deletion, then shows the account this device holds.
@@ -82,6 +94,7 @@ public final class ViewerSession {
     }
 
     private func showSignedOut() {
+        profilePhotoURL = nil
         account = nil
         phase = .signedOut
         generation += 1
