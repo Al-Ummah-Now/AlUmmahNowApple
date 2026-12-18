@@ -22,6 +22,8 @@ env:
   # Xcode 27.1 (27A9275) on the xcode-27 runner image, the owner's local build. Its iOS 27.1 runtime only has the
   # iPhone Duo, so the iOS jobs use the 27.0 simulator.
   XCODE_VERSION: "27.1"
+  IOS_TEST_XCODE_VERSION: "27.2"
+  IOS_TEST_SIM_OS: "27.2"
   SWIFTLINT_VERSION: 0.65.1
   XCODEGEN_VERSION: 2.45.3
   AUN_IOS_SIM_OS: "27.0"
@@ -113,6 +115,7 @@ jobs:
         scheme: [ViewerIOS, StudioIOS, AdminIOS]
     steps:
       - uses: actions/checkout@v5
+      - run: echo "XCODE_VERSION=$IOS_TEST_XCODE_VERSION" >> "$GITHUB_ENV"
       - run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app"
       - run: bash scripts/install-xcodegen.sh
       - run: xcodegen generate
@@ -152,6 +155,11 @@ jobs:
             scheme: AdminIOS
     steps: &test_steps
       - uses: actions/checkout@v5
+      - name: Select the matching iOS SDK and runtime
+        if: matrix.scheme
+        run: |
+          echo "XCODE_VERSION=$IOS_TEST_XCODE_VERSION" >> "$GITHUB_ENV"
+          echo "AUN_IOS_SIM_OS=$IOS_TEST_SIM_OS" >> "$GITHUB_ENV"
       # The image has duplicate tvOS 27.0 registrations. simdiskimaged ejects their shared
       # volume during tests. Use the installed 27.2 SDK, runtime and matching Apple TV.
       - if: matrix.job == 'tvos'
@@ -165,7 +173,8 @@ jobs:
           defaults write com.apple.CrashReporter DialogType -string none
           defaults write com.apple.CrashReporter UseUNC 0
           killall UserNotificationCenter 2>/dev/null || true
-      - name: Boot the simulator early, so it settles while the job builds
+      - name: Boot the simulator early for workspace builds
+        if: ${{ !matrix.scheme }}
         run: scripts/ci.sh boot ${{ matrix.job }}
       - if: ${{ !matrix.scheme }}
         run: bash scripts/install-xcodegen.sh
@@ -182,7 +191,7 @@ jobs:
           key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
       - uses: actions/download-artifact@v4
         if: matrix.scheme
-        timeout-minutes: 10
+        timeout-minutes: 25
         with:
           name: simulator-tests-${{ matrix.scheme }}
           path: build
@@ -194,6 +203,9 @@ jobs:
           plans=(build/ios-tests/*.xctestrun)
           test "${#plans[@]}" = 1 && test -f "${plans[0]}"
           echo "AUN_TEST_XCTESTRUN=${plans[0]}" >> "$GITHUB_ENV"
+      - name: Boot the simulator with the test products ready
+        if: matrix.scheme
+        run: scripts/ci.sh boot ${{ matrix.job }}
       - run: scripts/ci.sh ${{ matrix.job }}
         timeout-minutes: 135
       - uses: actions/upload-artifact@v4
