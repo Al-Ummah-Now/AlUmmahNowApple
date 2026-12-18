@@ -8,6 +8,12 @@ enum ViewerOwnContentFrames {
         let app = StoreScreenshot.launch(
             language, theme,
             extra: ["-AUNFixtureSignedIn", "YES", "-AUNFixtureLive", "YES", "-AUNOpenLive", FixtureIDs.live])
+        #if os(macOS)
+            // The Mac opens on Home: open the stream from its card
+            let card = app.buttons["live-card-\(FixtureIDs.live)"].firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 30), app.debugDescription)
+            card.tap()
+        #endif
         let own = app.descendants(matching: .any)["live-chat-message-\(FixtureIDs.message(5))"].firstMatch
         XCTAssertTrue(own.waitForExistence(timeout: 30), app.debugDescription)
         XCTAssertFalse(app.buttons["chat-actions-\(FixtureIDs.message(5))"].exists, "own message offers Report or Block")
