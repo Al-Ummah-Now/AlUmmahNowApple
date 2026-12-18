@@ -117,7 +117,7 @@ public struct FixtureLiveService: LiveServicing {
         } + [
             // The fixture viewer's own message: signed in, it offers no Report or Block
             LiveChatMessage(
-                id: Self.messageID(5), userID: StudioAccount.fixtureViewer.id,
+                id: Self.messageID(5), userID: ViewerAccountServices.fixtureViewer.id,
                 authorName: text("Maryam Siddiqui", "مريم صديقي"),
                 text: text("Jazakum Allahu khayran, see you next week.", "جزاكم الله خيرًا، نلقاكم الأسبوع القادم."),
                 offsetMs: 2_000)
