@@ -348,8 +348,12 @@ case "${1:-}" in
         bundle="build/frames/viewer-$device-$lang.xcresult"
         export_dir="build/frames/viewer-$device-$lang-attachments"
         rm -rf "$bundle" "$export_dir"
+        # The runner's simulator can stop answering accessibility queries for minutes ("Timed out while evaluating UI
+        # query", actions/runner-images#15553), as in the test jobs: run a failed frames test once more in a fresh
+        # process. Filing still needs every frame.
         TEST_RUNNER_AUN_REVIEW_SHOTS=1 TEST_RUNNER_AUN_SCREENSHOT_THEMES=dark,light \
           TEST_RUNNER_AUN_SCREENSHOT_LANGUAGES="$lang" xcodebuild test "${COMMON[@]}" -scheme ViewerIOS \
+          -retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES \
           -parallel-testing-enabled NO -collect-test-diagnostics never -destination "platform=iOS Simulator,id=$PHONE" \
           "${UNSIGNED[@]}" AUN_DISPLAY_SUFFIX= -only-testing:ViewerIOSUITests/ViewerReviewFrames \
           -resultBundlePath "$bundle" || failed=1
