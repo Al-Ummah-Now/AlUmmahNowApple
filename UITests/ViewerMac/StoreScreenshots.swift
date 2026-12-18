@@ -9,11 +9,12 @@ final class StoreScreenshots: XCTestCase {
 
     /// Window heights (points) at which each frame ends below whole content, never through a card: the window bottom
     /// is a crop (UITests/Shared/FrameEdges.swift). Home ends below the first Trending row (cards to 602) and Watch
-    /// below the chapters and under the third Up next card's channel line (to 960, the fourth card from 975; the window
-    /// starts at 146), each with the 8-point gap. The channel row under the title moved the cards down.
+    /// below the chapters and the second Up next card (to 922 in Arabic; the third starts at 936 in English), each
+    /// with the 8-point gap. The channel, Subscribe and the Like / Save row put Up next 175 points lower, so the window
+    /// can no longer end between the first and second cards without cutting a chapter.
     /// Measured with the scroll indicators off (screenshot runs), which gives the content the scroller's width back.
     private let homeHeight: CGFloat = 614
-    private let watchHeight: CGFloat = 823
+    private let watchHeight: CGFloat = 933
     private var size: [String] {
         ["-AUNWindowHeight", "\(Int(homeHeight))", "-AUNWatchWindowHeight", "\(Int(watchHeight))"]
     }
