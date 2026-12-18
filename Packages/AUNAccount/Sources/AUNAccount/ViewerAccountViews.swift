@@ -38,7 +38,9 @@
                     showingAccount = true
                 } label: {
                     AvatarView(
-                        name: session.account?.label ?? "?", url: session.account?.avatarURL,
+                        name: session.actingChannel?.displayName(l10n.language) ?? session.personalName
+                            ?? l10n("viewer.identity.personal"),
+                        url: session.actingChannel.map(\.avatarURL) ?? session.profilePhotoURL,
                         size: 30, ring: false, inHeader: true
                     )
                     .frame(width: 44, height: 44)
@@ -46,8 +48,13 @@
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(l10n("viewer.account.title"))
-                .accessibilityValue(session.account?.label ?? "")
+                .accessibilityValue(
+                    IdentityName.spoken(
+                        session.actingChannel?.displayName(l10n.language) ?? session.personalName,
+                        isPersonal: session.actingChannel == nil, l10n)
+                )
                 .accessibilityIdentifier("account-button")
+                .task(id: session.account?.id) { await session.refreshProfilePhoto() }
             }
         }
     }
@@ -61,6 +68,8 @@
         let extra: Extra
         @State private var leaving = false
         @State private var deleting: StudioAccount?
+        /// The "Act as" list stays folded under the "Acting as" row until it is opened.
+        @State private var choosing = false
 
         public init(session: ViewerSession, @ViewBuilder extra: () -> Extra) {
             self.session = session
@@ -75,6 +84,7 @@
                     #if os(iOS)
                         .navigationBarTitleDisplayMode(.inline)
                     #endif
+                    .task { await session.refreshChannels() }
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             Button(l10n("common.dismiss")) { dismiss() }.accessibilityIdentifier("account-done")
@@ -110,7 +120,7 @@
                 // cards the iOS list draws instead.
                 VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
                     if let account = session.account {
-                        card { identity(account) }
+                        card { identity }
                         if let record = session.openDeletion(of: account.id), !session.isDeletingAccount {
                             card { pendingDeletion(record, account) }
                         }
@@ -129,7 +139,7 @@
             #else
                 List {
                     if let account = session.account {
-                        Section { identity(account) }
+                        Section { identity }
                             .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
                         if let record = session.openDeletion(of: account.id), !session.isDeletingAccount {
                             Section { pendingDeletion(record, account) }
@@ -182,20 +192,77 @@
             .accessibilityIdentifier("account-delete")
         }
 
-        private func identity(_ account: StudioAccount) -> some View {
-            HStack(spacing: FanousScale.spacingMd) {
-                AvatarView(name: account.label, url: account.avatarURL, size: 56)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(account.label).fanousFont(.title).foregroundStyle(Fanous.textPrimary)
-                        .accessibilityIdentifier("account-name")
-                    if let email = account.email, email != account.label {
-                        OneLineAddress(email).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+        /// The "Acting as" row, and the "Act as" list under it while it is open.
+        @ViewBuilder private var identity: some View {
+            actingAs
+            if choosing {
+                choice(session.personalName, photo: session.profilePhotoURL, channel: nil)
+                ForEach(session.channels) { channel in
+                    choice(channel.displayName(l10n.language), photo: channel.avatarURL, channel: channel)
+                }
+            }
+        }
+
+        /// The identity everything is done as: the acting channel, or the person's own name with a "Personal" tag. It
+        /// opens the "Act as" list; nothing else in the app chooses the identity (owner, 2026-12-16).
+        private var actingAs: some View {
+            let channel = session.actingChannel
+            let name = channel?.displayName(l10n.language) ?? session.personalName
+            return Button {
+                withAnimation(.snappy) { choosing.toggle() }
+            } label: {
+                HStack(spacing: FanousScale.spacingMd) {
+                    AvatarView(
+                        name: name ?? l10n("viewer.identity.personal"),
+                        url: channel.map(\.avatarURL) ?? session.profilePhotoURL, size: 48)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(l10n("viewer.identity.actingAs")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                        IdentityName(name: name, isPersonal: channel == nil)
+                    }
+                    Spacer(minLength: FanousScale.spacingSm)
+                    Image(systemName: "chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Fanous.textSecondary)
+                        .rotationEffect(.degrees(choosing ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+                .padding(.vertical, FanousScale.spacingXs)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            // Combining the row's children drops the button trait: VoiceOver and UI tests must still see a button.
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(l10n("viewer.identity.actingAs"))
+            .accessibilityValue(IdentityName.spoken(name, isPersonal: channel == nil, l10n))
+            .accessibilityHint(l10n(choosing ? "viewer.identity.close" : "viewer.identity.open"))
+            .accessibilityIdentifier("acting-as")
+        }
+
+        private func choice(_ name: String?, photo: URL?, channel: StudioChannel?) -> some View {
+            let selected = session.actingChannel?.id == channel?.id
+            return Button {
+                Task {
+                    await session.actAs(channel)
+                    withAnimation(.snappy) { choosing = false }
+                }
+            } label: {
+                HStack(spacing: FanousScale.spacingMd) {
+                    AvatarView(name: name ?? l10n("viewer.identity.personal"), url: photo)
+                    IdentityName(name: name, isPersonal: channel == nil)
+                    Spacer(minLength: FanousScale.spacingSm)
+                    if selected {
+                        Image(systemName: "checkmark").foregroundStyle(Fanous.accent).accessibilityHidden(true)
                     }
                 }
-                Spacer(minLength: 0)
+                .contentShape(Rectangle())
             }
-            .padding(.vertical, FanousScale.spacingXs)
-            .accessibilityElement(children: .combine)
+            .buttonStyle(.plain)
+            .padding(.leading, FanousScale.spacingLg)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(IdentityName.spoken(name, isPersonal: channel == nil, l10n))
+            .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityIdentifier("identity-" + (channel?.id ?? "personal"))
         }
 
         @ViewBuilder private func pendingDeletion(_ record: DeletionRecord, _ account: StudioAccount) -> some View {
@@ -248,6 +315,40 @@
                 .frame(maxWidth: 560)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+        }
+    }
+
+    /// An identity's name; the person's own identity carries a "Personal" tag, or is called "Personal" with no name.
+    public struct IdentityName: View {
+        @Environment(\.l10n) private var l10n
+        let name: String?
+        let isPersonal: Bool
+
+        public init(name: String?, isPersonal: Bool) {
+            self.name = name
+            self.isPersonal = isPersonal
+        }
+
+        public var body: some View {
+            HStack(spacing: FanousScale.spacingSm) {
+                Text(name ?? l10n("viewer.identity.personal")).fanousFont(.body).fontWeight(.semibold)
+                    .foregroundStyle(Fanous.textPrimary).lineLimit(1).truncationMode(.tail)
+                    .layoutPriority(1)
+                if isPersonal && name != nil {
+                    Text(l10n("viewer.identity.personal")).fanousFont(.caption).fontWeight(.medium)
+                        .foregroundStyle(Fanous.textSecondary).lineLimit(1).fixedSize()
+                        .padding(.horizontal, 8).padding(.vertical, 2)
+                        .overlay { Capsule().strokeBorder(Fanous.outline, lineWidth: 1) }
+                        .accessibilityIdentifier("identity-personal-tag")
+                }
+            }
+        }
+
+        /// "Maryam Siddiqui, Personal" for VoiceOver.
+        public static func spoken(_ name: String?, isPersonal: Bool, _ l10n: L10n) -> String {
+            let personal = l10n("viewer.identity.personal")
+            guard let name else { return personal }
+            return isPersonal ? name + (l10n.language.isRTL ? "، " : ", ") + personal : name
         }
     }
 #endif

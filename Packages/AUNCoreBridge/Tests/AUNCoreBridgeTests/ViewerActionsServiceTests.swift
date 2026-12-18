@@ -55,6 +55,18 @@ struct ViewerActionsServiceTests {
 
     // MARK: Engagement
 
+    @Test func actingChannelIsSentOnLike() async throws {
+        let services = ViewerAccountServices.fixtures(signedIn: true)
+        try await services.accounts.setActiveChannel("channel-1")
+        let session = StubURLProtocol.session { request in
+            #expect(request.value(forHTTPHeaderField: "channelId") == "channel-1")
+            return (200, [:], Data("{}".utf8))
+        }
+        let engagement = NativeEngagementService(
+            baseURL: base, auth: AccountAuthSession(accounts: services.accounts), session: session)
+        try await engagement.setLiked(true, videoID: "video-1")
+    }
+
     @Test func likeReadsTheViewersOwnLikeAndCount() async throws {
         let log = Log()
         let service = engagement(log) { _ in
