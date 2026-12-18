@@ -12,17 +12,21 @@ enum ViewerOwnContentFrames {
             // The Mac opens on Home: open the stream from its card
             let card = app.buttons["live-card-\(FixtureIDs.live)"].firstMatch
             XCTAssertTrue(card.waitForExistence(timeout: 30), app.debugDescription)
-            card.tap()
+            card.click()
         #endif
         let own = app.descendants(matching: .any)["live-chat-message-\(FixtureIDs.message(5))"].firstMatch
         XCTAssertTrue(own.waitForExistence(timeout: 30), app.debugDescription)
-        XCTAssertFalse(app.buttons["chat-actions-\(FixtureIDs.message(5))"].exists, "own message offers Report or Block")
+        XCTAssertFalse(app.descendants(matching: .any)["chat-actions-\(FixtureIDs.message(5))"].exists, "own message offers Report or Block")
         StoreScreenshot.capture(app, test, .init(language: language, theme: theme, index: 60, name: "chat-own-message"))
-        let other = app.buttons["chat-actions-\(FixtureIDs.message(0))"].firstMatch
+        let other = app.descendants(matching: .any)["chat-actions-\(FixtureIDs.message(0))"].firstMatch
         XCTAssertTrue(other.waitForExistence(timeout: 10), app.debugDescription)
-        other.tap()
+        #if os(macOS)
+            other.click()
+        #else
+            other.tap()
+        #endif
         XCTAssertTrue(
-            app.buttons["block-chat-user-\(FixtureIDs.message(0))"].firstMatch.waitForExistence(timeout: 10),
+            app.descendants(matching: .any)["block-chat-user-\(FixtureIDs.message(0))"].firstMatch.waitForExistence(timeout: 10),
             app.debugDescription)
         StoreScreenshot.capture(app, test, .init(language: language, theme: theme, index: 61, name: "chat-other-menu"))
         app.terminate()
