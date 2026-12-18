@@ -117,7 +117,7 @@ jobs:
   # Runs whatever happened to the other apps (each build is its own job): it needs only both Studio for Mac builds.
   publish:
     needs: [verify, build]
-    if: !cancelled() && needs.verify.result == 'success' && needs.verify.outputs.release == 'true'
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.verify.outputs.release == 'true' }}
     runs-on: ubuntu-latest
     permissions: {contents: write}
     steps:
@@ -145,7 +145,7 @@ jobs:
   listings:
     needs: [verify, build]
     # Texts and screenshots only, no binary: they do not wait for every build to pass.
-    if: !cancelled() && needs.verify.result == 'success' && needs.verify.outputs.release == 'true' && needs.verify.outputs.listings != '{"include":[]}'
+    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.verify.outputs.release == 'true' && needs.verify.outputs.listings != '{"include":[]}' }}
     name: listing ${{ matrix.dir }}
     runs-on: xcode-27
     timeout-minutes: 120
