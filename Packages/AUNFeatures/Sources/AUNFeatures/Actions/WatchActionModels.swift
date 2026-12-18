@@ -2,11 +2,11 @@ import AUNCoreBridge
 import Foundation
 import Observation
 
-/// The watch page's like, channel card, subscription and bell. Every write is shown at once and put back if the
-/// server refuses it.
+/// The watch page's like, channel card, subscription and bell, and a channel page's header (without a video). Every
+/// write is shown at once and put back if the server refuses it.
 @MainActor @Observable
 public final class WatchEngagementModel {
-    public let videoID: String
+    public let videoID: String?
     public let channelID: String?
     public private(set) var like = VideoEngagement()
     public private(set) var channel: ChannelSummary?
@@ -15,7 +15,7 @@ public final class WatchEngagementModel {
     public private(set) var isWorking = false
     @ObservationIgnored let actions: ViewerActions
 
-    public init(videoID: String, channelID: String?, actions: ViewerActions) {
+    public init(videoID: String?, channelID: String?, actions: ViewerActions) {
         self.videoID = videoID
         let id = channelID?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.channelID = id?.isEmpty == false ? id : nil
@@ -45,6 +45,7 @@ public final class WatchEngagementModel {
     }
 
     private func loadLike() async {
+        guard let videoID else { return }
         let started = likeWrites
         likeReads += 1
         defer { likeReads -= 1 }
@@ -94,7 +95,7 @@ public final class WatchEngagementModel {
     }
 
     public func toggleLike() async {
-        guard !isWorking, !actions.isHidden(.like) else { return }
+        guard let videoID, !isWorking, !actions.isHidden(.like) else { return }
         isWorking = true
         defer { isWorking = false }
         let wasGuest = !actions.isSignedIn

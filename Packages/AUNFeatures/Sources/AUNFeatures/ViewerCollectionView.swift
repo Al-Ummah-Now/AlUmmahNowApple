@@ -4,6 +4,7 @@ import SwiftUI
 
 struct ViewerCollectionView: View {
     @Environment(\.l10n) private var l10n
+    @Environment(ViewerActions.self) private var actions: ViewerActions?
     @State private var sections: [ViewerChannelSection] = []
     @State private var homeShelves: [ViewerChannelShelf: [ViewerCollectionEntry]] = [:]
     @State private var playlistDetails: ViewerPlaylistDetails?
@@ -56,7 +57,11 @@ struct ViewerCollectionView: View {
                     }
                     channelTabs
                 }
-                if tab == "about", let profile {
+                if tab == "posts" {
+                    #if os(iOS) || os(macOS)
+                        if let actions { ChannelPostsView(channelID: id, actions: actions, openVideo: openVideo) }
+                    #endif
+                } else if tab == "about", let profile {
                     let description =
                         profile.descriptionLocalized?.value(for: l10n.language, fallback: profile.description ?? "")
                         ?? profile.description ?? ""
@@ -147,7 +152,7 @@ struct ViewerCollectionView: View {
             }
             .padding()
         }
-        .navigationTitle(title)
+        .navigationTitle(title.isEmpty ? channelName : title)
         #if os(iOS) || os(macOS)
             .fanousHeaderBar()
         #endif
@@ -172,12 +177,17 @@ struct ViewerCollectionView: View {
         }
     }
 
-    /// The channel's tabs, without a shelf the channel is known to have nothing on.
+    /// The channel's tabs, without a shelf the channel is known to have nothing on. Posts, the channel's community
+    /// posts, are there where the app has the viewer's actions and the server has community posts on.
     private var channelTabKeys: [String] {
-        ["home", "videos", "shorts", "playlists", "about"].filter { key in
+        var keys = ["home", "videos", "shorts", "playlists"].filter { key in
             guard let shelf = ViewerChannelShelf(rawValue: key), let entries = homeShelves[shelf] else { return true }
             return !entries.isEmpty
         }
+        #if os(iOS) || os(macOS)
+            if let actions, !actions.isHidden(.community) { keys.append("posts") }
+        #endif
+        return keys + ["about"]
     }
 
     @ViewBuilder private var channelTabs: some View {
@@ -267,10 +277,13 @@ struct ViewerCollectionView: View {
     #endif
 
     private func loadChannelHomeShelves() async throws {
+        let service = service
+        let id = id
         let pages = await withTaskGroup(of: (ViewerChannelShelf, ViewerChannelPage?).self) { group in
             for shelf in ViewerChannelShelf.allCases {
                 group.addTask {
-                    (shelf, try? await service.channelPage(id: id, shelf: shelf, cursor: nil))
+                    let page = try? await service.channelPage(id: id, shelf: shelf, cursor: nil)
+                    return (shelf, page)
                 }
             }
             var pages: [ViewerChannelShelf: [ViewerCollectionEntry]] = [:]
@@ -321,6 +334,12 @@ struct ViewerCollectionView: View {
         shelfLoading = false
     }
 
+    /// The channel's name, for a page opened by id (a link or the watch page) without a title.
+    private var channelName: String {
+        guard let profile else { return "" }
+        return profile.nameLocalized?.value(for: l10n.language, fallback: profile.name ?? "") ?? profile.name ?? ""
+    }
+
     private func sectionTitle(_ section: ViewerChannelSection) -> String {
         if let custom = section.title?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty,
             custom != section.type + " section"
@@ -366,6 +385,19 @@ struct ViewerCollectionView: View {
                     .accessibilityIdentifier("viewer-collection-card-\(entry.id)")
                 }
             }
+        }
+    }
+}
+
+/// A channel's page opened by id: from the watch page's channel row, a post, or a channel link.
+struct ViewerChannelScreen: View {
+    let id: String
+    let core: CoreBridge
+    let openVideo: (String) -> Void
+
+    var body: some View {
+        if let service = core.catalog as? any ViewerCollectionsServing {
+            ViewerCollectionView(id: id, title: "", playlist: false, service: service, openVideo: openVideo)
         }
     }
 }

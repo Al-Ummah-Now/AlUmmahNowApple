@@ -5,7 +5,7 @@ import SwiftUI
 struct ShortCommentsView: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.dismiss) private var dismiss
-    @State private var comments: [ViewerComment] = []
+    @State private var comments: [ViewerShortComment] = []
     @State private var cursor: String?
     @State private var disabled = false
     @State private var loading = true

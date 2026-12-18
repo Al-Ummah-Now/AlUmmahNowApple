@@ -4,12 +4,13 @@
     import AUNDesign
     import SwiftUI
 
-    /// Under the title, as on the web's watch page: the channel row with Subscribe and its bell, then Like and Save. A
-    /// guest who taps one is asked to sign in first.
+    /// Under the title, as on the web's watch page: the channel row with Subscribe and its bell, then Like, Save and
+    /// Comments. A guest who taps one is asked to sign in first.
     struct WatchActionBar: View {
         @Environment(\.l10n) private var l10n
         @State private var model: WatchEngagementModel
         @State private var saving = false
+        @State private var showingComments = false
         let video: Video
         let actions: ViewerActions
         let collections: (any ViewerCollectionsServing)?
@@ -26,80 +27,63 @@
             _model = State(initialValue: WatchEngagementModel(videoID: video.id, channelID: video.channelID, actions: actions))
         }
 
+        #if os(iOS)
+            @Environment(\.horizontalSizeClass) private var sizeClass
+            @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+        #endif
+
+        /// A wide iPad puts Like, Save and Comments on the channel's row, as the web's watch page does from its wide
+        /// layout; an iPhone and the Mac's side column stack them under it.
+        private var isWide: Bool {
+            #if os(iOS)
+                sizeClass == .regular && !dynamicTypeSize.isAccessibilitySize
+            #else
+                false
+            #endif
+        }
+
         var body: some View {
-            VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
-                WatchChannelRow(
-                    video: video, collections: collections, openVideo: openVideo, subscribers: model.subscriberCount
-                ) {
-                    if model.channelID != nil { subscriptionControls }
-                }
-                HStack(spacing: FanousScale.spacingSm) {
-                    if !actions.isHidden(.like) { likeButton }
-                    if !actions.isHidden(.save) { saveButton }
-                    Spacer(minLength: 0)
+            Group {
+                if isWide {
+                    // On one row only where the channel keeps its own row's width: beside the iPad's sidebar the
+                    // column is too narrow, and the name, the count and Subscribe broke and truncated.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: FanousScale.spacingMd) {
+                            channelRow
+                            buttons.fixedSize(horizontal: true, vertical: false)
+                        }
+                        stacked
+                    }
+                } else {
+                    stacked
                 }
             }
             .task(id: actions.isSignedIn) { await model.load() }
             .sheet(isPresented: $saving) {
                 SaveToPlaylistSheet(videoID: video.id, actions: actions)
             }
+            .sheet(isPresented: $showingComments) {
+                CommentsSheet(videoID: video.id, actions: actions)
+            }
         }
 
-        @ViewBuilder private var subscriptionControls: some View {
-            if !actions.isHidden(.subscribe) {
-                HStack(spacing: FanousScale.spacingMd) {
-                    if model.isSubscribed, !actions.isHidden(.bell) { bellMenu }
-                    subscribeButton
+        /// The channel's row, then Like, Save and Comments under it.
+        private var stacked: some View {
+            VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
+                channelRow
+                HStack(spacing: FanousScale.spacingSm) {
+                    buttons
+                    Spacer(minLength: 0)
                 }
             }
         }
 
-        private var subscribeButton: some View {
-            Button {
-                Task { await model.toggleSubscription() }
-            } label: {
-                Text(l10n(model.isSubscribed ? "viewer.actions.subscribed" : "viewer.actions.subscribe"))
-                    .lineLimit(1)
-            }
-            .buttonStyle(FanousButtonStyle(model.isSubscribed ? .secondary : .primary))
-            .accessibilityAddTraits(model.isSubscribed ? .isSelected : [])
-            .accessibilityIdentifier("watch-subscribe")
-        }
-
-        private var bellMenu: some View {
-            Menu {
-                ForEach(BellLevel.allCases, id: \.self) { level in
-                    Button {
-                        Task { await model.setBell(level) }
-                    } label: {
-                        if model.bell == level {
-                            Label(l10n("viewer.bell.\(level.rawValue)"), systemImage: "checkmark")
-                        } else {
-                            Text(l10n("viewer.bell.\(level.rawValue)"))
-                        }
-                    }
-                    .accessibilityIdentifier("watch-bell-\(level.rawValue)")
-                }
-            } label: {
-                Image(systemName: Self.bellIcon(model.bell))
-                    .font(.system(size: 17, weight: .medium))
-                    .foregroundStyle(Fanous.textPrimary)
-                    .frame(width: 44, height: 44)
-                    .fanousMaterial(.control, .circle)
-                    .contentShape(Circle())
-                    .accessibilityLabel(l10n("viewer.bell.title"))
-                    .accessibilityValue(l10n("viewer.bell.\((model.bell ?? .highlights).rawValue)"))
-            }
-            .menuIndicator(.hidden)
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("watch-bell")
-        }
-
-        static func bellIcon(_ level: BellLevel?) -> String {
-            switch level {
-            case .all: "bell.and.waves.left.and.right.fill"
-            case .some(.none): "bell.slash"
-            default: "bell"
+        /// The channel row, as on the web, with these actions' Subscribe and bell in place of its own.
+        private var channelRow: some View {
+            WatchChannelRow(
+                video: video, collections: collections, openVideo: openVideo, subscribers: model.subscriberCount
+            ) {
+                if model.channelID != nil { SubscribeControls(model: model, actions: actions, idPrefix: "watch") }
             }
         }
 
@@ -138,6 +122,110 @@
             }
             .buttonStyle(FanousButtonStyle(.secondary))
             .accessibilityIdentifier("watch-save")
+        }
+
+        /// Comments are on for the video, and a private video's only for a signed-in viewer (who may be its owner).
+        @ViewBuilder private var buttons: some View {
+            HStack(spacing: FanousScale.spacingSm) {
+                if !actions.isHidden(.like) { likeButton }
+                if !actions.isHidden(.save) { saveButton }
+                if showsComments { commentsButton }
+            }
+        }
+
+        private var showsComments: Bool { !actions.isHidden(.comments) && (!video.isPrivate || actions.isSignedIn) }
+
+        /// The comments open in a sheet, as the web's comment pill in this row jumps to them: guests read, and writing
+        /// asks for a sign-in there. The button drops to its icon where the row is narrow (the Mac's side column). Each
+        /// form is a whole button at its own size: measured inside one button's padding, the label never fit, and the
+        /// icon sat alone in the labelled button's width.
+        private var commentsButton: some View {
+            ViewThatFits(in: .horizontal) {
+                commentsButton(labelled: true)
+                commentsButton(labelled: false)
+            }
+        }
+
+        private func commentsButton(labelled: Bool) -> some View {
+            Button {
+                showingComments = true
+            } label: {
+                if labelled {
+                    Label(l10n("viewer.comments.title"), systemImage: "bubble.left.and.bubble.right").lineLimit(1)
+                } else {
+                    Image(systemName: "bubble.left.and.bubble.right")
+                }
+            }
+            .buttonStyle(FanousButtonStyle(.secondary))
+            .fixedSize()
+            .accessibilityLabel(l10n("viewer.comments.title"))
+            .accessibilityIdentifier("watch-comments")
+        }
+    }
+
+    /// Subscribe / Subscribed and, once subscribed, the bell menu: on the watch page and a channel page.
+    struct SubscribeControls: View {
+        @Environment(\.l10n) private var l10n
+        let model: WatchEngagementModel
+        let actions: ViewerActions
+        let idPrefix: String
+
+        var body: some View {
+            if !actions.isHidden(.subscribe) {
+                HStack(spacing: FanousScale.spacingMd) {
+                    if model.isSubscribed, !actions.isHidden(.bell) { bellMenu }
+                    subscribeButton
+                }
+            }
+        }
+
+        private var subscribeButton: some View {
+            Button {
+                Task { await model.toggleSubscription() }
+            } label: {
+                Text(l10n(model.isSubscribed ? "viewer.actions.subscribed" : "viewer.actions.subscribe"))
+                    .lineLimit(1)
+            }
+            .buttonStyle(FanousButtonStyle(model.isSubscribed ? .secondary : .primary))
+            .accessibilityAddTraits(model.isSubscribed ? .isSelected : [])
+            .accessibilityIdentifier("\(idPrefix)-subscribe")
+        }
+
+        private var bellMenu: some View {
+            Menu {
+                ForEach(BellLevel.allCases, id: \.self) { level in
+                    Button {
+                        Task { await model.setBell(level) }
+                    } label: {
+                        if model.bell == level {
+                            Label(l10n("viewer.bell.\(level.rawValue)"), systemImage: "checkmark")
+                        } else {
+                            Text(l10n("viewer.bell.\(level.rawValue)"))
+                        }
+                    }
+                    .accessibilityIdentifier("\(idPrefix)-bell-\(level.rawValue)")
+                }
+            } label: {
+                Image(systemName: Self.bellIcon(model.bell))
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(Fanous.textPrimary)
+                    .frame(width: 44, height: 44)
+                    .fanousMaterial(.control, .circle)
+                    .contentShape(Circle())
+                    .accessibilityLabel(l10n("viewer.bell.title"))
+                    .accessibilityValue(l10n("viewer.bell.\((model.bell ?? .highlights).rawValue)"))
+            }
+            .menuIndicator(.hidden)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("\(idPrefix)-bell")
+        }
+
+        static func bellIcon(_ level: BellLevel?) -> String {
+            switch level {
+            case .all: "bell.and.waves.left.and.right.fill"
+            case .some(BellLevel.none): "bell.slash"
+            default: "bell"
+            }
         }
     }
 

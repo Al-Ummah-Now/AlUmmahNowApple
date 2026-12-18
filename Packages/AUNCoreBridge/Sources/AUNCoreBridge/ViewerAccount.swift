@@ -22,13 +22,18 @@ public struct ViewerAccountServices: Sendable {
     public static let fixtureViewer = StudioAccount(
         id: "fixture-viewer", email: "maryam.siddiqui@example.org", displayName: "Maryam Siddiqui")
 
+    /// The same fixture viewer as an Arabic-speaking account names herself, for the Arabic UI tests and review frames.
+    public static let fixtureViewerArabic = StudioAccount(
+        id: "fixture-viewer", email: "maryam.siddiqui@example.org", displayName: "مريم صدّيقي")
+
     /// Hermetic accounts for UI tests, snapshots and previews: signed in as `fixtureViewer` when `signedIn`.
     public static func fixtures(
-        environment: AppEnvironment = .qa, signedIn: Bool = false, deletion: FixtureDeletionService.Mode = .succeed
+        environment: AppEnvironment = .qa, signedIn: Bool = false, deletion: FixtureDeletionService.Mode = .succeed,
+        viewer: StudioAccount = fixtureViewer
     ) -> ViewerAccountServices {
         ViewerAccountServices(
             environment: environment,
-            accounts: FixtureAccountService(signedIn: signedIn ? [fixtureViewer] : [], firstAccount: fixtureViewer),
+            accounts: FixtureAccountService(signedIn: signedIn ? [viewer] : [], firstAccount: viewer),
             deletion: FixtureDeletionService(mode: deletion), deletionRecords: MemoryDeletionRecords())
     }
 }

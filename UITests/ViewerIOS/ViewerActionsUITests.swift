@@ -175,8 +175,9 @@ final class ViewerActionsUITests: XCTestCase {
         let like = element(app, "watch-like")
         XCTAssertTrue(like.waitForExistence(timeout: 30))
         reveal(like, in: app)
-        // Right to left: Like starts the row on the right.
-        XCTAssertGreaterThan(like.frame.midX, app.windows.firstMatch.frame.midX)
+        // Right to left: Like starts the buttons on the right, before Save. (On iPad the buttons share the channel's
+        // row, after the channel, so they are not on the window's right half.)
+        XCTAssertGreaterThan(like.frame.midX, element(app, "watch-save").frame.midX)
         XCTAssertEqual(app.buttons["watch-subscribe"].label, "اشتراك")
 
         // A guest is asked to sign in, and the like goes on.

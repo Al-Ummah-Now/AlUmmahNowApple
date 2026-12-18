@@ -158,6 +158,12 @@ public struct CoreBridge: Sendable {
     public var engagement: any EngagementServicing
     /// Playlists, Watch later, history, liked videos and subscriptions of the signed-in viewer.
     public var library: any LibraryServicing
+    /// A video's comments: read by anyone, written by the signed-in viewer.
+    public var videoComments: @Sendable (String) -> any CommentsServicing
+    /// Channel pages: their videos and community posts, post likes, poll votes and post comments.
+    public var community: any CommunityServicing
+    /// Writing in live chats, moderating them and stream reminders.
+    public var liveChat: any LiveChatWriting
     public var duplicates: (any DuplicateServicing)?
     public var duplicateLibrary: (any ViewerDuplicateLibraryServicing)?
 
@@ -169,11 +175,17 @@ public struct CoreBridge: Sendable {
         notifications: any NotificationsServicing = FixtureNotificationsService(unseenCount: 0),
         events: any EventsServicing = FixtureEventsService(eventCalendarEnabled: false),
         appPush: any AppPushRegistering = NoopAppPushService(),
-        engagement: (any EngagementServicing)? = nil, library: (any LibraryServicing)? = nil
+        engagement: (any EngagementServicing)? = nil, library: (any LibraryServicing)? = nil,
+        videoComments: (@Sendable (String) -> any CommentsServicing)? = nil, community: (any CommunityServicing)? = nil,
+        liveChat: (any LiveChatWriting)? = nil
     ) {
         let viewer = FixtureViewerService(seeded: false)
         self.engagement = engagement ?? viewer
         self.library = library ?? viewer
+        let registry = FixtureCommentsRegistry()
+        self.videoComments = videoComments ?? { registry.service(for: $0) }
+        self.community = community ?? FixtureCommunityService(registry: registry)
+        self.liveChat = liveChat ?? FixtureLiveChatService(viewer: .fixtureViewer)
         self.environment = environment
         self.catalog = catalog
         self.live = live
@@ -204,7 +216,12 @@ public struct CoreBridge: Sendable {
             events: NativeEventsService(baseURL: environment.apiBaseURL, auth: auth, session: session),
             appPush: NativeAppPushService(baseURL: environment.apiBaseURL, auth: auth, session: session),
             engagement: NativeEngagementService(baseURL: environment.apiBaseURL, auth: auth, session: session),
-            library: NativeLibraryService(baseURL: environment.apiBaseURL, auth: auth, session: session)
+            library: NativeLibraryService(baseURL: environment.apiBaseURL, auth: auth, session: session),
+            videoComments: {
+                NativeVideoCommentsService(videoID: $0, baseURL: environment.apiBaseURL, auth: auth, session: session)
+            },
+            community: NativeCommunityService(baseURL: environment.apiBaseURL, auth: auth, session: session),
+            liveChat: NativeLiveChatService(baseURL: environment.apiBaseURL, auth: auth, session: session)
         )
         bridge.subscriptions = NativeSubscriptionFeed(baseURL: environment.apiBaseURL, auth: auth, session: session)
         return bridge
@@ -218,13 +235,19 @@ public struct CoreBridge: Sendable {
         additionalViewerPlaylist: Bool = false
     ) -> CoreBridge {
         let viewer = FixtureViewerService(additionalPlaylist: additionalViewerPlaylist)
+        let comments = FixtureCommentsRegistry(language: language)
+        let slowMode = UserDefaults.standard.integer(forKey: "AUNFixtureSlowMode")
+        let moderator = UserDefaults.standard.bool(forKey: "AUNFixtureModerator")
         var bridge = CoreBridge(
             environment: .qa, catalog: FixtureCatalogService(playable: playable),
             live: FixtureLiveService(isOff: !live, playable: playable, language: language), auth: GuestAuthSession(),
             uploads: NativeTUSUploadEngine(session: .shared), siteTheme: FixedSiteThemeService(siteTheme),
             notifications: FixtureNotificationsService(unseenCount: 0),
             events: FixtureEventsService(eventCalendarEnabled: eventCalendarEnabled),
-            appPush: NoopAppPushService(), engagement: viewer, library: viewer)
+            appPush: NoopAppPushService(), engagement: viewer, library: viewer,
+            videoComments: { comments.service(for: $0) },
+            community: FixtureCommunityService(language: language, registry: comments),
+            liveChat: FixtureLiveChatService(viewer: .fixtureViewer, slowMode: slowMode, moderator: moderator))
         bridge.subscriptions = FixtureSubscriptionFeed()
         if signedIn { bridge.auth = FixtureDuplicateViewer() }
         bridge.duplicates = FixtureDuplicates()
