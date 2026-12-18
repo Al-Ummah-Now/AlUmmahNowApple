@@ -8,6 +8,9 @@ struct ViewerSearchView: View {
     @State private var text = ""
     @State private var submitted = ""
     @State private var kind = "all"
+    @State private var filters = ViewerSearchQuery(text: "")
+    @State private var showingFilters = false
+    @State private var categories: [ViewerExplorePage.Category] = []
     @State private var suggestions: [ViewerSuggestion] = []
     @State private var results: [ViewerSearchItem] = []
     @State private var cursor: String?
@@ -18,9 +21,49 @@ struct ViewerSearchView: View {
     let environment: AppEnvironment
     let openVideo: (String) -> Void
 
+    @ViewBuilder private func collectionResult(_ item: ViewerSearchItem) -> some View {
+        let title = item.displayTitle(l10n.language)
+        let artwork = item.channel?.collectionArtwork ?? item.playlist?.collectionArtwork ?? item.post?.collectionArtwork
+        let icon =
+            item.type == "channel" ? "person.crop.circle" : item.type == "playlist" ? "list.bullet.rectangle" : "text.bubble"
+        let poster = ViewerCollectionPoster(title: title, thumbnail: artwork, icon: icon, roundArtwork: item.type == "channel")
+        if ["playlist", "channel"].contains(item.type), let collections = service as? any ViewerCollectionsServing {
+            NavigationLink {
+                ViewerCollectionView(
+                    id: item.id, title: title, playlist: item.type == "playlist", service: collections, openVideo: openVideo)
+            } label: {
+                poster
+            }
+            #if os(tvOS)
+                .buttonStyle(.card)
+            #else
+                .buttonStyle(.plain)
+            #endif
+        } else if let url = item.webURL(environment, language: l10n.language) {
+            #if os(tvOS)
+                NavigationLink {
+                    VStack {
+                        Text(title)
+                        if let qr = TVReportPage.qrImage(for: url.absoluteString) {
+                            Image(uiImage: qr).interpolation(.none).resizable().scaledToFit().frame(height: 400)
+                        }
+                        Text(verbatim: url.absoluteString)
+                    }
+                } label: {
+                    poster
+                }
+                .buttonStyle(.card)
+            #else
+                Link(destination: url) { poster }.buttonStyle(.plain)
+            #endif
+        }
+    }
+
     private var recent: [String] { (try? JSONDecoder().decode([String].self, from: history)) ?? [] }
     private var query: ViewerSearchQuery {
-        var value = ViewerSearchQuery(text: submitted)
+        var value = filters
+        value.text = submitted
+        if !["all", "video", "short"].contains(kind) { value.duration = nil }
         if kind != "all" { value.type = kind == "short" ? "video" : kind }
         if ["short", "video"].contains(kind) { value.format = kind }
         value.cursor = cursor
@@ -47,35 +90,21 @@ struct ViewerSearchView: View {
                 }
             } else {
                 Picker(l10n("viewer.search.type"), selection: $kind) {
-                    ForEach(["all", "video", "short", "channel", "playlist"], id: \.self) {
+                    ForEach(["all", "video", "short", "channel", "playlist", "post"], id: \.self) {
                         Text(l10n("viewer.search." + $0)).tag($0)
                     }
                 }
                 .accessibilityIdentifier("viewer-search-results")
                 .onChange(of: kind) { resetResults() }
+                Button(l10n("viewer.filter.title")) { showingFilters = true }
                 ViewerPosterGrid {
                     ForEach(results.filter { $0.type == "video" }, id: \.identity) { item in
                         if let video = item.video {
                             ViewerPosterButton(video: video.card(id: item.id)) { openVideo(item.id) }
                         }
                     }
-                }
-                ForEach(results.filter { $0.type != "video" }, id: \.identity) { item in
-                    let title = item.displayTitle(l10n.language)
-                    if let url = item.webURL(environment, language: l10n.language) {
-                        #if os(tvOS)
-                            NavigationLink(title) {
-                                VStack {
-                                    Text(title)
-                                    if let qr = TVReportPage.qrImage(for: url.absoluteString) {
-                                        Image(uiImage: qr).interpolation(.none).resizable().scaledToFit().frame(height: 400)
-                                    }
-                                    Text(verbatim: url.absoluteString)
-                                }
-                            }
-                        #else
-                            Link(title, destination: url)
-                        #endif
+                    ForEach(results.filter { $0.type != "video" }, id: \.identity) { item in
+                        collectionResult(item)
                     }
                 }
                 if loading {
@@ -89,6 +118,24 @@ struct ViewerSearchView: View {
                 }
             }
         }
+        .onAppear {
+            if submitted.isEmpty, UserDefaults.standard.bool(forKey: "AUNUseFixtures"),
+                let term = UserDefaults.standard.string(forKey: "AUNReviewQuery")
+            {
+                submit(term)
+            }
+        }
+        #if os(tvOS)
+            .fullScreenCover(isPresented: $showingFilters) {
+                ZStack {
+                    Rectangle().fill(Fanous.background).ignoresSafeArea()
+                    filterForm
+                }
+            }
+        #else
+            .sheet(isPresented: $showingFilters) { filterForm }
+        #endif
+        .onChange(of: filters) { resetResults() }
         .overlay {
             if text.isEmpty && recent.isEmpty {
                 EmptyStateView(title: l10n("viewer.search.prompt")).allowsHitTesting(false)
@@ -127,6 +174,47 @@ struct ViewerSearchView: View {
                 failed = true
             }
             loading = false
+        }
+    }
+
+    private var filterForm: some View {
+        NavigationStack {
+            Form {
+                filterPicker("date", ["hour", "today", "week", "month", "year"], selection: $filters.date)
+                if ["all", "video", "short"].contains(kind) {
+                    filterPicker("duration", ["short", "medium", "long"], selection: $filters.duration)
+                }
+                filterPicker("language", ["en", "ar"], selection: $filters.language)
+                Picker(l10n("viewer.filter.category"), selection: $filters.category) {
+                    Text(l10n("viewer.search.all")).tag(nil as String?)
+                    ForEach(categories, id: \.value) { category in
+                        Text(category.label.value(for: l10n.language, fallback: category.value)).tag(Optional(category.value))
+                    }
+                }
+                filterPicker("sort", ["relevance", "date", "popular"], selection: $filters.sort)
+                Toggle(l10n("viewer.filter.verified"), isOn: $filters.verified)
+                Button(l10n("viewer.filter.clear")) { filters = ViewerSearchQuery(text: "") }
+                Button(l10n("viewer.filter.apply")) { showingFilters = false }
+            }
+            .navigationTitle(l10n("viewer.filter.title"))
+            #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .fanousHeaderBar(title: l10n("viewer.filter.title"))
+            .task {
+                if let explore = service as? any ViewerExploring {
+                    categories = (try? await explore.explore(language: nil).categories) ?? []
+                }
+            }
+        }
+    }
+
+    private func filterPicker(_ field: String, _ options: [String], selection: Binding<String?>) -> some View {
+        Picker(l10n("viewer.filter." + field), selection: selection) {
+            if field != "sort" { Text(l10n("viewer.search.all")).tag(nil as String?) }
+            ForEach(options, id: \.self) { option in
+                Text(l10n("viewer.filter." + field + "." + option)).tag(option == "relevance" ? nil : Optional(option))
+            }
         }
     }
 

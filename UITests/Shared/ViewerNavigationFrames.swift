@@ -23,14 +23,15 @@ enum ViewerNavigationFrames {
     }
 
     static func capture(
-        _ app: XCUIApplication, _ test: XCTestCase, _ shot: StoreScreenshot.Shot
+        _ app: XCUIApplication, _ test: XCTestCase, _ shot: StoreScreenshot.Shot,
+        distances: [Double] = [44, 36, 54, 30]
     ) {
         // Land review frames between rows after the tab bar finishes moving.
         #if os(tvOS)
             StoreScreenshot.capture(app, test, shot)
         #else
-            StoreScreenshot.capture(app, test, shot) { attempt, edges in
-                let distance = [44.0, 36.0, 54.0][attempt]
+            StoreScreenshot.capture(app, test, shot, edgeAttempts: distances.count) { attempt, edges in
+                let distance = distances[attempt]
                 let delta = edges.cuts.contains { $0.hasPrefix("top edge:") } ? distance : -distance
                 #if os(macOS)
                     app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.65))
@@ -54,8 +55,8 @@ enum ViewerNavigationFrames {
                 "-AUNReviewDestination", "more", "-AUNFixtureSignedIn", "YES", "-AUNFixtureEvents", "YES",
             ]
             #if os(macOS)
-                // Three poster rows fit without scrolling this capture away from the first thumbnail titles.
-                if index == 35 { arguments += ["-AUNWindowHeight", "780"] }
+                // Fit the subscribed channels and three poster rows in one frame.
+                if index == 35 { arguments += ["-AUNWindowHeight", "850"] }
             #endif
             let app = StoreScreenshot.launch(language, theme, extra: arguments)
             #if os(iOS)
@@ -72,11 +73,16 @@ enum ViewerNavigationFrames {
             open(row, in: app)
             let loaded: XCUIElement
             switch index {
-            case 35: loaded = app.descendants(matching: .any)["video-card-fixture-7"].firstMatch
+            case 35:
+                XCTAssertTrue(app.buttons["subscribed-channel-fixture-channel"].firstMatch.waitForExistence(timeout: 30))
+                loaded = app.buttons["video-card-fixture-7"].firstMatch
             case 36: loaded = app.buttons["event-card-str_halqa_1"].firstMatch
             default: loaded = app.buttons["duplicates-watch-later"].firstMatch
             }
             XCTAssertTrue(loaded.waitForExistence(timeout: 30), app.debugDescription)
+            #if os(tvOS)
+                if index == 35 { XCUIRemote.shared.press(.down) }
+            #endif
             capture(index, name)
             if index == 37 {
                 open(loaded, in: app)

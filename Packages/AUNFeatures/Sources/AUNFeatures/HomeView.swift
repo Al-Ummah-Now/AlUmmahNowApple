@@ -51,7 +51,7 @@
                     .accessibilityAddTraits(.isHeader)
                 Text(
                     DisplayFormat.meta(
-                        [video.displayChannelName(l10n.language), DisplayFormat.views(video.views, l10n)], l10n.language)
+                        [video.displayChannelName(l10n.language), DisplayFormat.viewerViews(video.views, l10n)], l10n.language)
                 )
                 .fanousFont(.body).foregroundStyle(Fanous.textSecondary)
                 .fanousLineBox(.body)
@@ -74,7 +74,7 @@
         let open: (Video) -> Void
 
         /// Where `-AUNScrollTo` can land: the hero and each rail.
-        private var sections: [String] { ["home-hero"] + rails.map { "rail-\($0.kind.rawValue)" } }
+        private var sections: [String] { ["home-hero"] + rails.map { "rail-\($0.id)" } }
 
         var body: some View {
             ScrollViewReader { proxy in
@@ -93,7 +93,7 @@
                         // Mac. No card is ever cut by the screen or window edge, in either reading direction.
                         ForEach(rails) { rail in
                             VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
-                                RailHeader(kind: rail.kind)
+                                RailHeader(rail: rail)
                                 LazyVGrid(
                                     columns: [
                                         GridItem(.adaptive(minimum: cardWidth), spacing: FanousScale.spacingLg, alignment: .top)
@@ -107,13 +107,13 @@
                                             VideoCardContent(video: video)
                                         }
                                         .buttonStyle(VideoCardButtonStyle())
-                                        .accessibilityIdentifier("video-card-\(rail.kind.rawValue)-\(video.id)")
+                                        .accessibilityIdentifier("video-card-\(rail.id)-\(video.id)")
                                     }
                                 }
                             }
                             .padding(.horizontal)
-                            .id("rail-\(rail.kind.rawValue)")
-                            .accessibilityIdentifier("rail-\(rail.kind.rawValue)")
+                            .id("rail-\(rail.id)")
+                            .accessibilityIdentifier("rail-\(rail.id)")
                         }
                         ScrollTargetRoom(among: sections)
                     }
@@ -168,7 +168,7 @@
                 case .loading:
                     HomeSkeleton().accessibilityLabel(l10n("common.loading"))
                 case .failed:
-                    ErrorStateView { Task { await model.load() } }
+                    ErrorStateView { Task { await model.load(language: l10n.language) } }
                 case .loaded(let rails):
                     let blockStore = ViewerBlockStore.shared
                     let visibleRails = blockStore.filterRails(rails)
@@ -182,7 +182,7 @@
                             .padding(.top, 80)
                         }
                         .refreshable {
-                            await model.load()
+                            await model.load(language: l10n.language)
                             await live.load()
                         }
                     } else {
@@ -193,7 +193,7 @@
                             seeAllLive: { open(.liveList) }, open: { open(.video($0.id)) }
                         )
                         .refreshable {
-                            await model.load()
+                            await model.load(language: l10n.language)
                             await live.load()
                         }
                     }
@@ -201,7 +201,7 @@
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .fanousPage()
-            .task { await model.load() }
+            .task(id: l10n.language) { await model.load(language: l10n.language) }
             .task {
                 await live.load()
                 updateHasLive()

@@ -418,6 +418,9 @@ struct BlockedChannelCard: View {
                 }
                 .fanousPage()
                 .navigationTitle(l10n("safety.blockedList.title"))
+                #if os(iOS) || os(macOS)
+                    .fanousHeaderBar()
+                #endif
                 #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
                 #endif

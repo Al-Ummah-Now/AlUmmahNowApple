@@ -37,9 +37,12 @@
                 Button {
                     showingAccount = true
                 } label: {
-                    AvatarView(name: session.account?.label ?? "?", url: session.account?.avatarURL, size: 30, ring: false)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Circle())
+                    AvatarView(
+                        name: session.account?.label ?? "?", url: session.account?.avatarURL,
+                        size: 30, ring: false, inHeader: true
+                    )
+                    .frame(width: 44, height: 44)
+                    .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(l10n("viewer.account.title"))
@@ -108,6 +111,7 @@
                 .scrollContentBackground(.hidden)
                 .fanousPage()
                 .navigationTitle(l10n("viewer.account.title"))
+                .fanousHeaderBar()
                 #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
                 #endif

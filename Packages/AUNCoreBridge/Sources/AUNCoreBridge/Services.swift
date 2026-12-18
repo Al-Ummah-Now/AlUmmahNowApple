@@ -117,6 +117,10 @@ public protocol CatalogServicing: Sendable {
     func subtitleText(url: URL) async throws -> String
 }
 
+public protocol RankedHomeServing: Sendable {
+    func rankedHome(language: AppLanguage, limit: Int) async throws -> [HomeRail]
+}
+
 /// Sign-in state. `aun-auth` (OAuth 2 + PKCE, device flow) replaces `GuestAuthSession`.
 public protocol AuthSessionProviding: Sendable {
     func accessToken() async throws -> String?
@@ -182,7 +186,7 @@ public struct CoreBridge: Sendable {
     ) -> CoreBridge {
         var bridge = CoreBridge(
             environment: environment,
-            catalog: NativeCatalogService(baseURL: environment.apiBaseURL, session: session),
+            catalog: NativeCatalogService(baseURL: environment.apiBaseURL, session: session, auth: auth),
             live: NativeLiveService(baseURL: environment.apiBaseURL, session: session),
             auth: auth,
             uploads: NativeTUSUploadEngine(session: session),

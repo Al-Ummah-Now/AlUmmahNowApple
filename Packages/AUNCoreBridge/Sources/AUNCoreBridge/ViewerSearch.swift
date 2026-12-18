@@ -45,6 +45,9 @@ public struct ViewerSearchItem: Decodable, Sendable {
         public let handle: String?
         public let content: String?
         public var thumbnailUrl: URL?
+        public var avatarUrl: URL?
+        public var cover: ViewerArtwork?
+        public var collectionArtwork: URL? { thumbnailUrl ?? cover?.thumbnailUrl ?? avatarUrl }
         public var channelName: String?
         public var channelNameLocalized: LocalizedText?
         public var duration: Double?

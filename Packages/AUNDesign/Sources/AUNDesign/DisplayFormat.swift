@@ -80,11 +80,12 @@ public enum DisplayFormat {
     /// a noun it stays «١٢ ألف مشاهدة», and 100 or a decimal stays «١٠٠ ألف», «١١٫٥ ألف». Millions are always the
     /// number and «م»: «١ م», «٢ م», «١٫٢ م مشاهدة», «١٥ م». CLDR's compact Arabic picks the word from the full count
     /// instead, giving «٢ ألف», «١٠ ألف».
-    static func arabicCompact(_ value: Double, beforeNoun: Bool = false) -> String? {
+    static func arabicCompact(_ value: Double, beforeNoun: Bool = false, spellMillions: Bool = false) -> String? {
         guard let (shown, size) = truncatedScale(value) else { return nil }
         let digits = number(shown, .ar, fraction: 0...1)
-        if size == 1e6 { return (value < 0 ? "-" : "") + digits + "\u{00A0}" + millionMark }
+        if size == 1e6 && !spellMillions { return (value < 0 ? "-" : "") + digits + "\u{00A0}" + millionMark }
         let scales: [Double: (one: String, two: String, twoConstruct: String, few: String, accusative: String)] = [
+            1e6: ("مليون", "مليونان", "مليونا", "ملايين", "مليونًا"),
             1e9: ("مليار", "ملياران", "مليارا", "مليارات", "مليارًا"),
             1e3: ("ألف", "ألفان", "ألفا", "آلاف", "ألفًا"),
         ]
@@ -235,6 +236,11 @@ public enum DisplayFormat {
     /// "1.2K views", «١٫٢ ألف مشاهدة», «مشاهدتان», with the noun agreeing with the count (keys `video.views.*`).
     public static func views(_ count: Int, _ l10n: L10n) -> String { counted(count, "video.views", l10n) }
 
+    /// Arabic viewer metadata spells out millions, with the same agreement rules as thousands.
+    public static func viewerViews(_ count: Int, _ l10n: L10n) -> String {
+        counted(count, "video.views", l10n, spellMillions: true)
+    }
+
     /// "1.2K subscribers", «ألفا مشترك», «٣ مشتركين» (keys `count.subscribers.*`).
     public static func subscribers(_ count: Int, _ l10n: L10n) -> String { counted(count, "count.subscribers", l10n) }
 
@@ -242,14 +248,15 @@ public enum DisplayFormat {
     public static func days(_ count: Int, _ l10n: L10n) -> String { counted(count, "count.days", l10n) }
 
     /// A count with its noun from the plural keys `<key>.zero|one|two|few|many|other`.
-    static func counted(_ count: Int, _ key: String, _ l10n: L10n) -> String {
+    static func counted(_ count: Int, _ key: String, _ l10n: L10n, spellMillions: Bool = false) -> String {
         // A compact number ("1.2K", «١٫٢ ألف», «٨ آلاف») takes the "other" form in both languages: after ألف/م/مليار
         // the Arabic noun is always singular («ألف مشاهدة», «ألفا مشاهدة»); only counts under 1,000 agree with the
         // full count.
         let category = count >= 1000 ? "other" : pluralCategory(count, l10n.language)
         let number =
             l10n.language == .ar
-            ? arabicCompact(Double(count), beforeNoun: true) ?? self.count(count, .ar) : self.count(count, l10n.language)
+            ? arabicCompact(Double(count), beforeNoun: true, spellMillions: spellMillions) ?? self.count(count, .ar)
+            : self.count(count, l10n.language)
         return l10n("\(key).\(category)", number)
     }
 

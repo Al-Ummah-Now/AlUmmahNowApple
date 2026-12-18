@@ -50,6 +50,16 @@ public struct FixtureCatalogService: CatalogServicing {
     }
 
     public func video(id: String) async throws -> Video {
+        if let name = Self.shortNames[id], var video = Self.videos.first(where: { $0.id == id }) {
+            video.isShort = true
+            video.thumbnailURL = Self.channelArtwork(name)
+            video.likesCount = video.views * 13 / 1000
+            video.commentsCount = 2
+            if playable {
+                video.playURL = Bundle.module.url(forResource: name, withExtension: "mp4", subdirectory: "shorts")
+            }
+            return video
+        }
         if id == "fixture-not-ready" {
             var video = Self.videos[0]
             video.id = id
@@ -83,27 +93,47 @@ public struct FixtureCatalogService: CatalogServicing {
 }
 
 extension FixtureCatalogService: ViewerSearching {
+    static let shortNames = ["fixture-5": "ramadan", "fixture-4": "patience"]
+
     public func search(_ query: ViewerSearchQuery) async throws -> ViewerSearchPage {
-        let matches = Self.videos.filter { video in
-            query.text.isEmpty
-                || [video.title, video.titleLocalized?.ar, video.titleLocalized?.en].compactMap { $0 }
-                    .contains { $0.localizedCaseInsensitiveContains(query.text) }
+        var items = Self.videos.map { video in
+            let payload = ViewerSearchItem.Content(
+                title: video.title, titleLocalized: video.titleLocalized,
+                name: nil, nameLocalized: nil, isShort: Self.shortNames[video.id] != nil, handle: nil, content: nil,
+                thumbnailUrl: Self.shortNames[video.id].flatMap(Self.channelArtwork) ?? video.thumbnailURL,
+                channelName: video.channelName,
+                channelNameLocalized: video.channelNameLocalized,
+                duration: video.durationSeconds, views: video.views)
+            return ViewerSearchItem(type: "video", id: video.id, video: payload, channel: nil, playlist: nil, post: nil)
         }
-        let videos = matches.filter { _ in (query.type == nil || query.type == "video") && query.format != "short" }
+        let channel = ViewerSearchItem.Content(
+            title: nil, titleLocalized: nil, name: FixtureLibrary.channelName.en,
+            nameLocalized: FixtureLibrary.channelName, isShort: nil, handle: nil, content: nil,
+            avatarUrl: Self.channelArtwork("fixture-avatar"))
+        items.append(.init(type: "channel", id: "fixture-channel", video: nil, channel: channel, playlist: nil, post: nil))
+        let playlist = ViewerSearchItem.Content(
+            title: nil, titleLocalized: .init(en: "Selected videos", ar: "مرئيات مختارة"),
+            name: "Selected videos", nameLocalized: nil, isShort: nil, handle: nil, content: nil,
+            thumbnailUrl: Self.videos.first?.thumbnailURL)
+        items.append(.init(type: "playlist", id: "fixture-playlist", video: nil, channel: nil, playlist: playlist, post: nil))
         return ViewerSearchPage(
-            results: videos.map { video in
-                let payload = ViewerSearchItem.Content(
-                    title: video.title, titleLocalized: video.titleLocalized,
-                    name: nil, nameLocalized: nil, isShort: false, handle: nil, content: nil,
-                    thumbnailUrl: video.thumbnailURL, channelName: video.channelName,
-                    channelNameLocalized: video.channelNameLocalized, duration: video.durationSeconds, views: video.views)
-                return ViewerSearchItem(type: "video", id: video.id, video: payload, channel: nil, playlist: nil, post: nil)
+            results: items.filter { item in
+                if let type = query.type, type != item.type { return false }
+                if let format = query.format, (item.video?.isShort == true) != (format == "short") { return false }
+                let payload = item.video ?? item.channel ?? item.playlist
+                let localized = payload?.titleLocalized ?? payload?.nameLocalized
+                return query.text.isEmpty
+                    || [payload?.title, payload?.name, localized?.en, localized?.ar].compactMap { $0 }
+                        .contains { $0.localizedCaseInsensitiveContains(query.text) }
             }, nextCursor: nil)
     }
 
     public func suggestions(for text: String) async throws -> [ViewerSuggestion] {
         try await search(ViewerSearchQuery(text: text)).results.prefix(8).map {
-            ViewerSuggestion(text: $0.video?.title ?? "", titleLocalized: $0.video?.titleLocalized, type: $0.type, id: $0.id)
+            let payload = $0.video ?? $0.channel ?? $0.playlist
+            return ViewerSuggestion(
+                text: payload?.title ?? payload?.name ?? "",
+                titleLocalized: payload?.titleLocalized ?? payload?.nameLocalized, type: $0.type, id: $0.id)
         }
     }
 }

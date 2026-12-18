@@ -56,7 +56,15 @@ struct ViewerExploreView: View {
                     Section(l10n("viewer.explore.channels")) {
                         ForEach(page.newChannels) { channel in
                             let title = channel.nameLocalized?.value(for: l10n.language, fallback: channel.name) ?? channel.name
-                            NavigationLink(title) { scopedVideos(title: title, channel: channel.id) }
+                            NavigationLink(title) {
+                                if let collections = service as? any ViewerCollectionsServing {
+                                    ViewerCollectionView(
+                                        id: channel.id, title: title, playlist: false,
+                                        service: collections, openVideo: openVideo)
+                                } else {
+                                    scopedVideos(title: title, channel: channel.id)
+                                }
+                            }
                         }
                     }
                 }

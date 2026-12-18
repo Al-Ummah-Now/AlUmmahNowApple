@@ -16,9 +16,16 @@ public final class HomeViewModel {
 
     public init(catalog: any CatalogServicing) { self.catalog = catalog }
 
-    public func load() async {
+    public func load(language: AppLanguage = .en) async {
         do {
-            state = .loaded(try await catalog.homeRails(limit: Self.railLimit))
+            let rails: [HomeRail]
+            if let ranked = catalog as? any RankedHomeServing {
+                rails = try await ranked.rankedHome(language: language, limit: Self.railLimit)
+            } else {
+                rails = try await catalog.homeRails(limit: Self.railLimit)
+            }
+            try Task.checkCancellation()
+            state = .loaded(rails)
         } catch is CancellationError {
             return
         } catch {
@@ -68,7 +75,9 @@ public final class WatchViewModel {
     }
 
     /// Loads the page and starts this video. The next video never starts by itself (spec 21.6).
-    public func load(language: AppLanguage, autoplay: Bool = true) async {
+    public func load(
+        language: AppLanguage, autoplay: Bool = true, includeRecommendations: Bool = true, resume: Bool = true
+    ) async {
         state = .loading
         isHeldBack = false
         do {
@@ -77,8 +86,9 @@ public final class WatchViewModel {
             async let tracks = try? catalog.subtitles(videoID: videoID)
             async let chapters = try? catalog.chapters(videoID: videoID)
             // Up next comes from the home rails; the page is complete without it.
-            async let rails = try? catalog.homeRails(limit: 12)
+            async let rails = includeRecommendations ? try? catalog.homeRails(limit: 12) : nil
             let (loadedTracks, loadedChapters, loadedRails) = await (tracks ?? [], chapters ?? [], rails ?? [])
+            try Task.checkCancellation()
             state = .loaded(
                 WatchContent(
                     video: video, chapters: loadedChapters,
@@ -91,7 +101,7 @@ public final class WatchViewModel {
                 PlaybackItem(
                     url: url, title: video.displayTitle(language), subtitle: video.displayChannelName(language),
                     resolutions: video.availableResolutions, subtitles: loadedTracks, chapters: loadedChapters,
-                    resumeID: video.isLive ? nil : video.id),
+                    resumeID: video.isLive || !resume ? nil : video.id),
                 autoplay: autoplay)
         } catch is CancellationError {
             return

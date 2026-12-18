@@ -224,7 +224,7 @@ public struct NoopPendingPushUnregisterStore: PendingPushUnregisterStoring {
     public func save(_ items: [PendingPushUnregister]) {}
 }
 
-private struct APITransport: Sendable {
+struct APITransport: Sendable {
     let baseURL: URL
     let session: URLSession
 
@@ -547,40 +547,4 @@ public struct NoopAppPushService: AppPushRegistering {
     public init() {}
     public func register(_ registration: AppPushRegistration) async throws {}
     public func unregister(installID: String, bearerToken: String? = nil) async throws {}
-}
-
-public struct SubscriptionFeedPage: Decodable, Sendable {
-    public let data: [ViewerExplorePage.Entry]
-    public let cursor: String?
-}
-
-public protocol SubscriptionFeedServing: Sendable {
-    func feed(cursor: String?) async throws -> SubscriptionFeedPage
-}
-
-struct NativeSubscriptionFeed: SubscriptionFeedServing {
-    let baseURL: URL
-    let auth: any AuthSessionProviding
-    let session: URLSession
-
-    func feed(cursor: String?) async throws -> SubscriptionFeedPage {
-        guard let token = try await auth.accessToken(), !token.isEmpty else { throw CoreError.signInRequired }
-        var query = [URLQueryItem(name: "limit", value: "24")]
-        if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
-        return try await APITransport(baseURL: baseURL, session: session).get(
-            "api/profile/subscriptions/feed", query: query, bearerToken: token)
-    }
-}
-
-struct FixtureSubscriptionFeed: SubscriptionFeedServing {
-    func feed(cursor: String?) async throws -> SubscriptionFeedPage {
-        .init(
-            data: FixtureCatalogService.videos.map {
-                .init(
-                    id: $0.id, title: $0.title, titleLocalized: $0.titleLocalized, thumbnailUrl: $0.thumbnailURL,
-                    channelName: $0.channelName, channelNameLocalized: $0.channelNameLocalized,
-                    duration: $0.durationSeconds, views: $0.views)
-            },
-            cursor: nil)
-    }
 }

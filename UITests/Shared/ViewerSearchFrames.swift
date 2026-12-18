@@ -39,7 +39,9 @@ enum ViewerSearchFrames {
             field.typeText("\n")
         #endif
         XCTAssertTrue(app.descendants(matching: .any)["viewer-search-results"].firstMatch.waitForExistence(timeout: 15))
-        capture(32, "search-results")
+        // A small scroll gets the third iPhone poster's title above the floating tab bar.
+        ViewerNavigationFrames.capture(
+            app, test, .init(language: language, theme: theme, index: 32, name: "search-results"), distances: [55, 26, 20, 32])
         app.terminate()
     }
 }

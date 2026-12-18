@@ -83,20 +83,20 @@
                 case .loading:
                     ProgressView(l10n("common.loading"))
                 case .failed:
-                    ErrorStateView { Task { await model.load() } }
+                    ErrorStateView { Task { await model.load(language: l10n.language) } }
                 case .loaded(let rails) where rails.isEmpty:
                     Text(l10n("home.empty")).foregroundStyle(Fanous.textSecondary)
                 case .loaded(let rails):
                     content(rails)
                 }
             }
-            .task { await model.load() }
+            .task(id: l10n.language) { await model.load(language: l10n.language) }
             .task { await live.load() }
         }
 
         private func content(_ rails: [HomeRail]) -> some View {
             ScrollView {
-                VStack(alignment: .leading, spacing: 48) {
+                VStack(alignment: .leading, spacing: 40) {
                     if let hero = rails.first?.videos.first {
                         TVHero(video: hero) { open(.video(hero.id)) }
                             .focused($heroFocused)
@@ -105,23 +105,26 @@
                     if !live.isEmpty { liveRail }
                     ForEach(rails) { rail in
                         VStack(alignment: .leading, spacing: 20) {
-                            RailHeader(kind: rail.kind)
+                            RailHeader(rail: rail)
                             ScrollView(.horizontal) {
-                                LazyHStack(alignment: .top, spacing: 40) {
+                                LazyHStack(alignment: .top, spacing: 32) {
                                     ForEach(rails.cards(of: rail)) { video in
                                         Button {
                                             open(.video(video.id))
                                         } label: {
-                                            VideoCardContent(video: video).frame(width: 420).padding(12)
+                                            VideoCardContent(video: video).padding(12)
+                                                .containerRelativeFrame(.horizontal, count: 4, spacing: 32)
                                         }
                                         .buttonStyle(.card)
-                                        .accessibilityIdentifier("video-card-\(rail.kind.rawValue)-\(video.id)")
+                                        .accessibilityIdentifier("video-card-\(rail.id)-\(video.id)")
                                     }
                                 }
+                                .scrollTargetLayout()
                                 .padding(.vertical, 24)
                             }
-                            .scrollClipDisabled()
+                            .scrollTargetBehavior(.viewAligned)
                         }
+                        .padding(.bottom, 28)
                     }
                     TVSettingsRow(telemetry: telemetry)
                 }
@@ -160,7 +163,7 @@
         var body: some View {
             Button(action: action) {
                 HStack(spacing: 40) {
-                    ThumbnailImage(url: video.thumbnailURL).frame(width: 640).clipShape(RoundedRectangle(cornerRadius: 16))
+                    ThumbnailImage(url: video.thumbnailURL).frame(width: 560).clipShape(RoundedRectangle(cornerRadius: 16))
                     VStack(alignment: .leading, spacing: 12) {
                         Text(video.displayTitle(l10n.language)).font(.title2.weight(.bold)).foregroundStyle(Fanous.textPrimary)
                         Text(video.displayDescription(l10n.language)).foregroundStyle(Fanous.textSecondary).lineLimit(3)
@@ -264,7 +267,7 @@
                     }
                 }
             }
-            .task { await model.load(language: l10n.language) }
+            .task(id: l10n.language) { await model.load(language: l10n.language) }
             .onDisappear { model.player.stop() }
         }
     }

@@ -38,6 +38,8 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
     public var channelID: String?
     public var channelName: String?
     public var channelNameLocalized: LocalizedText?
+    public var likesCount: Int = 0
+    public var commentsCount: Int = 0
     public var views: Int
     public var durationSeconds: Double?
     public var category: String?
@@ -50,6 +52,7 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
 
     enum CodingKeys: String, CodingKey {
         case id, title, titleLocalized, description, descriptionLocalized, channelName, channelNameLocalized, views, category
+        case likesCount, commentsCount
         case dateCreated, availableResolutions, uploadStatus, isLive, isShort, isPublic, isUnlisted
         case thumbnailURL = "thumbnailUrl"
         case playURL = "playUrl"
@@ -97,6 +100,8 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
         channelName = try c.decodeIfPresent(String.self, forKey: .channelName)
         channelNameLocalized = try c.decodeIfPresent(LocalizedText.self, forKey: .channelNameLocalized)
         views = try c.decodeIfPresent(Int.self, forKey: .views) ?? 0
+        likesCount = try c.decodeIfPresent(Int.self, forKey: .likesCount) ?? 0
+        commentsCount = try c.decodeIfPresent(Int.self, forKey: .commentsCount) ?? 0
         durationSeconds = try c.decodeIfPresent(Double.self, forKey: .durationSeconds)
         category = try c.decodeIfPresent(String.self, forKey: .category)
         dateCreated = try c.decodeIfPresent(Date.self, forKey: .dateCreated)
@@ -138,7 +143,10 @@ public enum HomeRailKind: String, CaseIterable, Hashable, Sendable {
 public struct HomeRail: Identifiable, Hashable, Sendable {
     public var kind: HomeRailKind
     public var videos: [Video]
-    public var id: HomeRailKind { kind }
+    public var rankingID: String?
+    public var rankingLabel: String?
+    public var categoryLabel: LocalizedText?
+    public var id: String { rankingID ?? kind.rawValue }
 
     public init(kind: HomeRailKind, videos: [Video]) {
         self.kind = kind

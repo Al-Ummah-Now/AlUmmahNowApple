@@ -34,3 +34,35 @@ struct ViewerPosterButton: View {
         .accessibilityIdentifier("video-card-\(video.id)")
     }
 }
+
+struct ViewerCollectionPoster: View {
+    let title: String
+    let thumbnail: URL?
+    let icon: String
+    var roundArtwork = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let thumbnail, !roundArtwork {
+                ThumbnailImage(url: thumbnail)
+            } else {
+                Rectangle()
+                    .fill(Fanous.surfaceRaised)
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                    .overlay {
+                        if let thumbnail {
+                            ThumbnailImage(url: thumbnail, corners: 0, aspectRatio: 1)
+                                .frame(width: 76, height: 76)
+                                .clipShape(Circle())
+                        } else {
+                            Image(systemName: icon).font(.largeTitle).foregroundStyle(Fanous.textSecondary)
+                        }
+                    }
+                    .clipShape(FanousShape.rounded(12))
+                    .accessibilityHidden(true)
+            }
+            Text(title).font(.headline).foregroundStyle(Fanous.textPrimary).lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

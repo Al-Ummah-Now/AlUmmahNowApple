@@ -52,11 +52,14 @@
                     }
                 }
             }
+            .environment(\.viewerSubscriptionSession, .init(generation: session.generation) { showingAccount = true })
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)
             }
             .sheet(isPresented: $showingAccount) {
-                ViewerAccountSheet(session: session)
+                ViewerAccountSheet(session: session) {
+                    if session.isSignedIn { ViewerAccountLinks(core: core).id(session.generation) }
+                }
             }
             .overlay(alignment: .bottom) { ViewerNoticeToast(session: session, hidden: showingAccount) }
             .sheet(isPresented: $showNotifications) {
@@ -143,12 +146,12 @@
                         ViewerAccountButton(session: session, showingAccount: $showingAccount)
                     }
                 }
-                .fanousNavigationBar()
+                .fanousHeaderBar()
                 .fanousBottomEdge(corner: Self.corner)
                 .navigationDestination(for: ViewerDestination.self) { destination in
                     screen(destination)
                         .navigationBarTitleDisplayMode(.inline)
-                        .fanousNavigationBar()
+                        .fanousHeaderBar()
                         .fanousBottomEdge(corner: Self.corner)
                 }
             }
