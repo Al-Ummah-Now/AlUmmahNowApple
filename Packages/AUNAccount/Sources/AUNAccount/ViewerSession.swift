@@ -35,12 +35,59 @@ public final class ViewerSession {
         auth = AccountAuthSession(accounts: services.accounts)
     }
 
+    public private(set) var channels: [StudioChannel] = []
+    public var actingChannel: StudioChannel? { channels.first { $0.id == account?.activeChannelID } }
+    public var personalName: String? {
+        guard let name = account?.displayName?.trimmingCharacters(in: .whitespacesAndNewlines),
+            !name.isEmpty, !name.contains("@")
+        else { return nil }
+        return name
+    }
+    public var identityKey: String? { actingChannel?.id ?? account.map { "user:\($0.id)" } }
+
+    public func refreshChannels() async {
+        guard let id = account?.id else { return }
+        do {
+            let available = try await services.managedChannels(id).filter { !$0.isSuspended }
+            guard account?.id == id else { return }
+            channels = available
+            if account?.activeChannelID != nil && actingChannel == nil { await actAs(nil) }
+        } catch {
+            AUNLog.network.error("Loading viewer channels failed")
+        }
+    }
+
+    public func actAs(_ channel: StudioChannel?) async {
+        guard let id = account?.id, channel == nil || channels.contains(where: { $0.id == channel?.id }) else { return }
+        do {
+            try await services.accounts.setActiveChannel(channel?.id)
+            guard account?.id == id else { return }
+            account?.activeChannelID = channel?.id
+            generation += 1
+        } catch {
+            notice = "viewer.account.identityFailed"
+        }
+    }
+
+    public private(set) var profilePhotoURL: URL?
+
+    public func refreshProfilePhoto() async {
+        guard let id = account?.id else { return }
+        do {
+            let url = try await services.profilePhoto(id)
+            if account?.id == id { profilePhotoURL = url }
+        } catch {
+            AUNLog.network.error("Reading the viewer profile photo failed")
+        }
+    }
+
     public var isSignedIn: Bool { phase == .signedIn }
 
     /// Settles what an earlier run left of a deletion, then shows the account this device holds.
     public func start() async {
         await settleDeletions()
         account = await activeAccount()
+        await refreshChannels()
         phase = account == nil ? .signedOut : .signedIn
         generation += 1
     }
@@ -60,6 +107,7 @@ public final class ViewerSession {
                 try? await services.accounts.signOut(other.id)
             }
             account = signedIn
+            await refreshChannels()
             phase = .signedIn
             generation += 1
         } catch {
@@ -82,6 +130,8 @@ public final class ViewerSession {
     }
 
     private func showSignedOut() {
+        profilePhotoURL = nil
+        channels = []
         account = nil
         phase = .signedOut
         generation += 1
@@ -198,6 +248,7 @@ extension ViewerSession: AccountDeletionHost {
                 try? await services.accounts.signOut(other.id)
             }
             account = signedIn
+            await refreshChannels()
             generation += 1
             return .other(restored: false)
         } catch {

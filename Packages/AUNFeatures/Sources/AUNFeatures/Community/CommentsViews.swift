@@ -78,7 +78,7 @@
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("comments")
-            .task(id: actions.isSignedIn) { await model.load() }
+            .task(id: actions.identityKey) { await model.load() }
             .termsGate(gate, actions: actions)
             .sheet(item: $editing) { editor in
                 CommentEditorSheet(editor: editor) { text in
@@ -252,7 +252,8 @@
 
         private func row(_ comment: ViewerComment) -> some View {
             CommentRow(
-                comment: comment, isMine: comment.isWritten(by: actions.currentUserID),
+                comment: comment, ownPhoto: actions.authorPhoto,
+                isMine: comment.isWritten(by: actions.currentUserID, channelID: actions.currentChannelID),
                 canWrite: !model.isOff && !actions.isHidden(.comments),
                 like: { Task { await model.toggleLike(comment) } },
                 reply: {
@@ -281,6 +282,7 @@
     struct CommentRow: View {
         @Environment(\.l10n) private var l10n
         let comment: ViewerComment
+        let ownPhoto: URL?
         let isMine: Bool
         let canWrite: Bool
         let like: () -> Void
@@ -294,14 +296,17 @@
 
         var body: some View {
             HStack(alignment: .top, spacing: FanousScale.spacingMd) {
-                AvatarView(name: name, url: comment.author.avatarURL, size: comment.replyTo == nil ? 36 : 28, ring: false)
-                    .accessibilityHidden(true)
+                AvatarView(
+                    name: name, url: (isMine ? ownPhoto : nil) ?? comment.author.avatarURL,
+                    size: comment.replyTo == nil ? 36 : 28, ring: false
+                )
+                .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(name).fanousFont(.caption).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary)
                             .lineLimit(1)
                         if let date = comment.createdAt {
-                            Text(DisplayFormat.relative(date, to: Date(), l10n.language)).fanousFont(.caption)
+                            Text(DisplayFormat.published(date, to: Date(), l10n.language)).fanousFont(.caption)
                                 .foregroundStyle(Fanous.textSecondary)
                                 .lineLimit(1)
                         }

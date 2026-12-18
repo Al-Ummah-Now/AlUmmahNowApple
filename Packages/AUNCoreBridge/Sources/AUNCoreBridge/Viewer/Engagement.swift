@@ -92,11 +92,19 @@ public struct NativeEngagementService: EngagementServicing {
         return body.value
     }
 
-    /// Liked when one of the video's likes is the viewer's own (the web's rule; the app never acts as a channel).
+    /// Liked when one of the video's likes is the viewer's own.
     public func engagement(videoID: String) async throws -> VideoEngagement {
         let id = try Self.segment(videoID)
         let body: Wrapped<VideoLikes> = try await http.get("/api/videos/\(id)")
-        let me = try await http.token() == nil ? nil : try? await http.auth.currentUserID()
+        let credentials = try await http.credentials()
+        let me: String?
+        if credentials.token == nil {
+            me = nil
+        } else if let channel = credentials.channelID {
+            me = channel
+        } else {
+            me = try? await http.auth.currentUserID()
+        }
         let likes = body.value.likes ?? []
         let liked = me.map { user in likes.contains { ($0.channelId?.isEmpty == false ? $0.channelId : $0.userId) == user } }
         return VideoEngagement(isLiked: liked ?? false, likesCount: body.value.likesCount ?? likes.count)

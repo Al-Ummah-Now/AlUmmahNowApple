@@ -35,6 +35,29 @@ struct ViewerCommunityServiceTests {
         NativeCommunityService(baseURL: base, auth: SignedIn(), session: session(log, status: status, reply))
     }
 
+    @Test func postLifecycleUsesSelectedChannel() async throws {
+        let accounts = ViewerAccountServices.fixtures(signedIn: true).accounts
+        try await accounts.setActiveChannel("ch1")
+        let log = Log()
+        let transport = StubURLProtocol.session { request in
+            #expect(request.value(forHTTPHeaderField: "channelId") == "ch1")
+            log.add(request)
+            return (200, [:], Data("{}".utf8))
+        }
+        let service = NativeCommunityService(baseURL: base, auth: AccountAuthSession(accounts: accounts), session: transport)
+        let post = CommunityPost(id: "p1", channelID: "ch1", content: "First", channelName: "Channel")
+        try await service.createPost(channelID: "ch1", content: "First")
+        try await service.editPost(post, content: "Updated")
+        try await service.deletePost(post)
+        #expect(
+            log.lines == [
+                "POST /api/community/channels/ch1/posts", "PUT /api/community/channels/ch1/posts/p1",
+                "DELETE /api/community/channels/ch1/posts/p1",
+            ])
+        #expect(log.bodies[0]?["type"] as? String == "text")
+        #expect(log.bodies[1]?["content"] as? String == "Updated")
+    }
+
     private func chat(_ log: Log, status: Int = 200, _ reply: @escaping @Sendable (String) -> String = { _ in "{}" })
         -> NativeLiveChatService
     {

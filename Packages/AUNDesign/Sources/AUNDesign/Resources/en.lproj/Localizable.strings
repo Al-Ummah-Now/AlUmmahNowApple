@@ -1615,3 +1615,12 @@
 "viewer.terms.review" = "Comments and messages are checked automatically and by our team. Content that breaks the guidelines is removed, and accounts that keep breaking them lose access.";
 "viewer.terms.title" = "Community guidelines";
 "viewer.text.counter" = "%1$@ / %2$@";
+"viewer.identity.actAs" = "Act as";
+"viewer.identity.personal" = "Personal";
+"viewer.account.identityFailed" = "Couldn’t switch identity. Try again.";
+"viewer.post.new" = "New post";
+"viewer.post.publish" = "Save post";
+"viewer.post.deleteTitle" = "Delete this post?";
+"time.justNow" = "just now";
+"viewer.more.title" = "More";
+"viewer.managePlaylists" = "Manage playlists";

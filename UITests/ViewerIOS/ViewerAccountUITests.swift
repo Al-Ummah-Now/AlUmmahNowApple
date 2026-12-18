@@ -26,12 +26,27 @@ final class ViewerAccountUITests: XCTestCase {
         // Signed in, the notifications bell is in the header.
         XCTAssertTrue(app.buttons["notifications-bell"].waitForExistence(timeout: 10))
         account.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["account-name"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["identity-personal"].waitForExistence(timeout: 10))
         app.buttons["account-sign-out"].tap()
         XCTAssertTrue(app.buttons["confirm-cancel"].waitForExistence(timeout: 10))
         app.buttons["confirm-action"].tap()
         XCTAssertTrue(signIn.waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["notifications-bell"].exists)
+    }
+
+    @MainActor
+    func testSwitchChannelAndReturnToPersonal() {
+        let app = launch("en", signedIn: true)
+        let account = app.buttons["account-button"]
+        XCTAssertTrue(account.waitForExistence(timeout: 30))
+        account.tap()
+        app.buttons["identity-fixture-channel"].tap()
+        app.buttons["account-done"].tap()
+        XCTAssertEqual(account.value as? String, "Al Ummah Now")
+        account.tap()
+        app.buttons["identity-personal"].tap()
+        app.buttons["account-done"].tap()
+        XCTAssertEqual(account.value as? String, "Maryam Siddiqui")
     }
 
     @MainActor

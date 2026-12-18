@@ -27,6 +27,23 @@ struct ViewerSessionTests {
             authenticator: authenticator)
     }
 
+    @Test func channelChoiceSurvivesSessionRestartAndRevocationRestoresPersonal() async throws {
+        var services = ViewerAccountServices.fixtures(signedIn: true)
+        let session = ViewerSession(services: services, authenticator: FixtureWebAuthenticator())
+        await session.start()
+        let channel = try #require(session.channels.first)
+        await session.actAs(channel)
+        let restored = ViewerSession(services: services, authenticator: FixtureWebAuthenticator())
+        await restored.start()
+        #expect(restored.actingChannel?.id == channel.id)
+        #expect(try await restored.auth.viewerCredentials().channelID == channel.id)
+        services.managedChannels = { _ in [] }
+        let revoked = ViewerSession(services: services, authenticator: FixtureWebAuthenticator())
+        await revoked.start()
+        #expect(revoked.identityKey == "user:" + viewer.id)
+        #expect(try await revoked.auth.viewerCredentials().channelID == nil)
+    }
+
     @Test func startsSignedOutWithNoAccount() async throws {
         let session = session()
         #expect(session.phase == .loading)

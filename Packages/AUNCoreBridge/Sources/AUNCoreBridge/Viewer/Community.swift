@@ -142,6 +142,9 @@ public protocol CommunityServicing: Sendable {
     /// A channel's videos, newest first (`GET /api/channels/:id/videos`).
     func channelVideos(channelID: String, cursor: String?) async throws -> ViewerPage<Video>
     func posts(channelID: String, page: Int) async throws -> ViewerPage<CommunityPost>
+    func createPost(channelID: String, content: String) async throws
+    func editPost(_ post: CommunityPost, content: String) async throws
+    func deletePost(_ post: CommunityPost) async throws
     func setLiked(_ liked: Bool, post: CommunityPost) async throws -> LikeResult
     func vote(_ optionIDs: [String], post: CommunityPost) async throws -> CommunityPost.Poll
     func comments(of post: CommunityPost) -> any CommentsServicing
@@ -188,6 +191,27 @@ public struct NativeCommunityService: CommunityServicing {
             query: [URLQueryItem(name: "page", value: String(page)), URLQueryItem(name: "limit", value: "20")])
         let posts = body.value.posts.compactMap(\.value)
         return ViewerPage(items: posts, next: body.value.pagination?.hasNext == true ? String(page + 1) : nil)
+    }
+
+    private struct PostContent: Encodable {
+        var type: String?
+        var content: String
+    }
+
+    public func createPost(channelID: String, content: String) async throws {
+        guard SafeInput.isSafePathSegment(channelID) else { throw CoreError.notFound }
+        let text = try CommentText.validated(content, limit: 5_000)
+        try await http.perform(
+            "POST", "/api/community/channels/\(channelID)/posts", body: PostContent(type: "text", content: text))
+    }
+
+    public func editPost(_ post: CommunityPost, content: String) async throws {
+        let text = try CommentText.validated(content, limit: 5_000)
+        try await http.perform("PUT", try Self.postPath(post), body: PostContent(content: text))
+    }
+
+    public func deletePost(_ post: CommunityPost) async throws {
+        try await http.perform("DELETE", try Self.postPath(post))
     }
 
     private struct Liked: Decodable {
@@ -348,6 +372,33 @@ public enum PostCommentText {
 
 /// Posts in memory, for UI tests, snapshots and previews: a pinned poll and a thank-you post, in the app's language.
 public actor FixtureCommunityService: CommunityServicing {
+    private var storedPosts: [String: [CommunityPost]] = [:]
+
+    private func channelPosts(_ id: String) -> [CommunityPost] {
+        storedPosts[id] ?? Self.samplePosts(channelID: id, language: language)
+    }
+
+    public func createPost(channelID: String, content: String) throws {
+        let text = try CommentText.validated(content, limit: 5_000)
+        let channel = FixtureStudioService.channels.first { $0.id == channelID }
+        let post = CommunityPost(
+            id: UUID().uuidString, channelID: channelID, content: text, createdAt: Date(),
+            channelName: channel?.name ?? "", channelNameLocalized: channel?.nameLocalized,
+            channelAvatar: channel?.avatarURL)
+        storedPosts[channelID] = [post] + channelPosts(channelID)
+    }
+
+    public func editPost(_ post: CommunityPost, content: String) throws {
+        var posts = channelPosts(post.channelID)
+        guard let index = posts.firstIndex(where: { $0.id == post.id }) else { throw CoreError.notFound }
+        posts[index].content = try CommentText.validated(content, limit: 5_000)
+        storedPosts[post.channelID] = posts
+    }
+
+    public func deletePost(_ post: CommunityPost) {
+        storedPosts[post.channelID] = channelPosts(post.channelID).filter { $0.id != post.id }
+    }
+
     private var liked: [String: Bool] = [:]
     private var votes: [String: [String]] = [:]
     private let language: AppLanguage
@@ -392,7 +443,7 @@ public actor FixtureCommunityService: CommunityServicing {
 
     public func posts(channelID: String, page: Int) -> ViewerPage<CommunityPost> {
         ViewerPage(
-            items: Self.samplePosts(channelID: channelID, language: language).map { post in
+            items: channelPosts(channelID).map { post in
                 var post = post
                 if let isLiked = liked[post.id] {
                     post.viewerHasLiked = isLiked
