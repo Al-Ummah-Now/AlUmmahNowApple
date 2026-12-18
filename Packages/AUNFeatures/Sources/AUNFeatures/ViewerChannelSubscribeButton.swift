@@ -1,0 +1,113 @@
+import AUNCoreBridge
+import AUNDesign
+import SwiftUI
+
+struct ViewerSubscriptionSession: Sendable {
+    var generation = 0
+    var requestSignIn: (@MainActor @Sendable () -> Void)?
+}
+
+extension EnvironmentValues {
+    @Entry var viewerSubscriptionSession = ViewerSubscriptionSession()
+}
+
+struct ViewerChannelSubscribeButton: View {
+    @Environment(\.l10n) private var l10n
+    @Environment(\.viewerSubscriptionSession) private var session
+    @State private var status: ViewerChannelSubscription?
+    @State private var owner = false
+    @State private var busy = true
+    @State private var failed = false
+    @State private var signInRequired = false
+
+    let id: String
+    let profile: ViewerChannelProfile
+    let service: any ViewerCollectionsServing
+    let showsCount: Bool
+
+    var body: some View {
+        Group {
+            if showsCount {
+                #if os(tvOS)
+                    // Beside the count, under the channel's name and handle, not across the screen from them.
+                    HStack(spacing: 32) {
+                        subscriberCount
+                        subscriptionAction
+                    }
+                #else
+                    countAndAction
+                #endif
+            } else {
+                subscriptionAction
+            }
+        }
+        .task(id: session.generation) {
+            busy = true
+            defer { busy = false }
+            owner = (try? await service.ownsChannel(profile: profile)) ?? false
+            status = try? await service.channelSubscription(id: id)
+        }
+        .alert(l10n("viewer.channel.subscriptionError"), isPresented: $failed) {
+            Button(l10n("common.cancel"), role: .cancel) {}
+        }
+        .alert(l10n("viewer.channel.subscriptionSignIn"), isPresented: $signInRequired) {
+            Button(l10n("common.cancel"), role: .cancel) {}
+        }
+    }
+
+    private var countAndAction: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                subscriberCount
+                Spacer(minLength: 12)
+                subscriptionAction
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                subscriberCount
+                subscriptionAction
+            }
+        }
+    }
+
+    @ViewBuilder private var subscriberCount: some View {
+        if showsCount, let count = status?.subscriberCount ?? profile.subscribersCount {
+            Text(l10n("viewer.channel.subscribers", DisplayFormat.compact(Double(count), l10n.language)))
+                .foregroundStyle(Fanous.textMuted)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
+    @ViewBuilder private var subscriptionAction: some View {
+        if !owner {
+            Button(l10n(status?.isSubscribed == true ? "viewer.channel.unsubscribe" : "viewer.channel.subscribe")) {
+                Task { await toggle() }
+            }
+            .buttonStyle(FanousButtonStyle(.primary, size: .tenFoot))
+            .disabled(busy)
+        }
+    }
+
+    @MainActor private func toggle() async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            let current: ViewerChannelSubscription
+            if let status {
+                current = status
+            } else {
+                current = try await service.channelSubscription(id: id)
+            }
+            status = try await service.setChannelSubscription(id: id, subscribed: !current.isSubscribed)
+        } catch CoreError.signInRequired {
+            if let requestSignIn = session.requestSignIn {
+                requestSignIn()
+            } else {
+                signInRequired = true
+            }
+        } catch {
+            status = (try? await service.channelSubscription(id: id)) ?? status
+            failed = true
+        }
+    }
+}

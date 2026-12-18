@@ -7,18 +7,20 @@ public struct ThumbnailImage: View {
     private let url: URL?
     private let lifted: Bool
     private let corners: CGFloat?
+    private let aspectRatio: CGFloat
 
     /// `corners` overrides the theme's large radius (0 for art that fills a card edge to edge).
-    public init(url: URL?, lifted: Bool = false, corners: CGFloat? = nil) {
+    public init(url: URL?, lifted: Bool = false, corners: CGFloat? = nil, aspectRatio: CGFloat = 16 / 9) {
         self.url = url
         self.lifted = lifted
         self.corners = corners
+        self.aspectRatio = aspectRatio
     }
 
     public var body: some View {
         let shape = FanousShape.rounded(corners ?? theme.radius.lg)
         Color.clear
-            .aspectRatio(16 / 9, contentMode: .fit)
+            .aspectRatio(aspectRatio, contentMode: .fit)
             .background(Fanous.surfaceRaised)
             .overlay { FanousMotif(.loader).frame(width: 40, height: 40).opacity(0.35) }
             .overlay {

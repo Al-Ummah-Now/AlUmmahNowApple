@@ -26,10 +26,16 @@ struct ViewerDuplicateLibrary: View {
                     }
                 }
             }
+            #if os(tvOS)
+                .buttonStyle(TVRowButtonStyle())
+            #endif
             .accessibilityIdentifier(collection.id == .watchLater ? "duplicates-watch-later" : "duplicates-personal")
         }
         .fanousPage()
         .navigationTitle(l10n("viewer.managePlaylists"))
+        #if os(iOS) || os(macOS)
+            .fanousHeaderBar()
+        #endif
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
     }
 }

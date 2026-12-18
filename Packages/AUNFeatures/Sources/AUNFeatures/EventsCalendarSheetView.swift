@@ -102,6 +102,9 @@
                 }
                 .fanousPage()
                 .navigationTitle(l10n("events.title"))
+                #if os(iOS) || os(macOS)
+                    .fanousHeaderBar()
+                #endif
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(l10n("common.done")) { dismiss() }

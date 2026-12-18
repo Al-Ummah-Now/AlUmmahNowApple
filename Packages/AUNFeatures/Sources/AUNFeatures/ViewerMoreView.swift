@@ -15,7 +15,9 @@ struct ViewerMoreView: View {
             Section {
                 if signedIn, let service = core.subscriptions {
                     NavigationLink {
-                        SubscriptionFeedView(service: service) { open(.video($0)) }
+                        SubscriptionFeedView(service: service, catalog: core.catalog as? any ViewerCollectionsServing) {
+                            open(.video($0))
+                        }
                     } label: {
                         row("viewer.more.subscriptions", icon: "play.rectangle.on.rectangle")
                     }
@@ -31,9 +33,9 @@ struct ViewerMoreView: View {
                 }
                 if let service = core.catalog as? any ViewerSearching {
                     NavigationLink {
-                        ExploreVideosView(title: l10n("viewer.search.short"), service: service, query: shorts) {
-                            open(.video($0))
-                        }
+                        ViewerShortsView(
+                            service: service, catalog: core.catalog, environment: core.environment,
+                            openVideo: { open(.video($0)) })
                     } label: {
                         row("viewer.search.short", icon: "play.rectangle")
                     }
@@ -60,6 +62,9 @@ struct ViewerMoreView: View {
                 NavigationLink {
                     List { Section { destinations(informationLinks) } }
                         .navigationTitle(l10n("viewer.more.help"))
+                        #if os(iOS) || os(macOS)
+                            .fanousHeaderBar()
+                        #endif
                 } label: {
                     row("viewer.more.help", icon: "questionmark.circle")
                 }
@@ -73,14 +78,6 @@ struct ViewerMoreView: View {
         #endif
         .navigationTitle(l10n("viewer.more.title"))
         .task { collections = (try? await core.loadDuplicateLibrary()) ?? [] }
-    }
-
-    private var shorts: ViewerSearchQuery {
-        var query = ViewerSearchQuery(text: "")
-        query.type = "video"
-        query.format = "short"
-        query.sort = "date"
-        return query
     }
 
     private typealias Destination = (key: String, path: String, icon: String)
@@ -182,26 +179,7 @@ private struct ViewerCalendarList: View {
                         Button {
                             open(event.streamId)
                         } label: {
-                            FanousCard {
-                                HStack(spacing: 16) {
-                                    VStack {
-                                        if let stamp = event.scheduledStartAt ?? event.startedAt,
-                                            let date = try? Date(stamp, strategy: .iso8601)
-                                        {
-                                            Text(DisplayFormat.date(date, .dateTime.month(.abbreviated), l10n.language))
-                                            Text(DisplayFormat.date(date, .dateTime.day(), l10n.language)).font(.title.bold())
-                                        } else {
-                                            Image(systemName: "calendar")
-                                        }
-                                    }
-                                    .padding(10)
-                                    .background(Fanous.surfaceRaised, in: RoundedRectangle(cornerRadius: 10))
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        Text(event.title).font(.headline)
-                                        Text(event.viewerMetadata(l10n.language)).font(.caption).foregroundStyle(Fanous.textMuted)
-                                    }
-                                }
-                            }
+                            eventPoster(event)
                         }
                         #if os(tvOS)
                             .buttonStyle(.card)
@@ -219,42 +197,104 @@ private struct ViewerCalendarList: View {
             }
         }
         .navigationTitle(l10n("events.title"))
+        #if os(iOS) || os(macOS)
+            .fanousHeaderBar()
+        #endif
         .task(id: retry) {
             failed = false
             do { events = try await service.upcomingEvents() } catch { failed = true }
         }
     }
+    private func eventPoster(_ event: CalendarEvent) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Rectangle()
+                .fill(Fanous.surfaceRaised)
+                .aspectRatio(16 / 9, contentMode: .fit)
+                .overlay {
+                    VStack(spacing: 2) {
+                        if let stamp = event.scheduledStartAt ?? event.startedAt,
+                            let date = try? Date(stamp, strategy: .iso8601)
+                        {
+                            Text(DisplayFormat.date(date, .dateTime.month(.abbreviated), l10n.language))
+                                .font(.headline)
+                            Text(DisplayFormat.date(date, .dateTime.day(), l10n.language))
+                                .font(.largeTitle.bold())
+                                .monospacedDigit()
+                        } else {
+                            Image(systemName: "calendar").font(.largeTitle)
+                        }
+                    }
+                    .foregroundStyle(Fanous.textPrimary)
+                }
+                .clipShape(FanousShape.rounded(12))
+                .accessibilityHidden(true)
+            Text(event.title).font(.headline).foregroundStyle(Fanous.textPrimary).lineLimit(2)
+            Text(event.viewerMetadata(l10n.language))
+                .font(.caption)
+                .foregroundStyle(Fanous.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
 }
 
 private struct SubscriptionFeedView: View {
     @Environment(\.l10n) private var l10n
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var widthClass
+    #endif
     @State private var videos: [ViewerExplorePage.Entry] = []
     @State private var cursor: String?
     @State private var failed = false
     @State private var loading = true
     @State private var revision = 0
+    @State private var channels: [ViewerCollectionEntry] = []
+    @State private var channelRequest = 1
+    @State private var nextChannelPage: Int?
+    @State private var channelsFailed = false
+    @State private var channelRevision = 0
     let service: any SubscriptionFeedServing
+    let catalog: (any ViewerCollectionsServing)?
     let open: (String) -> Void
 
     var body: some View {
-        ScrollView {
-            ViewerPosterGrid {
-                ForEach(videos) { video in
-                    ViewerPosterButton(video: video.card) { open(video.id) }
+        VStack(spacing: 0) {
+            channelRail
+            ScrollView {
+                ViewerPosterGrid {
+                    ForEach(videos) { video in
+                        ViewerPosterButton(video: video.card) { open(video.id) }
+                    }
                 }
-            }
-            .padding(.horizontal)
-            if loading {
-                ProgressView()
-            } else if failed {
-                Button(l10n("common.retry")) { revision += 1 }
-            } else if cursor != nil {
-                Button(l10n("viewer.search.more")) { revision += 1 }
-            } else if videos.isEmpty {
-                Text(l10n("viewer.more.noSubscriptions"))
+                .padding(.horizontal, feedInset)
+                if loading {
+                    ProgressView()
+                } else if failed {
+                    Button(l10n("common.retry")) { revision += 1 }
+                } else if cursor != nil {
+                    Button(l10n("viewer.search.more")) { revision += 1 }
+                } else if videos.isEmpty {
+                    Text(l10n("viewer.more.noSubscriptions"))
+                }
             }
         }
         .navigationTitle(l10n("viewer.more.subscriptions"))
+        #if os(iOS) || os(macOS)
+            .fanousHeaderBar()
+        #endif
+        .task(id: channelRevision) {
+            channelsFailed = false
+            do {
+                let page = try await service.channels(page: channelRequest)
+                try Task.checkCancellation()
+                var ids = Set(channels.map(\.id))
+                channels += page.data.filter { ids.insert($0.id).inserted }
+                nextChannelPage = page.nextPage
+            } catch {
+                if !Task.isCancelled { channelsFailed = true }
+            }
+        }
         .task(id: revision) {
             loading = true
             failed = false
@@ -268,4 +308,62 @@ private struct SubscriptionFeedView: View {
             loading = false
         }
     }
+
+    private var feedInset: CGFloat {
+        #if os(iOS)
+            if widthClass == .compact { return 24 }
+        #endif
+        return 16
+    }
+
+    @ViewBuilder private var channelRail: some View {
+        if !channels.isEmpty || channelsFailed {
+            ScrollView(.horizontal) {
+                HStack(spacing: 12) {
+                    ForEach(channels) { channel in
+                        let title = channel.label(l10n.language)
+                        if let catalog {
+                            NavigationLink {
+                                ViewerCollectionView(
+                                    id: channel.id, title: title, playlist: false, service: catalog, openVideo: open)
+                            } label: {
+                                channelLabel(channel, title: title)
+                            }
+                            .buttonStyle(FanousButtonStyle(.secondary))
+                            .accessibilityIdentifier("subscribed-channel-\(channel.id)")
+                        } else {
+                            channelLabel(channel, title: title)
+                        }
+                    }
+                    if channelsFailed {
+                        Button(l10n("common.retry")) { channelRevision += 1 }
+                    } else if let nextChannelPage {
+                        Button(l10n("viewer.search.more")) {
+                            channelRequest = nextChannelPage
+                            self.nextChannelPage = nil
+                            channelRevision += 1
+                        }
+                    }
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+            }
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    private func channelLabel(_ channel: ViewerCollectionEntry, title: String) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            if let avatar = channel.avatarUrl {
+                ThumbnailImage(url: avatar, corners: 0, aspectRatio: 1)
+                    .frame(width: 28, height: 28)
+                    .clipShape(Circle())
+            } else {
+                Image(systemName: "person.crop.circle")
+            }
+        }
+    }
+
 }

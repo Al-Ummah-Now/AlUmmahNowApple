@@ -15,11 +15,10 @@ on:
         default: false
 permissions: {contents: read}
 env:
-  # Xcode 27.1 (27A9275) on the xcode-27 runner image, the owner's local build. Its iOS 27.1 runtime only has the
-  # iPhone Duo, so iOS simulators run 27.0.
   XCODE_VERSION: "27.1"
+  IOS_CAPTURE_XCODE_VERSION: "27.2"
   XCODEGEN_VERSION: "2.45.3"
-  AUN_IOS_SIM_OS: "27.0"
+  AUN_IOS_SIM_OS: "27.2"
   AUN_TVOS_SIM_OS: "27.2"
   AUN_SCREENSHOT_THEMES: ${{ inputs.review && 'light,dark' || '' }}
   AUN_REVIEW_SHOTS: ${{ inputs.review && '1' || '0' }}
@@ -28,51 +27,149 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       apps: ${{ steps.p.outputs.apps }}
+      captures: ${{ steps.p.outputs.captures }}
     steps:
       - id: p
         env:
           APP: ${{ inputs.app }}
+          REVIEW: ${{ inputs.review }}
         run: |
           if [[ "$APP" == all ]]; then
-            echo 'apps=["viewer-ios","viewer-tv","viewer-mac","studio-ios","studio-mac"]' >> "$GITHUB_OUTPUT"
+            apps='["viewer-ios","viewer-tv","viewer-mac","studio-ios","studio-mac"]'
           else
-            echo "apps=[\"$APP\"]" >> "$GITHUB_OUTPUT"
+            apps=$(jq -cn --arg app "$APP" '[$app]')
           fi
-  shoot:
+          # Keep each iOS review device and locale in its own job, with one artifact assembled below.
+          captures=$(jq -c --arg review "$REVIEW" '[
+            .[] as $app |
+            if $app == "viewer-ios" and $review == "true" then
+              ["iphone", "ipad"][] as $device | ["en", "ar"][] as $language |
+              {app: $app, device: $device, language: $language, name: "\($app) (\($device), \($language))"}
+            else
+              {app: $app, name: $app}
+            end
+          ]' <<< "$apps")
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+          echo "captures=$captures" >> "$GITHUB_OUTPUT"
+  ios-build:
     needs: plan
-    name: ${{ matrix.app }}
+    if: ${{ inputs.review && contains(fromJSON(needs.plan.outputs.apps), 'viewer-ios') }}
+    name: Build iOS screenshot tests
     runs-on: xcode-27
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        app: ${{ fromJSON(needs.plan.outputs.apps) }}
+    timeout-minutes: 135
     steps:
       - uses: actions/checkout@v5
+      - run: echo "XCODE_VERSION=$IOS_CAPTURE_XCODE_VERSION" >> "$GITHUB_ENV"
+      - run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app"
+      - run: bash scripts/install-xcodegen.sh
+      - run: xcodegen generate
+      - id: spmkey
+        run: echo "key=$(shasum Packages/*/Package.swift AlUmmahNow.xcworkspace/xcshareddata/swiftpm/Package.resolved | shasum | cut -c1-40)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        timeout-minutes: 8
+        continue-on-error: true
+        with:
+          path: build/DerivedData/SourcePackages
+          key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
+      - run: scripts/build-ios-tests.sh ViewerIOS build/viewer-ios-review-tests.tar.gz AUN_DISPLAY_SUFFIX=
+        timeout-minutes: 115
+      - uses: actions/upload-artifact@v4
+        with:
+          name: viewer-ios-review-tests
+          path: build/viewer-ios-review-tests.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+  shoot:
+    needs: [plan, ios-build]
+    if: ${{ always() && !cancelled() && needs.plan.result == 'success' }}
+    name: ${{ matrix.name }}
+    runs-on: xcode-27
+    timeout-minutes: 125
+    env:
+      AUN_IOS_CAPTURE_DEVICE: ${{ matrix.device }}
+      AUN_SCREENSHOT_LANGUAGES: ${{ matrix.language || 'en,ar' }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.captures) }}
+    steps:
+      - uses: actions/checkout@v5
+      - if: matrix.app == 'viewer-ios' || matrix.app == 'studio-ios'
+        run: echo "XCODE_VERSION=$IOS_CAPTURE_XCODE_VERSION" >> "$GITHUB_ENV"
       - if: matrix.app == 'viewer-tv'
         run: bash scripts/tvos-xcode.sh
       - name: Xcode ${{ env.XCODE_VERSION }}
         run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app" && xcodebuild -version && xcrun swift --version
-      - run: bash scripts/install-xcodegen.sh
-      - run: xcodegen generate
+      - if: ${{ !matrix.device }}
+        run: bash scripts/install-xcodegen.sh
+      - if: ${{ !matrix.device }}
+        run: xcodegen generate
       - id: spmkey
+        if: ${{ !matrix.device }}
         # hashFiles walks the whole workspace (DerivedData included) and timed out at 120 s on 2026-11-28
         run: echo "key=$(shasum Packages/*/Package.swift AlUmmahNow.xcworkspace/xcshareddata/swiftpm/Package.resolved | shasum | cut -c1-40)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
+        if: ${{ !matrix.device }}
         with:
           path: build/DerivedData/SourcePackages
           key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
+      - uses: actions/download-artifact@v4
+        if: matrix.device
+        timeout-minutes: 25
+        with:
+          name: viewer-ios-review-tests
+          path: build
+      - name: Unpack iOS screenshot tests
+        if: matrix.device
+        run: |
+          mkdir -p build/ios-tests
+          tar -xzf build/viewer-ios-review-tests.tar.gz -C build/ios-tests
+          plans=(build/ios-tests/*.xctestrun)
+          test "${#plans[@]}" = 1 && test -f "${plans[0]}"
+          echo "AUN_TEST_XCTESTRUN=${plans[0]}" >> "$GITHUB_ENV"
       - run: scripts/screenshots.sh ${{ matrix.app }} build/screenshots
+        timeout-minutes: ${{ matrix.device && 105 || 90 }}
       # Also when a frame failed the edge check, so the frames can be looked at.
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:
-          name: store-screenshots-${{ matrix.app }}
+          name: store-screenshots-${{ matrix.app }}${{ matrix.device && format('-{0}-{1}', matrix.device, matrix.language) || '' }}
           path: build/screenshots/${{ matrix.app }}
           retention-days: 30
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: screenshot-results-${{ matrix.app }}
+          name: screenshot-results-${{ matrix.app }}${{ matrix.device && format('-{0}-{1}', matrix.device, matrix.language) || '' }}
           path: build/screenshot-results/*.xcresult
           retention-days: 7
+
+  ios-review:
+    needs: [plan, shoot]
+    name: viewer-ios
+    if: ${{ always() && !cancelled() && needs.plan.result == 'success' && inputs.review && contains(fromJSON(needs.plan.outputs.apps), 'viewer-ios') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: store-screenshots-viewer-ios-*
+          merge-multiple: true
+          path: build/screenshots/viewer-ios
+      - name: Verify the four device and language sets
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          root = Path("build/screenshots/viewer-ios")
+          for language in ("en-US", "ar-SA"):
+              for device in ("iphone", "ipad"):
+                  for appearance in ("light", "dark"):
+                      frames = list((root / language).glob(f"{device}-*-{appearance}.png"))
+                      if len(frames) != 20:
+                          raise SystemExit(f"{device} {language} {appearance}: expected 20 frames, found {len(frames)}")
+          PYTHON
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-screenshots-viewer-ios
+          path: build/screenshots/viewer-ios
+          retention-days: 30

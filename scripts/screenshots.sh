@@ -32,8 +32,9 @@ simulator() { # name platform version
 import json, subprocess, sys
 name, platform, version = sys.argv[1:]
 runtimes = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "-j", "runtimes"]))["runtimes"]
-runtime = next((r for r in runtimes if r.get("platform", r["name"].split()[0]) == platform
-                and r.get("version", "").startswith(version) and r.get("isAvailable", True)), None)
+version_suffix = version.replace(".", "-")
+generic = f"com.apple.CoreSimulator.SimRuntime.{platform}-{version_suffix}"
+runtime = next((r for r in runtimes if r["identifier"] == generic and r.get("isAvailable", True)), None)
 if runtime is None:
     sys.exit(f"no {platform} {version} runtime")
 devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "-j", "devices", "available"]))["devices"]
@@ -71,7 +72,9 @@ shoot() { # app scheme destination device themes [udid]
   local test_command=(test-without-building "${COMMON[@]}" -scheme "$scheme" "${signing[@]}")
   if [[ -n "${AUN_TEST_XCTESTRUN:-}" ]]; then
     [[ -f "$AUN_TEST_XCTESTRUN" ]] || return 1
-    test_command=(test-without-building -xctestrun "$AUN_TEST_XCTESTRUN" -parallel-testing-enabled NO)
+    test_command=(test-without-building -xctestrun "$AUN_TEST_XCTESTRUN" -parallel-testing-enabled NO
+                  -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600
+                  -retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES)
   else
     if [[ -n "$udid" ]]; then
       xcrun simctl shutdown all 2>/dev/null || true
@@ -84,7 +87,7 @@ shoot() { # app scheme destination device themes [udid]
   local lang
   for lang in ${AUN_SCREENSHOT_LANGUAGES//,/ }; do
     local bundle="$RESULTS/$app-$device-$lang.xcresult"
-    rm -rf "$bundle" "$RESULTS/$app-$device-$lang"
+    rm -rf "$bundle" "${bundle%.xcresult}-first-attempt.xcresult" "$RESULTS/$app-$device-$lang"
     if [[ -n "$udid" ]]; then
       local prefs="$HOME/Library/Developer/CoreSimulator/Devices/$udid/data/Library/Preferences/.GlobalPreferences.plist"
       local locale="en_US"
@@ -135,6 +138,13 @@ shoot() { # app scheme destination device themes [udid]
       fi
       ((attempt == 2)) && return 1
       echo "screenshot pass $app $device $lang failed, retrying once"
+      if [[ "$device" == iphone || "$device" == ipad ]]; then
+        # A failed app termination can leave SpringBoard unable to launch the app again.
+        if [[ -d "$bundle" ]]; then mv "$bundle" "${bundle%.xcresult}-first-attempt.xcresult"; fi
+        xcrun simctl shutdown "$udid" 2>/dev/null || true
+        xcrun simctl bootstatus "$udid" -b
+        status_bar_overrides "$udid" "$lang"
+      fi
     done
     xcrun xcresulttool export attachments --path "$bundle" --output-path "$RESULTS/$app-$device-$lang" >/dev/null
     # A frame with text cut by its edge fails the run at the end, once every pass has filed its frames.
@@ -144,12 +154,21 @@ shoot() { # app scheme destination device themes [udid]
 }
 
 viewer_ios() {
+  local device="${AUN_IOS_CAPTURE_DEVICE:-all}" udid
+  case "$device" in
+    all|ipad|iphone) ;;
+    *) echo "Unknown iOS capture device: $device" >&2; return 2 ;;
+  esac
   dyld_cache iOS "$IOS_OS"
-  # iPad first: after the iPhone pass, GitHub's runner cancelled the job while the iPad simulator ran (#75).
-  shoot viewer-ios ViewerIOS "platform=iOS Simulator,id=$(simulator "$IPAD" iOS "$IOS_OS")" ipad dark \
-    "$(simulator "$IPAD" iOS "$IOS_OS")"
-  shoot viewer-ios ViewerIOS "platform=iOS Simulator,id=$(simulator "$IPHONE" iOS "$IOS_OS")" iphone "dark,light" \
-    "$(simulator "$IPHONE" iOS "$IOS_OS")"
+  # On a single runner, capture iPad first to avoid restarting it after the iPhone pass (#75).
+  if [[ "$device" != iphone ]]; then
+    udid=$(simulator "$IPAD" iOS "$IOS_OS")
+    shoot viewer-ios ViewerIOS "platform=iOS Simulator,id=$udid" ipad dark "$udid"
+  fi
+  if [[ "$device" != ipad ]]; then
+    udid=$(simulator "$IPHONE" iOS "$IOS_OS")
+    shoot viewer-ios ViewerIOS "platform=iOS Simulator,id=$udid" iphone "dark,light" "$udid"
+  fi
 }
 viewer_tv() {
   resolve_tv

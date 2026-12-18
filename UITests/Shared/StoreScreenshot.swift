@@ -67,12 +67,12 @@ enum StoreScreenshot {
     @MainActor
     static func capture(
         _ app: XCUIApplication, _ test: XCTestCase, _ shot: Shot,
-        adjustEdges: ((Int, FrameEdges.Reading) -> Void)? = nil
+        edgeAttempts: Int = 3, adjustEdges: ((Int, FrameEdges.Reading) -> Void)? = nil
     ) {
         var screenshot = settledScreenshot(app)
         var edges = FrameEdges.read(app)
         if let adjustEdges {
-            for attempt in 0..<3 where !edges.cuts.isEmpty {
+            for attempt in 0..<edgeAttempts where !edges.cuts.isEmpty {
                 adjustEdges(attempt, edges)
                 screenshot = settledScreenshot(app)
                 edges = FrameEdges.read(app)
@@ -118,8 +118,7 @@ enum StoreScreenshot {
         #endif
     }
 
-    /// XCTest's own waiter: spinning the run loop by hand stalled XCUITest on CI (the app "failed to terminate"). CI's
-    /// held clock only ever steps back, so a pause can run long, never short.
+    /// XCTest's own waiter: spinning the run loop by hand stalled XCUITest on CI (the app "failed to terminate").
     private static func pause(_ seconds: TimeInterval) {
         _ = XCTWaiter().wait(for: [XCTestExpectation(description: "settle")], timeout: seconds)
     }

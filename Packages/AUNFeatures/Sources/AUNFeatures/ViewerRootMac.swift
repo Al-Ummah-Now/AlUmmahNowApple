@@ -72,14 +72,16 @@
                         }
                     }
                     .navigationTitle(l10n("app.name"))
-                    // The web header's colours on the window toolbar, as on iPhone and iPad, so its icons show in light.
-                    .fanousNavigationBar()
+                    .fanousHeaderBar()
             }
+            .environment(\.viewerSubscriptionSession, .init(generation: session.generation) { showingAccount = true })
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)
             }
             .sheet(isPresented: $showingAccount) {
-                ViewerAccountSheet(session: session)
+                ViewerAccountSheet(session: session) {
+                    if session.isSignedIn { ViewerAccountLinks(core: core).id(session.generation) }
+                }
             }
             .sheet(isPresented: $showNotifications) {
                 NotificationsSheetView(service: core.notifications, quietHoursEnabled: features.isOn(.quietHours)) {
@@ -168,7 +170,7 @@
             .frame(minWidth: 860, minHeight: 480)
             // The window title in the app's language («الأمة الآن»), not the system's bundle name.
             .navigationTitle(l10n("app.name"))
-            .fanousNavigationBar()
+            .fanousHeaderBar()
         }
     }
 

@@ -41,7 +41,7 @@ struct VideoCardContent: View {
     }
 
     private var metadata: some View {
-        let views = DisplayFormat.views(video.views, l10n)
+        let views = DisplayFormat.viewerViews(video.views, l10n)
         return Group {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 0) {
@@ -72,10 +72,16 @@ struct VideoCardButtonStyle: ButtonStyle {
 
 struct RailHeader: View {
     @Environment(\.l10n) private var l10n
-    let kind: HomeRailKind
+    let rail: HomeRail
+
+    private var title: String {
+        guard let label = rail.rankingLabel else { return l10n(rail.kind.titleKey) }
+        if label == "top" { return l10n("viewer.rail.top", rail.categoryLabel?.value(for: l10n.language, fallback: "") ?? "") }
+        return l10n("viewer.rail." + label)
+    }
 
     var body: some View {
-        Text(l10n(kind.titleKey))
+        Text(title)
             .fanousFont(.title)
             .fontWeight(.bold)
             .foregroundStyle(Fanous.textPrimary)
@@ -177,11 +183,7 @@ struct SettingsMenu: View {
     private var settingsLabel: some View {
         Image(systemName: "gearshape")
             .font(.system(size: 17, weight: .medium))
-            #if os(macOS)
-                .foregroundStyle(Fanous.textPrimary)
-            #else
-                .foregroundStyle(Fanous.part(\.navIcon))
-            #endif
+            .foregroundStyle(Fanous.part(\.navIcon))
             .accessibilityLabel(l10n("common.settings"))
     }
 
@@ -230,20 +232,6 @@ struct SettingsMenu: View {
             SettingsPopoverRow(l10n(key), symbol: symbol)
         #else
             Label(l10n(key), systemImage: symbol)
-        #endif
-    }
-}
-
-extension View {
-    func fanousNavigationBar() -> some View {
-        #if os(iOS)
-            toolbarBackground(Fanous.background, for: .navigationBar)
-                .toolbarBackground(.visible, for: .navigationBar)
-        #elseif os(macOS)
-            toolbarBackground(Fanous.background, for: .windowToolbar)
-                .toolbarBackground(.visible, for: .windowToolbar)
-        #else
-            self
         #endif
     }
 }

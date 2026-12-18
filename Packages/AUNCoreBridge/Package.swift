@@ -9,7 +9,11 @@ let package = Package(
     dependencies: [],
     targets: [
         .target(
-            name: "AUNCoreBridge", dependencies: [], resources: [.copy("Resources/fixture-video.mp4"), .copy("Resources/thumbs")]),
+            name: "AUNCoreBridge", dependencies: [],
+            resources: [
+                .copy("Resources/fixture-video.mp4"), .copy("Resources/thumbs"), .copy("Resources/shorts"),
+                .copy("Resources/channels"),
+            ]),
         .testTarget(
             name: "AUNCoreBridgeTests", dependencies: ["AUNCoreBridge"],
             resources: [.copy("Resources/app-update-versions.json")]),

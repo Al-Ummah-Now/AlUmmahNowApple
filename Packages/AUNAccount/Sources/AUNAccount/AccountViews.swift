@@ -81,18 +81,22 @@ public struct AvatarView: View {
     var size: Double = 36
     /// The hairline ring; the header avatar has none, as on the web (owner, 2026-11-13).
     var ring = true
+    let inHeader: Bool
 
-    public init(name: String, url: URL?, size: Double = 36, ring: Bool = true) {
+    public init(name: String, url: URL?, size: Double = 36, ring: Bool = true, inHeader: Bool = false) {
         self.name = name
         self.url = url
         self.size = size
         self.ring = ring
+        self.inHeader = inHeader
     }
 
     public var body: some View {
+        let background = inHeader ? AnyShapeStyle(Fanous.part(\.navSearchBg)) : AnyShapeStyle(Fanous.surfaceRaised)
+        let foreground = inHeader ? AnyShapeStyle(Fanous.part(\.navText)) : AnyShapeStyle(Fanous.accent)
         ZStack {
-            Circle().fill(Fanous.surfaceRaised)
-            Text(Self.initial(of: name)).fanousFont(.label).foregroundStyle(Fanous.accent)
+            Circle().fill(background)
+            Text(Self.initial(of: name)).fanousFont(.label).foregroundStyle(foreground)
                 .dynamicTypeSize(...DynamicTypeSize.large)
             if let url {
                 AsyncImage(url: url) { phase in

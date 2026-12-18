@@ -124,8 +124,8 @@ public actor FixtureDuplicates: DuplicateServicing {
                         id: "garden", item: FixtureLibrary.items[3], index: 1, confidence: .exact),
                     suggestedKeeperEntryID: "first",
                     entries: [
-                        DuplicateEntry(id: "first", position: 1, addedAt: nil),
-                        DuplicateEntry(id: "second", position: 4, addedAt: nil),
+                        DuplicateEntry(id: "first", position: 1, addedAt: try? Date("2026-12-04T12:00:00Z", strategy: .iso8601)),
+                        DuplicateEntry(id: "second", position: 4, addedAt: try? Date("2026-12-07T12:00:00Z", strategy: .iso8601)),
                     ])
             ]
         return DuplicatePlaylist(

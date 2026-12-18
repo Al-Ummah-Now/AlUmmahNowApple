@@ -137,6 +137,13 @@ import Testing
             .replacingOccurrences(of: "\u{00A0}", with: " ")
     }
 
+    @Test func viewerMillionsUseArabicWords() {
+        let arabic = L10n(.ar)
+        #expect(Self.visible(DisplayFormat.viewerViews(1_200_000, arabic)) == "١٫٢ مليون مشاهدة")
+        #expect(Self.visible(DisplayFormat.viewerViews(2_000_000, arabic)) == "مليونا مشاهدة")
+        #expect(Self.visible(DisplayFormat.viewerViews(3_000_000, arabic)) == "٣ ملايين مشاهدة")
+    }
+
     @Test(arguments: viewCases.indices)
     func viewCountsAgreeInBothLanguages(_ index: Int) {
         let item = Self.viewCases[index]
