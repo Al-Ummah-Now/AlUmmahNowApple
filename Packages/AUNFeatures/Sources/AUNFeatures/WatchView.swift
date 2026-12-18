@@ -20,6 +20,9 @@
         var share: (() -> URL?)?
         /// Off where the page shows the chapters elsewhere (under the player, beside these details).
         var showsChapters = true
+        /// Opens the channel's page from the channel row; nil where the catalog has no channel pages.
+        var collections: (any ViewerCollectionsServing)?
+        var openVideo: (String) -> Void = { _ in }
         let seek: (Chapter) -> Void
 
         private var blockStore: ViewerBlockStore { .shared }
@@ -44,6 +47,7 @@
                             .foregroundStyle(Fanous.textPrimary)
                             .accessibilityIdentifier("watch-title")
                         Text(metadata).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                            .accessibilityIdentifier("watch-meta")
                     }
                     Spacer(minLength: 0)
                     Menu {
@@ -98,6 +102,7 @@
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("watch-actions-menu")
                 }
+                WatchChannelRow(video: content.video, collections: collections, openVideo: openVideo)
                 let description = content.video.displayDescription(l10n.language)
                 if !description.isEmpty {
                     Text(description).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
@@ -124,9 +129,10 @@
             }
         }
 
+        /// The views under the title; the channel has its own row below it.
         private var metadata: String {
             let views = DisplayFormat.viewerViews(content.video.views, l10n)
-            return DisplayFormat.meta([content.video.displayChannelName(l10n.language), views], l10n.language)
+            return DisplayFormat.meta([views], l10n.language)
         }
     }
 
@@ -224,6 +230,9 @@
             self.isKidsModeOverride = isKidsMode
             self.openVideo = openVideo
         }
+
+        /// Channel pages, where the catalog has them (the native catalog and the fixtures do).
+        private var collections: (any ViewerCollectionsServing)? { model.catalog as? any ViewerCollectionsServing }
 
         private var effectiveKidsMode: Bool { isKidsModeOverride || envKidsMode }
 
@@ -465,7 +474,10 @@
         private func details(_ content: WatchContent, showsChapters: Bool = true) -> some View {
             let video = content.video
             let share: (() -> URL?)? = video.isPlayable && !video.isPrivate ? { shareURL(for: video) } : nil
-            return WatchDetails(content: content, webBaseURL: webBaseURL, share: share, showsChapters: showsChapters) {
+            return WatchDetails(
+                content: content, webBaseURL: webBaseURL, share: share, showsChapters: showsChapters,
+                collections: collections, openVideo: openVideo
+            ) {
                 model.player.seek(to: $0.startTime)
             }
         }
@@ -511,7 +523,9 @@
 
         @ViewBuilder
         private func upNext(_ content: WatchContent) -> some View {
-            if !content.upNext.isEmpty { UpNextSection(videos: content.upNext) { openVideo($0.id) } }
+            if !content.upNext.isEmpty {
+                UpNextSection(videos: content.upNext, collections: collections, openVideo: openVideo)
+            }
         }
 
         private func singleColumn(_ content: WatchContent) -> some View {

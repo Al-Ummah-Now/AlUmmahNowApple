@@ -21,9 +21,14 @@ public struct LocalizedText: Codable, Hashable, Sendable {
     }
 
     public func value(for language: AppLanguage, fallback: String) -> String {
+        text(for: language) ?? fallback
+    }
+
+    /// The variant in `language`, trimmed; nil when it is missing or empty.
+    public func text(for language: AppLanguage) -> String? {
         let preferred = (language == .ar ? ar : en)?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let preferred, !preferred.isEmpty { return preferred }
-        return fallback
+        guard let preferred, !preferred.isEmpty else { return nil }
+        return preferred
     }
 }
 
@@ -38,6 +43,8 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
     public var channelID: String?
     public var channelName: String?
     public var channelNameLocalized: LocalizedText?
+    /// The channel's logo (`channelAvatarUrl`); nil when it has none, and the page shows its initial instead.
+    public var channelAvatarURL: URL?
     public var likesCount: Int = 0
     public var commentsCount: Int = 0
     public var views: Int
@@ -57,6 +64,7 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
         case thumbnailURL = "thumbnailUrl"
         case playURL = "playUrl"
         case channelID = "channelId"
+        case channelAvatarURL = "channelAvatarUrl"
         case durationSeconds = "duration"
     }
 
@@ -64,7 +72,7 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
         id: String, title: String, titleLocalized: LocalizedText? = nil, description: String? = nil,
         descriptionLocalized: LocalizedText? = nil, thumbnailURL: URL? = nil, playURL: URL? = nil,
         channelID: String? = nil, channelName: String? = nil, channelNameLocalized: LocalizedText? = nil,
-        views: Int = 0, durationSeconds: Double? = nil,
+        channelAvatarURL: URL? = nil, views: Int = 0, durationSeconds: Double? = nil,
         category: String? = nil, dateCreated: Date? = nil, availableResolutions: [String] = [],
         uploadStatus: String? = "ready", isLive: Bool = false
     ) {
@@ -78,6 +86,7 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
         self.channelID = channelID
         self.channelName = channelName
         self.channelNameLocalized = channelNameLocalized
+        self.channelAvatarURL = channelAvatarURL
         self.views = views
         self.durationSeconds = durationSeconds
         self.category = category
@@ -99,6 +108,7 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
         channelID = try c.decodeIfPresent(String.self, forKey: .channelID)
         channelName = try c.decodeIfPresent(String.self, forKey: .channelName)
         channelNameLocalized = try c.decodeIfPresent(LocalizedText.self, forKey: .channelNameLocalized)
+        channelAvatarURL = try? c.decodeIfPresent(URL.self, forKey: .channelAvatarURL)
         views = try c.decodeIfPresent(Int.self, forKey: .views) ?? 0
         likesCount = try c.decodeIfPresent(Int.self, forKey: .likesCount) ?? 0
         commentsCount = try c.decodeIfPresent(Int.self, forKey: .commentsCount) ?? 0

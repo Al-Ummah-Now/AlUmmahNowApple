@@ -52,7 +52,7 @@ public struct WatchContent: Sendable {
 public final class WatchViewModel {
     public private(set) var state: LoadState<WatchContent> = .loading
     public let player: PlayerController
-    private let catalog: any CatalogServicing
+    let catalog: any CatalogServicing
     private let videoID: String
 
     public init(
