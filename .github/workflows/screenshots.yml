@@ -165,8 +165,8 @@ jobs:
               for device in ("iphone", "ipad"):
                   for appearance in ("light", "dark"):
                       frames = list((root / language).glob(f"{device}-*-{appearance}.png"))
-                      if len(frames) != 24:
-                          raise SystemExit(f"{device} {language} {appearance}: expected 24 frames, found {len(frames)}")
+                      if len(frames) != 26:
+                          raise SystemExit(f"{device} {language} {appearance}: expected 26 frames, found {len(frames)}")
           PYTHON
       - uses: actions/upload-artifact@v4
         with:
