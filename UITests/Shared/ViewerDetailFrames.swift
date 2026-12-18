@@ -145,8 +145,16 @@ enum ViewerDetailFrames {
                         .scroll(byDeltaX: 0, deltaY: -500)
                 }
             #endif
-            ViewerNavigationFrames.capture(
-                app, test, .init(language: language, theme: theme, index: 43 + offset, name: "channel-" + key))
+            let shot = StoreScreenshot.Shot(language: language, theme: theme, index: 43 + offset, name: "channel-" + key)
+            #if os(iOS)
+                if key == "posts" {
+                    // The page opens with the second post's link a point under the tab bar, and the fixed drags put
+                    // Subscribe under the navigation bar: lift it onto whole content instead.
+                    ViewerNavigationFrames.captureLifting(app, test, shot)
+                    continue
+                }
+            #endif
+            ViewerNavigationFrames.capture(app, test, shot)
         }
     }
 
