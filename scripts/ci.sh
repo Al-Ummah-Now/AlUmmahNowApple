@@ -323,11 +323,73 @@ case "${1:-}" in
         -resultBundlePath "$RESULTS/$tests.xcresult" "${ADHOC[@]}"
     done
     ;;
+  viewer-frames)
+    mkdir -p build/frames/viewer
+    failed=0
+    if [[ "${2:-all}" != mac ]]; then
+      PHONE=$(found "$IPHONE")
+      trap 'xcrun simctl shutdown "$PHONE" 2>/dev/null || true' EXIT
+      for lang in en ar; do
+        xcrun simctl shutdown "$PHONE" 2>/dev/null || true
+        prefs="$HOME/Library/Developer/CoreSimulator/Devices/$PHONE/data/Library/Preferences/.GlobalPreferences.plist"
+        mkdir -p "$(dirname "$prefs")"
+        [[ -f "$prefs" ]] || plutil -create xml1 "$prefs"
+        locale=en_US
+        [[ "$lang" != ar ]] || locale='ar_SA@calendar=gregorian;numbers=arab'
+        plutil -replace AppleLanguages -json "[\"$lang\"]" "$prefs"
+        plutil -replace AppleLocale -string "$locale" "$prefs"
+        xcrun simctl boot "$PHONE" 2>/dev/null || true
+        xcrun simctl bootstatus "$PHONE" -b
+        listed ViewerIOS "$PHONE"
+        bundle="build/frames/viewer-iphone-$lang.xcresult"
+        export_dir="build/frames/viewer-iphone-$lang-attachments"
+        rm -rf "$bundle" "$export_dir"
+        TEST_RUNNER_AUN_REVIEW_SHOTS=1 TEST_RUNNER_AUN_SCREENSHOT_THEMES=dark,light \
+          TEST_RUNNER_AUN_SCREENSHOT_LANGUAGES="$lang" xcodebuild test "${COMMON[@]}" -scheme ViewerIOS \
+          -parallel-testing-enabled NO -collect-test-diagnostics never -destination "platform=iOS Simulator,id=$PHONE" \
+          "${UNSIGNED[@]}" AUN_DISPLAY_SUFFIX= -only-testing:ViewerIOSUITests/ViewerReviewFrames \
+          -resultBundlePath "$bundle" || failed=1
+        if xcrun xcresulttool export attachments --path "$bundle" --output-path "$export_dir"; then
+          python3 scripts/file-viewer-review-frames.py "$export_dir" build/frames/viewer iphone "$lang" || failed=1
+        else
+          failed=1
+        fi
+      done
+      xcrun simctl shutdown "$PHONE" 2>/dev/null || true
+    fi
+
+    if [[ "${2:-all}" == iphone ]]; then exit "$failed"; fi
+
+    if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+      source scripts/review-display.sh
+      trap 'stop_virtual_display' EXIT
+      hidpi_display required
+    fi
+
+    bundle=build/frames/viewer-mac.xcresult
+    export_dir=build/frames/viewer-mac-attachments
+    rm -rf "$bundle" "$export_dir"
+    TEST_RUNNER_AUN_REVIEW_SHOTS=1 TEST_RUNNER_AUN_SCREENSHOT_THEMES=dark,light \
+      TEST_RUNNER_AUN_SCREENSHOT_LANGUAGES=en,ar xcodebuild test "${COMMON[@]}" -scheme ViewerMac \
+      -parallel-testing-enabled NO -collect-test-diagnostics never -destination 'platform=macOS' \
+      "${ADHOC[@]}" AUN_DISPLAY_SUFFIX= -only-testing:ViewerMacUITests/ViewerReviewFrames -resultBundlePath "$bundle" || failed=1
+    if xcrun xcresulttool export attachments --path "$bundle" --output-path "$export_dir"; then
+      python3 scripts/file-viewer-review-frames.py "$export_dir" build/frames/viewer mac en ar || failed=1
+    else
+      failed=1
+    fi
+    exit "$failed"
+    ;;
   frames)
     # Review frames from one StudioIOS UI test class (its frames test runs only with AUN_FRAME_THEMES), on the CI iPad
     # and then the CI iPhone, one simulator at a time: build/frames/ipad.xcresult and build/frames/iphone.xcresult.
     # A viewer class is named ViewerIOS/<class>.
     CLASS="${2:-}"
+    case "$CLASS" in
+      true|ViewerReviewFrames) exec "$0" viewer-frames ;;
+      ViewerMacReviewFrames) exec "$0" viewer-frames mac ;;
+      ViewerIOSReviewFrames) exec "$0" viewer-frames iphone ;;
+    esac
     SCHEME=StudioIOS
     if [[ "$CLASS" == ViewerIOS/* ]]; then SCHEME=ViewerIOS; CLASS="${CLASS#ViewerIOS/}"; fi
     [[ "$CLASS" =~ ^[A-Za-z0-9_]+$ ]] || { echo "frames: give a StudioIOS (or ViewerIOS/<class>) UI test class name" >&2; exit 2; }

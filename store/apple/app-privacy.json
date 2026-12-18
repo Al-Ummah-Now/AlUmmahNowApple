@@ -4,7 +4,7 @@
     "viewer-ios": {
       "tracking": false,
       "dataCollected": true,
-      "summary": "Signing in is optional. Signed in: Data Linked to You (email, name, user ID) for App Functionality only. Signed out or in: Data Not Linked to You, a random per-view live-viewer id held in server memory up to ~75 s. No tracking, no third-party sharing for advertising.",
+      "summary": "Signing in is optional. Signed in: Data Linked to You (email, name, user ID; watch history, likes and subscriptions as product interaction; playlists and reports as other user content) for App Functionality only. Signed out or in: Data Not Linked to You, a random per-view live-viewer id held in server memory up to ~75 s. No tracking, no third-party sharing for advertising.",
       "collected": [
         {
           "category": "Identifiers",
@@ -61,12 +61,41 @@
             "Packages/AUNCoreBridge/Sources/AUNCoreBridge/ViewerAccount.swift",
             "Packages/AUNCoreKit/Sources/AUNCoreKit/KeychainStorage.swift"
           ]
+        },
+        {
+          "category": "Usage Data",
+          "dataType": "Product Interaction",
+          "linkedToUser": true,
+          "usedForTracking": false,
+          "purposes": [
+            "App Functionality"
+          ],
+          "why": "Signed in: the videos watched (watch history, unless paused), likes, subscriptions and notification bells are saved to the account so the library and the site show them",
+          "sources": [
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Viewer/Library.swift",
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Viewer/Engagement.swift",
+            "Packages/AUNFeatures/Sources/AUNFeatures/WatchView.swift"
+          ]
+        },
+        {
+          "category": "User Content",
+          "dataType": "Other User Content",
+          "linkedToUser": true,
+          "usedForTracking": false,
+          "purposes": [
+            "App Functionality"
+          ],
+          "why": "Signed in: playlists the viewer makes (title, privacy, videos) and reports with their optional details",
+          "sources": [
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Viewer/Library.swift",
+            "Packages/AUNFeatures/Sources/AUNFeatures/Actions/ActionSheets.swift"
+          ]
         }
       ],
       "notCollected": [
         {
-          "what": "Watch history, views, usage data",
-          "answer": "not sent: catalog and subtitle reads are GETs without an account; playback is AVPlayer streaming",
+          "what": "Watch history and usage data while signed out",
+          "answer": "not sent: a guest reads the catalog and subtitles with GETs without an account, and history is saved only for a signed-in account (Product Interaction above)",
           "sources": [
             "Packages/AUNCoreBridge/Sources/AUNCoreBridge/NativeCatalogService.swift",
             "Packages/AUNPlayer/Sources/AUNPlayer/PlayerController.swift"
@@ -216,7 +245,7 @@
     "viewer-mac": {
       "tracking": false,
       "dataCollected": true,
-      "summary": "Signing in is optional. Signed in: Data Linked to You (email, name, user ID) for App Functionality only. Signed out or in: Data Not Linked to You, a random per-view live-viewer id held in server memory up to ~75 s. No tracking, no third-party sharing for advertising.",
+      "summary": "Signing in is optional. Signed in: Data Linked to You (email, name, user ID; watch history, likes and subscriptions as product interaction; playlists and reports as other user content) for App Functionality only. Signed out or in: Data Not Linked to You, a random per-view live-viewer id held in server memory up to ~75 s. No tracking, no third-party sharing for advertising.",
       "collected": [
         {
           "category": "Identifiers",
@@ -273,12 +302,41 @@
             "Packages/AUNCoreBridge/Sources/AUNCoreBridge/ViewerAccount.swift",
             "Packages/AUNCoreKit/Sources/AUNCoreKit/KeychainStorage.swift"
           ]
+        },
+        {
+          "category": "Usage Data",
+          "dataType": "Product Interaction",
+          "linkedToUser": true,
+          "usedForTracking": false,
+          "purposes": [
+            "App Functionality"
+          ],
+          "why": "Signed in: the videos watched (watch history, unless paused), likes, subscriptions and notification bells are saved to the account so the library and the site show them",
+          "sources": [
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Viewer/Library.swift",
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Viewer/Engagement.swift",
+            "Packages/AUNFeatures/Sources/AUNFeatures/WatchView.swift"
+          ]
+        },
+        {
+          "category": "User Content",
+          "dataType": "Other User Content",
+          "linkedToUser": true,
+          "usedForTracking": false,
+          "purposes": [
+            "App Functionality"
+          ],
+          "why": "Signed in: playlists the viewer makes (title, privacy, videos) and reports with their optional details",
+          "sources": [
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Viewer/Library.swift",
+            "Packages/AUNFeatures/Sources/AUNFeatures/Actions/ActionSheets.swift"
+          ]
         }
       ],
       "notCollected": [
         {
-          "what": "Watch history, views, usage data",
-          "answer": "not sent: catalog and subtitle reads are GETs without an account; playback is AVPlayer streaming",
+          "what": "Watch history and usage data while signed out",
+          "answer": "not sent: a guest reads the catalog and subtitles with GETs without an account, and history is saved only for a signed-in account (Product Interaction above)",
           "sources": [
             "Packages/AUNCoreBridge/Sources/AUNCoreBridge/NativeCatalogService.swift",
             "Packages/AUNPlayer/Sources/AUNPlayer/PlayerController.swift"

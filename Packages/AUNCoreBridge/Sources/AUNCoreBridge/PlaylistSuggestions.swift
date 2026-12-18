@@ -10,7 +10,8 @@ public enum PlaylistSuggestionStatus: String, Sendable {
     case open, dismissed
 }
 
-public enum PlaylistVisibility: String, CaseIterable, Sendable {
+/// Who may see a playlist; Studio and the viewer's own playlists use the same three.
+public enum PlaylistVisibility: String, CaseIterable, Codable, Hashable, Sendable {
     case `public`, unlisted, `private`
 }
 

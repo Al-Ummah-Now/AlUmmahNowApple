@@ -1,15 +1,65 @@
 import CoreGraphics
 import Foundation
 
+#if os(macOS)
+    import AppKit
+    import SwiftUI
+#endif
+
 /// UI automation (`-AUNWindowHeight <points>`, `-AUNWatchWindowHeight <points>`): a Mac window opens at that height
-/// instead of its default, so a review frame of the window ends below whole content rather than through a card. The
-/// width never changes, so the layout above the bottom edge is the same at every height.
+/// instead of its default. Viewer review frames can also set a width with `-AUNWindowWidth`.
 public enum AutomationWindow {
     /// The main window's height: the automation value when there is one, else `standard`.
     public static func height(_ standard: CGFloat) -> CGFloat { value("AUNWindowHeight") ?? standard }
 
     /// The watch window's height (the Viewer opens each video in its own window).
     public static func watchHeight(_ standard: CGFloat) -> CGFloat { value("AUNWatchWindowHeight") ?? standard }
+
+    public static func width(_ standard: CGFloat) -> CGFloat { value("AUNWindowWidth") ?? standard }
+
+    #if os(macOS)
+        /// Anchors the review window to its trailing display edge so native menus stay inside the full frame.
+        @MainActor @ViewBuilder public static func reviewPlacement(height: CGFloat, rightToLeft: Bool) -> some View {
+            if let width = value("AUNWindowWidth") {
+                ReviewPlacement(size: CGSize(width: width, height: height), rightToLeft: rightToLeft)
+            }
+        }
+
+        private struct ReviewPlacement: NSViewRepresentable {
+            let size: CGSize
+            let rightToLeft: Bool
+
+            func makeNSView(context: Context) -> Anchor {
+                let anchor = Anchor()
+                anchor.size = size
+                anchor.rightToLeft = rightToLeft
+                return anchor
+            }
+
+            func updateNSView(_ view: Anchor, context: Context) { view.rightToLeft = rightToLeft }
+
+            final class Anchor: NSView {
+                var size = CGSize.zero
+                var rightToLeft = false
+
+                override func viewDidMoveToWindow() {
+                    super.viewDidMoveToWindow()
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, let window else { return }
+                        let screen =
+                            NSScreen.screens.first {
+                                $0.backingScaleFactor >= 2 && $0.visibleFrame.width >= size.width
+                                    && $0.visibleFrame.height >= size.height
+                            } ?? window.screen
+                        guard let visible = screen?.visibleFrame else { return }
+                        let x = rightToLeft ? visible.minX : visible.maxX - size.width
+                        let frame = CGRect(x: x, y: visible.maxY - size.height, width: size.width, height: size.height)
+                        window.setFrame(frame, display: true)
+                    }
+                }
+            }
+        }
+    #endif
 
     /// Under an automation height, forgets the window frames AppKit saved on earlier launches: a saved frame wins over
     /// the default size, so a launch reopened at the previous launch's height. Call before any window opens.

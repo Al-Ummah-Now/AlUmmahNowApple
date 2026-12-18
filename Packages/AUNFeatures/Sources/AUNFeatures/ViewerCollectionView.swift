@@ -6,7 +6,7 @@ struct ViewerCollectionView: View {
     @Environment(\.l10n) private var l10n
     @State private var sections: [ViewerChannelSection] = []
     @State private var homeShelves: [ViewerChannelShelf: [ViewerCollectionEntry]] = [:]
-    @State private var playlistDetails: ViewerPlaylist?
+    @State private var playlistDetails: ViewerPlaylistDetails?
     @State private var profile: ViewerChannelProfile?
     @State private var tab = "home"
     @State private var failed = false

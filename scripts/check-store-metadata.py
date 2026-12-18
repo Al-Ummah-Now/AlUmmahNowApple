@@ -48,6 +48,7 @@ API_REASONS = {"UserDefaults": "CA92.1", "FileTimestamp": "C617.1", "SystemBootT
 DATA_TYPES = {
     "Email Address": "EmailAddress", "Name": "Name", "User ID": "UserID", "Device ID": "DeviceID",
     "Photos or Videos": "PhotosorVideos", "Other User Content": "OtherUserContent", "Other Usage Data": "OtherUsageData",
+    "Product Interaction": "ProductInteraction",
 }
 # App Store Connect purpose (app-privacy.json) → manifest purpose key, after PURPOSE_PREFIX
 PURPOSES = {

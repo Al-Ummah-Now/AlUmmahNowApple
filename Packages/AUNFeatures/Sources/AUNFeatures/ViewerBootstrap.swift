@@ -27,7 +27,8 @@ public enum ViewerBootstrap {
                 language: AppLanguage(rawValue: defaults.string(forKey: "AUNLanguage") ?? "") ?? .en,
                 eventCalendarEnabled: defaults.bool(forKey: "AUNFixtureEvents"),
                 signedIn: defaults.bool(forKey: "AUNFixtureSignedIn"),
-                duplicateLibraryEnabled: !featuresOff.contains("duplicates"))
+                duplicateLibraryEnabled: !featuresOff.contains("duplicates"),
+                additionalViewerPlaylist: defaults.bool(forKey: "AUNFixtureAdditionalPlaylist"))
             if let auth { bridge.auth = auth }
             return bridge
         }
@@ -43,6 +44,8 @@ public enum ViewerDestination: Hashable, Codable, Sendable {
     case live(String)
     /// Every stream on air and coming.
     case liveList
+    /// The signed-in viewer's history, Watch later, playlists, liked videos and subscriptions.
+    case library
 
     /// Opened at launch, for UI automation.
     public static func launch(_ defaults: UserDefaults = .standard) -> ViewerDestination? {

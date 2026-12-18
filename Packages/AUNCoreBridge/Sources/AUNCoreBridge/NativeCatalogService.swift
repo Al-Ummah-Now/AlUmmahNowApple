@@ -202,10 +202,10 @@ public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHom
         return try await decode(ViewerChannelProfile.self, from: get("/api/channels/\(id)"))
     }
 
-    public func viewerPlaylist(id: String) async throws -> ViewerPlaylist {
+    public func viewerPlaylist(id: String) async throws -> ViewerPlaylistDetails {
         guard SafeInput.isSafePathSegment(id) else { throw CoreError.notFound }
         let bytes = try await get("/api/playlists/\(id)", query: [URLQueryItem(name: "includeVideos", value: "true")])
-        return try decode(ViewerPlaylist.self, from: bytes)
+        return try decode(ViewerPlaylistDetails.self, from: bytes)
     }
 
     public func channelSections(id: String) async throws -> [ViewerChannelSection] {
