@@ -86,7 +86,7 @@ listed() { # scheme udid
 
 # Simulator UI tests under a watchdog. The iOS 27.0 simulator can wedge mid-run on a slow runner: launches go from 2 s
 # to over a minute, then a screenshot times out, the next launch gets no "launch progress", and xcodebuild writes
-# nothing until the step limit (2026-12-16, run 49910735178: 48 silent minutes). Once tests have started, a run that
+# nothing until the step limit (2026-12-16, run 49910735178: 48 silent minutes). A run that
 # writes nothing for STALL_LIMIT seconds (over the 600 s test allowance) is stopped. When the log shows only simulator
 # failures (scripts/sim_stall.py), the simulator is rebooted and the tests that did not pass run once more. A test
 # that failed any other way keeps the job red.
@@ -95,7 +95,7 @@ STALL_LIMIT="${AUN_STALL_LIMIT:-720}"
 UI_TIMEOUTS=(-test-timeouts-enabled YES -maximum-test-execution-time-allowance 600)
 bounded() { perl -e 'alarm shift @ARGV; exec @ARGV' "$@"; } # seconds command...
 watched_xcodebuild() { # log xcodebuild-args... ; returns xcodebuild's status, 124 when it stalled
-  local log=$1 pid tail_pid size last=-1 idle=0 status=0 ticks=0
+  local log=$1 pid tail_pid last_write idle status=0 next_sample=$((SECONDS + 600))
   shift
   : >"$log"
   xcodebuild "$@" >"$log" 2>&1 &
@@ -106,15 +106,15 @@ watched_xcodebuild() { # log xcodebuild-args... ; returns xcodebuild's status, 1
     sleep 10
     # On CI, name what uses the CPU every 10 minutes: some runners built and tested several times slower than others
     # (2026-12-17), and the log is all that is left of them.
-    ticks=$((ticks + 1))
-    if [[ -n "${CI:-}" ]] && ((ticks % 60 == 0)); then
-      echo "Load $(sysctl -n vm.loadavg) after $((ticks / 6)) min; busiest processes:"
+    if [[ -n "${CI:-}" ]] && ((SECONDS >= next_sample)); then
+      echo "Load $(sysctl -n vm.loadavg) at $(date -u +%T) UTC; busiest processes:"
+      next_sample=$((SECONDS + 600))
       ps -Ao pcpu,pmem,etime,comm -r | head -8 | cut -c1-160
     fi
-    size=$(wc -c <"$log")
-    if ((size != last)); then last=$size idle=0; else idle=$((idle + 10)); fi
-    if ((idle >= STALL_LIMIT)) && grep -q "^Test Suite '" "$log"; then
-      echo "::warning::xcodebuild wrote nothing for ${idle} s with tests running; stopping it (simulator stall)"
+    last_write=$(stat -f %m "$log")
+    idle=$(( $(date +%s) - last_write ))
+    if ((idle >= STALL_LIMIT)); then
+      echo "::warning::xcodebuild wrote nothing for ${idle} s during build or test; stopping it"
       echo "Busiest processes:"; ps -Ao pid,pcpu,pmem,etime,comm -r | head -15
       kill -TERM "$pid" 2>/dev/null || true
       sleep 20

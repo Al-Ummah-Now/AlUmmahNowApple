@@ -68,12 +68,12 @@ def verdict(lines, stalled=False):
     real = [name for name in failed if not errors.get(name) or not all(SIM_FAILURE.search(e) for e in errors[name])]
     if real:
         return False, "real failures: " + ", ".join(real)
-    if stalled:
-        return True, "xcodebuild stopped writing output"
     if failed:
         return True, "simulator failures only: " + ", ".join(failed)
     if any(SIM_FAILURE.search(line) for line in lines):
         return True, "the simulator failed outside a test"
+    if stalled:
+        return False, "silence without a simulator diagnostic"
     return False, "no simulator failure"
 
 
