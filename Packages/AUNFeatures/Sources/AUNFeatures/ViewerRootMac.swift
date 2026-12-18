@@ -99,6 +99,7 @@
                 if let loaded = try? await core.events.viewerFeatures() { features = loaded }
                 badge = NotificationBadge()
                 if session.isSignedIn, let loaded = try? await core.notifications.badge() { badge = loaded }
+                await ViewerOwnershipStore.shared.load(core: core, userID: session.isSignedIn ? session.account?.id : nil)
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { core.telemetry.persist() }

@@ -36,6 +36,8 @@
             return channelID != nil ? l10n("safety.blockedList.kind.channel") : nil
         }
         private var isBlocked: Bool { blockStore.isChannelBlocked(id: content.video.channelID, name: channelName) }
+        /// A channel the signed-in account manages: its own video, so no Report or Block (the website's rule).
+        private var isOwn: Bool { ViewerOwnershipStore.shared.ownership.ownsChannel(content.video.channelID) }
 
         var body: some View {
             VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
@@ -66,29 +68,31 @@
                             }
                             .accessibilityIdentifier("watch-copy-link")
                         }
-                        Link(
-                            destination: ViewerReportURL.video(
-                                id: content.video.id, language: l10n.language.rawValue, webBaseURL: webBaseURL)
-                        ) {
-                            Label(l10n("safety.report.video"), systemImage: "flag")
-                        }
-                        .accessibilityIdentifier("report-video")
-                        if let channelID {
+                        if !isOwn {
                             Link(
-                                destination: ViewerReportURL.channel(
-                                    id: channelID, language: l10n.language.rawValue, webBaseURL: webBaseURL)
+                                destination: ViewerReportURL.video(
+                                    id: content.video.id, language: l10n.language.rawValue, webBaseURL: webBaseURL)
                             ) {
-                                Label(l10n("safety.report.channel"), systemImage: "flag")
+                                Label(l10n("safety.report.video"), systemImage: "flag")
                             }
-                            .accessibilityIdentifier("report-channel")
-                        }
-                        if blockLabel != nil, !isBlocked {
-                            Button {
-                                confirmBlockChannel = true
-                            } label: {
-                                Label(l10n("safety.block.channel"), systemImage: "hand.raised.slash")
+                            .accessibilityIdentifier("report-video")
+                            if let channelID {
+                                Link(
+                                    destination: ViewerReportURL.channel(
+                                        id: channelID, language: l10n.language.rawValue, webBaseURL: webBaseURL)
+                                ) {
+                                    Label(l10n("safety.report.channel"), systemImage: "flag")
+                                }
+                                .accessibilityIdentifier("report-channel")
                             }
-                            .accessibilityIdentifier("block-channel")
+                            if blockLabel != nil, !isBlocked {
+                                Button {
+                                    confirmBlockChannel = true
+                                } label: {
+                                    Label(l10n("safety.block.channel"), systemImage: "hand.raised.slash")
+                                }
+                                .accessibilityIdentifier("block-channel")
+                            }
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle")

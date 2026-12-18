@@ -270,36 +270,40 @@ struct LiveChatView: View {
             #else
                 let userID = message.userID?.trimmingCharacters(in: .whitespacesAndNewlines)
                 let hasUserID = userID?.isEmpty == false
+                // The viewer's own message: no Report or Block (the website's rule)
+                let isOwn = ViewerOwnershipStore.shared.ownership.wrote(userID: userID)
                 HStack(alignment: .top, spacing: FanousScale.spacingXs) {
                     messageBody(message)
-                    Menu {
-                        Link(
-                            destination: ViewerReportURL.liveChat(
-                                streamID: streamID, messageID: message.id, language: l10n.language.rawValue,
-                                webBaseURL: webBaseURL)
-                        ) {
-                            Label(l10n("safety.report.message"), systemImage: "flag")
-                        }
-                        .accessibilityIdentifier("report-chat-\(message.id)")
-                        if hasUserID {
-                            Button {
-                                blockingMessage = message
-                            } label: {
-                                Label(l10n("safety.block.user"), systemImage: "hand.raised.slash")
+                    if !isOwn {
+                        Menu {
+                            Link(
+                                destination: ViewerReportURL.liveChat(
+                                    streamID: streamID, messageID: message.id, language: l10n.language.rawValue,
+                                    webBaseURL: webBaseURL)
+                            ) {
+                                Label(l10n("safety.report.message"), systemImage: "flag")
                             }
-                            .accessibilityIdentifier("block-chat-user-\(message.id)")
+                            .accessibilityIdentifier("report-chat-\(message.id)")
+                            if hasUserID {
+                                Button {
+                                    blockingMessage = message
+                                } label: {
+                                    Label(l10n("safety.block.user"), systemImage: "hand.raised.slash")
+                                }
+                                .accessibilityIdentifier("block-chat-user-\(message.id)")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .font(.caption)
+                                .foregroundStyle(Fanous.textSecondary)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                                .accessibilityLabel(l10n("safety.moreActionsFor", message.authorName))
                         }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.caption)
-                            .foregroundStyle(Fanous.textSecondary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                            .accessibilityLabel(l10n("safety.moreActionsFor", message.authorName))
+                        .menuIndicator(.hidden)
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("chat-actions-\(message.id)")
                     }
-                    .menuIndicator(.hidden)
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("chat-actions-\(message.id)")
                 }
             #endif
         }
@@ -419,6 +423,8 @@ struct LiveDetails: View {
     private var isBlocked: Bool {
         blockStore.isChannelBlocked(id: content.stream.channelID, name: channelName)
     }
+    /// A channel the signed-in account manages: its own stream, so no Report or Block (the website's rule).
+    private var isOwn: Bool { ViewerOwnershipStore.shared.ownership.ownsChannel(content.stream.channelID) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -440,42 +446,44 @@ struct LiveDetails: View {
                 }
                 Spacer(minLength: 0)
                 #if os(iOS) || os(macOS)
-                    Menu {
-                        Link(
-                            destination: ViewerReportURL.liveStream(
-                                id: content.stream.id, language: l10n.language.rawValue, webBaseURL: webBaseURL)
-                        ) {
-                            Label(l10n("safety.report.stream"), systemImage: "flag")
-                        }
-                        .accessibilityIdentifier("report-live-stream")
-                        if let channelID {
+                    if !isOwn {
+                        Menu {
                             Link(
-                                destination: ViewerReportURL.channel(
-                                    id: channelID, language: l10n.language.rawValue, webBaseURL: webBaseURL)
+                                destination: ViewerReportURL.liveStream(
+                                    id: content.stream.id, language: l10n.language.rawValue, webBaseURL: webBaseURL)
                             ) {
-                                Label(l10n("safety.report.channel"), systemImage: "flag")
+                                Label(l10n("safety.report.stream"), systemImage: "flag")
                             }
-                            .accessibilityIdentifier("report-live-channel")
-                        }
-                        if blockLabel != nil, !isBlocked {
-                            Button {
-                                confirmBlockChannel = true
-                            } label: {
-                                Label(l10n("safety.block.channel"), systemImage: "hand.raised.slash")
+                            .accessibilityIdentifier("report-live-stream")
+                            if let channelID {
+                                Link(
+                                    destination: ViewerReportURL.channel(
+                                        id: channelID, language: l10n.language.rawValue, webBaseURL: webBaseURL)
+                                ) {
+                                    Label(l10n("safety.report.channel"), systemImage: "flag")
+                                }
+                                .accessibilityIdentifier("report-live-channel")
                             }
-                            .accessibilityIdentifier("block-live-channel")
+                            if blockLabel != nil, !isBlocked {
+                                Button {
+                                    confirmBlockChannel = true
+                                } label: {
+                                    Label(l10n("safety.block.channel"), systemImage: "hand.raised.slash")
+                                }
+                                .accessibilityIdentifier("block-live-channel")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                                .font(.title3)
+                                .foregroundStyle(Fanous.textSecondary)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                                .accessibilityLabel(l10n("safety.moreActions"))
                         }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.title3)
-                            .foregroundStyle(Fanous.textSecondary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                            .accessibilityLabel(l10n("safety.moreActions"))
+                        .menuIndicator(.hidden)
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("live-actions-menu")
                     }
-                    .menuIndicator(.hidden)
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("live-actions-menu")
                 #endif
             }
             if let description = content.stream.description, !description.isEmpty {
