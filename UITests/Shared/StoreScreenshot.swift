@@ -76,9 +76,7 @@ enum StoreScreenshot {
     ) {
         let name = "\(shot.language)_\(shot.theme)_\(String(format: "%02d", shot.index))_\(shot.name)"
         let attachment: XCTAttachment
-        func checked() -> XCUIScreenshot {
-            edgeCheckedScreenshot(app, edgeAttempts, adjustEdges, wholeScreen: wholeScreen)
-        }
+        let edges: FrameEdges.Reading
         #if os(macOS)
             if windowWithMenu {
                 pause(0.5)
@@ -87,11 +85,16 @@ enum StoreScreenshot {
                     return
                 }
                 attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+                edges = FrameEdges.read(app)
             } else {
-                attachment = XCTAttachment(screenshot: checked())
+                let checked = edgeCheckedScreenshot(app, edgeAttempts, adjustEdges, wholeScreen: wholeScreen)
+                attachment = XCTAttachment(screenshot: checked.screenshot)
+                edges = checked.edges
             }
         #else
-            attachment = XCTAttachment(screenshot: checked())
+            let checked = edgeCheckedScreenshot(app, edgeAttempts, adjustEdges, wholeScreen: wholeScreen)
+            attachment = XCTAttachment(screenshot: checked.screenshot)
+            edges = checked.edges
         #endif
         attachment.name = "store_\(name)"
         attachment.lifetime = .keepAlways
@@ -132,21 +135,21 @@ enum StoreScreenshot {
         #endif
     }
 
-    /// The settled screen, after `adjustEdges` has had up to `attempts` tries to clear content cut by an edge.
+    /// The settled screen and its edge reading, after `adjustEdges` has had up to `attempts` tries to clear content cut by an edge.
     @MainActor
     private static func edgeCheckedScreenshot(
         _ app: XCUIApplication, _ attempts: Int, _ adjustEdges: ((Int, FrameEdges.Reading) -> Void)?,
         wholeScreen: Bool = false
-    ) -> XCUIScreenshot {
+    ) -> (screenshot: XCUIScreenshot, edges: FrameEdges.Reading) {
         var screenshot = settledScreenshot(app, wholeScreen: wholeScreen)
-        guard let adjustEdges else { return screenshot }
         var edges = FrameEdges.read(app)
+        guard let adjustEdges else { return (screenshot, edges) }
         for attempt in 0..<attempts where !edges.cuts.isEmpty {
             adjustEdges(attempt, edges)
             screenshot = settledScreenshot(app, wholeScreen: wholeScreen)
             edges = FrameEdges.read(app)
         }
-        return screenshot
+        return (screenshot, edges)
     }
 
     #if os(macOS)
