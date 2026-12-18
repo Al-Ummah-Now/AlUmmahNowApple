@@ -1,0 +1,24 @@
+import XCTest
+
+/// Review frames of the website's rule on own content: signed in as the fixture viewer (Maryam Siddiqui), her own
+/// live-chat message has no menu (no Report or Block), and Yusuf Rahman's opens with Report and Block.
+@MainActor
+enum ViewerOwnContentFrames {
+    static func record(_ test: XCTestCase, language: String, theme: String) {
+        let app = StoreScreenshot.launch(
+            language, theme,
+            extra: ["-AUNFixtureSignedIn", "YES", "-AUNFixtureLive", "YES", "-AUNOpenLive", FixtureIDs.live])
+        let own = app.descendants(matching: .any)["live-chat-message-\(FixtureIDs.message(5))"].firstMatch
+        XCTAssertTrue(own.waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertFalse(app.buttons["chat-actions-\(FixtureIDs.message(5))"].exists, "own message offers Report or Block")
+        StoreScreenshot.capture(app, test, .init(language: language, theme: theme, index: 60, name: "chat-own-message"))
+        let other = app.buttons["chat-actions-\(FixtureIDs.message(0))"].firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 10), app.debugDescription)
+        other.tap()
+        XCTAssertTrue(
+            app.buttons["block-chat-user-\(FixtureIDs.message(0))"].firstMatch.waitForExistence(timeout: 10),
+            app.debugDescription)
+        StoreScreenshot.capture(app, test, .init(language: language, theme: theme, index: 61, name: "chat-other-menu"))
+        app.terminate()
+    }
+}

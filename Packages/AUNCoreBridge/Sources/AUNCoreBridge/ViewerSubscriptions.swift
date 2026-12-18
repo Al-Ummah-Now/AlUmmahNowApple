@@ -64,11 +64,14 @@ struct FixtureSubscriptionFeed: SubscriptionFeedServing {
 public protocol ViewerAccountMenuServing: Sendable {
     func hasChannels() async throws -> Bool
     func invitations() async throws -> Int
+    /// The channels the account owns or helps run: what they wrote is its own (`ViewerOwnership`).
+    func channelIDs() async throws -> Set<String>
 }
 
 extension NativeSubscriptionFeed: ViewerAccountMenuServing {
     private struct Envelope<T: Decodable>: Decodable { let data: T }
     private struct Row: Decodable {}
+    private struct Channel: Decodable { let id: String }
     private struct Invites: Decodable { let invites: [Row] }
 
     public func hasChannels() async throws -> Bool {
@@ -76,6 +79,13 @@ extension NativeSubscriptionFeed: ViewerAccountMenuServing {
         let response: Envelope<[Row]> = try await APITransport(baseURL: baseURL, session: session)
             .get("api/channels/access", bearerToken: token)
         return !response.data.isEmpty
+    }
+
+    public func channelIDs() async throws -> Set<String> {
+        guard let token = try await auth.accessToken() else { return [] }
+        let response: Envelope<[Channel]> = try await APITransport(baseURL: baseURL, session: session)
+            .get("api/channels/access", bearerToken: token)
+        return Set(response.data.map(\.id))
     }
 
     public func invitations() async throws -> Int {
@@ -89,4 +99,6 @@ extension NativeSubscriptionFeed: ViewerAccountMenuServing {
 extension FixtureSubscriptionFeed: ViewerAccountMenuServing {
     public func hasChannels() async throws -> Bool { true }
     public func invitations() async throws -> Int { 1 }
+    /// The fixture channel's own videos keep their Report and Block for the existing screens and tests.
+    public func channelIDs() async throws -> Set<String> { [] }
 }

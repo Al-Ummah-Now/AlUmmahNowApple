@@ -326,15 +326,18 @@ case "${1:-}" in
   frames)
     # Review frames from one StudioIOS UI test class (its frames test runs only with AUN_FRAME_THEMES), on the CI iPad
     # and then the CI iPhone, one simulator at a time: build/frames/ipad.xcresult and build/frames/iphone.xcresult.
+    # A viewer class is named ViewerIOS/<class>.
     CLASS="${2:-}"
-    [[ "$CLASS" =~ ^[A-Za-z0-9_]+$ ]] || { echo "frames: give a StudioIOS UI test class name" >&2; exit 2; }
+    SCHEME=StudioIOS
+    if [[ "$CLASS" == ViewerIOS/* ]]; then SCHEME=ViewerIOS; CLASS="${CLASS#ViewerIOS/}"; fi
+    [[ "$CLASS" =~ ^[A-Za-z0-9_]+$ ]] || { echo "frames: give a StudioIOS (or ViewerIOS/<class>) UI test class name" >&2; exit 2; }
     mkdir -p build/frames
     for device in ipad iphone; do
       if [[ "$device" == ipad ]]; then UDID=$(settled "$IPAD"); else UDID=$(settled "$IPHONE"); fi
       rm -rf "build/frames/$device.xcresult"
-      TEST_RUNNER_AUN_FRAME_THEMES=dark,light xcodebuild test "${COMMON[@]}" -scheme StudioIOS \
+      TEST_RUNNER_AUN_FRAME_THEMES=dark,light xcodebuild test "${COMMON[@]}" -scheme "$SCHEME" \
         -parallel-testing-enabled NO -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}" \
-        "-only-testing:StudioIOSUITests/$CLASS" -resultBundlePath "build/frames/$device.xcresult"
+        "-only-testing:${SCHEME}UITests/$CLASS" -resultBundlePath "build/frames/$device.xcresult"
       xcrun simctl shutdown "$UDID" 2>/dev/null || true
     done
     ;;
