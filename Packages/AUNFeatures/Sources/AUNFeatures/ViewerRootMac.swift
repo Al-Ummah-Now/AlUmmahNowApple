@@ -13,8 +13,6 @@
         @State private var selection: String? = ViewerBootstrap.reviewDestination
         /// Something is on air or coming: the Live section is there.
         @State private var hasLive = false
-        @State private var duplicateCollections: [DuplicateLibraryCollection] = []
-        @State private var showDuplicateLibrary = false
         @State private var showingBlocked = false
         @State private var showingAccount = false
         @State private var showNotifications = false
@@ -45,11 +43,8 @@
                             selection = "search"
                         }
                     }
-                    if !duplicateCollections.isEmpty {
-                        FanousSidebarRow(l10n("duplicates.library"), icon: "books.vertical", selected: false) {
-                            showDuplicateLibrary = true
-                        }
-                        .accessibilityIdentifier("viewer-duplicate-library")
+                    FanousSidebarRow(l10n("viewer.more.title"), icon: "ellipsis", selected: selection == "more") {
+                        selection = "more"
                     }
                     if hasLive || selection == "live" {
                         FanousSidebarRow(
@@ -93,16 +88,6 @@
                 .frame(minWidth: 520, minHeight: 480)
             }
             .overlay(alignment: .bottom) { ViewerNoticeToast(session: session, hidden: showingAccount) }
-            .sheet(isPresented: $showDuplicateLibrary) {
-                if let service = core.duplicates {
-                    ViewerDuplicateLibrary(service: service, collections: duplicateCollections) {
-                        duplicateCollections = []
-                        showDuplicateLibrary = false
-                        await refreshDuplicateAccess()
-                    }
-                    .frame(minWidth: 650, minHeight: 480)
-                }
-            }
             .task {
                 await core.telemetry.flush()
                 if session.phase == .loading { await session.start() }
@@ -110,7 +95,6 @@
             // Again after every sign-in and sign-out.
             .task(id: session.generation) {
                 if let loaded = try? await core.events.viewerFeatures() { features = loaded }
-                await refreshDuplicateAccess()
                 badge = NotificationBadge()
                 if session.isSignedIn, let loaded = try? await core.notifications.badge() { badge = loaded }
             }
@@ -128,12 +112,11 @@
             }
         }
 
-        private func refreshDuplicateAccess() async {
-            duplicateCollections = (try? await core.loadDuplicateLibrary()) ?? []
-        }
-
         @ViewBuilder private var detail: some View {
-            if selection == "explore", let service = core.catalog as? any ViewerExploring {
+            if selection == "more" {
+                NavigationStack { ViewerMoreView(core: core, signedIn: session.isSignedIn, features: features, open: open) }
+                    .id(session.generation)
+            } else if selection == "explore", let service = core.catalog as? any ViewerExploring {
                 NavigationStack {
                     ViewerExploreView(live: core.live, openLive: { open(.live($0)) }, service: service) { open(.video($0)) }
                 }

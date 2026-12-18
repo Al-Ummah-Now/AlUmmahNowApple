@@ -29,6 +29,14 @@ final class StoreScreenshots: XCTestCase {
     }
 
     @MainActor
+    func testNavigationReviewFrames() throws {
+        try XCTSkipUnless(StoreScreenshot.reviewShots)
+        for language in StoreScreenshot.languages {
+            for theme in StoreScreenshot.themes { ViewerNavigationFrames.record(self, language: language, theme: theme) }
+        }
+    }
+
+    @MainActor
     func testViewerSearchReviewFrames() throws {
         try XCTSkipUnless(StoreScreenshot.reviewShots)
         for language in StoreScreenshot.languages {
@@ -44,11 +52,7 @@ final class StoreScreenshots: XCTestCase {
                 let card = StoreScreenshot.firstTrendingCard(app)
                 XCTAssertTrue(card.waitForExistence(timeout: 30))
                 StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: 1, name: "home"))
-                if UIDevice.current.userInterfaceIdiom == .phone {
-                    app.buttons[language == "ar" ? "شاهد الآن" : "Watch now"].tap()
-                } else {
-                    card.tap()
-                }
+                app.buttons[language == "ar" ? "شاهد الآن" : "Watch now"].tap()
                 XCTAssertTrue(app.staticTexts["watch-title"].waitForExistence(timeout: 20))
                 StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: 2, name: "watch"))
                 app.terminate()

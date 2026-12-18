@@ -14,11 +14,9 @@
         @State private var features = UserFeatures.none
         @State private var showingAccount = false
         @State private var showNotifications = false
-        @State private var showDuplicateLibrary = false
-        @State private var duplicateCollections: [DuplicateLibraryCollection] = []
         @State private var showEvents = false
-        @State private var showingSearch = ViewerBootstrap.reviewSearch
-        @State private var showingExplore = ViewerBootstrap.reviewDestination == "explore"
+        @Environment(\.horizontalSizeClass) private var sizeClass
+        @State private var section: String? = ViewerBootstrap.reviewDestination
         private let core: CoreBridge
         private let session: ViewerSession
 
@@ -33,82 +31,24 @@
         private static var corner: CGFloat { UIDevice.current.userInterfaceIdiom == .pad ? 12 : 0 }
 
         public var body: some View {
-            NavigationStack(path: $path) {
-                HomeView(core: core) { path.append($0) }
-                    .navigationTitle(l10n("app.name"))
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItemGroup(placement: .topBarTrailing) {
-                            if core.catalog is any ViewerExploring {
-                                Button {
-                                    showingExplore = true
-                                } label: {
-                                    Image(systemName: "safari").accessibilityLabel(l10n("viewer.explore.title"))
-                                }
-                            }
-                            if core.catalog is any ViewerSearching {
-                                Button {
-                                    showingSearch = true
-                                } label: {
-                                    Image(systemName: "magnifyingglass").accessibilityLabel(l10n("viewer.search.title"))
-                                }
-                            }
-                            if features.isOn(.eventCalendar) {
-                                Button {
-                                    showEvents = true
-                                } label: {
-                                    Image(systemName: "calendar")
-                                        .font(.system(size: 17, weight: .medium))
-                                        .foregroundStyle(Fanous.part(\.navIcon))
-                                        .accessibilityLabel(l10n("events.title"))
-                                }
-                                .accessibilityIdentifier("events-button")
-                            }
-                            if !duplicateCollections.isEmpty {
-                                Button {
-                                    showDuplicateLibrary = true
-                                } label: {
-                                    Image(systemName: "books.vertical")
-                                        .accessibilityLabel(l10n("duplicates.library"))
-                                }
-                                .accessibilityIdentifier("viewer-duplicate-library")
-                            }
-                            if session.isSignedIn {
-                                NotificationBellButton(unseenCount: badge.unseenCount) {
-                                    showNotifications = true
-                                }
-                            }
-                            SettingsMenu(environment: core.environment, telemetry: core.telemetry) { showingBlocked = true }
-                            ViewerAccountButton(session: session, showingAccount: $showingAccount)
-                        }
-                    }
-                    .fanousNavigationBar()
-                    .fanousBottomEdge(corner: Self.corner)
-                    .navigationDestination(isPresented: $showingExplore) {
-                        if let service = core.catalog as? any ViewerExploring {
-                            ViewerExploreView(live: core.live, openLive: { path.append(.live($0)) }, service: service) {
-                                path.append(.video($0))
+            Group {
+                if sizeClass == .regular {
+                    NavigationSplitView {
+                        List(selection: $section) {
+                            ForEach(sections, id: \.id) { item in
+                                Label(l10n(item.key), systemImage: item.icon).tag(item.id)
                             }
                         }
+                    } detail: {
+                        sectionStack(section ?? "home")
                     }
-                    .navigationDestination(isPresented: $showingSearch) {
-                        if let search = core.catalog as? any ViewerSearching {
-                            ViewerSearchView(service: search, environment: core.environment) { path.append(.video($0)) }
+                } else {
+                    TabView(selection: $section) {
+                        ForEach(sections, id: \.id) { item in
+                            sectionStack(item.id)
+                                .tabItem { Label(l10n(item.key), systemImage: item.icon) }
+                                .tag(Optional(item.id))
                         }
-                    }
-                    .navigationDestination(for: ViewerDestination.self) { destination in
-                        screen(destination)
-                            .navigationBarTitleDisplayMode(.inline)
-                            .fanousNavigationBar()
-                            .fanousBottomEdge(corner: Self.corner)
-                    }
-            }
-            .fullScreenCover(isPresented: $showDuplicateLibrary) {
-                if let service = core.duplicates {
-                    ViewerDuplicateLibrary(service: service, collections: duplicateCollections) {
-                        showDuplicateLibrary = false
-                        duplicateCollections = []
-                        duplicateCollections = (try? await core.loadDuplicateLibrary()) ?? []
                     }
                 }
             }
@@ -137,12 +77,10 @@
                 if let loadedFeatures = try? await core.events.viewerFeatures() {
                     features = loadedFeatures
                 }
-                async let collections = try? core.loadDuplicateLibrary()
                 badge = NotificationBadge()
                 if session.isSignedIn, let loadedBadge = try? await core.notifications.badge() {
                     badge = loadedBadge
                 }
-                duplicateCollections = await collections ?? []
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { core.telemetry.persist() }
@@ -153,13 +91,79 @@
             }
         }
 
+        private var sections: [(id: String, key: String, icon: String)] {
+            var items = [("home", "home.title", "house")]
+            if core.catalog is any ViewerExploring { items.append(("explore", "viewer.explore.title", "safari")) }
+            if core.catalog is any ViewerSearching { items.append(("search", "viewer.search.title", "magnifyingglass")) }
+            items.append(("more", "viewer.more.title", "ellipsis"))
+            return items
+        }
+
+        @ViewBuilder private func sectionStack(_ id: String) -> some View {
+            NavigationStack(path: Binding(get: { section == id ? path : [] }, set: { if section == id { path = $0 } })) {
+                Group {
+                    switch id {
+                    case "search":
+                        if let service = core.catalog as? any ViewerSearching {
+                            ViewerSearchView(service: service, environment: core.environment) { path.append(.video($0)) }
+                        }
+                    case "explore":
+                        if let service = core.catalog as? any ViewerExploring {
+                            ViewerExploreView(live: core.live, openLive: { path.append(.live($0)) }, service: service) {
+                                path.append(.video($0))
+                            }
+                        }
+                    case "more":
+                        ViewerMoreView(core: core, signedIn: session.isSignedIn, features: features) { path.append($0) }
+                            .id(session.generation)
+                    default: HomeView(core: core) { path.append($0) }
+                    }
+                }
+                .navigationTitle(l10n(sections.first { $0.id == id }?.key ?? "home.title"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        if features.isOn(.eventCalendar) {
+                            Button {
+                                showEvents = true
+                            } label: {
+                                Image(systemName: "calendar")
+                                    .font(.system(size: 17, weight: .medium))
+                                    .foregroundStyle(Fanous.part(\.navIcon))
+                                    .accessibilityLabel(l10n("events.title"))
+                            }
+                            .accessibilityIdentifier("events-button")
+                        }
+                        if session.isSignedIn {
+                            NotificationBellButton(unseenCount: badge.unseenCount) {
+                                showNotifications = true
+                            }
+                        }
+                        SettingsMenu(environment: core.environment, telemetry: core.telemetry) { showingBlocked = true }
+                        ViewerAccountButton(session: session, showingAccount: $showingAccount)
+                    }
+                }
+                .fanousNavigationBar()
+                .fanousBottomEdge(corner: Self.corner)
+                .navigationDestination(for: ViewerDestination.self) { destination in
+                    screen(destination)
+                        .navigationBarTitleDisplayMode(.inline)
+                        .fanousNavigationBar()
+                        .fanousBottomEdge(corner: Self.corner)
+                }
+            }
+            .onChange(of: section) { path = [] }
+        }
+
         @ViewBuilder private func screen(_ destination: ViewerDestination) -> some View {
             switch destination {
             case .video(let id):
                 WatchView(
                     videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL,
                     siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads, auth: core.auth,
-                    openVideo: { path.append(.video($0)) })
+                    openVideo: { path.append(.video($0)) }
+                )
+                .toolbar(.hidden, for: .tabBar)
             case .live(let id): LiveWatchView(streamID: id, core: core)
             case .liveList: LiveListView(live: core.live) { path.append(.live($0.id)) }
             }

@@ -25,6 +25,7 @@ public enum ViewerBootstrap {
             var bridge = CoreBridge.fixtures(
                 playable: defaults.bool(forKey: "AUNFixturePlayable"), live: defaults.bool(forKey: "AUNFixtureLive"),
                 language: AppLanguage(rawValue: defaults.string(forKey: "AUNLanguage") ?? "") ?? .en,
+                eventCalendarEnabled: defaults.bool(forKey: "AUNFixtureEvents"),
                 signedIn: defaults.bool(forKey: "AUNFixtureSignedIn"),
                 duplicateLibraryEnabled: !featuresOff.contains("duplicates"))
             if let auth { bridge.auth = auth }

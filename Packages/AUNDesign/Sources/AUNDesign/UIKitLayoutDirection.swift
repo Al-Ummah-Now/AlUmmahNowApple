@@ -48,17 +48,26 @@
     }
 #endif
 
-#if os(iOS)
+#if os(iOS) || os(tvOS)
     import SwiftUI
+    import UIKit
 
     /// The navigation bar's own titles (inline and large) in the web header's text colour (`navText`), so the system
-    /// title on the header matches the web header exactly. Applied per theme and mode by `fanousRoot`.
+    /// title on the header matches the web header exactly. Applied per theme and mode by `fanousRoot`. Apple TV has no
+    /// header bar: its titles sit on the page, where the system's grey read too faint, so they take the page text
+    /// colour (`textPrimary`).
     public enum FanousHeaderText {
         @MainActor public static func apply(_ theme: FanousTheme) {
-            let color = UIColor(Color(theme.parts.navText))
+            #if os(tvOS)
+                let color = UIColor(Color(theme.colors.textPrimary))
+            #else
+                let color = UIColor(Color(theme.parts.navText))
+            #endif
             let bar = UINavigationBar.appearance()
             bar.titleTextAttributes = [.foregroundColor: color]
-            bar.largeTitleTextAttributes = [.foregroundColor: color]
+            #if os(iOS)
+                bar.largeTitleTextAttributes = [.foregroundColor: color]
+            #endif
         }
     }
 #endif

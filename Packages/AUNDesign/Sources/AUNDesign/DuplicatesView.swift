@@ -7,14 +7,18 @@ public struct DuplicatesView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     private let channels: [StudioChannel]
     private let openPlaylists: ((String) -> Void)?
+    private let inWindow: Bool
     @State private var model: DuplicatesModel
     @State private var confirmingRemoval = false
 
+    /// `inWindow`: pushed in a window's own navigation (the viewer's Manage playlists), not shown in a sheet.
     public init(
-        model: DuplicatesModel, channels: [StudioChannel] = [], openPlaylists: ((String) -> Void)? = nil
+        model: DuplicatesModel, channels: [StudioChannel] = [], openPlaylists: ((String) -> Void)? = nil,
+        inWindow: Bool = false
     ) {
         self.channels = channels
         self.openPlaylists = openPlaylists
+        self.inWindow = inWindow
         _model = State(initialValue: model)
     }
 
@@ -50,7 +54,7 @@ public struct DuplicatesView: View {
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
         #endif
-        .sheetCloseButton(label("close"), id: "duplicates.close") { dismiss() }
+        .sheetCloseButton(label("close"), id: "duplicates.close", inWindow: inWindow) { dismiss() }
         .task { await model.load() }
         .task(id: model.job?.id) { await model.observeJob() }
         .onChange(of: model.channelID) { _, _ in Task { await model.load() } }
@@ -307,7 +311,7 @@ private extension DuplicatesView {
         }
         if !model.entries.isEmpty {
             Button(label("removeEntries")) { confirmingRemoval = true }
-                .buttonStyle(FanousButtonStyle(.primary))
+                .buttonStyle(FanousButtonStyle(.primary, size: .tenFoot))
                 .disabled(blocked)
         }
     }
@@ -327,10 +331,9 @@ private extension DuplicatesView {
                     ThumbnailImage(url: nil).frame(width: 96).accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-                    field("position", number(entry.position))
-                    if let addedAt = entry.addedAt {
-                        field("added", DisplayFormat.dateTime(addedAt, l10n.language))
-                    }
+                    let position = l10n("duplicates.entryPosition", number(entry.position))
+                    let added = entry.addedAt.map { l10n("duplicates.entryAdded", DisplayFormat.shortDay($0, l10n.language)) }
+                    Text([position, added].compactMap { $0 }.joined(separator: " · "))
                     if keeper == entry.id {
                         Text(label("entryKeeper"))
                     } else {

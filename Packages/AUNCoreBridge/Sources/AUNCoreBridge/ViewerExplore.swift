@@ -25,6 +25,17 @@ public struct ViewerExplorePage: Decodable, Sendable {
         public let title: String
         public let titleLocalized: LocalizedText?
         public var thumbnailUrl: URL?
+        public var channelName: String?
+        public var channelNameLocalized: LocalizedText?
+        public var duration: Double?
+        public var views: Int?
+
+        public var card: Video {
+            Video(
+                id: id, title: title, titleLocalized: titleLocalized, thumbnailURL: thumbnailUrl,
+                channelName: channelName, channelNameLocalized: channelNameLocalized,
+                views: views ?? 0, durationSeconds: duration)
+        }
     }
 }
 

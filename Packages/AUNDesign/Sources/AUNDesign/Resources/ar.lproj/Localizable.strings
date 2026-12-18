@@ -1311,5 +1311,23 @@
 "viewer.explore.week" = "رائج هذا الأسبوع";
 "viewer.explore.new" = "جديد هذا الأسبوع";
 "viewer.explore.popular" = "الأكثر مشاهدة هذا الشهر";
+"viewer.more.help" = "حول المنصة والمساعدة";
+"viewer.more.title" = "المزيد";
+"viewer.more.subscriptions" = "الاشتراكات";
+"viewer.more.library" = "أنت";
+"viewer.more.history" = "السجل";
+"viewer.more.later" = "المشاهدة لاحقًا";
+"viewer.more.liked" = "المرئيات المُعجب بها";
+"viewer.more.privacy" = "الخصوصية";
+"viewer.more.settings" = "الإعدادات";
+"viewer.more.upload" = "رفع";
+"viewer.more.about" = "حول";
+"viewer.more.guidelines" = "إرشادات المجتمع";
+"viewer.more.contact" = "تواصل معنا";
+"viewer.more.noSubscriptions" = "لا توجد مرئيات من اشتراكاتك بعد";
+"viewer.managePlaylists" = "إدارة قوائم التشغيل";
 "viewer.search.prompt" = "ابحث عن مرئيات أو قنوات أو قوائم تشغيل";
 "viewer.search.run" = "ابحث عن «%@»";
+
+"duplicates.entryPosition" = "الموضع %@";
+"duplicates.entryAdded" = "أضيف %@";

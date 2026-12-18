@@ -4,11 +4,12 @@ final class DuplicateLibraryUITests: XCTestCase {
     @MainActor
     func testWatchLaterAndPersonalPlaylistCleanup() {
         let app = launch()
-        let library = app.buttons["viewer-duplicate-library"]
+        openMore(app)
+        let library = app.buttons["viewer-manage-playlists"]
         XCTAssertTrue(library.waitForExistence(timeout: 10))
         library.tap()
         clean(app, collection: "duplicates-watch-later")
-        let back = app.navigationBars["Remove duplicates"].buttons["You"]
+        let back = app.navigationBars["Remove duplicates"].buttons["Manage playlists"]
         XCTAssertTrue(back.waitForExistence(timeout: 10))
         back.tap()
         clean(app, collection: "duplicates-personal")
@@ -18,7 +19,16 @@ final class DuplicateLibraryUITests: XCTestCase {
     func testViewerDuplicatesAreHiddenWhenFeatureIsOff() {
         let app = launch(featuresOff: "duplicates")
         XCTAssertTrue(app.buttons["notifications-bell"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["viewer-duplicate-library"].exists)
+        openMore(app)
+        XCTAssertFalse(app.buttons["viewer-manage-playlists"].exists)
+    }
+
+    @MainActor
+    private func openMore(_ app: XCUIApplication) {
+        let tab = app.tabBars.buttons["More"]
+        let destination = tab.exists ? tab : app.cells.containing(.staticText, identifier: "More").firstMatch
+        XCTAssertTrue(destination.waitForExistence(timeout: 10))
+        destination.tap()
     }
 
     @MainActor

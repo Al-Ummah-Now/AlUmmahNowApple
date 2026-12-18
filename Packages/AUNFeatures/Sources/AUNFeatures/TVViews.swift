@@ -12,6 +12,8 @@
         @Environment(\.scenePhase) private var scenePhase
         @State private var path: [ViewerDestination] = []
         @Environment(\.l10n) private var l10n
+        @State private var signedIn = false
+        @State private var features = UserFeatures.none
         @State private var tab = ViewerBootstrap.reviewDestination
         private let core: CoreBridge
 
@@ -35,6 +37,8 @@
                         ViewerSearchView(service: search, environment: core.environment) { path.append(.video($0)) }
                             .tabItem { Label(l10n("viewer.search.title"), systemImage: "magnifyingglass") }.tag("search")
                     }
+                    ViewerMoreView(core: core, signedIn: signedIn, features: features) { path.append($0) }
+                        .tabItem { Label(l10n("viewer.more.title"), systemImage: "ellipsis") }.tag("more")
                 }
                 .navigationDestination(for: ViewerDestination.self) { destination in
                     switch destination {
@@ -46,6 +50,10 @@
                 }
             }
             .task { await core.telemetry.flush() }
+            .task {
+                signedIn = (try? await core.auth.currentUserID()) != nil
+                features = (try? await core.events.viewerFeatures()) ?? .none
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { core.telemetry.persist() }
                 if phase == .active { Task { await core.telemetry.flush() } }

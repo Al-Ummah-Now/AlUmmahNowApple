@@ -1311,5 +1311,23 @@
 "viewer.explore.week" = "Trending this week";
 "viewer.explore.new" = "New this week";
 "viewer.explore.popular" = "Popular this month";
+"viewer.more.help" = "About and help";
+"viewer.more.title" = "More";
+"viewer.more.subscriptions" = "Subscriptions";
+"viewer.more.library" = "You";
+"viewer.more.history" = "History";
+"viewer.more.later" = "Watch later";
+"viewer.more.liked" = "Liked videos";
+"viewer.more.privacy" = "Privacy";
+"viewer.more.settings" = "Settings";
+"viewer.more.upload" = "Upload";
+"viewer.more.about" = "About";
+"viewer.more.guidelines" = "Community guidelines";
+"viewer.more.contact" = "Contact";
+"viewer.more.noSubscriptions" = "No videos from your subscriptions yet";
+"viewer.managePlaylists" = "Manage playlists";
 "viewer.search.prompt" = "Search for videos, channels or playlists";
 "viewer.search.run" = "Search for “%@”";
+
+"duplicates.entryPosition" = "Position %@";
+"duplicates.entryAdded" = "Added %@";

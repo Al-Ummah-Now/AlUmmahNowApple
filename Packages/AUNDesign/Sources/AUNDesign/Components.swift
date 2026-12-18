@@ -91,16 +91,26 @@ public struct DurationBadge: View {
 /// Button kinds of the web (`.b-primary`, `.b-secondary`, `.b-ghost`), with their materials and pressed states.
 public struct FanousButtonStyle: ButtonStyle {
     public enum Kind: Sendable { case primary, secondary, ghost }
+    /// `tenFoot` sizes a page's main action for Apple TV, as large as the system's focusable pills (a row's bordered
+    /// buttons, the channel tabs), with their text size. Elsewhere it is the regular size.
+    public enum Size: Sendable { case regular, tenFoot }
     private let kind: Kind
     private let textRole: FanousTextRole
+    private let size: Size
 
-    public init(_ kind: Kind, textRole: FanousTextRole = .label) {
+    public init(_ kind: Kind, textRole: FanousTextRole = .label, size: Size = .regular) {
         self.kind = kind
         self.textRole = textRole
+        self.size = size
     }
 
     public func makeBody(configuration: Configuration) -> some View {
-        FanousButtonBody(kind: kind, textRole: textRole, configuration: configuration)
+        #if os(tvOS)
+            let tenFoot = size == .tenFoot
+        #else
+            let tenFoot = false
+        #endif
+        return FanousButtonBody(kind: kind, textRole: textRole, tenFoot: tenFoot, configuration: configuration)
     }
 }
 
@@ -112,19 +122,19 @@ private struct FanousButtonBody: View {
     #endif
     let kind: FanousButtonStyle.Kind
     let textRole: FanousTextRole
+    let tenFoot: Bool
     let configuration: ButtonStyleConfiguration
 
     var body: some View {
         let pressed = configuration.isPressed
         let shape = FanousShape.rounded(theme.radius.pill)
         let parts = theme.parts
-        configuration.label
-            .fanousFont(textRole)
+        buttonFont(configuration.label)
             .fontWeight(.semibold)
             .labelStyle(.titleAndIcon)
             .foregroundStyle(Color(text(parts)))
-            .padding(.horizontal, 18)
-            .frame(minHeight: 44)
+            .padding(.horizontal, tenFoot ? 36 : 18)
+            .frame(minHeight: tenFoot ? 70 : 44)
             .background { surface(shape, pressed: pressed) }
             .overlay { shape.strokeBorder(Color(border(parts)), lineWidth: kind == .ghost ? 0 : 1) }
             .contentShape(shape)
@@ -134,6 +144,11 @@ private struct FanousButtonBody: View {
             #if os(tvOS)
                 .tvFocus(focused, shape)
             #endif
+    }
+
+    /// The ten-foot size takes the system's TV body text, as the system's focusable pills beside it do.
+    @ViewBuilder private func buttonFont(_ label: ButtonStyleConfiguration.Label) -> some View {
+        if tenFoot { label.font(.body) } else { label.fanousFont(textRole) }
     }
 
     @ViewBuilder private func surface(_ shape: FanousShape, pressed: Bool) -> some View {
