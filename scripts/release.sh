@@ -67,7 +67,9 @@ ARCHIVE="$WORK/$SCHEME.xcarchive"
 # (Only the Mac app targets read AUN_ENTITLEMENTS_VARIANT, so the package targets are untouched.)
 PLAIN_ENTITLEMENTS="AUN_ENTITLEMENTS_VARIANT=.debug"
 
-export_options() { # method destination
+export_options() { # method destination [signing certificate]
+  local certificate=""
+  [[ -n "${3:-}" ]] && certificate="<key>signingCertificate</key><string>$3</string>"
   cat > "$WORK/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -75,6 +77,7 @@ export_options() { # method destination
   <key>method</key><string>$1</string>
   <key>destination</key><string>$2</string>
   <key>signingStyle</key><string>automatic</string>
+  $certificate
   <key>teamID</key><string>${APPLE_TEAM_ID:-}</string>
   <key>manageAppVersionAndBuildNumber</key><false/>
 </dict></plist>
@@ -83,6 +86,12 @@ PLIST
 
 # The .app inside an archive.
 archived_app() { echo "$ARCHIVE/Products/Applications/$(ls "$ARCHIVE/Products/Applications" | head -1)"; }
+# Its Info.plist (macOS apps keep it under Contents/).
+app_plist() {
+  local app
+  app=$(archived_app)
+  if [[ -f "$app/Contents/Info.plist" ]]; then echo "$app/Contents/Info.plist"; else echo "$app/Info.plist"; fi
+}
 
 # A Mac app as a .zip (and a .dmg for Studio), under the app's display name.
 package_mac() { # app name-without-extension with-dmg
@@ -107,32 +116,47 @@ package_mac() { # app name-without-extension with-dmg
 case "$KIND" in
   developer-id)
     NAME="$FILE$SUFFIX-$VERSION-macOS"
-    if [[ $SIGNED == 1 && -n "${DEVELOPER_ID_P12:-}" ]]; then
-      # A Developer ID Application certificate exported by the account holder, in a throwaway keychain. Manual
-      # signing has no provisioning profile, so this build leaves out Associated Domains (no native passkeys; the
-      # "Sign in another way" browser flow still works). The cloud-managed path below keeps them.
-      printf '%s' "$DEVELOPER_ID_P12" | base64 --decode > "$WORK/developer-id.p12"
-      KEYCHAIN_PASSWORD=$(uuidgen)
-      security create-keychain -p "$KEYCHAIN_PASSWORD" "$WORK/release.keychain-db"
-      security set-keychain-settings -lut 3600 "$WORK/release.keychain-db"
-      security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$WORK/release.keychain-db"
-      security import "$WORK/developer-id.p12" -k "$WORK/release.keychain-db" -P "${DEVELOPER_ID_P12_PASSWORD:-}" \
-        -T /usr/bin/codesign
-      security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$WORK/release.keychain-db" >/dev/null
-      security list-keychains -d user -s "$WORK/release.keychain-db" $(security list-keychains -d user | tr -d '"')
-      echo "::notice title=$SCHEME $CONFIG::Signed with the DEVELOPER_ID_P12 certificate (no profile): universal links and passkey associated domains are left out of this build."
-      xcodebuild archive "${COMMON[@]}" -scheme "$SCHEME" -destination "$DEST" \
-        -archivePath "$ARCHIVE" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Manual "$PLAIN_ENTITLEMENTS" \
-        CODE_SIGN_IDENTITY="Developer ID Application" OTHER_CODE_SIGN_FLAGS="--timestamp" ENABLE_HARDENED_RUNTIME=YES
-      APP=$(archived_app)
-    elif [[ $SIGNED == 1 ]]; then
-      # Cloud-managed Developer ID signing through the API key (needs a key allowed to use it).
+    if [[ $SIGNED == 1 ]]; then
+      if [[ -n "${DEVELOPER_ID_P12:-}" ]]; then
+        # A Developer ID Application certificate exported by the account holder, in a throwaway keychain. App Store
+        # Connect API keys cannot use cloud-managed Developer ID certificates ("Cloud signing permission error"), so
+        # this is how Studio for Mac gets signed on CI (docs/RELEASING.md).
+        printf '%s' "$DEVELOPER_ID_P12" | base64 --decode > "$WORK/developer-id.p12"
+        KEYCHAIN_PASSWORD=$(uuidgen)
+        security create-keychain -p "$KEYCHAIN_PASSWORD" "$WORK/release.keychain-db"
+        security set-keychain-settings -lut 3600 "$WORK/release.keychain-db"
+        security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$WORK/release.keychain-db"
+        security import "$WORK/developer-id.p12" -k "$WORK/release.keychain-db" -P "${DEVELOPER_ID_P12_PASSWORD:-}" \
+          -T /usr/bin/codesign
+        security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$WORK/release.keychain-db" >/dev/null
+        security list-keychains -d user -s "$WORK/release.keychain-db" $(security list-keychains -d user | tr -d '"')
+      fi
+      # Automatic signing through the API key: the export makes a Developer ID provisioning profile, which keeps
+      # universal links, passkeys and push. It signs with the keychain certificate above when there is one, else
+      # with a cloud-managed certificate (only for an Account Holder's own Xcode session, never an API key).
       xcodebuild archive "${COMMON[@]}" "${AUTH[@]}" -scheme "$SCHEME" -destination "$DEST" \
         -archivePath "$ARCHIVE" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic ENABLE_HARDENED_RUNTIME=YES
-      export_options developer-id export
-      xcodebuild -exportArchive "${AUTH[@]}" -archivePath "$ARCHIVE" -exportPath "$WORK/export" \
-        -exportOptionsPlist "$WORK/ExportOptions.plist"
-      APP=$(find "$WORK/export" -maxdepth 1 -name "*.app" | head -1)
+      if [[ -n "${DEVELOPER_ID_P12:-}" ]]; then
+        export_options developer-id export "Developer ID Application"
+      else
+        export_options developer-id export
+      fi
+      if xcodebuild -exportArchive "${AUTH[@]}" -archivePath "$ARCHIVE" -exportPath "$WORK/export" \
+        -exportOptionsPlist "$WORK/ExportOptions.plist"; then
+        APP=$(find "$WORK/export" -maxdepth 1 -name "*.app" | head -1)
+      elif [[ -n "${DEVELOPER_ID_P12:-}" ]]; then
+        # No Developer ID profile could be made: sign with the certificate alone. Without a profile the build has to
+        # leave out the restricted entitlements (universal links, passkey domains, push); "Sign in another way" works.
+        echo "::warning title=$SCHEME $CONFIG::No Developer ID provisioning profile; signed with the DEVELOPER_ID_P12 certificate only, without universal links, passkey domains or push."
+        rm -rf "$ARCHIVE"
+        xcodebuild archive "${COMMON[@]}" -scheme "$SCHEME" -destination "$DEST" \
+          -archivePath "$ARCHIVE" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Manual "$PLAIN_ENTITLEMENTS" \
+          CODE_SIGN_IDENTITY="Developer ID Application" OTHER_CODE_SIGN_FLAGS="--timestamp" ENABLE_HARDENED_RUNTIME=YES
+        APP=$(archived_app)
+      else
+        echo "::error title=$SCHEME $CONFIG not signed::An App Store Connect API key cannot use cloud-managed Developer ID certificates. Add the DEVELOPER_ID_P12 and DEVELOPER_ID_P12_PASSWORD secrets (docs/RELEASING.md, owner checklist step 2)."
+        exit 1
+      fi
     fi
     if [[ $SIGNED == 1 ]]; then
       ditto -c -k --keepParent "$APP" "$WORK/notarize.zip"
@@ -156,8 +180,20 @@ case "$KIND" in
     ;;
   store | store-mac)
     if [[ $SIGNED == 1 ]]; then
-      xcodebuild archive "${COMMON[@]}" "${AUTH[@]}" -scheme "$SCHEME" -destination "$DEST" \
-        -archivePath "$ARCHIVE" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic
+      if [[ $OS == tvOS ]]; then
+        # Automatic signing archives with a development profile, and a tvOS development profile needs a registered
+        # Apple TV ("Your team has no devices from which to generate a provisioning profile"). The TV app has no
+        # entitlements, so archive it unsigned and let the export sign it with App Store distribution signing.
+        xcodebuild archive "${COMMON[@]}" -scheme "$SCHEME" -destination "$DEST" -archivePath "$ARCHIVE" \
+          DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+      else
+        xcodebuild archive "${COMMON[@]}" "${AUTH[@]}" -scheme "$SCHEME" -destination "$DEST" \
+          -archivePath "$ARCHIVE" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic
+      fi
+      # Without an App Store Connect app record the upload fails with "Error Downloading App Information"; name the
+      # record to create instead (scripts/asc_app_records.py, read-only). Each app is its own job, so the others go on.
+      BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$(app_plist)")
+      python3 scripts/asc_app_records.py --require "$BUNDLE_ID" || exit 1
       # Uploads to App Store Connect; the build appears in TestFlight after processing. Never submitted for review.
       export_options app-store-connect upload
       xcodebuild -exportArchive "${AUTH[@]}" -archivePath "$ARCHIVE" -exportPath "$WORK/export" \
@@ -177,9 +213,7 @@ case "$KIND" in
     ;;
 esac
 # The archive must carry the version and build number from the tag.
-ARCHIVED=$(archived_app)
-PLIST="$ARCHIVED/Contents/Info.plist"
-[[ -f "$PLIST" ]] || PLIST="$ARCHIVED/Info.plist"
+PLIST=$(app_plist)
 GOT_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST")
 GOT_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$PLIST")
 if [[ "$GOT_VERSION" != "$VERSION" || "$GOT_BUILD" != "$BUILD" ]]; then

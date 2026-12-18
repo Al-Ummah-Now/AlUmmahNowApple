@@ -1,0 +1,17 @@
+name: App Store Connect records
+# Read-only: lists which App Store Connect app records exist for the apps CI uploads (GET /v1/apps) and how many Macs
+# are registered (GET /v1/devices). Records can only be created in the App Store Connect web UI (docs/RELEASING.md).
+on:
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  records:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 scripts/asc_app_records.py
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
