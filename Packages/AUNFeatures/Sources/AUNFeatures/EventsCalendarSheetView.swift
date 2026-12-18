@@ -140,7 +140,7 @@
                     .fanousFont(.body)
                     .fontWeight(.semibold)
                     .foregroundStyle(Fanous.textPrimary)
-                Text(eventMetadata(event))
+                Text(event.viewerMetadata(l10n.language))
                     .fanousFont(.caption)
                     .foregroundStyle(Fanous.textSecondary)
             }
@@ -148,13 +148,6 @@
             .frame(maxWidth: .infinity, alignment: .leading)
             .fanousMaterial(.card) { .rounded($0.lg) }
             .accessibilityIdentifier("event-card-\(event.streamId)")
-        }
-
-        private func eventMetadata(_ event: CalendarEvent) -> String {
-            let dateText = (event.scheduledStartAt ?? event.startedAt)
-                .flatMap { try? Date($0, strategy: .iso8601) }
-                .map { DisplayFormat.dateTime($0, l10n.language) }
-            return DisplayFormat.meta([event.displayChannelName(l10n.language), dateText], l10n.language)
         }
 
         private func load(option: FilterOption) async {

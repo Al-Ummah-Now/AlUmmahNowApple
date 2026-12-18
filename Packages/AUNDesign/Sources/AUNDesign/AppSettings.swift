@@ -165,7 +165,7 @@ extension View {
 }
 
 @MainActor private func applyHeaderText(_ theme: FanousTheme) {
-    #if os(iOS)
+    #if os(iOS) || os(tvOS)
         FanousHeaderText.apply(theme)
     #endif
 }

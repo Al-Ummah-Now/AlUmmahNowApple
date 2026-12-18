@@ -24,16 +24,17 @@ final class ViewerFlowTests: XCTestCase {
     func testEnglishLayoutStartsAtLeading() {
         let app = launch("en")
         let frame = card(app).frame
-        XCTAssertLessThan(frame.midX, app.windows.firstMatch.frame.midX + frame.width / 2)
-        XCTAssertLessThan(frame.minX, 40)
+        let content = app.buttons.matching(identifier: "home-hero").firstMatch.frame
+        XCTAssertLessThan(frame.midX, content.midX + frame.width / 2)
+        XCTAssertEqual(frame.minX, content.minX, accuracy: 8)
     }
 
     @MainActor
     func testArabicLayoutIsMirrored() {
         let app = launch("ar")
         let frame = card(app).frame
-        let window = app.windows.firstMatch.frame
-        XCTAssertGreaterThan(frame.maxX, window.maxX - 40, "first card must sit at the right edge in RTL")
+        let content = app.buttons.matching(identifier: "home-hero").firstMatch.frame
+        XCTAssertEqual(frame.maxX, content.maxX, accuracy: 8, "first card must sit at the right edge of the RTL feed")
         XCTAssertTrue(app.staticTexts["الأكثر رواجًا"].exists)
     }
 
@@ -97,6 +98,15 @@ final class ViewerFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["الأكثر رواجًا"].waitForExistence(timeout: 5))
     }
 
+    @MainActor
+    private func returnHome(_ app: XCUIApplication) {
+        let back = app.navigationBars.buttons.matching(
+            NSPredicate(format: "identifier == 'BackButton' OR label IN %@", ["Back", "Home"])
+        ).firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 10), app.navigationBars.debugDescription)
+        back.tap()
+    }
+
     /// The status bar over the header is light in every mode: the header is dark in light mode too (Apple #87).
     @MainActor
     func testStatusBarStaysLightOverTheHeaderInEveryMode() {
@@ -135,8 +145,7 @@ final class ViewerFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["chapter-c1"].exists)
 
         // Back to Home: blocked channel is hidden, unblock from Settings restores Home.
-        let back = app.navigationBars.buttons.matching(NSPredicate(format: "identifier != 'watch-actions-menu'")).firstMatch
-        if back.waitForExistence(timeout: 5) { back.tap() } else { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        returnHome(app)
         XCTAssertTrue(app.buttons["settings-menu"].waitForExistence(timeout: 15))
         XCTAssertFalse(app.buttons[firstCard].exists)
         app.buttons["settings-menu"].tap()
@@ -171,8 +180,7 @@ final class ViewerFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["chat-actions-\(FixtureIDs.message(2))"].exists)
 
         // Navigate back to Home and remove the block from Settings so the unblock path is exercised too.
-        let back = app.navigationBars.buttons.matching(NSPredicate(format: "identifier != 'live-actions-menu'")).firstMatch
-        if back.waitForExistence(timeout: 5) { back.tap() } else { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        returnHome(app)
         XCTAssertTrue(app.buttons["settings-menu"].waitForExistence(timeout: 15))
         app.buttons["settings-menu"].tap()
         app.buttons["settings-blocked-list"].tap()

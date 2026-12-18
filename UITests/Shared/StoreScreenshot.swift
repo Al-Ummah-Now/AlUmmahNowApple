@@ -65,15 +65,26 @@ enum StoreScreenshot {
 
     /// Saves the screen (the app's front window on the Mac) as a kept attachment.
     @MainActor
-    static func capture(_ app: XCUIApplication, _ test: XCTestCase, _ shot: Shot) {
+    static func capture(
+        _ app: XCUIApplication, _ test: XCTestCase, _ shot: Shot,
+        adjustEdges: ((Int, FrameEdges.Reading) -> Void)? = nil
+    ) {
+        var screenshot = settledScreenshot(app)
+        var edges = FrameEdges.read(app)
+        if let adjustEdges {
+            for attempt in 0..<3 where !edges.cuts.isEmpty {
+                adjustEdges(attempt, edges)
+                screenshot = settledScreenshot(app)
+                edges = FrameEdges.read(app)
+            }
+        }
         let name = "\(shot.language)_\(shot.theme)_\(String(format: "%02d", shot.index))_\(shot.name)"
-        let attachment = XCTAttachment(screenshot: settledScreenshot(app))
+        let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = "store_\(name)"
         attachment.lifetime = .keepAlways
         test.add(attachment)
         // Text cut by an edge: kept as its own attachment, which scripts/file-screenshots.py reports and fails the run
         // on once every frame is filed (a failing test here would lose the frames: the script retries, then stops).
-        let edges = FrameEdges.read(app)
         if !edges.cuts.isEmpty || reviewShots {
             let report = XCTAttachment(string: (edges.cuts.map { "CUT \($0)" } + edges.layout).joined(separator: "\n"))
             report.name = "\(edges.cuts.isEmpty ? "layout" : "fold")_\(name)"

@@ -146,6 +146,7 @@ public struct CoreBridge: Sendable {
     public var siteTheme: any SiteThemeServicing
     public var telemetry: any TelemetryServicing
     public var offlineDownloads: any OfflineDownloadsServicing
+    public var subscriptions: (any SubscriptionFeedServing)?
     public var notifications: any NotificationsServicing
     public var events: any EventsServicing
     public var appPush: any AppPushRegistering
@@ -179,7 +180,7 @@ public struct CoreBridge: Sendable {
     public static func temporaryNative(
         environment: AppEnvironment, auth: any AuthSessionProviding = GuestAuthSession(), session: URLSession = .shared
     ) -> CoreBridge {
-        return CoreBridge(
+        var bridge = CoreBridge(
             environment: environment,
             catalog: NativeCatalogService(baseURL: environment.apiBaseURL, session: session),
             live: NativeLiveService(baseURL: environment.apiBaseURL, session: session),
@@ -191,6 +192,8 @@ public struct CoreBridge: Sendable {
             events: NativeEventsService(baseURL: environment.apiBaseURL, auth: auth, session: session),
             appPush: NativeAppPushService(baseURL: environment.apiBaseURL, auth: auth, session: session)
         )
+        bridge.subscriptions = NativeSubscriptionFeed(baseURL: environment.apiBaseURL, auth: auth, session: session)
+        return bridge
     }
 
     /// Hermetic bridge for UI tests, snapshots and previews. The site theme is the one given, Fawanees by default;
@@ -206,6 +209,7 @@ public struct CoreBridge: Sendable {
             notifications: FixtureNotificationsService(unseenCount: 0),
             events: FixtureEventsService(eventCalendarEnabled: eventCalendarEnabled),
             appPush: NoopAppPushService())
+        bridge.subscriptions = FixtureSubscriptionFeed()
         if signedIn { bridge.auth = FixtureDuplicateViewer() }
         bridge.duplicates = FixtureDuplicates()
         bridge.duplicateLibrary = FixtureDuplicateLibrary(enabled: duplicateLibraryEnabled)
