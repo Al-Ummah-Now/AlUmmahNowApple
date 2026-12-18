@@ -326,8 +326,12 @@ case "${1:-}" in
   viewer-frames)
     mkdir -p build/frames/viewer
     failed=0
-    if [[ "${2:-all}" != mac ]]; then
-      PHONE=$(found "$IPHONE")
+    # One device (iphone, ipad or mac), or the iPhone and the Mac (all).
+    target="${2:-all}"
+    if [[ "$target" != mac ]]; then
+      device=iphone
+      [[ "$target" != ipad ]] || device=ipad
+      if [[ "$device" == ipad ]]; then PHONE=$(found "$IPAD"); else PHONE=$(found "$IPHONE"); fi
       trap 'xcrun simctl shutdown "$PHONE" 2>/dev/null || true' EXIT
       for lang in en ar; do
         xcrun simctl shutdown "$PHONE" 2>/dev/null || true
@@ -341,8 +345,8 @@ case "${1:-}" in
         xcrun simctl boot "$PHONE" 2>/dev/null || true
         xcrun simctl bootstatus "$PHONE" -b
         listed ViewerIOS "$PHONE"
-        bundle="build/frames/viewer-iphone-$lang.xcresult"
-        export_dir="build/frames/viewer-iphone-$lang-attachments"
+        bundle="build/frames/viewer-$device-$lang.xcresult"
+        export_dir="build/frames/viewer-$device-$lang-attachments"
         rm -rf "$bundle" "$export_dir"
         TEST_RUNNER_AUN_REVIEW_SHOTS=1 TEST_RUNNER_AUN_SCREENSHOT_THEMES=dark,light \
           TEST_RUNNER_AUN_SCREENSHOT_LANGUAGES="$lang" xcodebuild test "${COMMON[@]}" -scheme ViewerIOS \
@@ -350,7 +354,7 @@ case "${1:-}" in
           "${UNSIGNED[@]}" AUN_DISPLAY_SUFFIX= -only-testing:ViewerIOSUITests/ViewerReviewFrames \
           -resultBundlePath "$bundle" || failed=1
         if xcrun xcresulttool export attachments --path "$bundle" --output-path "$export_dir"; then
-          python3 scripts/file-viewer-review-frames.py "$export_dir" build/frames/viewer iphone "$lang" || failed=1
+          python3 scripts/file-viewer-review-frames.py "$export_dir" build/frames/viewer "$device" "$lang" || failed=1
         else
           failed=1
         fi
@@ -358,7 +362,7 @@ case "${1:-}" in
       xcrun simctl shutdown "$PHONE" 2>/dev/null || true
     fi
 
-    if [[ "${2:-all}" == iphone ]]; then exit "$failed"; fi
+    if [[ "$target" == iphone || "$target" == ipad ]]; then exit "$failed"; fi
 
     if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
       source scripts/review-display.sh
@@ -386,7 +390,7 @@ case "${1:-}" in
     # A viewer class is named ViewerIOS/<class>.
     CLASS="${2:-}"
     case "$CLASS" in
-      true|ViewerReviewFrames) exec "$0" viewer-frames ;;
+      true|ViewerReviewFrames) exec "$0" viewer-frames "${AUN_FRAME_PLATFORM:-all}" ;;
       ViewerMacReviewFrames) exec "$0" viewer-frames mac ;;
       ViewerIOSReviewFrames) exec "$0" viewer-frames iphone ;;
     esac
