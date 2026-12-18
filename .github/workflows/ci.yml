@@ -212,6 +212,18 @@ jobs:
         run: scripts/ci.sh boot ${{ matrix.job }}
       - run: scripts/ci.sh ${{ matrix.job }}
         timeout-minutes: 135
+      # A missing reference is recorded on this simulator and the test fails, but the retry (-retry-tests-on-failure)
+      # then finds the new file and passes: the job went green and the recording was lost. Fail on any new or changed
+      # reference, so the upload below keeps it to commit.
+      - name: Snapshot references recorded in this run
+        if: ${{ !cancelled() }}
+        run: |
+          changed=$(git status --porcelain --untracked-files=all -- 'Packages/*/Tests/*/__Snapshots__' 'UITests/*/__Snapshots__')
+          if [[ -n "$changed" ]]; then
+            echo "$changed"
+            echo "::error::Snapshot references were recorded in this run: commit them from the snapshots-${{ matrix.job }} artifact."
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         if: failure() || cancelled()
         with:
