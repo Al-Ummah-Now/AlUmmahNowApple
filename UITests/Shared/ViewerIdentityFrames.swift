@@ -50,7 +50,9 @@
                     activate(field)
                     let avatar = app.descendants(matching: .any)["acting-avatar"].firstMatch
                     XCTAssertTrue(avatar.waitForExistence(timeout: 10))
-                    XCTAssertEqual(avatar.label, language == "en" ? "Acting as Al Ummah Now" : "تتفاعل باسم الأمة الآن")
+                    // The channel's name is isolated (U+2068 … U+2069) inside the sentence, as every name is.
+                    let label = avatar.label.filter { $0 != "\u{2068}" && $0 != "\u{2069}" }
+                    XCTAssertEqual(label, language == "en" ? "Acting as Al Ummah Now" : "تتفاعل باسم الأمة الآن")
                     #if os(macOS)
                         let message = language == "en" ? "Beautiful!" : "رائع!"
                     #else
