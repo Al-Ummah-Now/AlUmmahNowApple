@@ -44,7 +44,9 @@ final class ViewerActionsUITests: XCTestCase {
 
     @MainActor
     private func back(_ app: XCUIApplication) {
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        // The system back button, by its identifier: on iPad the bar also holds Show Sidebar, which can come first.
+        let backButton = app.navigationBars.buttons["BackButton"]
+        (backButton.exists ? backButton : app.navigationBars.buttons.element(boundBy: 0)).tap()
     }
 
     /// The library is "You" in More: the tab bar on iPhone, the sidebar on iPad (opened first when it is hidden).
