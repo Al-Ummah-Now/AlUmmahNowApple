@@ -22,11 +22,11 @@ final class ViewerAccountUITests: XCTestCase {
         signIn.tap()
         let account = app.buttons["account-button"]
         XCTAssertTrue(account.waitForExistence(timeout: 20))
-        XCTAssertEqual(account.value as? String, "Maryam Siddiqui")
+        XCTAssertEqual(account.value as? String, "Maryam Siddiqui, Personal")
         // Signed in, the notifications bell is in the header.
         XCTAssertTrue(app.buttons["notifications-bell"].waitForExistence(timeout: 10))
         account.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["identity-personal"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["acting-as"].waitForExistence(timeout: 10))
         app.buttons["account-sign-out"].tap()
         XCTAssertTrue(app.buttons["confirm-cancel"].waitForExistence(timeout: 10))
         app.buttons["confirm-action"].tap()
@@ -40,13 +40,21 @@ final class ViewerAccountUITests: XCTestCase {
         let account = app.buttons["account-button"]
         XCTAssertTrue(account.waitForExistence(timeout: 30))
         account.tap()
+        let actingAs = app.buttons["acting-as"]
+        XCTAssertTrue(actingAs.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["identity-fixture-channel"].exists, "The Act as list starts closed")
+        actingAs.tap()
+        XCTAssertTrue(app.buttons["identity-fixture-channel-2"].waitForExistence(timeout: 10))
         app.buttons["identity-fixture-channel"].tap()
+        let picked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Al Ummah Now"), object: actingAs)
+        XCTAssertEqual(XCTWaiter.wait(for: [picked], timeout: 10), .completed)
         app.buttons["account-done"].tap()
         XCTAssertEqual(account.value as? String, "Al Ummah Now")
         account.tap()
+        app.buttons["acting-as"].tap()
         app.buttons["identity-personal"].tap()
         app.buttons["account-done"].tap()
-        XCTAssertEqual(account.value as? String, "Maryam Siddiqui")
+        XCTAssertEqual(account.value as? String, "Maryam Siddiqui, Personal")
     }
 
     @MainActor

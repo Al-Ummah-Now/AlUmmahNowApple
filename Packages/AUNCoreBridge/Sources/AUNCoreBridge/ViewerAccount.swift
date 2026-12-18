@@ -43,7 +43,8 @@ public struct ViewerAccountServices: Sendable {
             deletion: FixtureDeletionService(mode: deletion), deletionRecords: MemoryDeletionRecords(),
             profilePhoto: { _ in Bundle.module.url(forResource: "profile-moon", withExtension: "png", subdirectory: "thumbs") },
             managedChannels: { _ in
-                FixtureStudioService.channels.map {
+                // The two channels a creator usually runs; the Studio fixture's moderation desk is not one of them.
+                FixtureStudioService.channels.prefix(2).map {
                     var channel = $0
                     if channel.id == "fixture-channel" {
                         channel.avatarURL = Bundle.module.url(

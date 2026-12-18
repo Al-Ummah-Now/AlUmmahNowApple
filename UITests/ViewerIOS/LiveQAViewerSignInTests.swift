@@ -13,7 +13,7 @@ final class LiveQAViewerSignInTests: LiveQATestCase {
         keep("viewer-signed-in")
         account.tap()
         XCTAssertTrue(
-            app.descendants(matching: .any)["account-name"].waitForExistence(timeout: 10),
+            app.descendants(matching: .any)["acting-as"].waitForExistence(timeout: 10),
             "The viewer account sheet did not show the account name.")
         XCTAssertTrue(app.buttons["account-delete"].exists, "The viewer account sheet had no Delete account.")
         keep("viewer-account-en")
@@ -25,7 +25,7 @@ final class LiveQAViewerSignInTests: LiveQATestCase {
         app.launch()
         XCTAssertTrue(account.waitForExistence(timeout: 30), "The viewer was signed out after a relaunch.")
         account.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["account-name"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["acting-as"].waitForExistence(timeout: 10))
         keep("viewer-account-ar")
 
         app.buttons["account-sign-out"].tap()

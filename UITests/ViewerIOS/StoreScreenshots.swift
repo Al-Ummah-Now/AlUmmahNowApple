@@ -178,7 +178,7 @@ final class StoreScreenshots: XCTestCase {
         let account = StoreScreenshot.launch(language, theme, extra: home + ["-AUNFixtureSignedIn", "YES"])
         XCTAssertTrue(account.buttons["account-button"].waitForExistence(timeout: 30))
         account.buttons["account-button"].tap()
-        XCTAssertTrue(account.descendants(matching: .any)["account-name"].waitForExistence(timeout: 20))
+        XCTAssertTrue(account.descendants(matching: .any)["acting-as"].waitForExistence(timeout: 20))
         StoreScreenshot.capture(account, self, .init(language: language, theme: theme, index: 5, name: "account"))
         account.terminate()
 
