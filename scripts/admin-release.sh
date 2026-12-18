@@ -3,8 +3,10 @@
 #   <config> is Release (production) or QA.
 # The Admin app is internal (wiki AUN-ADMIN-NATIVE, AD10): TestFlight internal testing only. Nothing is written for
 # download: no GitHub release, no workflow artifact, no .dmg (the repo is public).
-# With the owner's App Store Connect key (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8) and APPLE_TEAM_ID it archives with
-# automatic, cloud-managed signing and uploads to App Store Connect. Without them it builds an unsigned archive and
+# With the owner's App Store Connect key (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8) and APPLE_TEAM_ID it archives unsigned,
+# ad hoc signs the archive with the app's entitlements (scripts/adhoc_sign_archive.py), and the export signs it with
+# cloud-managed distribution signing and uploads to App Store Connect. Nothing is signed for development: on a fresh
+# runner that made a new development certificate every build (scripts/release.sh). Without them it builds an unsigned archive and
 # throws it away, so the pipeline is proven before the credentials exist.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -41,8 +43,9 @@ ARCHIVE="$WORK/$SCHEME.xcarchive"
 if [[ $SIGNED == 1 ]]; then
   EXTRA=()
   [[ $PLATFORM == mac ]] && EXTRA=(ENABLE_HARDENED_RUNTIME=YES)
-  xcodebuild archive "${COMMON[@]}" "${AUTH[@]}" -scheme "$SCHEME" -destination "$DEST" -archivePath "$ARCHIVE" \
-    DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic "${EXTRA[@]}"
+  ARGS=("${COMMON[@]}" -scheme "$SCHEME" -destination "$DEST" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" "${EXTRA[@]}")
+  xcodebuild archive "${ARGS[@]}" -archivePath "$ARCHIVE" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+  python3 scripts/adhoc_sign_archive.py "$ARCHIVE" "${ARGS[@]}"
   cat > "$WORK/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

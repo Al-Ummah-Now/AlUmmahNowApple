@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 import unittest
 
-from asc_app_records import RECORDS, der_to_raw, missing_records, token
+from asc_app_records import RECORDS, der_to_raw, development_count, missing_records, token
 
 
 def b64decode(part):
@@ -19,6 +19,13 @@ def raw_to_der(raw):
         return b"\x02" + bytes([len(value)]) + value
     body = integer(raw[:32]) + integer(raw[32:])
     return b"\x30" + bytes([len(body)]) + body
+
+
+class CertificateTests(unittest.TestCase):
+    def test_counts_only_development_certificates(self):
+        certs = [{"attributes": {"certificateType": t}} for t in
+                 ("DEVELOPMENT", "IOS_DEVELOPMENT", "MAC_APP_DEVELOPMENT", "DISTRIBUTION", "DEVELOPER_ID_APPLICATION")]
+        self.assertEqual(development_count(certs), 3)
 
 
 class TokenTests(unittest.TestCase):

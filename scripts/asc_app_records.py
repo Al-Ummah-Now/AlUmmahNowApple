@@ -3,6 +3,7 @@
 
     python3 scripts/asc_app_records.py                    # table of every release + admin record, missing ones marked
     python3 scripts/asc_app_records.py --require <bundle> # exit 3 if that bundle id has no app record
+    python3 scripts/asc_app_records.py --dev-certificates # print how many development certificates the team has
 
 Needs ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 (an App Store Connect API key). Prints no secret. An upload without a
 record fails at export with "Error Downloading App Information"; records can only be created in the App Store Connect
@@ -85,6 +86,13 @@ def get_all(path, jwt):
     return items
 
 
+DEVELOPMENT_TYPES = {"DEVELOPMENT", "IOS_DEVELOPMENT", "MAC_APP_DEVELOPMENT"}
+
+
+def development_count(certificates):
+    return sum(1 for c in certificates if c.get("attributes", {}).get("certificateType") in DEVELOPMENT_TYPES)
+
+
 def missing_records(existing):
     return [r for r in RECORDS if r[2] not in existing]
 
@@ -92,10 +100,20 @@ def missing_records(existing):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--require", help="exit 3 if this bundle id has no App Store Connect app record")
+    parser.add_argument("--dev-certificates", action="store_true",
+                        help="print the team's development certificate count (nothing when it cannot be read)")
     args = parser.parse_args()
     env = {k: os.environ.get(k, "") for k in ("ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_P8")}
     if not all(env.values()):
         print("::notice::App Store Connect records not checked: the API key secrets are not set.")
+        return 0
+    if args.dev_certificates:
+        # Release builds must never make one (scripts/release.sh compares the count before and after each build).
+        try:
+            jwt = token(env["ASC_KEY_ID"], env["ASC_ISSUER_ID"], env["ASC_KEY_P8"])
+            print(development_count(get_all("/v1/certificates?fields[certificates]=certificateType&limit=200", jwt)))
+        except Exception as error:
+            print(f"::warning::Development certificates not counted: {type(error).__name__}", file=sys.stderr)
         return 0
     try:
         jwt = token(env["ASC_KEY_ID"], env["ASC_ISSUER_ID"], env["ASC_KEY_P8"])
