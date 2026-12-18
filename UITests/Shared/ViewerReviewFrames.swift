@@ -140,7 +140,9 @@
             #if os(macOS)
                 press("chevron.backward")
             #else
-                app.navigationBars.buttons.element(boundBy: 0).tap()
+                // The system back button, by its identifier: on iPad the bar also holds Show Sidebar, which can come first.
+                let backButton = app.navigationBars.buttons["BackButton"]
+                (backButton.exists ? backButton : app.navigationBars.buttons.element(boundBy: 0)).tap()
             #endif
         }
 
