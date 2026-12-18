@@ -12,8 +12,10 @@ public enum ViewerAccountBootstrap {
         let environment = AppEnvironment.fromInfoDictionary(bundle.infoDictionary)
         if defaults.bool(forKey: "AUNUseFixtures") {
             let mode = defaults.string(forKey: "AUNFixtureDeleteMode").flatMap(FixtureDeletionService.Mode.init)
+            let arabic = defaults.string(forKey: "AUNLanguage") == "ar"
             return .fixtures(
-                environment: environment, signedIn: defaults.bool(forKey: "AUNFixtureSignedIn"), deletion: mode ?? .succeed)
+                environment: environment, signedIn: defaults.bool(forKey: "AUNFixtureSignedIn"), deletion: mode ?? .succeed,
+                viewer: arabic ? ViewerAccountServices.fixtureViewerArabic : ViewerAccountServices.fixtureViewer)
         }
         let bundleID = bundle.bundleIdentifier ?? "net.alummahnow.viewer"
         do {

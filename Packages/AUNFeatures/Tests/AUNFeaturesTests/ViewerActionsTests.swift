@@ -144,7 +144,7 @@ struct ViewerActionsTests {
         await model.setBell(.none)
         #expect(model.bell == BellLevel.none)
         #if os(iOS) || os(macOS)
-            #expect(WatchActionBar.bellIcon(model.bell) == "bell.slash")
+            #expect(SubscribeControls.bellIcon(model.bell) == "bell.slash")
         #endif
         await model.toggleSubscription()
         #expect(!model.isSubscribed)

@@ -27,7 +27,7 @@ You**, used for **App Functionality** only, none for tracking (iPhone, iPad and 
 | Contact Info → **Name** | The account's display name and avatar (`profile` scope), in the header and the account sheet | `Packages/AUNAccount/Sources/AUNAccount/ViewerAccountViews.swift` |
 | Identifiers → **User ID** | Signed in, every viewer request carries the account's token; the account id keys its tokens in the Keychain | `ViewerAccount.swift`, `Packages/AUNCoreKit/Sources/AUNCoreKit/KeychainStorage.swift` |
 | Usage Data → **Product Interaction** | Signed in: the videos watched (watch history, unless the viewer pauses it), likes, subscriptions and notification bells are saved to the account, so the library and the site show them | `Packages/AUNCoreBridge/Sources/AUNCoreBridge/Viewer/Library.swift`, `Viewer/Engagement.swift`, `Packages/AUNFeatures/Sources/AUNFeatures/WatchView.swift` |
-| User Content → **Other User Content** | Signed in: playlists the viewer makes (title, privacy, videos) and reports with their optional details | `Viewer/Library.swift`, `Packages/AUNFeatures/Sources/AUNFeatures/Actions/ActionSheets.swift` |
+| User Content → **Other User Content** | Signed in: comments and replies on videos and community posts, live chat messages, poll votes, playlists the viewer makes (title, privacy, videos) and reports with their optional details. Comments and chat messages are public and scanned for the community guidelines | `Viewer/Library.swift`, `Viewer/Comments.swift`, `Viewer/Community.swift`, `Viewer/LiveChatWriting.swift`, `Packages/AUNFeatures/Sources/AUNFeatures/Actions/ActionSheets.swift` |
 
 **Data Not Linked to You**, used for **App Functionality** only, none for tracking:
 

@@ -46,20 +46,25 @@ public enum ViewerDestination: Hashable, Codable, Sendable {
     case liveList
     /// The signed-in viewer's history, Watch later, playlists, liked videos and subscriptions.
     case library
+    /// A channel's page: its videos and community posts.
+    case channel(String)
 
     /// Opened at launch, for UI automation.
     public static func launch(_ defaults: UserDefaults = .standard) -> ViewerDestination? {
         if let id = defaults.string(forKey: "AUNOpenLive") { return .live(id) }
+        if let id = defaults.string(forKey: "AUNOpenChannel") { return .channel(id) }
         return defaults.string(forKey: "AUNOpenVideo").map { .video($0) }
     }
 }
 
 /// Universal links the viewer opens (videos host, `/{en,ar}/video/…`, `/shorts/…`, `/live/…`; AppLink). Videos and Shorts
-/// open their watch page, live streams and premieres theirs; playlists, posts and channels have no screen in this app yet, so the app opens on Home.
+/// open their watch page, live streams and premieres theirs, and a channel's short link (`/c/<id>`) its page; playlists,
+/// posts and channel handles have no screen in this app yet, so the app opens on Home.
 public enum ViewerLinks {
     public static func destination(for url: URL) -> ViewerDestination? {
         guard let link = AppLink.parse(url) else { return nil }
         if case .live(let id) = link { return .live(id) }
+        if case .channelID(let id) = link { return .channel(id) }
         if let id = link.videoID { return .video(id) }
         AUNLog.network.info("Universal link without a viewer screen, opening Home")
         return nil

@@ -1,6 +1,6 @@
 import Foundation
 
-public struct ViewerComment: Decodable, Identifiable, Sendable {
+public struct ViewerShortComment: Decodable, Identifiable, Sendable {
     public struct Author: Decodable, Sendable {
         public let displayName: String
         public let displayNameLocalized: LocalizedText?
@@ -13,7 +13,7 @@ public struct ViewerComment: Decodable, Identifiable, Sendable {
 }
 
 public struct ViewerCommentPage: Decodable, Sendable {
-    public let comments: [ViewerComment]
+    public let comments: [ViewerShortComment]
     public let nextCursor: String?
     public let commentSettings: String?
 }
@@ -33,7 +33,7 @@ extension FixtureCatalogService: ViewerShortEngagementServing {
 
     public func videoComments(id: String, cursor: String?) async throws -> ViewerCommentPage {
         let arabic = FixtureLibrary.prefersArabic()
-        let comments: [ViewerComment] = [
+        let comments: [ViewerShortComment] = [
             .init(
                 id: "amina", text: arabic ? "أعجبني هذا التأمل." : "I appreciated this reflection.",
                 author: .init(displayName: "Amina", displayNameLocalized: .init(en: "Amina", ar: "أمينة"), avatarUrl: nil)),

@@ -132,10 +132,14 @@ struct LiveRail: View {
     }
 }
 
-/// The messages beside a stream, or as they were beside its recording. Reading only.
+/// The messages beside a stream, or as they were beside its recording. With a `writer` (iPhone, iPad and Mac) the
+/// signed-in viewer writes, removes their own messages and reports in the app, and the stream's moderators pin,
+/// remove, restore and block.
 struct LiveChatView: View {
     @Environment(\.l10n) private var l10n
     @State private var blockingMessage: LiveChatMessage?
+    @State private var reportingMessage: LiveChatMessage?
+    @State private var showingHeld = false
     #if os(tvOS)
         @FocusState private var focusedMessage: String?
     #endif
@@ -148,12 +152,15 @@ struct LiveChatView: View {
     /// Removes the viewer's own message (not in a replay), as on the website.
     let onRemoveOwnMessage: ((LiveChatMessage) -> Void)?
     @State private var removingMessage: LiveChatMessage?
+    let writer: LiveChatWriter?
 
     init(
         streamID: String = "", webBaseURL: URL,
         messages: [LiveChatMessage], pinned: LiveChatMessage?, isReplay: Bool,
-        onReportMessage: ((LiveChatMessage) -> Void)? = nil, onRemoveOwnMessage: ((LiveChatMessage) -> Void)? = nil
+        onReportMessage: ((LiveChatMessage) -> Void)? = nil, onRemoveOwnMessage: ((LiveChatMessage) -> Void)? = nil,
+        writer: LiveChatWriter? = nil
     ) {
+        self.writer = writer
         self.streamID = streamID
         self.webBaseURL = webBaseURL
         self.messages = messages
@@ -172,18 +179,39 @@ struct LiveChatView: View {
             false
         #endif
     }
-    private var visibleMessages: [LiveChatMessage] { blockStore.filterMessages(messages) }
+    private var visibleMessages: [LiveChatMessage] {
+        blockStore.filterMessages(isReplay ? messages : writer?.merged(messages) ?? messages)
+    }
     private var visiblePinned: LiveChatMessage? {
-        pinned.flatMap { blockStore.isChatUserBlocked(id: $0.userID, name: $0.authorName) ? nil : $0 }
+        let shown = isReplay ? pinned : writer.map { $0.pinned(pinned) } ?? pinned
+        return shown.flatMap { blockStore.isChatUserBlocked(id: $0.userID, name: $0.authorName) ? nil : $0 }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(l10n(isReplay ? "live.chat.replay" : "live.chat")).liveFont(.label).fontWeight(.bold)
-                .foregroundStyle(Fanous.textPrimary)
-                .padding(FanousScale.spacingMd)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("live-chat-title")
+            HStack {
+                Text(l10n(isReplay ? "live.chat.replay" : "live.chat")).liveFont(.label).fontWeight(.bold)
+                    .foregroundStyle(Fanous.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("live-chat-title")
+                Spacer(minLength: 0)
+                #if os(iOS) || os(macOS)
+                    if let writer, writer.canModerate, !isReplay {
+                        Button {
+                            showingHeld = true
+                        } label: {
+                            Image(systemName: "tray")
+                                .foregroundStyle(Fanous.textSecondary)
+                                .frame(width: 44, height: 32)
+                                .contentShape(Rectangle())
+                                .accessibilityLabel(l10n("viewer.chat.held"))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("chat-held")
+                    }
+                #endif
+            }
+            .padding(FanousScale.spacingMd)
             #if os(tvOS)
                 if onReportMessage != nil, !visibleMessages.isEmpty || visiblePinned != nil {
                     Text(l10n("safety.report.tvChatHint")).fanousFont(.tvBody)
@@ -227,6 +255,12 @@ struct LiveChatView: View {
                 }
                 .frame(minHeight: 160)
             }
+            #if os(iOS) || os(macOS)
+                if let writer, !isReplay, !writer.isHidden, !writer.actions.isHidden(.chat) {
+                    Rectangle().fill(Fanous.divider).frame(height: 1)
+                    LiveChatComposer(writer: writer)
+                }
+            #endif
         }
         // Fills the room it is given, so it is the same card with and without messages
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -260,6 +294,15 @@ struct LiveChatView: View {
                     }
                 }
             }
+            .sheet(item: $reportingMessage) { message in
+                if let actions = writer?.actions {
+                    ReportSheet(subject: ReportSubject(target: .liveChat, id: message.id), actions: actions)
+                }
+            }
+            .sheet(isPresented: $showingHeld) {
+                if let writer { LiveChatHeldSheet(writer: writer) }
+            }
+            .onChange(of: pinned?.id) { _, _ in writer?.pinnedChanged() }
         #endif
     }
 
@@ -286,42 +329,25 @@ struct LiveChatView: View {
                 let userID = message.userID?.trimmingCharacters(in: .whitespacesAndNewlines)
                 let hasUserID = userID?.isEmpty == false
                 // The viewer's own message: Remove, never Report or Block (the website's rule)
-                let isOwn = ViewerOwnershipStore.shared.ownership.wrote(userID: userID)
+                let isOwn = ViewerOwnershipStore.shared.ownership.wrote(userID: userID) || writer?.isMine(message) == true
                 let canRemove = isOwn && !isReplay && onRemoveOwnMessage != nil
+                let moderates = !isReplay && writer?.canModerate == true
                 HStack(alignment: .top, spacing: FanousScale.spacingXs) {
                     messageBody(message)
-                    if canRemove {
+                    if canRemove || !isOwn || moderates {
                         Menu {
-                            Button(role: .destructive) {
-                                removingMessage = message
-                            } label: {
-                                Label(l10n("live.chat.remove"), systemImage: "trash")
+                            if let writer, !isReplay {
+                                LiveChatWriterItems(writer: writer, message: message, isPinned: visiblePinned?.id == message.id)
                             }
-                            .accessibilityIdentifier("remove-own-chat-\(message.id)")
-                        } label: {
-                            moreLabel(message)
-                        }
-                        .menuIndicator(.hidden)
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("chat-actions-\(message.id)")
-                    } else if !isOwn {
-                        Menu {
-                            Link(
-                                destination: ViewerReportURL.liveChat(
-                                    streamID: streamID, messageID: message.id, language: l10n.language.rawValue,
-                                    webBaseURL: webBaseURL)
-                            ) {
-                                Label(l10n("safety.report.message"), systemImage: "flag")
-                            }
-                            .accessibilityIdentifier("report-chat-\(message.id)")
-                            if hasUserID {
-                                Button {
-                                    blockingMessage = message
+                            if canRemove {
+                                Button(role: .destructive) {
+                                    removingMessage = message
                                 } label: {
-                                    Label(l10n("safety.block.user"), systemImage: "hand.raised.slash")
+                                    Label(l10n("live.chat.remove"), systemImage: "trash")
                                 }
-                                .accessibilityIdentifier("block-chat-user-\(message.id)")
+                                .accessibilityIdentifier("remove-own-chat-\(message.id)")
                             }
+                            if !isOwn { reportAndBlock(message, hasUserID: hasUserID) }
                         } label: {
                             moreLabel(message)
                         }
@@ -337,6 +363,35 @@ struct LiveChatView: View {
     }
 
     #if !os(tvOS)
+        /// Report (in the app when signed in, else the website's form) and Block: never on the viewer's own message.
+        @ViewBuilder private func reportAndBlock(_ message: LiveChatMessage, hasUserID: Bool) -> some View {
+            if let actions = writer?.actions, actions.isSignedIn, !actions.isHidden(.report) {
+                Button {
+                    reportingMessage = message
+                } label: {
+                    Label(l10n("safety.report.message"), systemImage: "flag")
+                }
+                .accessibilityIdentifier("report-chat-\(message.id)")
+            } else {
+                Link(
+                    destination: ViewerReportURL.liveChat(
+                        streamID: streamID, messageID: message.id, language: l10n.language.rawValue,
+                        webBaseURL: webBaseURL)
+                ) {
+                    Label(l10n("safety.report.message"), systemImage: "flag")
+                }
+                .accessibilityIdentifier("report-chat-\(message.id)")
+            }
+            if hasUserID {
+                Button {
+                    blockingMessage = message
+                } label: {
+                    Label(l10n("safety.block.user"), systemImage: "hand.raised.slash")
+                }
+                .accessibilityIdentifier("block-chat-user-\(message.id)")
+            }
+        }
+
         private func moreLabel(_ message: LiveChatMessage) -> some View {
             Image(systemName: "ellipsis")
                 .font(.caption)
