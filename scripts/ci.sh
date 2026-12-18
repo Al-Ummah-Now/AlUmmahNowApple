@@ -136,7 +136,7 @@ case "${1:-}" in
   diagnostics-record)
     UDID=$(settled "$IPHONE")
     mkdir -p build/diagnostics
-    for scheme in ViewerIOS StudioIOS AdminIOS; do
+    for scheme in StudioIOS; do
       TEST_RUNNER_AUN_RECORD_DIAGNOSTICS=1 xcodebuild test "${COMMON[@]}" -scheme "$scheme" \
         -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}" \
         -parallel-testing-enabled NO -collect-test-diagnostics never \
