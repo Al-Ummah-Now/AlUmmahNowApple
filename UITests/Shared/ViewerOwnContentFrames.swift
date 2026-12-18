@@ -1,7 +1,7 @@
 import XCTest
 
 /// Review frames of the website's rule on own content: signed in as the fixture viewer (Maryam Siddiqui), her own
-/// live-chat message has no menu (no Report or Block), and Khadija Haddad's opens with Report and Block.
+/// live-chat message has no menu (no Report or Block), and someone else's opens with Report and Block.
 @MainActor
 enum ViewerOwnContentFrames {
     static func record(_ test: XCTestCase, language: String, theme: String) {
@@ -16,17 +16,27 @@ enum ViewerOwnContentFrames {
         #endif
         let own = app.descendants(matching: .any)["live-chat-message-\(FixtureIDs.message(5))"].firstMatch
         XCTAssertTrue(own.waitForExistence(timeout: 30), app.debugDescription)
+        #if os(iOS)
+            // The page to its end, so the chat's last message (hers) clears the tab bar
+            app.descendants(matching: .any)["live-title"].firstMatch.swipeUp()
+        #endif
         let ownActions = app.descendants(matching: .any)["chat-actions-\(FixtureIDs.message(5))"]
         XCTAssertFalse(ownActions.exists, "own message offers Report or Block")
         StoreScreenshot.capture(app, test, .init(language: language, theme: theme, index: 60, name: "chat-own-message"))
-        let other = app.descendants(matching: .any)["chat-actions-\(FixtureIDs.message(2))"].firstMatch
+        // Someone else's message whose name is in view: Khadija Haddad on the Mac, Bilal Ahmed under the iPhone's pin
+        #if os(macOS)
+            let otherIndex = 2
+        #else
+            let otherIndex = 4
+        #endif
+        let other = app.descendants(matching: .any)["chat-actions-\(FixtureIDs.message(otherIndex))"].firstMatch
         XCTAssertTrue(other.waitForExistence(timeout: 10), app.debugDescription)
         #if os(macOS)
             other.click()
         #elseif os(iOS)
             other.tap()
         #endif
-        let block = app.descendants(matching: .any)["block-chat-user-\(FixtureIDs.message(2))"].firstMatch
+        let block = app.descendants(matching: .any)["block-chat-user-\(FixtureIDs.message(otherIndex))"].firstMatch
         XCTAssertTrue(block.waitForExistence(timeout: 10), app.debugDescription)
         // The Mac's menu opens past the window's edge: the whole screen, so the frame shows all of it
         StoreScreenshot.capture(
