@@ -2,6 +2,12 @@ import AUNCoreBridge
 import Foundation
 
 public enum ViewerBootstrap {
+    static var reviewDestination: String {
+        guard UserDefaults.standard.bool(forKey: "AUNUseFixtures") else { return "home" }
+        if reviewSearch { return "search" }
+        return UserDefaults.standard.string(forKey: "AUNReviewDestination") ?? "home"
+    }
+
     static var reviewSearch: Bool {
         let defaults = UserDefaults.standard
         return defaults.bool(forKey: "AUNUseFixtures") && defaults.bool(forKey: "AUNReviewSearch")

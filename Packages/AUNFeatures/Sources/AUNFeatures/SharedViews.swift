@@ -235,12 +235,15 @@ struct SettingsMenu: View {
 }
 
 extension View {
-    /// The app header: the web header's colours (`FanousHeader`).
     func fanousNavigationBar() -> some View {
-        #if os(tvOS)
-            self
+        #if os(iOS)
+            toolbarBackground(Fanous.background, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+        #elseif os(macOS)
+            toolbarBackground(Fanous.background, for: .windowToolbar)
+                .toolbarBackground(.visible, for: .windowToolbar)
         #else
-            fanousHeaderBar()
+            self
         #endif
     }
 }

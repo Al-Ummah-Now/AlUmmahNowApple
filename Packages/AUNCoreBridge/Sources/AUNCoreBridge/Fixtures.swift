@@ -85,8 +85,9 @@ public struct FixtureCatalogService: CatalogServicing {
 extension FixtureCatalogService: ViewerSearching {
     public func search(_ query: ViewerSearchQuery) async throws -> ViewerSearchPage {
         let matches = Self.videos.filter { video in
-            [video.title, video.titleLocalized?.ar, video.titleLocalized?.en].compactMap { $0 }
-                .contains { $0.localizedCaseInsensitiveContains(query.text) }
+            query.text.isEmpty
+                || [video.title, video.titleLocalized?.ar, video.titleLocalized?.en].compactMap { $0 }
+                    .contains { $0.localizedCaseInsensitiveContains(query.text) }
         }
         let videos = matches.filter { _ in (query.type == nil || query.type == "video") && query.format != "short" }
         return ViewerSearchPage(

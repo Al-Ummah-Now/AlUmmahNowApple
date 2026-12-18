@@ -18,6 +18,7 @@
         @State private var duplicateCollections: [DuplicateLibraryCollection] = []
         @State private var showEvents = false
         @State private var showingSearch = ViewerBootstrap.reviewSearch
+        @State private var showingExplore = ViewerBootstrap.reviewDestination == "explore"
         private let core: CoreBridge
         private let session: ViewerSession
 
@@ -38,6 +39,13 @@
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItemGroup(placement: .topBarTrailing) {
+                            if core.catalog is any ViewerExploring {
+                                Button {
+                                    showingExplore = true
+                                } label: {
+                                    Image(systemName: "safari").accessibilityLabel(l10n("viewer.explore.title"))
+                                }
+                            }
                             if core.catalog is any ViewerSearching {
                                 Button {
                                     showingSearch = true
@@ -76,6 +84,13 @@
                     }
                     .fanousNavigationBar()
                     .fanousBottomEdge(corner: Self.corner)
+                    .navigationDestination(isPresented: $showingExplore) {
+                        if let service = core.catalog as? any ViewerExploring {
+                            ViewerExploreView(live: core.live, openLive: { path.append(.live($0)) }, service: service) {
+                                path.append(.video($0))
+                            }
+                        }
+                    }
                     .navigationDestination(isPresented: $showingSearch) {
                         if let search = core.catalog as? any ViewerSearching {
                             ViewerSearchView(service: search, environment: core.environment) { path.append(.video($0)) }

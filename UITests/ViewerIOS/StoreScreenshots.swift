@@ -13,6 +13,22 @@ final class StoreScreenshots: XCTestCase {
     }
 
     @MainActor
+    func testExploreReviewFrames() throws {
+        try XCTSkipUnless(StoreScreenshot.reviewShots)
+        for language in StoreScreenshot.languages {
+            for theme in StoreScreenshot.themes {
+                let app = StoreScreenshot.launch(language, theme, extra: ["-AUNReviewDestination", "explore"])
+                let category = language == "ar" ? "القرآن والتفسير" : "Quran and Tafsir"
+                XCTAssertTrue(
+                    app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", category))
+                        .firstMatch.waitForExistence(timeout: 30), app.debugDescription)
+                StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: 33, name: "explore"))
+                app.terminate()
+            }
+        }
+    }
+
+    @MainActor
     func testViewerSearchReviewFrames() throws {
         try XCTSkipUnless(StoreScreenshot.reviewShots)
         for language in StoreScreenshot.languages {
