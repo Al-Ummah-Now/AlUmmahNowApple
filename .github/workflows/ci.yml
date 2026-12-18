@@ -218,7 +218,7 @@ jobs:
       - name: Snapshot references recorded in this run
         if: ${{ !cancelled() }}
         run: |
-          changed=$(git status --porcelain --untracked-files=all -- 'Packages/*/Tests/*/__Snapshots__' 'UITests/*/__Snapshots__')
+          changed=$(git status --porcelain --untracked-files=all -- 'Packages/*/Tests/*/__Snapshots__/*' 'UITests/*/__Snapshots__/*')
           if [[ -n "$changed" ]]; then
             echo "$changed"
             echo "::error::Snapshot references were recorded in this run: commit them from the snapshots-${{ matrix.job }} artifact."
