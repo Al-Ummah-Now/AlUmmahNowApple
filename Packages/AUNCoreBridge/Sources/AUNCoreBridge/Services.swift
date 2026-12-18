@@ -122,13 +122,23 @@ public protocol RankedHomeServing: Sendable {
 }
 
 /// Sign-in state. `aun-auth` (OAuth 2 + PKCE, device flow) replaces `GuestAuthSession`.
+public struct ViewerCredentials: Sendable {
+    public let token: String?
+    public let channelID: String?
+}
+
 public protocol AuthSessionProviding: Sendable {
+    func viewerCredentials() async throws -> ViewerCredentials
     func accessToken() async throws -> String?
     /// The signed-in viewer's account id (`properties.id`), or nil when signed out.
     func currentUserID() async throws -> String?
 }
 
 extension AuthSessionProviding {
+    public func viewerCredentials() async throws -> ViewerCredentials {
+        try await ViewerCredentials(token: accessToken(), channelID: nil)
+    }
+
     public func currentUserID() async throws -> String? {
         guard let token = try await accessToken(), !token.isEmpty else { return nil }
         return DeletionToken.accountID(of: token)
@@ -232,10 +242,10 @@ public struct CoreBridge: Sendable {
     public static func fixtures(
         siteTheme: String = "fawanees", playable: Bool = false, live: Bool = false, language: AppLanguage = .en,
         eventCalendarEnabled: Bool = false, signedIn: Bool = false, duplicateLibraryEnabled: Bool = false,
-        additionalViewerPlaylist: Bool = false
+        additionalViewerPlaylist: Bool = false, auth: (any AuthSessionProviding)? = nil
     ) -> CoreBridge {
         let viewer = FixtureViewerService(additionalPlaylist: additionalViewerPlaylist)
-        let comments = FixtureCommentsRegistry(language: language)
+        let comments = FixtureCommentsRegistry(language: language, auth: auth)
         let slowMode = UserDefaults.standard.integer(forKey: "AUNFixtureSlowMode")
         let moderator = UserDefaults.standard.bool(forKey: "AUNFixtureModerator")
         var bridge = CoreBridge(

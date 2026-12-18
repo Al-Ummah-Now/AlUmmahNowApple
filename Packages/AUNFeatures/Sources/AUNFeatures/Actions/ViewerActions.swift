@@ -30,6 +30,16 @@ public final class ViewerActions {
     @ObservationIgnored private let sessionEnded: @MainActor () async -> Void
     @ObservationIgnored private let userID: @MainActor () -> String?
 
+    @ObservationIgnored private var channel: @MainActor () -> StudioChannel? = { nil }
+    @ObservationIgnored private var photo: @MainActor () -> URL? = { nil }
+    public var authorPhoto: URL? { photo() }
+    public var currentChannelID: String? { channel()?.id }
+    public var identityKey: String? { currentChannelID ?? currentUserID.map { "user:\($0)" } }
+    public func canManagePosts(in id: String) -> Bool {
+        guard let actor = channel(), actor.id == id else { return false }
+        return actor.can("post.manage")
+    }
+
     public init(
         engagement: any EngagementServicing, library: any LibraryServicing,
         videoComments: @escaping @Sendable (String) -> any CommentsServicing = { FixtureCommentsService(parentID: $0) },
@@ -65,6 +75,8 @@ public final class ViewerActions {
             environment: core.environment,
             isSignedIn: { session.isSignedIn }, currentUserID: { session.account?.id },
             signIn: { await session.signIn() }, sessionEnded: { await session.sessionEnded() })
+        channel = { session.actingChannel }
+        photo = { session.actingChannel.map(\.avatarURL) ?? session.profilePhotoURL }
     }
 
     public var isSignedIn: Bool { signedIn() }

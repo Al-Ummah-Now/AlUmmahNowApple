@@ -1596,3 +1596,12 @@
 "viewer.terms.review" = "تُفحص التعليقات والرسائل آليًا ومن قِبل فريقنا، ويُزال ما يخالف الإرشادات، ويُمنع الحساب الذي يكرر المخالفة.";
 "viewer.terms.title" = "إرشادات المجتمع";
 "viewer.text.counter" = "%1$@ من %2$@";
+"viewer.identity.actAs" = "التفاعل باسم";
+"viewer.identity.personal" = "الحساب الشخصي";
+"viewer.account.identityFailed" = "تعذّر تبديل الهوية. حاول مجددًا.";
+"viewer.post.new" = "منشور جديد";
+"viewer.post.publish" = "حفظ المنشور";
+"viewer.post.deleteTitle" = "حذف هذا المنشور؟";
+"time.justNow" = "الآن";
+"viewer.more.title" = "المزيد";
+"viewer.managePlaylists" = "إدارة قوائم التشغيل";

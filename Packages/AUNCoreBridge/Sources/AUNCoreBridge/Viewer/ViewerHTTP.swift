@@ -15,12 +15,18 @@ struct ViewerHTTP: Sendable {
     }
 
     /// The token, or nil for a guest.
-    func token() async throws -> String? {
+    func token() async throws -> String? { try await credentials().token }
+
+    /// The signed-in viewer's token and the channel they act as, or neither when signed out.
+    func credentials() async throws -> ViewerCredentials {
         do {
-            guard let token = try await auth.accessToken(), !token.isEmpty else { return nil }
-            return token
+            let credentials = try await auth.viewerCredentials()
+            guard let token = credentials.token, !token.isEmpty else {
+                return ViewerCredentials(token: nil, channelID: nil)
+            }
+            return credentials
         } catch CoreError.signInRequired {
-            return nil
+            return ViewerCredentials(token: nil, channelID: nil)
         } catch {
             throw Self.transportError(error)
         }
@@ -65,7 +71,8 @@ struct ViewerHTTP: Sendable {
         _ method: String, _ path: String, query: [URLQueryItem] = [], body: (any Encodable)? = nil,
         requireSession: Bool
     ) async throws -> Data {
-        let bearer = try await token()
+        let credentials = try await credentials()
+        let bearer = credentials.token
         if requireSession, bearer == nil { throw CoreError.signInRequired }
         guard let url = SafeInput.resolveSameOrigin(base: baseURL, path: path, query: query) else {
             throw CoreError.notFound
@@ -75,6 +82,10 @@ struct ViewerHTTP: Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setAUNClient()
         if let bearer { request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
+        if bearer != nil, let channel = credentials.channelID {
+            guard SafeInput.isSafeHeaderValue(channel) else { throw CoreError.invalid("channelId") }
+            request.setValue(channel, forHTTPHeaderField: "channelId")
+        }
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONEncoder().encode(body)

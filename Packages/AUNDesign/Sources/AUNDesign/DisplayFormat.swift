@@ -158,6 +158,12 @@ public enum DisplayFormat {
         return formatter.localizedString(for: date, relativeTo: now)
     }
 
+    /// A publication timestamp describes elapsed time, including when the author's clock is ahead.
+    public static func published(_ date: Date, to now: Date, _ language: AppLanguage) -> String {
+        guard now.timeIntervalSince(date) >= 60 else { return L10n(language)("time.justNow") }
+        return relative(date, to: now, language)
+    }
+
     /// A file size: "1.2 MB", "١٫٢ م.ب".
     public static func bytes(_ count: Int64, _ language: AppLanguage, style: ByteCountFormatStyle.Style = .file) -> String {
         format(count, ByteCountFormatStyle(style: style), language)

@@ -10,6 +10,16 @@ import Testing
     static let asciiDigits = CharacterSet(charactersIn: "0123456789")
     static let date = Date(timeIntervalSince1970: 1_792_051_200)  // 2026-10-15 UTC
 
+    @Test func publicationTimesShowJustNowForTheFirstMinuteAndClockSkew() {
+        for offset in [-59.9, -0.9, 0, 30] {
+            let timestamp = Self.date.addingTimeInterval(offset)
+            #expect(DisplayFormat.published(timestamp, to: Self.date, .en) == "just now")
+            #expect(DisplayFormat.published(timestamp, to: Self.date, .ar) == "الآن")
+        }
+        let earlier = Self.date.addingTimeInterval(-3600)
+        #expect(DisplayFormat.published(earlier, to: Self.date, .en) == DisplayFormat.relative(earlier, to: Self.date, .en))
+    }
+
     /// Every helper, in one language.
     static func samples(_ language: AppLanguage) -> [String] {
         [

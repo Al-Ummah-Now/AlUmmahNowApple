@@ -83,7 +83,11 @@ public struct ViewerComment: Identifiable, Hashable, Sendable {
     }
 
     /// Whether `userID` wrote it, so it may be edited and deleted.
-    public func isWritten(by userID: String?) -> Bool { userID != nil && author.userID == userID }
+    public func isWritten(by userID: String?, channelID: String? = nil) -> Bool {
+        guard let userID else { return false }
+        if let channelID { return author.channelID == channelID }
+        return (author.channelID == nil || author.channelID == userID) && author.userID == userID
+    }
 }
 
 public enum CommentSort: String, CaseIterable, Sendable { case top, newest }
@@ -264,15 +268,17 @@ extension CommentAuthor {
 public actor FixtureCommentsService: CommentsServicing {
     private var stored: [ViewerComment]
     private let parentID: String
+    private let auth: (any AuthSessionProviding)?
     private let viewer: CommentAuthor
     private let setting: CommentSetting
     private var next = 1
 
     public init(
         parentID: String, viewer: CommentAuthor = .fixtureViewer, setting: CommentSetting = .on,
-        language: AppLanguage = .en, comments: [ViewerComment]? = nil
+        language: AppLanguage = .en, comments: [ViewerComment]? = nil, auth: (any AuthSessionProviding)? = nil
     ) {
         self.parentID = parentID
+        self.auth = auth
         self.viewer = viewer
         self.setting = setting
         stored = comments ?? Self.sample(parentID: parentID, language: language)
@@ -322,9 +328,20 @@ public actor FixtureCommentsService: CommentsServicing {
         ViewerPage(items: stored.filter { $0.replyTo == commentID })
     }
 
-    public func post(_ text: String, replyTo commentID: String?) throws -> ViewerComment {
+    public func post(_ text: String, replyTo commentID: String?) async throws -> ViewerComment {
         guard setting != .off else { throw CoreError.refused(Refusal(code: Refusal.commentsDisabled)) }
         let clean = try CommentText.validated(text, limit: ViewerText.commentLimit)
+        var viewer = self.viewer
+        if let id = try await auth?.viewerCredentials().channelID,
+            let channel = FixtureStudioService.channels.first(where: { $0.id == id })
+        {
+            viewer.channelID = id
+            viewer.displayName = channel.name
+            viewer.displayNameLocalized = channel.nameLocalized
+            viewer.avatarURL =
+                channel.id == "fixture-channel"
+                ? Bundle.module.url(forResource: "channel-logo", withExtension: "png", subdirectory: "thumbs") : nil
+        }
         let comment = ViewerComment(
             id: "mine-\(next)", parentID: parentID, replyTo: commentID, author: viewer, text: clean,
             createdAt: Date(), isHeld: setting == .held)
@@ -365,10 +382,12 @@ public actor FixtureCommentsService: CommentsServicing {
 public final class FixtureCommentsRegistry: @unchecked Sendable {
     private var services: [String: FixtureCommentsService] = [:]
     private let lock = NSLock()
+    private let auth: (any AuthSessionProviding)?
     private let viewer: CommentAuthor
     private let language: AppLanguage
 
-    public init(viewer: CommentAuthor = .fixtureViewer, language: AppLanguage = .en) {
+    public init(viewer: CommentAuthor = .fixtureViewer, language: AppLanguage = .en, auth: (any AuthSessionProviding)? = nil) {
+        self.auth = auth
         self.viewer = viewer
         self.language = language
     }
@@ -382,7 +401,8 @@ public final class FixtureCommentsRegistry: @unchecked Sendable {
                 case "fixture-5": .off
                 default: .on
                 }
-            let service = FixtureCommentsService(parentID: parentID, viewer: viewer, setting: setting, language: language)
+            let service = FixtureCommentsService(
+                parentID: parentID, viewer: viewer, setting: setting, language: language, auth: auth)
             services[parentID] = service
             return service
         }

@@ -28,7 +28,7 @@ public enum ViewerBootstrap {
                 eventCalendarEnabled: defaults.bool(forKey: "AUNFixtureEvents"),
                 signedIn: defaults.bool(forKey: "AUNFixtureSignedIn"),
                 duplicateLibraryEnabled: !featuresOff.contains("duplicates"),
-                additionalViewerPlaylist: defaults.bool(forKey: "AUNFixtureAdditionalPlaylist"))
+                additionalViewerPlaylist: defaults.bool(forKey: "AUNFixtureAdditionalPlaylist"), auth: auth)
             if let auth { bridge.auth = auth }
             return bridge
         }

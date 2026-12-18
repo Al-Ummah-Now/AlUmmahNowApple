@@ -58,7 +58,7 @@
                     stacked
                 }
             }
-            .task(id: actions.isSignedIn) { await model.load() }
+            .task(id: actions.identityKey) { await model.load() }
             .sheet(isPresented: $saving) {
                 SaveToPlaylistSheet(videoID: video.id, actions: actions)
             }
@@ -126,11 +126,22 @@
 
         /// Comments are on for the video, and a private video's only for a signed-in viewer (who may be its owner).
         @ViewBuilder private var buttons: some View {
-            HStack(spacing: FanousScale.spacingSm) {
-                if !actions.isHidden(.like) { likeButton }
-                if !actions.isHidden(.save) { saveButton }
-                if showsComments { commentsButton }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: FanousScale.spacingSm) {
+                    likeAndSave
+                    if showsComments { commentsButton }
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+                    HStack(spacing: FanousScale.spacingSm) { likeAndSave }
+                    if showsComments { commentsButton }
+                }
             }
+        }
+
+        @ViewBuilder private var likeAndSave: some View {
+            if !actions.isHidden(.like) { likeButton.fixedSize(horizontal: true, vertical: false) }
+            if !actions.isHidden(.save) { saveButton.fixedSize(horizontal: true, vertical: false) }
         }
 
         private var showsComments: Bool { !actions.isHidden(.comments) && (!video.isPrivate || actions.isSignedIn) }
