@@ -47,14 +47,18 @@ final class ViewerActionsUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
     }
 
-    /// The library is "You" in More: the tab bar on iPhone, the sidebar on iPad.
+    /// The library is "You" in More: the tab bar on iPhone, the sidebar on iPad (opened first when it is hidden).
     @MainActor
     private func openLibrary(_ app: XCUIApplication, language: String) {
         let tab = app.tabBars.buttons[language == "ar" ? "المزيد" : "More"]
         if tab.waitForExistence(timeout: 5) {
             tab.tap()
         } else {
+            // iPad in portrait hides the split view's sidebar behind the system Show Sidebar button (its label stays
+            // English: it follows the simulator's language, not the app's).
             let section = element(app, "section-more")
+            let sidebar = app.navigationBars.buttons["Show Sidebar"]
+            if !section.exists, sidebar.exists { sidebar.tap() }
             XCTAssertTrue(section.waitForExistence(timeout: 10))
             section.tap()
         }

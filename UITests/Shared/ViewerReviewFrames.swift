@@ -154,6 +154,9 @@
                 if tab.waitForExistence(timeout: 5) {
                     tab.tap()
                 } else {
+                    // iPad in portrait hides the split view's sidebar behind the system Show Sidebar button.
+                    let sidebar = app.navigationBars.buttons["Show Sidebar"]
+                    if !element("section-more").exists, sidebar.exists { sidebar.tap() }
                     press("section-more")
                 }
                 press("more-library")
