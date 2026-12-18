@@ -1,7 +1,7 @@
 import Foundation
 
 /// Calls the current api-videos endpoints. Replaced by `aun-api` when the core ships.
-public struct NativeCatalogService: CatalogServicing, ViewerSearching {
+public struct NativeCatalogService: CatalogServicing, ViewerExploring {
     private let baseURL: URL
     private let session: URLSession
     private let decoder: JSONDecoder
@@ -53,6 +53,40 @@ public struct NativeCatalogService: CatalogServicing, ViewerSearching {
             AUNLog.network.error("Decoding \(String(describing: type), privacy: .public) failed: \(error)")
             throw CoreError.decoding
         }
+    }
+
+    public func trending(language: String?) async throws -> ViewerExplorePage.Rail {
+        struct Response: Decodable {
+            struct Metadata: Decodable { let label: String? }
+            let data: [ViewerExplorePage.Entry]
+            let rail: Metadata?
+        }
+        var parameters = [URLQueryItem(name: "period", value: "week"), URLQueryItem(name: "limit", value: "12")]
+        if let language { parameters.append(URLQueryItem(name: "language", value: language)) }
+        let data = try? await get("/api/trending", query: parameters)
+        if let data, let page = try? decode(Response.self, from: data), !page.data.isEmpty {
+            let newest = page.rail?.label == "new_this_week"
+            return .init(id: newest ? "new" : "week", title: .init(), videos: page.data)
+        }
+        try Task.checkCancellation()
+        var query = ViewerSearchQuery(text: "")
+        query.type = "video"
+        query.sort = "popular"
+        query.date = "month"
+        query.language = language
+        let results = try await search(query)
+        return .init(
+            id: "popular", title: .init(),
+            videos: results.results.prefix(12).compactMap { item in
+                guard let video = item.video, let title = video.title else { return nil }
+                return .init(id: item.id, title: title, titleLocalized: video.titleLocalized)
+            })
+    }
+
+    public func explore(language: String?) async throws -> ViewerExplorePage {
+        let parameters = language.map { [URLQueryItem(name: "language", value: $0)] } ?? []
+        let data = try await get("/api/explore", query: parameters)
+        return try decode(ViewerExplorePage.self, from: data)
     }
 
     public func search(_ query: ViewerSearchQuery) async throws -> ViewerSearchPage {

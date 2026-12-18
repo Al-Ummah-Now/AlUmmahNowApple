@@ -1302,5 +1302,14 @@
 "viewer.search.playlist" = "Playlists";
 "viewer.search.empty" = "No results";
 "viewer.search.more" = "Show more";
+"viewer.explore.title" = "Explore";
+"viewer.explore.language" = "Content language";
+"viewer.explore.en" = "English";
+"viewer.explore.ar" = "Arabic";
+"viewer.explore.categories" = "Categories";
+"viewer.explore.channels" = "New channels";
+"viewer.explore.week" = "Trending this week";
+"viewer.explore.new" = "New this week";
+"viewer.explore.popular" = "Popular this month";
 "viewer.search.prompt" = "Search for videos, channels or playlists";
 "viewer.search.run" = "Search for “%@”";
