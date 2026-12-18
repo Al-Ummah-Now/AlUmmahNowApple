@@ -47,7 +47,12 @@
                 .sheet(isPresented: $composing) {
                     VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
                         Text(l10n(editedPost == nil ? "viewer.post.new" : "viewer.comments.edit")).fanousFont(.title)
-                        TextEditor(text: $draft).frame(minHeight: 120).accessibilityIdentifier("post-draft")
+                        HStack(alignment: .top, spacing: FanousScale.spacingSm) {
+                            ActingAvatar(actions: actions)
+                            TextEditor(text: $draft).frame(minHeight: 120)
+                                .accessibilityLabel(l10n(editedPost == nil ? "viewer.post.new" : "viewer.comments.edit"))
+                                .accessibilityIdentifier("post-draft")
+                        }
                         HStack {
                             Button(l10n("common.cancel")) { composing = false }
                             Spacer()

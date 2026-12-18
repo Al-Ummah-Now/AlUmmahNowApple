@@ -32,6 +32,10 @@ public final class ViewerActions {
 
     @ObservationIgnored private var channel: @MainActor () -> StudioChannel? = { nil }
     @ObservationIgnored private var photo: @MainActor () -> URL? = { nil }
+    @ObservationIgnored private var personal: @MainActor () -> String? = { nil }
+    /// Who comments, likes and posts go out as: the acting channel's name, or the person's own name (nil if unnamed).
+    public func actingName(_ language: AppLanguage) -> String? { channel()?.displayName(language) ?? personal() }
+    public var isActingAsChannel: Bool { channel() != nil }
     public var authorPhoto: URL? { photo() }
     public var currentChannelID: String? { channel()?.id }
     public var identityKey: String? { currentChannelID ?? currentUserID.map { "user:\($0)" } }
@@ -77,6 +81,7 @@ public final class ViewerActions {
             signIn: { await session.signIn() }, sessionEnded: { await session.sessionEnded() })
         channel = { session.actingChannel }
         photo = { session.actingChannel.map(\.avatarURL) ?? session.profilePhotoURL }
+        personal = { session.personalName }
     }
 
     public var isSignedIn: Bool { signedIn() }
