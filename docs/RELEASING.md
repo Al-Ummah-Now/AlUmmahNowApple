@@ -26,20 +26,25 @@ hides another's result, and a job that cannot sign or upload fails with an `::er
 |---|---|---|
 | `verify` | version from the tag; table of App Store Connect app records, missing ones marked (`scripts/asc_app_records.py`, read-only) | the API key secrets for the table |
 | `build` StudioMac (Release, QA) | Developer ID signed, notarized, stapled `.dmg` + `.zip` → GitHub release | `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` **and** `DEVELOPER_ID_P12`, `DEVELOPER_ID_P12_PASSWORD` (fails without them, see below) |
-| `build` StudioIOS, ViewerIOS (Release, QA) | archive, automatic cloud-managed signing, upload to App Store Connect → TestFlight (iPhone + iPad) | the four secrets above + the app record |
-| `build` ViewerTV (Release, QA) | the same for Apple TV → TestFlight (tvOS); archived unsigned, signed by the export (below) | the four secrets above + the app record |
+| `build` StudioIOS, ViewerIOS (Release, QA) | archive, distribution signing at export (below), upload to App Store Connect → TestFlight (iPhone + iPad) | the four secrets above + the app record |
+| `build` ViewerTV (Release, QA) | the same for Apple TV → TestFlight (tvOS) | the four secrets above + the app record |
 | `build` ViewerMac (Release, QA) | Mac App Store build → App Store Connect → TestFlight for Mac | the four secrets above + the app record |
 | `publish` | GitHub release with the Studio for Mac files and `SHA256SUMS.txt`; runs even if other apps failed, but needs both Studio for Mac builds | nothing (unsigned files are marked `-unsigned`) |
 | `listings` (runs even if some builds failed) | per app in `APPLE_LISTINGS`: screenshots generated in the job + `store/apple/<app>/metadata` → App Store Connect for this version (`fastlane deliver`, no binary, **no review submission**) | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` + repository variable `APPLE_LISTINGS` |
 
-### How each app is signed on CI (learned from v0.1.9, 2026-12-18)
+### How each app is signed on CI (learned from v0.1.9 and v0.1.10, 2026-12-18)
 
-- **iPhone, iPad and Mac App Store apps**: `xcodebuild archive -allowProvisioningUpdates` with the API key signs the
-  archive with an Xcode-managed development profile; `-exportArchive` (method `app-store-connect`, destination
-  `upload`) re-signs with a cloud-managed Apple Distribution certificate and an App Store profile, then uploads.
-- **Apple TV**: a tvOS development profile needs a registered Apple TV, and the team has none ("Your team has no
-  devices from which to generate a provisioning profile"). The TV app has no entitlements, so `release.sh` archives
-  it unsigned and the export does all the signing (App Store distribution, no device needed).
+- **Never for development.** Archiving with automatic signing (`-allowProvisioningUpdates` with the API key) signs
+  for development, and on a fresh runner that makes a new "Apple Development: Created via API" certificate every job:
+  v0.1.10 made ten in one run and the rest of its jobs failed with "Your account has reached the maximum number of
+  certificates". So `release.sh` and `admin-release.sh` archive with `CODE_SIGNING_ALLOWED=NO`, then
+  `scripts/adhoc_sign_archive.py` ad hoc signs the archived bundles with their own expanded entitlements (Xcode
+  refuses to ad hoc sign an iOS app itself, and the export takes entitlements from the archived signature, so an
+  unsigned archive would lose universal links, passkeys and push). Every signed build reads the team's development
+  certificate count before and after (`asc_app_records.py --dev-certificates`) and fails if it grew.
+- **iPhone, iPad, Apple TV and Mac App Store apps**: `-exportArchive` (method `app-store-connect`, destination
+  `upload`) signs with the cloud-managed Apple Distribution certificate and an App Store profile it makes through the
+  API key, then uploads. No device is needed (a tvOS development profile would need a registered Apple TV).
 - **Studio for Mac (Developer ID)**: an App Store Connect API key, even with the Admin role, cannot use cloud-managed
   Developer ID certificates ("Cloud signing permission error"); only the Account Holder's own Xcode session can. So CI
   needs the exported **Developer ID Application** certificate (`DEVELOPER_ID_P12`). With it, the export still makes a
@@ -53,7 +58,11 @@ hides another's result, and a job that cannot sign or upload fails with an `::er
 
 Without the secrets: Mac apps are ad hoc signed (first launch: right-click › Open); iPhone, iPad and TV builds are
 unsigned device archives kept as workflow artifacts only. `workflow_dispatch` builds the same matrix from any branch,
-never uploads (the API key is blanked for the run) and never creates a release.
+never uploads (the API key is blanked for the run) and never creates a release. With **signed_dry_run** ticked it
+keeps the API key and signs and exports every app exactly as a tag does, then checks that each exported bundle kept
+its archived entitlements, is signed by a distribution certificate and that no development certificate was made; it
+never uploads, notarizes or keeps a signed file. Missing app records are reported but do not stop a dry run;
+Studio for Mac still fails without `DEVELOPER_ID_P12`.
 
 ## Version and build number
 
@@ -254,8 +263,8 @@ Release; set in `Configs/*.xcconfig`), and the RP domain serves `/.well-known/ap
 `<APPLE_TEAM_ID>.<bundle id>` under `webcredentials.apps`.
 
 - The App IDs `net.alummahnow.studio(.qa)`, `net.alummahnow.studio.mac(.qa)`, `net.alummahnow.admin(.qa)` and
-  `net.alummahnow.admin.mac(.qa)` need the **Associated Domains** capability. The cloud-managed signing path (`-allowProvisioningUpdates` with the API key) turns it on and makes
-  matching profiles by itself.
+  `net.alummahnow.admin.mac(.qa)` need the **Associated Domains** capability. The export's automatic distribution signing (`-allowProvisioningUpdates` with the API key) turns it on
+  and makes matching profiles by itself.
 - The `DEVELOPER_ID_P12` Mac path signs by hand without a profile, so it builds with
   `AUN_ENTITLEMENTS_VARIANT=.debug` (no Associated Domains). That build has no native passkeys; "Sign in another
   way" still works. CI test builds (ad hoc) use the same variant, because macOS will not launch an app that claims a

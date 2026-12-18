@@ -5,11 +5,18 @@ name: Release
 #   store listings      → App Store Connect (metadata + screenshots, never submitted), for the apps in APPLE_LISTINGS
 # Version and build number come from the tag (scripts/release-version.sh). Without the Apple secrets every step builds
 # unsigned and says which secret is missing; the run stays green. workflow_dispatch builds the same matrix from any
-# branch, keeps the files as workflow artifacts and never uploads or releases anything.
+# branch, keeps the files as workflow artifacts and never uploads or releases anything; with signed_dry_run it also
+# signs and exports every app exactly as a release does (distribution signing only) and checks the result, but uploads,
+# notarizes and keeps nothing signed.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      signed_dry_run:
+        description: Sign and export with the Apple secrets, check entitlements and certificates, upload nothing
+        type: boolean
+        default: false
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
@@ -102,10 +109,14 @@ jobs:
           path: build/DerivedData/SourcePackages
           key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
       # A dispatch from a branch never uploads, even with the secrets: store builds come from main tags only.
-      - if: needs.verify.outputs.release != 'true'
+      - if: needs.verify.outputs.release != 'true' && !inputs.signed_dry_run
         run: |
           echo "ASC_KEY_P8=" >> "$GITHUB_ENV"
           echo "::notice::workflow_dispatch: unsigned build, nothing uploaded."
+      - if: needs.verify.outputs.release != 'true' && inputs.signed_dry_run
+        run: |
+          echo "AUN_SIGNED_DRY_RUN=1" >> "$GITHUB_ENV"
+          echo "::notice::workflow_dispatch signed dry run: distribution signed and checked, nothing uploaded or kept."
       - run: scripts/release.sh ${{ matrix.scheme }} ${{ matrix.config }} dist
       - uses: actions/upload-artifact@v4
         with:
