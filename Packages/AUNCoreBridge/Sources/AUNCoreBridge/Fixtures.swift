@@ -34,7 +34,7 @@ public struct FixtureCatalogService: CatalogServicing {
                 descriptionLocalized: item.summary, thumbnailURL: FixtureLibrary.thumbnail(item.thumb, arabic: arabic),
                 playURL: URL(string: "https://fixtures.invalid/\(item.index)/playlist.m3u8"), channelID: "fixture-channel",
                 channelName: FixtureLibrary.channelName.en, channelNameLocalized: FixtureLibrary.channelName,
-                views: item.views, durationSeconds: item.seconds, category: "quran_tafsir",
+                channelAvatarURL: channelArtwork("fixture-avatar"), views: item.views, durationSeconds: item.seconds, category: "quran_tafsir",
                 dateCreated: FixtureLibrary.uploaded(item, now: now), availableResolutions: ["240p", "360p"])
         }
     }

@@ -9,6 +9,8 @@ struct VideoCardContent: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let video: Video
     var lifted = false
+    /// Off where the page puts its own meta line under the card (Up next, whose channel name is a link).
+    var showsMeta = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -33,7 +35,7 @@ struct VideoCardContent: View {
                         .multilineTextAlignment(.leading)
                         .fanousLineBox(.label, lines: 2)
                 }
-                metadata
+                if showsMeta { metadata }
             }
             .padding(.horizontal, 2)
         }

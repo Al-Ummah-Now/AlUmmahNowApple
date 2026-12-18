@@ -24,6 +24,8 @@ struct ViewerChannelSubscribeButton: View {
     let profile: ViewerChannelProfile
     let service: any ViewerCollectionsServing
     let showsCount: Bool
+    /// The subscriber count each time the server reports it, for a page that shows the count itself.
+    var onCount: ((Int) -> Void)?
 
     var body: some View {
         Group {
@@ -46,6 +48,9 @@ struct ViewerChannelSubscribeButton: View {
             defer { busy = false }
             owner = (try? await service.ownsChannel(profile: profile)) ?? false
             status = try? await service.channelSubscription(id: id)
+        }
+        .onChange(of: status?.subscriberCount) { _, count in
+            if let count { onCount?(count) }
         }
         .alert(l10n("viewer.channel.subscriptionError"), isPresented: $failed) {
             Button(l10n("common.cancel"), role: .cancel) {}

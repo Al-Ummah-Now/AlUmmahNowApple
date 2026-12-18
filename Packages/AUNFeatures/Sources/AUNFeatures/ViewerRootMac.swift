@@ -159,10 +159,14 @@
             Group {
                 switch destination {
                 case .video(let id):
-                    WatchView(
-                        videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL,
-                        siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads, auth: core.auth,
-                        openVideo: { openWindow(id: ViewerRootView.watchWindowID, value: ViewerDestination.video($0)) })
+                    // In a stack, so the channel row and the Up next cards' channel names open the channel here.
+                    NavigationStack {
+                        WatchView(
+                            videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL,
+                            siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads,
+                            auth: core.auth,
+                            openVideo: { openWindow(id: ViewerRootView.watchWindowID, value: ViewerDestination.video($0)) })
+                    }
                 case .live(let id): LiveWatchView(streamID: id, core: core)
                 case .liveList: EmptyView()
                 }
