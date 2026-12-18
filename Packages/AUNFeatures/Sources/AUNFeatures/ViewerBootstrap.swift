@@ -2,6 +2,11 @@ import AUNCoreBridge
 import Foundation
 
 public enum ViewerBootstrap {
+    static var reviewSearch: Bool {
+        let defaults = UserDefaults.standard
+        return defaults.bool(forKey: "AUNUseFixtures") && defaults.bool(forKey: "AUNReviewSearch")
+    }
+
     /// `-AUNUseFixtures YES` selects hermetic data for UI tests; `-AUNFixturePlayable YES` makes its videos play a
     /// bundled clip (store screenshots), `-AUNFixtureLive YES` puts live streams on air. `auth`: the signed-in viewer
     /// (`ViewerSession.auth`); without it the apps run as a guest.

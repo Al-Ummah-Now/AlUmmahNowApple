@@ -35,6 +35,10 @@ final class DiagnosticsSnapshotTests: XCTestCase {
         let diagnostics = DiagnosticsSnapshot.control(app, identifier: "accounts-diagnostics")
         let form = app.collectionViews.firstMatch
         for _ in 0..<3 where !(diagnostics.exists && diagnostics.isHittable) { form.swipeUp() }
-        try DiagnosticsSnapshot.capture(diagnostics, app: app, configuration: configuration, test: self)
+        // UIKit 27.2 changes the Accounts form's layout and switch rendering.
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        let variant = version.majorVersion == 27 && version.minorVersion >= 2 ? "-ios27-2" : ""
+        try DiagnosticsSnapshot.capture(
+            diagnostics, app: app, configuration: configuration, test: self, referenceVariant: variant)
     }
 }

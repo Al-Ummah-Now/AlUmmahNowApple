@@ -10,7 +10,7 @@
 
     /// Every key screen in every site theme, light and dark, English and Arabic.
     ///
-    /// References come from the CI simulator (iPhone 17, iOS 27.0): a missing reference is recorded and fails the run, and CI
+    /// References come from the CI simulator (iPhone 17): a missing reference is recorded and fails the run, and CI
     /// uploads `__Snapshots__` as an artifact to commit. `RECORD_SNAPSHOTS=1` re-records them all.
     @MainActor @Suite(.serialized) struct SnapshotTests {
         nonisolated static let themes = FanousThemeID.allCases
@@ -32,11 +32,17 @@
             let host = UIHostingController(rootView: root)
             let traits = UITraitCollection(userInterfaceStyle: style)
             let record = ProcessInfo.processInfo.environment["RECORD_SNAPSHOTS"] == "1"
+            // iOS 27.2 renders the native chat menu glyph differently on the dark Zujaj material.
+            let version = ProcessInfo.processInfo.operatingSystemVersion
+            let systemVariant =
+                name == "live" && theme == .zujaj && style == .dark
+                    && version.majorVersion == 27 && version.minorVersion >= 2 ? "-ios27-2" : ""
+            let appearance = style == .dark ? "dark" : "light"
             withSnapshotTesting(record: record ? .all : .missing) {
                 assertSnapshot(
                     of: host,
                     as: .image(precision: 0.97, perceptualPrecision: 0.95, size: CGSize(width: 393, height: 620), traits: traits),
-                    named: "\(name)-\(theme.rawValue)-\(language.rawValue)-\(style == .dark ? "dark" : "light")",
+                    named: "\(name)-\(theme.rawValue)-\(language.rawValue)-\(appearance)\(systemVariant)",
                     line: line)
             }
         }

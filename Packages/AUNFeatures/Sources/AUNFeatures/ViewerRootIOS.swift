@@ -17,6 +17,7 @@
         @State private var showDuplicateLibrary = false
         @State private var duplicateCollections: [DuplicateLibraryCollection] = []
         @State private var showEvents = false
+        @State private var showingSearch = ViewerBootstrap.reviewSearch
         private let core: CoreBridge
         private let session: ViewerSession
 
@@ -37,6 +38,13 @@
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItemGroup(placement: .topBarTrailing) {
+                            if core.catalog is any ViewerSearching {
+                                Button {
+                                    showingSearch = true
+                                } label: {
+                                    Image(systemName: "magnifyingglass").accessibilityLabel(l10n("viewer.search.title"))
+                                }
+                            }
                             if features.isOn(.eventCalendar) {
                                 Button {
                                     showEvents = true
@@ -68,6 +76,11 @@
                     }
                     .fanousNavigationBar()
                     .fanousBottomEdge(corner: Self.corner)
+                    .navigationDestination(isPresented: $showingSearch) {
+                        if let search = core.catalog as? any ViewerSearching {
+                            ViewerSearchView(service: search, environment: core.environment) { path.append(.video($0)) }
+                        }
+                    }
                     .navigationDestination(for: ViewerDestination.self) { destination in
                         screen(destination)
                             .navigationBarTitleDisplayMode(.inline)

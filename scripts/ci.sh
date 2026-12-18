@@ -49,7 +49,18 @@ found() { # name [platform version]
   done
   echo "$udid"
 }
-settled() { local udid; udid=$(found "$@") || return; xcrun simctl bootstatus "$udid" -b >/dev/null || return; echo "$udid"; }
+settled() {
+  local udid attempt
+  for attempt in 1 2; do
+    udid=$(found "$@") || return
+    if xcrun simctl bootstatus "$udid" -b >/dev/null && xcrun simctl list devices booted | grep -q "$udid"; then
+      echo "$udid"
+      return
+    fi
+    echo "Simulator $udid did not stay booted (attempt $attempt)." >&2
+  done
+  return 1
+}
 # A simulator that has just booted can still be unknown to xcodebuild ("tvOS Simulator (null) doesn't match", "Unable
 # to find a destination matching"). Wait until the scheme lists it, for up to two minutes.
 listed() { # scheme udid
@@ -61,6 +72,27 @@ listed() { # scheme udid
   done
 }
 
+# CI provides an already built test plan. Keep the workspace entry point for local runs.
+run_ios_tests() { # scheme destination [test filters]
+  local scheme="$1" udid="$2"
+  shift 2
+  local command=(test "${COMMON[@]}" -scheme "$scheme" "${UNSIGNED[@]}")
+  local retry=()
+  if [[ -n "${AUN_TEST_XCTESTRUN:-}" ]]; then
+    [[ -f "$AUN_TEST_XCTESTRUN" ]] || return 1
+    mkdir -p "$DERIVED/Logs/Test"
+    command=(test-without-building -xctestrun "$AUN_TEST_XCTESTRUN"
+      -resultBundlePath "$DERIVED/Logs/Test/$scheme.xcresult")
+    # A simulator launch or AX snapshot can fail transiently. Repeat only a failed test
+    # in a fresh process. A persistent failure still fails the check.
+    retry=(-retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES)
+  fi
+  xcodebuild "${command[@]}" -destination "platform=iOS Simulator,id=$udid" \
+    -parallel-testing-enabled NO -collect-test-diagnostics never \
+    -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 \
+    ${retry[@]+"${retry[@]}"} "$@"
+}
+
 # Each selected class runs on one runner. Its complement includes every remaining test, including new classes.
 split_ios_scheme() {
   local scheme=$1 selection=$2 class
@@ -69,9 +101,7 @@ split_ios_scheme() {
   for class in "$@"; do filters+=("-${selection}-testing:${scheme}UITests/$class"); done
   local udid
   udid=$(settled "$IPHONE") || return
-  xcodebuild test "${COMMON[@]}" -scheme "$scheme" -destination "platform=iOS Simulator,id=$udid" \
-    -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 \
-    "${filters[@]}" "${UNSIGNED[@]}"
+  run_ios_tests "$scheme" "$udid" "${filters[@]}"
 }
 
 case "${1:-}" in
@@ -115,8 +145,7 @@ case "${1:-}" in
     ;;
   ipad)
     UDID=$(settled "$IPAD")
-    xcodebuild test "${COMMON[@]}" -scheme ViewerIOS -only-testing:ViewerIOSUITests \
-      -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}"
+    run_ios_tests ViewerIOS "$UDID" -only-testing:ViewerIOSUITests
     ;;
   tvos)
     if [[ -z "${AUN_TVOS_UDID:-}" ]]; then resolve_tv; else tv_udid="$AUN_TVOS_UDID"; fi
@@ -168,12 +197,11 @@ case "${1:-}" in
   admin)
     # The Admin app on fixtures (no network, no pushes, no AI): unit tests and UI flows on iPhone. iPad: admin-ipad.
     UDID=$(settled "$IPHONE")
-    xcodebuild test "${COMMON[@]}" -scheme AdminIOS -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}"
+    run_ios_tests AdminIOS "$UDID"
     ;;
   admin-ipad)
     UDID=$(settled "$IPAD")
-    xcodebuild test "${COMMON[@]}" -scheme AdminIOS -only-testing:AdminIOSUITests \
-      -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}"
+    run_ios_tests AdminIOS "$UDID" -only-testing:AdminIOSUITests
     ;;
   admin-mac)
     xcodebuild test "${COMMON[@]}" -scheme AdminMac -destination "platform=macOS" "${ADHOC[@]}"

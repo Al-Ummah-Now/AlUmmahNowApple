@@ -26,7 +26,7 @@ enum DiagnosticsSnapshot {
 
     static func capture(
         _ control: XCUIElement, app: XCUIApplication, configuration: Configuration, test: XCTestCase,
-        file: StaticString = #filePath, line: UInt = #line
+        referenceVariant: String = "", file: StaticString = #filePath, line: UInt = #line
     ) throws {
         let label = title(configuration.language)
         XCTAssertTrue(control.waitForExistence(timeout: 10), file: file, line: line)
@@ -46,7 +46,7 @@ enum DiagnosticsSnapshot {
         let actual = try normalized(section.screenshot().image, file: file, line: line)
         let directory = URL(fileURLWithPath: String(describing: file)).deletingLastPathComponent()
             .appendingPathComponent("__Snapshots__/DiagnosticsSnapshotTests", isDirectory: true)
-        let reference = directory.appendingPathComponent(name + ".png")
+        let reference = directory.appendingPathComponent(name + referenceVariant + ".png")
         let recording = ProcessInfo.processInfo.environment["AUN_RECORD_DIAGNOSTICS"] == "1"
         if recording || !FileManager.default.fileExists(atPath: reference.path) {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
