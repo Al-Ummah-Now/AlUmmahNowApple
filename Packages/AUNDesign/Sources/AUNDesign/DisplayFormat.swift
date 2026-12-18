@@ -244,6 +244,19 @@ public enum DisplayFormat {
     /// "1.2K subscribers", «ألفا مشترك», «٣ مشتركين» (keys `count.subscribers.*`).
     public static func subscribers(_ count: Int, _ l10n: L10n) -> String { counted(count, "count.subscribers", l10n) }
 
+    /// "12 comments", «١٢ تعليقًا», «تعليقان» (keys `count.comments.*`).
+    public static func comments(_ count: Int, _ l10n: L10n) -> String {
+        counted(count, "count.comments", l10n, spellMillions: true)
+    }
+
+    /// "3 replies", «٣ ردود», «ردّان» (keys `count.replies.*`).
+    public static func replies(_ count: Int, _ l10n: L10n) -> String {
+        counted(count, "count.replies", l10n, spellMillions: true)
+    }
+
+    /// "70 votes", «٧٠ صوتًا», «صوتان» (keys `count.votes.*`).
+    public static func votes(_ count: Int, _ l10n: L10n) -> String { counted(count, "count.votes", l10n, spellMillions: true) }
+
     /// "7 days", «٧ أيام», «٢٨ يومًا», «يومان», with the noun agreeing with the count (keys `count.days.*`).
     public static func days(_ count: Int, _ l10n: L10n) -> String { counted(count, "count.days", l10n) }
 

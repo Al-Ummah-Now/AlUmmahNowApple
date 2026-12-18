@@ -93,9 +93,11 @@ public struct ViewerReportRequest: Identifiable, Equatable, Sendable {
     }
 }
 
-/// One blocked channel or live-chat author stored on this device while the viewer is guest-only.
+/// One blocked channel or person stored on this device. The videos API has no viewer blocks yet; see `ViewerBlockSyncing`.
 public struct BlockedEntry: Identifiable, Hashable, Codable, Sendable {
-    public enum Kind: String, Codable, Hashable, Sendable { case channel, chatUser }
+    /// `chatUser` and `person` share one key per account (`user:id:`): a person blocked in a chat is blocked in comments
+    /// and posts too, and the other way round. `person` is one blocked from a comment or a post.
+    public enum Kind: String, Codable, Hashable, Sendable { case channel, chatUser, person }
 
     public var id: String
     public var kind: Kind
@@ -110,13 +112,28 @@ public struct BlockedEntry: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
-/// Device-local block list for the guest Viewer apps (App Store 1.2, AlUmmahNowApple#91).
-/// Hides videos and live streams from blocked channels and messages from blocked live-chat users immediately.
+/// Sends a block or an unblock to the server once the videos API keeps viewer blocks (only channel-to-person blocks
+/// exist there today, for a channel's moderators). Until then blocks stay on the device and nothing is sent.
+public protocol ViewerBlockSyncing: Sendable {
+    func blocked(_ entry: BlockedEntry) async
+    func unblocked(id: String) async
+}
+
+public struct NoViewerBlockSync: ViewerBlockSyncing {
+    public init() {}
+    public func blocked(_ entry: BlockedEntry) async {}
+    public func unblocked(id: String) async {}
+}
+
+/// Device-local block list for the Viewer apps (App Store 1.2, AlUmmahNowApple#91). Hides videos and live streams from
+/// blocked channels, and the chat messages, comments and post comments of blocked people, immediately.
 @MainActor @Observable
 public final class ViewerBlockStore {
     public static let shared = ViewerBlockStore()
 
     public private(set) var entries: [BlockedEntry] = []
+    /// The server hook; a no-op until the API keeps viewer blocks.
+    @ObservationIgnored public var sync: any ViewerBlockSyncing = NoViewerBlockSync()
 
     private let defaults: UserDefaults
     private let persists: Bool
@@ -136,21 +153,42 @@ public final class ViewerBlockStore {
     public func blockChannel(id: String?, name: String) {
         let keyID = Self.channelKey(id: id, name: name)
         guard !entries.contains(where: { $0.id == keyID }) else { return }
-        entries.insert(BlockedEntry(id: keyID, kind: .channel, name: name), at: 0)
+        let entry = BlockedEntry(id: keyID, kind: .channel, name: name)
+        entries.insert(entry, at: 0)
         save()
+        synced(entry)
     }
 
     /// Blocks a live-chat user by stable user ID only (parity with Android #70; never falls back to display name).
     public func blockChatUser(id: String?, name: String) {
+        add(id: id, kind: .chatUser, name: name)
+    }
+
+    /// Blocks the author of a comment or a post comment by their account id: their comments and chat messages
+    /// disappear everywhere at once.
+    public func blockPerson(id: String?, name: String) {
+        add(id: id, kind: .person, name: name)
+    }
+
+    private func add(id: String?, kind: BlockedEntry.Kind, name: String) {
         guard let keyID = Self.chatUserKey(id: id) else { return }
         guard !entries.contains(where: { $0.id == keyID }) else { return }
-        entries.insert(BlockedEntry(id: keyID, kind: .chatUser, name: name), at: 0)
+        let entry = BlockedEntry(id: keyID, kind: kind, name: name)
+        entries.insert(entry, at: 0)
         save()
+        synced(entry)
     }
 
     public func unblock(id: String) {
         entries.removeAll { $0.id == id }
         save()
+        let sync = sync
+        Task { await sync.unblocked(id: id) }
+    }
+
+    private func synced(_ entry: BlockedEntry) {
+        let sync = sync
+        Task { await sync.blocked(entry) }
     }
 
     /// Removes any blocked channel entry matching `id` or fallback `name` (handles entries saved before a channel ID was present).
@@ -192,8 +230,17 @@ public final class ViewerBlockStore {
     }
 
     public func isChatUserBlocked(id: String? = nil, name: String? = nil) -> Bool {
+        isPersonBlocked(id: id)
+    }
+
+    /// Whether the person with this account id is blocked, from a chat, a comment or a post.
+    public func isPersonBlocked(id: String?) -> Bool {
         guard let byID = Self.chatUserKey(id: id) else { return false }
-        return entries.contains { $0.kind == .chatUser && $0.id == byID }
+        return entries.contains { $0.kind != .channel && $0.id == byID }
+    }
+
+    public func filterComments(_ comments: [ViewerComment]) -> [ViewerComment] {
+        comments.filter { !isPersonBlocked(id: $0.author.userID) }
     }
 
     public func filterVideos(_ videos: [Video]) -> [Video] {
@@ -450,7 +497,15 @@ struct BlockedChannelCard: View {
         private func displayName(for entry: BlockedEntry) -> String {
             let trimmed = entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
             if !trimmed.isEmpty { return trimmed }
-            return l10n(entry.kind == .channel ? "safety.blockedList.kind.channel" : "safety.blockedList.kind.user")
+            return l10n(Self.kindKey(entry.kind))
+        }
+
+        static func kindKey(_ kind: BlockedEntry.Kind) -> String {
+            switch kind {
+            case .channel: "safety.blockedList.kind.channel"
+            case .chatUser: "safety.blockedList.kind.user"
+            case .person: "safety.blockedList.kind.person"
+            }
         }
 
         private func entryLabels(_ entry: BlockedEntry) -> some View {
@@ -459,15 +514,10 @@ struct BlockedChannelCard: View {
                     .font(.system(size: bodySize, weight: .medium))
                     .foregroundStyle(Fanous.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(
-                    l10n(
-                        entry.kind == .channel
-                            ? "safety.blockedList.kind.channel" : "safety.blockedList.kind.user"
-                    )
-                )
-                .font(.system(size: captionSize))
-                .foregroundStyle(Fanous.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+                Text(l10n(Self.kindKey(entry.kind)))
+                    .font(.system(size: captionSize))
+                    .foregroundStyle(Fanous.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
 

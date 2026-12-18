@@ -59,6 +59,7 @@
             }
             .environment(\.viewerSubscriptionSession, .init(generation: session.generation) { showingAccount = true })
             .environment(actions)
+            .environment(\.openViewerDestination, OpenViewerDestination { path.append($0) })
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)
             }
@@ -207,6 +208,7 @@
             case .live(let id): LiveWatchView(streamID: id, core: core)
             case .liveList: LiveListView(live: core.live) { path.append(ViewerDestination.live($0.id)) }
             case .library: ViewerLibraryView(actions: actions) { path.append(ViewerDestination.video($0)) }
+            case .channel(let id): ViewerChannelScreen(id: id, core: core) { path.append(ViewerDestination.video($0)) }
             }
         }
     }

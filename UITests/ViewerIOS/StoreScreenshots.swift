@@ -129,8 +129,46 @@ final class StoreScreenshots: XCTestCase {
                     XCTAssertTrue(card.waitForExistence(timeout: 30))
                     StoreScreenshot.capture(more, self, .init(language: language, theme: theme, index: 3, name: "home-more"))
                     more.terminate()
+                    signedInFrames(language, theme)
                 }
             }
         }
+    }
+
+    /// Review-only frames of the signed-in viewer: the header's Sign in, the account sheet, a video's comments and the
+    /// live chat composer, all on fixtures (`-AUNFixtureSignedIn`), never a real account.
+    @MainActor
+    private func signedInFrames(_ language: String, _ theme: String) {
+        let guest = StoreScreenshot.launch(language, theme, extra: home + ["-AUNFixtureSignedIn", "NO"])
+        XCTAssertTrue(guest.buttons["sign-in"].waitForExistence(timeout: 30))
+        StoreScreenshot.capture(guest, self, .init(language: language, theme: theme, index: 4, name: "sign-in"))
+        guest.terminate()
+
+        let account = StoreScreenshot.launch(language, theme, extra: home + ["-AUNFixtureSignedIn", "YES"])
+        XCTAssertTrue(account.buttons["account-button"].waitForExistence(timeout: 30))
+        account.buttons["account-button"].tap()
+        XCTAssertTrue(account.descendants(matching: .any)["account-name"].waitForExistence(timeout: 20))
+        StoreScreenshot.capture(account, self, .init(language: language, theme: theme, index: 5, name: "account"))
+        account.terminate()
+
+        // The comments sheet, opened from the Comments button beside Like and Save.
+        let watch = StoreScreenshot.launch(
+            language, theme, extra: ["-AUNFixtureSignedIn", "YES", "-AUNOpenVideo", "fixture-1"])
+        let comments = watch.descendants(matching: .any)["watch-comments"]
+        XCTAssertTrue(comments.waitForExistence(timeout: 30))
+        comments.tap()
+        XCTAssertTrue(watch.descendants(matching: .any)["comments-count"].waitForExistence(timeout: 20))
+        StoreScreenshot.capture(watch, self, .init(language: language, theme: theme, index: 6, name: "comments"))
+        watch.terminate()
+
+        let live = StoreScreenshot.launch(
+            language, theme,
+            extra: [
+                "-AUNFixtureSignedIn", "YES", "-AUNFixtureLive", "YES", "-AUNOpenLive",
+                "7c2e9b41-5d0f-4a86-9e13-b8f60d2a7c55",
+            ])
+        XCTAssertTrue(live.descendants(matching: .any)["chat-composer"].waitForExistence(timeout: 30))
+        StoreScreenshot.capture(live, self, .init(language: language, theme: theme, index: 7, name: "chat"))
+        live.terminate()
     }
 }

@@ -122,11 +122,22 @@ import SwiftUI
         /// beyond 1000.
         static func chatHeight(room: CGFloat, minimum: CGFloat) -> CGFloat { min(max(room, minimum), 1000) }
         @State private var model: LiveWatchModel
+        @Environment(ViewerActions.self) private var actions: ViewerActions?
+        /// The signed-in viewer's chat and reminder, once the stream is read.
+        @State private var writer: LiveChatWriter?
+        private let streamID: String
         private let webBaseURL: URL
 
         public init(streamID: String, core: CoreBridge) {
             _model = State(initialValue: LiveWatchModel(streamID: streamID, live: core.live, catalog: core.catalog))
+            self.streamID = streamID
             webBaseURL = core.environment.webBaseURL
+        }
+
+        /// The stream's channel once it is read ("" without one), nil before.
+        private var loadedChannel: String? {
+            if case .loaded(let content) = model.state { return content.stream.channelID ?? "" }
+            return nil
         }
 
         private var blockStore: ViewerBlockStore { .shared }
@@ -157,6 +168,16 @@ import SwiftUI
                 model.setBlocked(nowBlocked)
             }
             .onDisappear { model.close() }
+            // Again after a sign-in or sign-out: what the viewer may do in the chat depends on who they are
+            .task(id: "\(loadedChannel ?? "-")|\(actions?.isSignedIn == true)") {
+                guard let actions, let channel = loadedChannel else { return }
+                if writer == nil {
+                    writer = LiveChatWriter(
+                        streamID: streamID, channelID: channel.isEmpty ? nil : channel, actions: actions)
+                }
+                await writer?.load()
+            }
+            .overlay(alignment: .bottom) { if let actions { ViewerActionToast(actions: actions) } }
         }
 
         @ViewBuilder private func page(_ content: LiveContent, size: CGSize) -> some View {
@@ -192,7 +213,7 @@ import SwiftUI
             LiveChatView(
                 streamID: content.stream.id, webBaseURL: webBaseURL, messages: model.messages, pinned: model.pinned,
                 isReplay: content.mode == .recording,
-                onRemoveOwnMessage: { message in Task { await model.removeOwn(message) } }
+                onRemoveOwnMessage: { message in Task { await model.removeOwn(message) } }, writer: writer
             )
             .alert(l10n("live.chat.removeFailed"), isPresented: $model.removeFailed) {
                 Button(l10n("common.done"), role: .cancel) {}
@@ -260,6 +281,7 @@ import SwiftUI
                         }
                     } else {
                         LiveNotice(content: content, untilStart: model.untilStart)
+                        if content.mode == .soon, let writer { LiveReminderButton(writer: writer) }
                     }
                     LiveDetails(content: content, viewers: model.viewers, webBaseURL: webBaseURL)
                 }

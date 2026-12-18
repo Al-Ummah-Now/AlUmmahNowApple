@@ -12,9 +12,9 @@
       "primaryCategory": "PHOTO_AND_VIDEO",
       "secondaryCategory": "ENTERTAINMENT",
       "controls": { "parentalControls": false, "ageAssurance": false },
-      "capabilities": { "unrestrictedWebAccess": false, "userGeneratedContent": true, "socialMedia": true, "socialMediaDisabledUnder13": false, "messagingAndChat": false, "sharedLocation": false, "advertising": false, "datingAndRelationships": false, "contests": false, "gambling": false, "simulatedGambling": false, "lootBoxes": false },
+      "capabilities": { "unrestrictedWebAccess": false, "userGeneratedContent": true, "socialMedia": true, "socialMediaDisabledUnder13": false, "messagingAndChat": true, "sharedLocation": false, "advertising": false, "datingAndRelationships": false, "contests": false, "gambling": false, "simulatedGambling": false, "lootBoxes": false },
       "content": { "profanityOrCrudeHumor": "none", "horrorOrFearThemes": "none", "alcoholTobaccoDrugs": "infrequent", "medicalOrTreatment": "infrequent", "healthOrWellness": "infrequent", "matureOrSuggestive": "infrequent", "sexualContentOrNudity": "none", "graphicSexualContent": "none", "cartoonViolence": "none", "realisticViolence": "infrequent", "graphicViolence": "none", "gunsOrWeapons": "infrequent" },
-      "sources": ["Apps/ViewerIOS/Info.plist", "Packages/AUNFeatures/Sources/AUNFeatures/ViewerRootIOS.swift", "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Services.swift"]
+      "sources": ["Apps/ViewerIOS/Info.plist", "Packages/AUNFeatures/Sources/AUNFeatures/ViewerRootIOS.swift", "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Services.swift", "Packages/AUNFeatures/Sources/AUNFeatures/Community/CommentsViews.swift", "Packages/AUNFeatures/Sources/AUNFeatures/Community/TermsGate.swift", "Packages/AUNFeatures/Sources/AUNFeatures/Live/LiveChatComposer.swift"]
     },
     "viewer-mac": {
       "rating": "13+",
@@ -22,9 +22,9 @@
       "primaryCategory": "PHOTO_AND_VIDEO",
       "secondaryCategory": "ENTERTAINMENT",
       "controls": { "parentalControls": false, "ageAssurance": false },
-      "capabilities": { "unrestrictedWebAccess": false, "userGeneratedContent": true, "socialMedia": true, "socialMediaDisabledUnder13": false, "messagingAndChat": false, "sharedLocation": false, "advertising": false, "datingAndRelationships": false, "contests": false, "gambling": false, "simulatedGambling": false, "lootBoxes": false },
+      "capabilities": { "unrestrictedWebAccess": false, "userGeneratedContent": true, "socialMedia": true, "socialMediaDisabledUnder13": false, "messagingAndChat": true, "sharedLocation": false, "advertising": false, "datingAndRelationships": false, "contests": false, "gambling": false, "simulatedGambling": false, "lootBoxes": false },
       "content": { "profanityOrCrudeHumor": "none", "horrorOrFearThemes": "none", "alcoholTobaccoDrugs": "infrequent", "medicalOrTreatment": "infrequent", "healthOrWellness": "infrequent", "matureOrSuggestive": "infrequent", "sexualContentOrNudity": "none", "graphicSexualContent": "none", "cartoonViolence": "none", "realisticViolence": "infrequent", "graphicViolence": "none", "gunsOrWeapons": "infrequent" },
-      "sources": ["Apps/ViewerMac/Info.plist", "Packages/AUNFeatures/Sources/AUNFeatures/ViewerRootMac.swift", "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Services.swift"]
+      "sources": ["Apps/ViewerMac/Info.plist", "Packages/AUNFeatures/Sources/AUNFeatures/ViewerRootMac.swift", "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Services.swift", "Packages/AUNFeatures/Sources/AUNFeatures/Community/CommentsViews.swift", "Packages/AUNFeatures/Sources/AUNFeatures/Community/TermsGate.swift", "Packages/AUNFeatures/Sources/AUNFeatures/Live/LiveChatComposer.swift"]
     },
     "viewer-tv": {
       "rating": "13+",
