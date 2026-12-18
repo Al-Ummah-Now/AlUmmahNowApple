@@ -149,7 +149,8 @@ struct ViewerCommunityTests {
         #expect(!actions.hasAcceptedTerms)
         let gate = TermsGate()
         async let allowed = gate.allow(actions)
-        await Task.yield()
+        // `allow` asks only after the sign-in check, its own suspension: one yield was not always enough.
+        for _ in 0..<100 where !gate.isAsking { await Task.yield() }
         #expect(gate.isAsking)
         gate.answer(true, actions: actions)
         #expect(await allowed)
@@ -163,7 +164,7 @@ struct ViewerCommunityTests {
         let actions = actions()
         let gate = TermsGate()
         async let allowed = gate.allow(actions)
-        await Task.yield()
+        for _ in 0..<100 where !gate.isAsking { await Task.yield() }
         gate.dismissed()
         #expect(!(await allowed))
         #expect(!actions.hasAcceptedTerms)
