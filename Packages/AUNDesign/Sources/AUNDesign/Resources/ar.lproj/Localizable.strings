@@ -1143,7 +1143,7 @@
 "duplicates.cancel" = "إلغاء";
 "duplicates.playlists" = "قوائم التشغيل";
 "duplicates.allChannels" = "جميع القنوات";
-"duplicates.library" = "المحفوظات";
+"duplicates.library" = "أنت";
 "duplicates.watchLater" = "المشاهدة لاحقًا";
 "duplicates.entriesToRemove" = "عدد تكرارات قائمة التشغيل التي ستُزال";
 "duplicates.openPlaylists" = "البحث عن التكرارات في قوائم التشغيل";
@@ -1291,3 +1291,16 @@
 "viewer.account.deleted" = "حُذف حسابك وسُجّل خروجك من جميع التطبيقات.";
 "viewer.account.signOutTitle" = "أتريد تسجيل الخروج؟";
 "viewer.account.signOutMessage" = "سيُسجَّل خروجك على هذا الجهاز وتنتهي هذه الجلسة على الخادم. تبقى اشتراكاتك وقوائم تشغيلك وتعليقاتك في حسابك.";
+"viewer.search.title" = "بحث";
+"viewer.search.recent" = "عمليات البحث الأخيرة";
+"viewer.search.clear" = "محو عمليات البحث الأخيرة";
+"viewer.search.type" = "نوع المحتوى";
+"viewer.search.all" = "الكل";
+"viewer.search.video" = "مرئيات";
+"viewer.search.short" = "المقاطع القصيرة";
+"viewer.search.channel" = "قنوات";
+"viewer.search.playlist" = "قوائم تشغيل";
+"viewer.search.empty" = "لا توجد نتائج";
+"viewer.search.more" = "عرض المزيد";
+"viewer.search.prompt" = "ابحث عن مرئيات أو قنوات أو قوائم تشغيل";
+"viewer.search.run" = "ابحث عن «%@»";

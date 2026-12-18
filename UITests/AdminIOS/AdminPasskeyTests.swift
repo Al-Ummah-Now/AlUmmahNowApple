@@ -71,7 +71,9 @@ final class AdminPasskeyTests: AdminUITestCase {
         XCTAssertTrue(again.waitForExistence(timeout: 10))
         XCTAssertEqual(again.label, "Sign in again")
         again.tap()
-        let added = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Passkey added.")).firstMatch
-        XCTAssertTrue(added.waitForExistence(timeout: 15))
+        let message = app.staticTexts["passkey-dialog-message"]
+        let added = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label BEGINSWITH %@", "Passkey added."), object: message)
+        XCTAssertEqual(XCTWaiter().wait(for: [added], timeout: 20), .completed)
     }
 }

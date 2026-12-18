@@ -11,6 +11,8 @@
     public struct ViewerRootView: View {
         @Environment(\.scenePhase) private var scenePhase
         @State private var path: [ViewerDestination] = []
+        @Environment(\.l10n) private var l10n
+        @State private var tab = ViewerBootstrap.reviewSearch ? "search" : "home"
         private let core: CoreBridge
 
         public init(core: CoreBridge, initial: ViewerDestination? = .launch()) {
@@ -20,15 +22,22 @@
 
         public var body: some View {
             NavigationStack(path: $path) {
-                TVHomeView(core: core) { path.append($0) }
-                    .navigationDestination(for: ViewerDestination.self) { destination in
-                        switch destination {
-                        case .video(let id):
-                            TVWatchView(videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL)
-                        case .live(let id): TVLiveWatchView(streamID: id, core: core)
-                        case .liveList: EmptyView()
-                        }
+                TabView(selection: $tab) {
+                    TVHomeView(core: core) { path.append($0) }
+                        .tabItem { Label(l10n("home.title"), systemImage: "house") }.tag("home")
+                    if let search = core.catalog as? any ViewerSearching {
+                        ViewerSearchView(service: search, environment: core.environment) { path.append(.video($0)) }
+                            .tabItem { Label(l10n("viewer.search.title"), systemImage: "magnifyingglass") }.tag("search")
                     }
+                }
+                .navigationDestination(for: ViewerDestination.self) { destination in
+                    switch destination {
+                    case .video(let id):
+                        TVWatchView(videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL)
+                    case .live(let id): TVLiveWatchView(streamID: id, core: core)
+                    case .liveList: EmptyView()
+                    }
+                }
             }
             .task { await core.telemetry.flush() }
             .onChange(of: scenePhase) { _, phase in
@@ -40,6 +49,7 @@
 
     struct TVHomeView: View {
         @Environment(\.l10n) private var l10n
+        @FocusState private var heroFocused: Bool
         @State private var model: HomeViewModel
         @State private var live: LiveListModel
         let telemetry: any TelemetryServicing
@@ -73,7 +83,11 @@
         private func content(_ rails: [HomeRail]) -> some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 48) {
-                    if let hero = rails.first?.videos.first { TVHero(video: hero) { open(.video(hero.id)) } }
+                    if let hero = rails.first?.videos.first {
+                        TVHero(video: hero) { open(.video(hero.id)) }
+                            .focused($heroFocused)
+                            .onAppear { heroFocused = true }
+                    }
                     if !live.isEmpty { liveRail }
                     ForEach(rails) { rail in
                         VStack(alignment: .leading, spacing: 20) {
@@ -297,7 +311,7 @@
             .accessibilityIdentifier("tv-report-sheet")
         }
 
-        private static func qrImage(for text: String) -> UIImage? {
+        static func qrImage(for text: String) -> UIImage? {
             let filter = CIFilter.qrCodeGenerator()
             filter.message = Data(text.utf8)
             filter.correctionLevel = "M"

@@ -156,7 +156,8 @@ final class AdminFlowTests: AdminUITestCase {
         let reason = app.buttons["reason-spam_scam"]
         scrollTo(reason, in: app)
         reason.tap()
-        XCTAssertTrue(send.isEnabled && send.isHittable)
+        XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        XCTAssertTrue(send.wait(for: \.isHittable, toEqual: true, timeout: 10))
         send.tap()
         XCTAssertTrue(app.staticTexts["Rejected “Charity drive update”"].waitForExistence(timeout: 10))
     }

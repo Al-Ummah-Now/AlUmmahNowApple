@@ -13,8 +13,11 @@ dyld_cache() { # platform version
   runtime=$(xcrun simctl list -j runtimes | python3 -c '
 import json, sys
 platform, version = sys.argv[1:]
+# Some iOS versions also have a device-specific runtime (for example the iPhone Duo).
+version_suffix = version.replace(".", "-")
+generic = f"com.apple.CoreSimulator.SimRuntime.{platform}-{version_suffix}"
 runtime = next((r["identifier"] for r in json.load(sys.stdin)["runtimes"] if r.get("isAvailable")
-                and r["identifier"].startswith(f"com.apple.CoreSimulator.SimRuntime.{platform}-")
+                and r["identifier"] == generic
                 and r.get("version") == version), None)
 if runtime is None: sys.exit(f"No available {platform} {version} runtime")
 print(runtime)' "$1" "$2") || return

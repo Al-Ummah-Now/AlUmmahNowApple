@@ -48,74 +48,40 @@ print(subprocess.check_output(["xcrun", "simctl", "create", name, kind, runtime[
 PY
 }
 
-# The status bar clock at 9:41 in every language. simctl's --time draws Latin digits and rejects an Arabic string, so
-# with AUN_FREEZE_CLOCK=1 (the CI workflow) the clock itself is held at 09:41 today: the simulator follows the host
-# clock, and each language's system draws it in its own digits, «٩:٤١» in Arabic. A background loop sets the host
-# back to 09:41:00 every 20 seconds during the simulator passes, so the minute never turns, and network time is
-# restored when the script exits. Only on an ephemeral GitHub-hosted runner, never on someone's own Mac.
-freeze_clock_pid=""
-freeze_real_start=0
-freeze_mono_start=0
-freeze_clock() {
-  [[ "${AUN_FREEZE_CLOCK:-0}" == 1 ]] || return 0
-  if [[ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]]; then
-    echo "AUN_FREEZE_CLOCK needs a GitHub-hosted runner; keeping the live clock" >&2
-    return 0
-  fi
-  # The real time and a monotonic reading, so thaw_clock can put the real time back without the network.
-  freeze_real_start=$(date -u +%s)
-  freeze_mono_start=$(python3 -I -c 'import time; print(int(time.monotonic()))')
-  sudo systemsetup -setusingnetworktime off >/dev/null 2>&1 || true
-  (while :; do sudo date "$(date +%m%d)0941$(date +%y)" >/dev/null; sleep 20; done) &
-  freeze_clock_pid=$!
-  sleep 1
-  echo "clock held at $(date)"
-}
-thaw_clock() {
-  [[ -n "$freeze_clock_pid" ]] || return 0
-  kill "$freeze_clock_pid" 2>/dev/null || true
-  wait "$freeze_clock_pid" 2>/dev/null || true
-  freeze_clock_pid=""
-  local real
-  real=$((freeze_real_start + $(python3 -I -c 'import time; print(int(time.monotonic()))') - freeze_mono_start))
-  sudo date -u "$(date -u -r "$real" +%m%d%H%M%Y.%S)" >/dev/null
-  sudo sntp -sS time.apple.com >/dev/null 2>&1 || true
-  sudo systemsetup -setusingnetworktime on >/dev/null 2>&1 || true
-  echo "clock restored: $(date)"
-}
 virtual_display_pid=""
 stop_virtual_display() { [[ -z "$virtual_display_pid" ]] || kill "$virtual_display_pid" 2>/dev/null || true; }
-trap 'thaw_clock; stop_virtual_display' EXIT
+trap stop_virtual_display EXIT
 
-# Battery, signal and, unless the clock is held (above), a 9:41 override for English. Errors are not hidden: a pass
-# without its overrides fails instead of filing wrong frames.
+# Override battery and signal for both locales and set the English clock to 9:41. Let SpringBoard format
+# the live Arabic clock with Arabic-Indic digits. Changing the host clock disrupts XCTest timeouts.
 status_bar_overrides() { # udid lang
   local clock=()
-  [[ "$2" == ar || -n "$freeze_clock_pid" ]] || clock=(--time "9:41")
+  [[ "$2" == ar ]] || clock=(--time "9:41")
   xcrun simctl status_bar "$1" clear &&
     xcrun simctl status_bar "$1" override ${clock[@]+"${clock[@]}"} --dataNetwork wifi --wifiMode active --wifiBars 3 \
       --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
 }
 
 # Runs one target's StoreScreenshots test and files its attachments as <app>/<locale>/<device>-….png.
-# On a simulator: only that simulator runs (the previous pass's one is shut down), it boots before the build so its
-# first-boot system work settles while xcodebuild compiles, and the test starts once it has finished booting.
-# Two simulators, or a freshly booted one, on the 3-vCPU runner timed out the iPad pass ("Timed out waiting for AX
-# loaded notification", "Timed out while requesting screenshot"; #47).
 filing_failed=0
 shoot() { # app scheme destination device themes [udid]
   local app="$1" scheme="$2" destination="$3" device="$4" themes="$5" udid="${6:-}"
   local signing=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
   [[ "$destination" == "platform=macOS" ]] && signing=(CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM=)
-  if [[ -n "$udid" ]]; then
-    xcrun simctl shutdown all 2>/dev/null || true
-    xcrun simctl boot "$udid" 2>/dev/null || true
+  local test_command=(test-without-building "${COMMON[@]}" -scheme "$scheme" "${signing[@]}")
+  if [[ -n "${AUN_TEST_XCTESTRUN:-}" ]]; then
+    [[ -f "$AUN_TEST_XCTESTRUN" ]] || return 1
+    test_command=(test-without-building -xctestrun "$AUN_TEST_XCTESTRUN" -parallel-testing-enabled NO)
+  else
+    if [[ -n "$udid" ]]; then
+      xcrun simctl shutdown all 2>/dev/null || true
+      xcrun simctl boot "$udid" 2>/dev/null || true
+    fi
+    xcodebuild build-for-testing "${COMMON[@]}" -scheme "$scheme" -destination "$destination" "${signing[@]}"
   fi
-  xcodebuild build-for-testing "${COMMON[@]}" -scheme "$scheme" -destination "$destination" "${signing[@]}"
   # One pass per language. On a simulator the system itself switches language (and Eastern Arabic digits), so its own
   # chrome matches the app: the status bar's app name comes from the app's InfoPlist.strings and the clock uses Arabic digits.
   local lang
-  [[ -z "$udid" ]] || freeze_clock
   for lang in ${AUN_SCREENSHOT_LANGUAGES//,/ }; do
     local bundle="$RESULTS/$app-$device-$lang.xcresult"
     rm -rf "$bundle" "$RESULTS/$app-$device-$lang"
@@ -145,7 +111,7 @@ shoot() { # app scheme destination device themes [udid]
       for try in 1 2; do
         xcrun simctl boot "$udid" 2>/dev/null || true
         if xcrun simctl bootstatus "$udid" -b >/dev/null && xcrun simctl list devices booted | grep -q "$udid" \
-          && status_bar_overrides "$udid" "$lang"; then
+          && { [[ "$device" == tv ]] || status_bar_overrides "$udid" "$lang"; }; then
           booted=1
           break
         fi
@@ -154,6 +120,7 @@ shoot() { # app scheme destination device themes [udid]
       done
       ((booted)) || { echo "simulator $udid failed to boot twice" >&2; return 1; }
     fi
+    # Keep screenshots and XCTest results, but skip verbose diagnostics, which can stall after the tests.
     # One retry: the shared runner sometimes loses the test runner while it bootstraps, or an app won't terminate.
     local attempt
     for attempt in 1 2; do
@@ -161,8 +128,9 @@ shoot() { # app scheme destination device themes [udid]
       if TEST_RUNNER_AUN_SCREENSHOTS=1 TEST_RUNNER_AUN_REVIEW_SHOTS="${AUN_REVIEW_SHOTS:-0}" \
         TEST_RUNNER_AUN_SCREENSHOT_THEMES="${AUN_SCREENSHOT_THEMES:-$themes}" \
         TEST_RUNNER_AUN_SCREENSHOT_LANGUAGES="$lang" \
-        xcodebuild test-without-building "${COMMON[@]}" -scheme "$scheme" -destination "$destination" \
-        -only-testing:"${scheme}UITests/StoreScreenshots" -resultBundlePath "$bundle" "${signing[@]}"; then
+        xcodebuild "${test_command[@]}" -destination "$destination" \
+        -collect-test-diagnostics never -only-testing:"${scheme}UITests/StoreScreenshots" \
+        -resultBundlePath "$bundle"; then
         break
       fi
       ((attempt == 2)) && return 1
@@ -173,7 +141,6 @@ shoot() { # app scheme destination device themes [udid]
     python3 scripts/file-screenshots.py "$RESULTS/$app-$device-$lang" "$OUT/$app" "$device" || filing_failed=1
   done
   if [[ -n "$udid" ]]; then xcrun simctl shutdown "$udid" 2>/dev/null || true; fi
-  thaw_clock
 }
 
 viewer_ios() {
