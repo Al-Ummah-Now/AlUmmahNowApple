@@ -39,8 +39,8 @@ class VerdictTests(unittest.TestCase):
         retry, _ = sim_stall.verdict([SHOT_FAILED])
         self.assertFalse(retry)
 
-    def test_a_silent_run_is_retried(self):
-        self.assertTrue(sim_stall.verdict([PASS], stalled=True)[0])
+    def test_silence_alone_keeps_the_job_red(self):
+        self.assertFalse(sim_stall.verdict([PASS], stalled=True)[0])
 
     def test_a_build_failure_is_not_retried(self):
         self.assertFalse(sim_stall.verdict(["error: cannot find 'x' in scope", "** TEST FAILED **"])[0])
