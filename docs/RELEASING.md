@@ -18,17 +18,38 @@ and `screenshots.yml` together and re-record the snapshot references on CI.
 
 ## What a release tag does
 
-Nothing fails because a secret or variable is missing: that step builds unsigned (or is skipped) with a `::notice::`
-naming what is missing, and the run stays green.
+Without the four Apple secrets nothing fails: every step builds unsigned (or is skipped) with a `::notice::` naming
+what is missing. With them, each app × configuration is its own job (`fail-fast: false`), so one app's problem never
+hides another's result, and a job that cannot sign or upload fails with an `::error::` that names the owner step.
 
 | Job | Does | Needs (else unsigned / skipped, with a notice) |
 |---|---|---|
-| `build` StudioMac (Release, QA) | Developer ID signed, notarized, stapled `.dmg` + `.zip` → GitHub release | `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (optionally `DEVELOPER_ID_P12`, `DEVELOPER_ID_P12_PASSWORD`) |
-| `build` StudioIOS, ViewerIOS (Release, QA) | archive, automatic cloud-managed signing, upload to App Store Connect → TestFlight (iPhone + iPad) | the four secrets above |
-| `build` ViewerTV (Release, QA) | the same for Apple TV → TestFlight (tvOS) | the four secrets above |
-| `build` ViewerMac (Release, QA) | Mac App Store build → App Store Connect → TestFlight for Mac | the four secrets above |
-| `publish` | GitHub release with the Studio for Mac files and `SHA256SUMS.txt` | nothing (unsigned files are marked `-unsigned`) |
-| `listings` | per app in `APPLE_LISTINGS`: screenshots generated in the job + `store/apple/<app>/metadata` → App Store Connect for this version (`fastlane deliver`, no binary, **no review submission**) | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` + repository variable `APPLE_LISTINGS` |
+| `verify` | version from the tag; table of App Store Connect app records, missing ones marked (`scripts/asc_app_records.py`, read-only) | the API key secrets for the table |
+| `build` StudioMac (Release, QA) | Developer ID signed, notarized, stapled `.dmg` + `.zip` → GitHub release | `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` **and** `DEVELOPER_ID_P12`, `DEVELOPER_ID_P12_PASSWORD` (fails without them, see below) |
+| `build` StudioIOS, ViewerIOS (Release, QA) | archive, automatic cloud-managed signing, upload to App Store Connect → TestFlight (iPhone + iPad) | the four secrets above + the app record |
+| `build` ViewerTV (Release, QA) | the same for Apple TV → TestFlight (tvOS); archived unsigned, signed by the export (below) | the four secrets above + the app record |
+| `build` ViewerMac (Release, QA) | Mac App Store build → App Store Connect → TestFlight for Mac | the four secrets above + the app record |
+| `publish` | GitHub release with the Studio for Mac files and `SHA256SUMS.txt`; runs even if other apps failed, but needs both Studio for Mac builds | nothing (unsigned files are marked `-unsigned`) |
+| `listings` (runs even if some builds failed) | per app in `APPLE_LISTINGS`: screenshots generated in the job + `store/apple/<app>/metadata` → App Store Connect for this version (`fastlane deliver`, no binary, **no review submission**) | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` + repository variable `APPLE_LISTINGS` |
+
+### How each app is signed on CI (learned from v0.1.9, 2026-12-18)
+
+- **iPhone, iPad and Mac App Store apps**: `xcodebuild archive -allowProvisioningUpdates` with the API key signs the
+  archive with an Xcode-managed development profile; `-exportArchive` (method `app-store-connect`, destination
+  `upload`) re-signs with a cloud-managed Apple Distribution certificate and an App Store profile, then uploads.
+- **Apple TV**: a tvOS development profile needs a registered Apple TV, and the team has none ("Your team has no
+  devices from which to generate a provisioning profile"). The TV app has no entitlements, so `release.sh` archives
+  it unsigned and the export does all the signing (App Store distribution, no device needed).
+- **Studio for Mac (Developer ID)**: an App Store Connect API key, even with the Admin role, cannot use cloud-managed
+  Developer ID certificates ("Cloud signing permission error"); only the Account Holder's own Xcode session can. So CI
+  needs the exported **Developer ID Application** certificate (`DEVELOPER_ID_P12`). With it, the export still makes a
+  Developer ID provisioning profile through the API key, which keeps universal links, passkeys and push; if no
+  profile can be made it falls back to certificate-only signing without those entitlements and warns.
+- **App records**: an upload to a bundle id with no App Store Connect app record fails at export with "Error
+  Downloading App Information". `release.sh` checks the record after archiving and fails that job naming the record
+  to create. Actions → **App Store Connect records** → Run workflow prints the same table at any time (read-only).
+- **iPad**: an iPhone + iPad app must list all four orientations in `UISupportedInterfaceOrientations~ipad` (iPad
+  multitasking) or the upload is rejected; `project.yml` sets them for every iOS app.
 
 Without the secrets: Mac apps are ad hoc signed (first launch: right-click › Open); iPhone, iPad and TV builds are
 unsigned device archives kept as workflow artifacts only. `workflow_dispatch` builds the same matrix from any branch,
@@ -141,10 +162,12 @@ builds and listings). Download the `.p8` (only once). GitHub → this repo → S
 | `ASC_KEY_ID` | the key's Key ID |
 | `ASC_ISSUER_ID` | the Issuer ID shown above the keys list |
 | `ASC_KEY_P8` | the whole `.p8` file, including the BEGIN/END lines |
-| `DEVELOPER_ID_P12` (optional) | `base64 -i developer-id.p12 \| pbcopy`: a **Developer ID Application** certificate exported from Keychain Access, only if cloud-managed Developer ID signing is not available to the key |
-| `DEVELOPER_ID_P12_PASSWORD` (optional) | that export's password |
+| `DEVELOPER_ID_P12` | `base64 -i developer-id.p12 \| pbcopy`: the **Developer ID Application** certificate and its private key, exported from Keychain Access (Studio for Mac cannot be signed on CI without it) |
+| `DEVELOPER_ID_P12_PASSWORD` | the password chosen for that export |
 
-With `DEVELOPER_ID_P12`, Studio for Mac is signed without a provisioning profile, so that build has no universal links.
+To make the certificate (Account Holder only): Xcode → Settings → Accounts → the team → Manage Certificates → **+** →
+Developer ID Application. Then Keychain Access → My Certificates → right-click "Developer ID Application: …" →
+Export → `.p12` with a password, and `base64 -i <file>.p12 | pbcopy` into the secret. Delete the `.p12` file afterwards.
 
 ### 3. Identifiers (developer portal → Certificates, Identifiers & Profiles → Identifiers)
 
@@ -162,7 +185,7 @@ and tick its capabilities:
 ### 4. App Store Connect records (cannot be created through the API)
 
 App Store Connect → Apps → **+** → New App, one per row, primary language English (U.S.), SKU of your choice, then add
-**Arabic** as a localization:
+**Arabic** as a localization. Actions → **App Store Connect records** → Run workflow shows which are still missing:
 
 | Name | Platform | Bundle ID |
 |---|---|---|

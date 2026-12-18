@@ -160,6 +160,7 @@ targets:
           NSAppClipRequestEphemeralUserNotification: false
           NSAppClipRequestLocationConfirmation: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     dependencies:
       - package: AUNViewerClip
 
@@ -246,6 +247,9 @@ targets:
         UIViewControllerBasedStatusBarAppearance: false
         UIStatusBarStyle: UIStatusBarStyleLightContent
         ITSAppUsesNonExemptEncryption: false
+        # App Store upload rejects an iPhone + iPad app without these (iPad multitasking needs all four on iPad).
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UTImportedTypeDeclarations: &matroskaTypes
           - UTTypeIdentifier: org.matroska.mkv
             UTTypeDescription: Matroska Video
@@ -328,6 +332,9 @@ targets:
         UILaunchScreen: {}
         UIBackgroundModes: [remote-notification]
         NSFaceIDUsageDescription: "Unlock Al Ummah Now Admin with Face ID."
+        # App Store upload rejects an iPhone + iPad app without these (iPad multitasking needs all four on iPad).
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         CFBundleURLTypes:
           - CFBundleURLName: net.alummahnow.admin
             CFBundleURLSchemes: [alummahnow-admin]
