@@ -67,14 +67,14 @@ enum StoreScreenshot {
     @MainActor
     static func capture(
         _ app: XCUIApplication, _ test: XCTestCase, _ shot: Shot,
-        edgeAttempts: Int = 3, adjustEdges: ((Int, FrameEdges.Reading) -> Void)? = nil
+        edgeAttempts: Int = 3, adjustEdges: ((Int, FrameEdges.Reading) -> Void)? = nil, wholeScreen: Bool = false
     ) {
-        var screenshot = settledScreenshot(app)
+        var screenshot = settledScreenshot(app, wholeScreen: wholeScreen)
         var edges = FrameEdges.read(app)
         if let adjustEdges {
             for attempt in 0..<edgeAttempts where !edges.cuts.isEmpty {
                 adjustEdges(attempt, edges)
-                screenshot = settledScreenshot(app)
+                screenshot = settledScreenshot(app, wholeScreen: wholeScreen)
                 edges = FrameEdges.read(app)
             }
         }
@@ -97,12 +97,12 @@ enum StoreScreenshot {
     /// tab bar's selection lens finishes its spring and a Mac card redraws around a table that opened, each at its own
     /// pace on a loaded runner: a fixed wait caught the lens still raised in some frames. At most about 15 s.
     @MainActor
-    private static func settledScreenshot(_ app: XCUIApplication) -> XCUIScreenshot {
+    private static func settledScreenshot(_ app: XCUIApplication, wholeScreen: Bool = false) -> XCUIScreenshot {
         pause(1.5)
-        var last = screenshot(app)
+        var last = screenshot(app, wholeScreen: wholeScreen)
         for _ in 0..<20 {
             pause(0.5)
-            let next = screenshot(app)
+            let next = screenshot(app, wholeScreen: wholeScreen)
             if next.pngRepresentation == last.pngRepresentation { return next }
             last = next
         }
@@ -110,9 +110,10 @@ enum StoreScreenshot {
     }
 
     @MainActor
-    private static func screenshot(_ app: XCUIApplication) -> XCUIScreenshot {
+    /// `wholeScreen` on the Mac: a menu that opens past the window's edge, which the window's own picture cuts off.
+    private static func screenshot(_ app: XCUIApplication, wholeScreen: Bool = false) -> XCUIScreenshot {
         #if os(macOS)
-            return app.windows.firstMatch.screenshot()
+            return wholeScreen ? XCUIScreen.main.screenshot() : app.windows.firstMatch.screenshot()
         #else
             return XCUIScreen.main.screenshot()
         #endif
