@@ -53,19 +53,25 @@ virtual_display_pid=""
 stop_virtual_display() { [[ -z "$virtual_display_pid" ]] || kill "$virtual_display_pid" 2>/dev/null || true; }
 trap stop_virtual_display EXIT
 
-# Override battery and signal and set the clock to 9:41 in both locales. Arabic takes an ISO time, today at 9:41 in the
-# simulator's (the host's) time zone, which the system formats itself, «٩:٤١»: simctl rejects a time written in
-# Arabic-Indic digits (POSIX error 22). Changing the host clock instead disrupts XCTest timeouts.
+# Override battery and signal and set the clock to 9:41 in both locales. In Arabic simctl rejected both «٩:٤١» and an
+# ISO time with an offset (POSIX error 22), so Arabic tries an ISO time in UTC (the runner's zone), then the English
+# forms, logs the one taken and, if none is, keeps the live clock rather than losing the frames. Changing the host
+# clock instead disrupts XCTest timeouts.
 status_bar_overrides() { # udid lang
-  local clock=(--time "9:41")
-  if [[ "$2" == ar ]]; then
-    local offset
-    offset=$(date +%z)
-    clock=(--time "$(date +%Y-%m-%d)T09:41:00${offset:0:3}:${offset:3:2}")
-  fi
-  xcrun simctl status_bar "$1" clear &&
-    xcrun simctl status_bar "$1" override ${clock[@]+"${clock[@]}"} --dataNetwork wifi --wifiMode active --wifiBars 3 \
-      --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+  local rest=(--dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4
+              --batteryState charged --batteryLevel 100)
+  local times=("9:41")
+  [[ "$2" == ar ]] && times=("$(date -u +%Y-%m-%d)T09:41:00Z" "09:41" "9:41")
+  xcrun simctl status_bar "$1" clear || return 1
+  local time
+  for time in "${times[@]}"; do
+    if xcrun simctl status_bar "$1" override --time "$time" "${rest[@]}" 2>/dev/null; then
+      echo "status bar $2: time $time"
+      return 0
+    fi
+    echo "status bar $2: simctl rejected time $time"
+  done
+  xcrun simctl status_bar "$1" override "${rest[@]}"
 }
 
 # Runs one target's StoreScreenshots test and files its attachments as <app>/<locale>/<device>-….png.
