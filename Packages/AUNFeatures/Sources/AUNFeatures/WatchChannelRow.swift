@@ -99,6 +99,30 @@
 
         var body: some View {
             let name = ChannelLabel.name(video, profile: profile, l10n.language)
+            // One line where the name, the count and Subscribe (with its bell) fit; else Subscribe under the name. In the
+            // Mac watch window's side column the name and the count were cut to «Al Um…» and «18.6K s…».
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: FanousScale.spacingMd) {
+                    identity(name).fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: FanousScale.spacingSm)
+                    trailing
+                }
+                VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+                    identity(name)
+                    trailing
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("watch-channel")
+            .task(id: channelID) {
+                guard let channelID, let collections else { return }
+                profile = try? await collections.channelProfile(id: channelID)
+            }
+        }
+
+        /// The logo, and the name over the subscriber count: each opens the channel's page.
+        private func identity(_ name: String) -> some View {
             HStack(spacing: FanousScale.spacingMd) {
                 ChannelLink(channelID: channelID, name: name, collections: collections, openVideo: openVideo) {
                     ChannelAvatar(url: video.channelAvatarURL ?? profile?.avatarUrl, name: name)
@@ -121,22 +145,18 @@
                             .accessibilityIdentifier("watch-channel-subscribers")
                     }
                 }
-                Spacer(minLength: FanousScale.spacingSm)
-                if let controls {
-                    controls.fixedSize()
-                } else if let channelID, let collections, let profile {
-                    ViewerChannelSubscribeButton(
-                        id: channelID, profile: profile, service: collections, showsCount: false
-                    ) { count = $0 }
-                    .fixedSize()
-                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("watch-channel")
-            .task(id: channelID) {
-                guard let channelID, let collections else { return }
-                profile = try? await collections.channelProfile(id: channelID)
+        }
+
+        /// Subscribe: the signed-in actions' own (`controls`), else the row's.
+        @ViewBuilder private var trailing: some View {
+            if let controls {
+                controls.fixedSize()
+            } else if let channelID, let collections, let profile {
+                ViewerChannelSubscribeButton(
+                    id: channelID, profile: profile, service: collections, showsCount: false
+                ) { count = $0 }
+                .fixedSize()
             }
         }
     }
