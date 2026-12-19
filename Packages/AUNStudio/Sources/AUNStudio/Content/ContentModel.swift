@@ -155,15 +155,18 @@ final class ContentModel {
 
     var selected: [StudioVideo] { items.filter { selection.contains($0.id) } }
 
-    func reload() {
+    func reload(retainingFailedIDs: Set<String>) {
         guard list != .trash else { return }
         loadTask?.cancel()
         loadMoreTask?.cancel()
         loadMoreTask = nil
         loadGeneration += 1
         let generation = loadGeneration
-        loadTask = Task { await load(reset: true, generation: generation) }
+        let retained = list == .status(.failed) ? items.filter { retainingFailedIDs.contains($0.id) } : []
+        loadTask = Task { await load(reset: true, generation: generation, retained: retained) }
     }
+
+    func reload() { reload(retainingFailedIDs: []) }
 
     func loadMore() async {
         guard cursor != nil, state != .loading else { return }
@@ -179,7 +182,7 @@ final class ContentModel {
         }
     }
 
-    private func load(reset: Bool, generation: Int) async {
+    private func load(reset: Bool, generation: Int, retained: [StudioVideo] = []) async {
         state = .loading
         let currentCursor = reset ? nil : cursor
         do {
@@ -194,7 +197,8 @@ final class ContentModel {
             guard generation == loadGeneration else { return }
             let nextCounts = try? await counts
             guard !Task.isCancelled, generation == loadGeneration else { return }
-            items = reset ? result.items : items + result.items
+            let returned = Set(result.items.map(\.id))
+            items = reset ? result.items + retained.filter { !returned.contains($0.id) } : items + result.items
             cursor = result.cursor
             if let nextCounts { summary = nextCounts }
             selection = selection.intersection(items.map(\.id))

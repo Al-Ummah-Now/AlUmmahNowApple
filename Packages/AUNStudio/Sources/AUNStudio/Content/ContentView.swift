@@ -10,6 +10,9 @@ struct ContentView: View {
     @State private var showDuplicates = false
     @State private var showPlaylists = false
     @State private var editing: StudioVideo?
+    /// Promoted when the editor finishes dismissing.
+    @State private var pendingReupload: StudioVideo?
+    @State private var reuploading: StudioVideo?
     @State private var sheet: BulkSheet?
     @State private var confirmingDelete: [String]?
     @State private var showFilterSheet = false
@@ -114,8 +117,38 @@ struct ContentView: View {
                     .presentationDetents([.medium, .large])
                 #endif
         }
-        .sheet(item: $editing) { video in
-            VideoEditView(model: model, video: video) { ids in confirmingDelete = ids }
+        .onChange(of: session.showsUpload) { _, enabled in
+            if !enabled {
+                pendingReupload = nil
+                reuploading = nil
+            }
+        }
+        .onChange(
+            of: session.uploads.completedReuploads(accountID: session.account?.id, channelID: model.channelID)
+        ) { previous, current in
+            if Self.enteredTerminalState(previous: previous, current: current) { model.reload() }
+        }
+        .onChange(of: session.uploads.finishedFailureReports[session.account?.id ?? ""]?[model.channelID]) { _, _ in
+            let failed = session.uploads.jobs.filter {
+                $0.accountID == session.account?.id && $0.channelID == model.channelID && $0.state == .failed
+            }
+            model.reload(retainingFailedIDs: Set(failed.compactMap(\.reuploadVideoID)))
+        }
+        .sheet(
+            item: $editing,
+            onDismiss: {
+                if let pendingReupload {
+                    reuploading = pendingReupload
+                    self.pendingReupload = nil
+                }
+            }
+        ) { video in
+            VideoEditView(
+                model: model, video: video, onDelete: { ids in confirmingDelete = ids },
+                onUploadAgain: session.showsUpload ? { failed in uploadAgain(failed) } : nil)
+        }
+        .sheet(item: $reuploading, onDismiss: { if model.list == .all { model.reload() } }) { video in
+            ReuploadSheet(video: video, channelID: model.channelID, session: session)
         }
         .sheet(item: $sheet) { kind in
             switch kind {
@@ -231,12 +264,16 @@ struct ContentView: View {
                                 if showsReasons, !video.attention.isEmpty {
                                     AttentionChips(video: video) { open($0, of: video) }
                                 }
+                                // Under the row, so the title keeps the whole width (owner review of the frames).
+                                if offersReupload(video) {
+                                    UploadAgainAction(video: video, session: session) { uploadAgain(video) }
+                                }
                             }
                             // Its own height: the reasons add a line, they never squeeze the thumbnail.
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         } action: {
-                            if opensOnTap && model.canEdit() {
+                            if opensOnTap && model.canEdit() && !offersReupload(video) {
                                 // The card's action at its trailing end (owner rule); a tap anywhere also opens it.
                                 Button(l10n("studio.content.edit")) { editing = video }
                                     .buttonStyle(FanousButtonStyle(.secondary))
@@ -258,6 +295,9 @@ struct ContentView: View {
                             .contextMenu {
                                 if model.canEdit() {
                                     Button(l10n("studio.content.edit")) { editing = video }
+                                }
+                                if offersReupload(video) {
+                                    Button(l10n("studio.reupload.action")) { uploadAgain(video) }
                                 }
                                 if model.canDelete() {
                                     Button(l10n("studio.content.delete"), role: .destructive) { confirmingDelete = [video.id] }
@@ -289,6 +329,9 @@ struct ContentView: View {
                     .contextMenu(forSelectionType: String.self) { ids in
                         if model.canEdit(), ids.count == 1, let video = model.items.first(where: { ids.contains($0.id) }) {
                             Button(l10n("studio.content.edit")) { editing = video }
+                        }
+                        if ids.count == 1, let video = model.items.first(where: { ids.contains($0.id) }), offersReupload(video) {
+                            Button(l10n("studio.reupload.action")) { uploadAgain(video) }
                         }
                         if model.canDelete(), !ids.isEmpty {
                             Button(l10n("studio.content.delete"), role: .destructive) { confirmingDelete = Array(ids) }
@@ -378,6 +421,26 @@ struct ContentView: View {
             // Gold only for the primary action, at the trailing end.
             Button(l10n("studio.content.bulkEdit")) { sheet = .edit }
                 .buttonStyle(FanousButtonStyle(.primary)).accessibilityIdentifier("bulk-edit")
+        }
+    }
+}
+
+extension ContentView {
+    static func enteredTerminalState(previous: [UUID], current: [UUID]) -> Bool { !Set(current).isSubset(of: previous) }
+
+    private func offersReupload(_ video: StudioVideo) -> Bool {
+        session.showsUpload
+            && (video.needsUploadAgain
+                || ReuploadModel.activeJob(for: video.id, accountID: session.account?.id, in: session.uploads.jobs) != nil)
+    }
+
+    /// Opens Upload again, from the list or (closing it first) the editor.
+    fileprivate func uploadAgain(_ video: StudioVideo) {
+        if editing != nil {
+            pendingReupload = video
+            editing = nil
+        } else {
+            reuploading = video
         }
     }
 }
@@ -489,50 +552,6 @@ struct VideoRow: View {
             parts.append(DisplayFormat.views(video.views, l10n))
         }
         return parts.map { $0.replacingOccurrences(of: " ", with: "\u{00A0}") }
-    }
-}
-
-/// A short-lived message at the bottom of a screen.
-struct MessageBanner: View {
-    @Environment(\.l10n) private var l10n
-    @Binding var message: (key: String, values: [String])?
-
-    var body: some View {
-        if let message {
-            Text(text(message))
-                .fanousFont(.label)
-                .foregroundStyle(Fanous.textPrimary)
-                .padding(FanousScale.spacingMd)
-                .fanousMaterial(.raised) { .rounded($0.md) }
-                .padding(FanousScale.spacingLg)
-                .accessibilityIdentifier("message")
-                .foregroundStyle(isError(message.key) ? Fanous.errorText : Fanous.textPrimary)
-                .accessibilityHint(l10n("common.dismiss"))
-                // Success messages leave after 5 s; errors stay until dismissed, so they are never missed. On fixtures
-                // (UI tests) success messages stay too: a slow CI simulator can take longer than 5 s to look.
-                .task(id: message.key + message.values.joined()) {
-                    guard !isError(message.key), !Self.holdsMessages else { return }
-                    try? await Task.sleep(for: .seconds(5))
-                    self.message = nil
-                }
-                .onTapGesture { self.message = nil }
-        }
-    }
-
-    private static let holdsMessages = UserDefaults.standard.bool(forKey: "AUNUseFixtures")
-
-    private func isError(_ key: String) -> Bool {
-        key.hasPrefix("studio.error.") || key.hasPrefix("studio.refusal.") || key.hasPrefix("studio.account.")
-            || key == "studio.upload.error.limit"
-    }
-
-    private func text(_ message: (key: String, values: [String])) -> String {
-        let numbers = message.values.map { Int($0).map { DisplayFormat.number($0, l10n.language) } ?? $0 }
-        switch numbers.count {
-        case 0: return l10n(message.key)
-        case 1: return l10n(message.key, numbers[0])
-        default: return l10n(message.key, numbers[0], numbers[1])
-        }
     }
 }
 

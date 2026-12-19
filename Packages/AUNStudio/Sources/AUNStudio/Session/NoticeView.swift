@@ -30,3 +30,22 @@ struct NoticeView: View {
         return "\(l10n(notice.key)) \(purge)"
     }
 }
+
+extension View {
+    func uploadSignInPrompt(_ presented: Binding<Bool>, session: StudioSession) -> some View {
+        modifier(UploadSignInPrompt(presented: presented, session: session))
+    }
+}
+
+private struct UploadSignInPrompt: ViewModifier {
+    @Environment(\.l10n) private var l10n
+    @Binding var presented: Bool
+    let session: StudioSession
+
+    func body(content: Content) -> some View {
+        content.alert(l10n("studio.error.signIn"), isPresented: $presented) {
+            Button(l10n("studio.account.reauth")) { Task { await session.signIn() } }
+            Button(l10n("common.cancel"), role: .cancel) {}
+        }
+    }
+}

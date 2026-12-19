@@ -62,8 +62,15 @@ public final class UploadComposer {
 
     /// The account that is picking now.
     var accountID: String?
-    /// Picked files stashed per account so switching accounts never leaks staged uploads across accounts.
-    private var stashedFiles: [String: [PickedVideo]] = [:]
+    private(set) var pickGeneration = UUID()
+    private struct Draft {
+        var files: [PickedVideo] = []
+        var settings = UploadSettings()
+        var scheduleEnabled = false
+        var tagsText = ""
+        var playlistChannel: String?
+    }
+    private var drafts: [String: Draft] = [:]
     private var playlistsTask: Task<Void, Never>?
     private var playlistsGeneration = 0
     private var playlistsChannelID: String?
@@ -71,23 +78,34 @@ public final class UploadComposer {
     private static let forms = NSHashTable<UploadComposer>.weakObjects()
     static var pickedFiles: [URL] { forms.allObjects.flatMap { $0.allFiles.map(\.file) } }
 
-    private var allFiles: [PickedVideo] { files + stashedFiles.values.flatMap { $0 } }
+    private var allFiles: [PickedVideo] { files + drafts.values.flatMap(\.files) }
 
     public init() { Self.forms.add(self) }
 
     /// Isolates staged files and resets channel-scoped playlists when the active account changes.
     func switchAccount(to nextAccountID: String?) {
-        guard nextAccountID != accountID else { return }
-        if let previous = accountID {
-            if files.isEmpty {
-                stashedFiles.removeValue(forKey: previous)
-            } else {
-                stashedFiles[previous] = files
-            }
+        guard nextAccountID == nil || nextAccountID != accountID else { return }
+        if nextAccountID == nil, let previous = accountID {
+            discard(of: previous)
+            return
         }
-        accountID = nextAccountID
-        files = nextAccountID.flatMap { stashedFiles.removeValue(forKey: $0) } ?? []
+        if let previous = accountID {
+            drafts[previous] = Draft(
+                files: files, settings: settings, scheduleEnabled: scheduleEnabled,
+                tagsText: tagsText, playlistChannel: playlistsChannelID)
+        }
         resetPlaylists()
+        pickGeneration = UUID()
+        accountID = nextAccountID
+        restore(nextAccountID.flatMap { drafts.removeValue(forKey: $0) } ?? Draft())
+    }
+
+    private func restore(_ draft: Draft) {
+        files = draft.files
+        settings = draft.settings
+        scheduleEnabled = draft.scheduleEnabled
+        tagsText = draft.tagsText
+        playlistsChannelID = draft.playlistChannel
     }
 
     private func resetPlaylists() {
@@ -104,7 +122,7 @@ public final class UploadComposer {
     /// Drops what an account that left this device had picked and not sent, with its copies.
     func discard(of accountID: String) {
         let removedFromActive = files.filter { $0.accountID == accountID }
-        let removedFromStash = stashedFiles.removeValue(forKey: accountID) ?? []
+        let removedFromStash = drafts.removeValue(forKey: accountID)?.files ?? []
         for file in removedFromActive + removedFromStash where file.ownsFile {
             do {
                 try FileManager.default.removeItem(at: file.file)
@@ -113,13 +131,26 @@ public final class UploadComposer {
             }
         }
         files.removeAll { $0.accountID == accountID }
-        if self.accountID == accountID { resetPlaylists() }
+        if self.accountID == accountID {
+            self.accountID = nil
+            pickGeneration = UUID()
+            resetPlaylists()
+            restore(Draft())
+        }
     }
 
     public static func earliestSchedule(from now: Date = Date()) -> Date {
         let start = now.addingTimeInterval(60 * 60)
         let hour = Calendar.current.dateInterval(of: .hour, for: start)?.start ?? start
         return hour
+    }
+
+    func add(_ picked: [PickedVideo], from generation: UUID?) {
+        guard accountID != nil, generation == pickGeneration else {
+            for file in picked where file.ownsFile { try? FileManager.default.removeItem(at: file.file) }
+            return
+        }
+        add(picked)
     }
 
     public func add(_ picked: [PickedVideo]) {
@@ -136,11 +167,23 @@ public final class UploadComposer {
         files.removeAll { $0.id == id }
     }
 
+    struct PlaylistRequest: Equatable {
+        let generation: UUID
+        let accountID: String
+        let channelID: String
+    }
+
+    func playlistRequest(channelID: String?) -> PlaylistRequest? {
+        guard let accountID, let channelID else { return nil }
+        return PlaylistRequest(generation: pickGeneration, accountID: accountID, channelID: channelID)
+    }
+
     public func loadPlaylists(channelID: String, studio: any StudioServicing) async {
+        guard let expectedAccount = accountID else { return }
+        if playlistsChannelID == channelID, let playlistsTask { return await playlistsTask.value }
         playlistsTask?.cancel()
         playlistsGeneration += 1
         let generation = playlistsGeneration
-        let expectedAccount = accountID
         if playlistsChannelID != channelID {
             playlists = []
             settings.playlistIDs = []
@@ -150,6 +193,12 @@ public final class UploadComposer {
         playlistsFailed = false
         let task = Task { [weak self] in
             guard let self else { return }
+            defer {
+                if playlistsGeneration == generation {
+                    playlistsLoading = false
+                    playlistsTask = nil
+                }
+            }
             do {
                 let fetched = try await studio.playlists(channelID: channelID, accountID: expectedAccount)
                 guard !Task.isCancelled, self.playlistsGeneration == generation, self.accountID == expectedAccount,
@@ -168,16 +217,9 @@ public final class UploadComposer {
                 else { return }
                 self.playlistsFailed = true
             }
-            if self.playlistsGeneration == generation, self.accountID == expectedAccount, self.playlistsChannelID == channelID {
-                self.playlistsLoading = false
-            }
         }
         playlistsTask = task
-        await withTaskCancellationHandler {
-            await task.value
-        } onCancel: {
-            task.cancel()
-        }
+        await task.value
     }
 
     public func togglePlaylist(_ id: String) {

@@ -6,6 +6,20 @@ import SwiftUI
     import PhotosUI
 #endif
 
+private struct UploadFieldAlignment: ViewModifier {
+    @Environment(\.l10n) private var l10n
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+            // An explicit edge also aligns the placeholder when the keyboard language differs from Studio’s.
+            content.multilineTextAlignment(.trailing)
+                .environment(\.layoutDirection, l10n.language.isRTL ? .leftToRight : .rightToLeft)
+        #else
+            content.fanousFieldAlignment()
+        #endif
+    }
+}
+
 /// A text field that keeps its label visible above it, so fields stay told apart after typing.
 struct LabeledField: View {
     let label: String
@@ -25,28 +39,29 @@ struct LabeledField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
             Text(label).fanousFont(.caption).foregroundStyle(Fanous.textSecondary).accessibilityHidden(true)
-            TextField(fieldTitle, text: $text, prompt: fanousPrompt(prompt)).autocorrectionDisabled().fanousFieldAlignment()
-                #if os(macOS)
-                    .labelsHidden()
-                    .accessibilityLabel(Text(label))
-                #endif
-                .accessibilityIdentifier(identifier)
+            TextField(fieldTitle, text: $text, prompt: fanousPrompt(prompt)).autocorrectionDisabled().modifier(
+                UploadFieldAlignment()
+            )
+            #if os(macOS)
+                .labelsHidden()
+                .accessibilityLabel(Text(label))
+            #endif
+            .accessibilityIdentifier(identifier)
         }
     }
 }
 
-extension View {
-    /// Form rows on the raised card surface, as the cards elsewhere in Studio.
-    func studioRows() -> some View { listRowBackground(Rectangle().fill(Fanous.surfaceRaised)) }
-}
-
 /// Upload one video or many: pick files, set values for all of them, follow the queue.
 struct UploadView: View {
+    @State private var needsSignIn = false
     @Environment(\.l10n) private var l10n
     let session: StudioSession
     private var composer: UploadComposer { session.composer }
+    @State private var filePick: UUID?
     @State private var importing = false
     #if os(iOS)
+        @State private var photoPick: UUID?
+        @State private var showingPhotos = false
         @State private var photoPicks: [PhotosPickerItem] = []
         @State private var loadingPhotos = false
     #endif
@@ -56,6 +71,7 @@ struct UploadView: View {
     private var uploadRefusal: Refusal? { session.accountState }
 
     var body: some View {
+        let request = composer.playlistRequest(channelID: session.channel?.id)
         // Two columns when there is room (iPad landscape, Mac): the files, send and queue beside Set for all. One
         // column otherwise, in the same order as before.
         GeometryReader { proxy in
@@ -87,39 +103,35 @@ struct UploadView: View {
                 }
             }
         }
+        .uploadSignInPrompt($needsSignIn, session: session)
         .fanousPage()
         .navigationTitle(l10n("studio.upload.title"))
         .task {
             let count = SampleVideos.requestedCount()
             guard count > 0, composer.files.isEmpty else { return }
+            let generation = composer.pickGeneration
             let samples = await SampleVideos.make(count: count, language: l10n.language)
-            composer.add(samples.compactMap { PickedVideo.make(file: $0, ownsFile: true) })
+            composer.add(samples.compactMap { PickedVideo.make(file: $0, ownsFile: true) }, from: generation)
         }
-        .task(id: session.pendingUploads) {
-            // An export from the editor: add it like a picked file, once.
-            guard !session.pendingUploads.isEmpty else { return }
-            composer.add(session.pendingUploads.compactMap(Self.importFile))
-            session.pendingUploads = []
-        }
-        .task(id: session.channel?.id) {
-            if let channel = session.channel {
-                await composer.loadPlaylists(channelID: channel.id, studio: session.services.studio)
-            }
-        }
+        .task(id: request) { await loadPlaylists(request) }
         .fileImporter(
             isPresented: $importing, allowedContentTypes: StudioVideoFileTypes.allowed, allowsMultipleSelection: true
         ) { result in
-            if case .success(let urls) = result { composer.add(urls.compactMap(Self.importFile)) }
+            if case .success(let urls) = result { composer.add(urls.compactMap(Self.importFile), from: filePick) }
         }
         #if os(macOS)
             .dropDestination(for: URL.self) { urls, _ in
                 let picked = urls.compactMap(Self.importFile)
-                composer.add(picked)
+                composer.add(picked, from: composer.pickGeneration)
                 return !picked.isEmpty
             }
         #endif
         #if os(iOS)
-            .onChange(of: photoPicks) { _, items in Task { await loadPhotos(items) } }
+            .photosPicker(isPresented: $showingPhotos, selection: $photoPicks, matching: .videos, preferredItemEncoding: .current)
+            .onChange(of: photoPicks) { _, items in
+                let generation = photoPick
+                Task { await loadPhotos(items, from: generation) }
+            }
         #endif
     }
 
@@ -152,10 +164,18 @@ struct UploadView: View {
 
     @ViewBuilder private var setForAll: some View {
         if setForAllShown, let channel = session.channel {
+            let request = composer.playlistRequest(channelID: channel.id)
             SetForAllSection(composer: composer, channel: channel, canPreEncode: session.uploads.canPreEncode) {
-                Task { await composer.loadPlaylists(channelID: channel.id, studio: session.services.studio) }
+                Task { await loadPlaylists(request) }
             }
         }
+    }
+
+    private func loadPlaylists(_ request: UploadComposer.PlaylistRequest?) async {
+        guard let request, request.accountID == session.account?.id,
+            request == composer.playlistRequest(channelID: session.channel?.id)
+        else { return }
+        await composer.loadPlaylists(channelID: request.channelID, studio: session.services.studio)
     }
 
     @ViewBuilder private func mainSections(includingSetForAll: Bool) -> some View {
@@ -190,6 +210,7 @@ struct UploadView: View {
                     if loadingPhotos { ProgressView().accessibilityLabel(l10n("common.loading")) }
                 #endif
                 Button {
+                    filePick = composer.pickGeneration
                     importing = true
                 } label: {
                     Label(l10n("studio.upload.fromFiles"), systemImage: "folder")
@@ -201,7 +222,10 @@ struct UploadView: View {
                 #endif
                 .accessibilityIdentifier("upload-files")
                 #if os(iOS)
-                    PhotosPicker(selection: $photoPicks, matching: .videos, preferredItemEncoding: .current) {
+                    Button {
+                        photoPick = composer.pickGeneration
+                        showingPhotos = true
+                    } label: {
                         Label(l10n("studio.upload.fromPhotos"), systemImage: "photo.on.rectangle")
                     }
                     .buttonStyle(FanousButtonStyle(.primary))
@@ -226,7 +250,15 @@ struct UploadView: View {
             let problem = composer.problem()
             Button {
                 guard let account = session.account else { return }
-                session.uploads.enqueue(composer.makeJobs(channel: channel, accountID: account.id, language: l10n.language))
+                Task {
+                    let submitted = await session.submitUpload(for: account.id) {
+                        guard session.channel?.id == channel.id else { return }
+                        session.uploads.enqueue(
+                            composer.makeJobs(channel: channel, accountID: account.id, language: l10n.language))
+                    }
+                    needsSignIn =
+                        !submitted && session.account?.id == account.id && !session.accountBusy
+                }
             } label: {
                 Text(l10n("studio.upload.send", DisplayFormat.number(composer.files.count, l10n.language)))
                     .frame(maxWidth: .infinity)
@@ -247,44 +279,21 @@ struct UploadView: View {
         }
     }
 
-    /// Keeps a picked file: a copy in the app's container on iOS, a security-scoped bookmark on the Mac.
-    static func importFile(_ url: URL) -> PickedVideo? {
-        let accessing = url.startAccessingSecurityScopedResource()
-        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-        #if os(macOS)
-            let bookmark = try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil)
-            return PickedVideo.make(file: url, ownsFile: false, bookmark: bookmark)
-        #else
-            guard let copy = try? copyIntoContainer(url) else { return nil }
-            return PickedVideo.make(file: copy, ownsFile: true)
-        #endif
-    }
-
-    static func copyIntoContainer(_ url: URL) throws -> URL {
-        let directory = UploadStore.filesDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let safeName = SafeInput.sanitizeFileName(url.lastPathComponent, fallback: "upload.mp4")
-        let destination = directory.appending(path: safeName)
-        try FileManager.default.copyItem(at: url, to: destination)
-        return destination
-    }
-
     #if os(iOS)
-        private func loadPhotos(_ items: [PhotosPickerItem]) async {
+        private func loadPhotos(_ items: [PhotosPickerItem], from generation: UUID?) async {
             guard !items.isEmpty else { return }
             loadingPhotos = true
             defer {
                 loadingPhotos = false
                 photoPicks = []
             }
-            let account = session.account?.id
             for item in items {
                 guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else { continue }
                 let moved = try? Self.copyIntoContainer(movie.url)
                 try? FileManager.default.removeItem(at: movie.url)
                 // Copying took a while: the account it was picked under may be gone.
-                if let moved, let picked = PickedVideo.make(file: moved, ownsFile: true), session.account?.id == account {
-                    composer.add([picked])
+                if let moved, let picked = PickedVideo.make(file: moved, ownsFile: true) {
+                    composer.add([picked], from: generation)
                 } else if let moved {
                     try? FileManager.default.removeItem(at: moved)
                 }
@@ -321,7 +330,7 @@ private struct FileRow: View {
                         }),
                     prompt: fanousPrompt(composer.title(at: index, channelName: channelName, language: l10n.language))
                 )
-                .fanousFieldAlignment()
+                .modifier(UploadFieldAlignment())
                 .accessibilityIdentifier("upload-title-\(index)")
                 Text(
                     verbatim: DisplayFormat.meta(
@@ -357,7 +366,7 @@ private struct SetForAllSection: View {
                     l10n("studio.upload.titlePattern"), text: $composer.settings.titlePattern,
                     prompt: fanousPrompt(l10n("studio.upload.titlePattern"))
                 )
-                .fanousFieldAlignment()
+                .modifier(UploadFieldAlignment())
                 .autocorrectionDisabled()
                 .accessibilityIdentifier("upload-pattern")
                 Menu {
@@ -380,7 +389,7 @@ private struct SetForAllSection: View {
                 l10n("studio.upload.description"), text: $composer.settings.description,
                 prompt: fanousPrompt(l10n("studio.upload.description")), axis: .vertical
             )
-            .fanousFieldAlignment()
+            .modifier(UploadFieldAlignment())
             .lineLimit(3...8)
             .accessibilityIdentifier("upload-description")
             Picker(l10n("studio.upload.category"), selection: $composer.settings.category) {
@@ -476,84 +485,5 @@ private struct SetForAllSection: View {
         } footer: {
             if composer.scheduleEnabled { Text(l10n("studio.upload.scheduleHelp")).fanousSectionText() }
         }
-    }
-}
-
-struct UploadJobRow: View {
-    @Environment(\.l10n) private var l10n
-    let job: UploadJob
-    let queue: UploadQueue
-    let isTermsGateOpen: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(job.title).fanousFont(.body).foregroundStyle(Fanous.textPrimary).lineLimit(2)
-                Spacer(minLength: FanousScale.spacingSm)
-                actions
-            }
-            ProgressView(value: job.fraction)
-                .accessibilityLabel(l10n("studio.upload.progress", job.title))
-                .accessibilityValue(DisplayFormat.percent(job.fraction, l10n.language))
-            Text(status).fanousFont(.caption)
-                .foregroundStyle(job.state == .failed ? Fanous.errorText : Fanous.textSecondary)
-            if let preEncode = job.preEncode { PreEncodeRow(job: job, state: preEncode, queue: queue) }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("upload-job-\(job.index)")
-    }
-
-    static func isPausedForTerms(_ job: UploadJob) -> Bool {
-        job.state == .paused && job.failure == UploadQueue.termsRequiredKey
-    }
-
-    static func pausedStatusKey(for job: UploadJob) -> String {
-        if UploadQueue.isHeld(job) { return UploadQueue.heldKey }
-        return isPausedForTerms(job) ? "studio.upload.state.waitingForTerms" : "studio.upload.state.paused"
-    }
-
-    static func showsResumeAction(for job: UploadJob, isTermsGateOpen: Bool) -> Bool {
-        guard job.state == .paused || job.state == .failed else { return false }
-        return !(isPausedForTerms(job) && isTermsGateOpen)
-    }
-
-    private var status: String {
-        switch job.state {
-        case .waiting: l10n("studio.upload.state.waiting")
-        case .preparing: l10n("studio.upload.state.preparing")
-        case .uploading:
-            l10n(
-                "studio.upload.state.uploading",
-                DisplayFormat.percent(job.fraction, l10n.language))
-        case .finishing:
-            l10n(job.preEncode == .running ? "studio.upload.preEncode.waiting" : "studio.upload.state.finishing")
-        case .paused: l10n(Self.pausedStatusKey(for: job))
-        case .failed: l10n(job.failure ?? "studio.upload.error.generic")
-        case .done:
-            job.scheduleDate.map {
-                l10n("studio.upload.state.scheduled", DisplayFormat.dateTime($0, l10n.language))
-            } ?? l10n("studio.upload.state.done")
-        }
-    }
-
-    @ViewBuilder private var actions: some View {
-        HStack(spacing: FanousScale.spacingSm) {
-            switch job.state {
-            case .preparing, .uploading, .waiting:
-                Button(l10n("studio.upload.pause")) { queue.pause(job.id) }
-                    .accessibilityIdentifier("upload-pause-\(job.index)")
-            case .paused, .failed:
-                if Self.showsResumeAction(for: job, isTermsGateOpen: isTermsGateOpen) {
-                    Button(l10n(job.state == .failed ? "common.retry" : "studio.upload.resume")) { queue.resume(job.id) }
-                        .accessibilityIdentifier("upload-resume-\(job.index)")
-                }
-                Button(l10n("studio.upload.remove")) { queue.remove(job.id) }
-                    .accessibilityIdentifier("upload-remove-\(job.index)")
-            case .finishing, .done:
-                EmptyView()
-            }
-        }
-        .buttonStyle(.borderless)
-        .fanousFont(.caption)
     }
 }

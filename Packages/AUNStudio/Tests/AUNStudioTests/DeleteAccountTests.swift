@@ -27,6 +27,42 @@ struct DeleteAccountTests {
             receipt: "r")
     }
 
+    @Test func uploadCredentialRefreshKeepsLocallyDeletedAccountsHidden() async throws {
+        let other = TermsTest.accountB
+        let rig = await DeleteAccountRig(accounts: FixtureAccountService(signedIn: [creator, other]))
+        try rig.records.save(DeletionRecord(accountID: other.id, label: other.label, stage: .deleted))
+        await rig.session.refreshAccounts()
+        #expect(await rig.session.submitUpload(for: creator.id) {})
+        #expect(rig.session.accounts.map(\.id) == [creator.id])
+        #expect(rig.session.uploads.signedInAccounts == [creator.id])
+    }
+
+    @Test(arguments: [false, true]) func deletionStaysBusyThroughTheFallbackAccountRefresh(checking: Bool) async throws {
+        let studio = TermsStudioStub(.terms(true))
+        let other = TermsTest.accountB
+        let rig = await DeleteAccountRig(
+            SpyDeletion(states: [SpyDeletion.state(deleted: true)]),
+            accounts: FixtureAccountService(signedIn: [creator, other]), studio: studio)
+        if checking { try rig.records.save(record(.deleteSent)) }
+        await studio.hold(.channels)
+        let finish = Task {
+            if checking {
+                await rig.session.checkDeletions(asked: true)
+            } else {
+                await DeleteAccountModel(account: creator, session: rig.session).act()
+            }
+        }
+        await TermsTest.until { await studio.isHolding(.channels) }
+        #expect(await studio.isHolding(.channels))
+        #expect(rig.session.isDeletingAccount)
+        #expect(await !rig.session.submitUpload(for: other.id) {})
+        await rig.session.signOut(other.id)
+        #expect(rig.session.account?.id == other.id)
+        await studio.release(.channels)
+        await finish.value
+        #expect(!rig.session.isDeletingAccount)
+    }
+
     // MARK: The dialog
 
     @Test func deletingRemovesTheAccountAndSaysSo() async throws {
@@ -155,7 +191,7 @@ struct DeleteAccountTests {
         await model.act()
         #expect(rig.session.notice?.key == "studio.deleteAccount.signedInOtherStays")
         #expect(rig.session.account?.id == "other")
-        #expect(rig.session.uploads.accountID == "other")
+        #expect(rig.session.uploads.signedInAccounts.contains("other"))
         #expect(rig.spy.calls.isEmpty)
     }
 

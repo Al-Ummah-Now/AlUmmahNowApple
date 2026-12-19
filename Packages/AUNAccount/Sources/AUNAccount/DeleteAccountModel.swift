@@ -51,7 +51,9 @@ public final class DeleteAccountModel {
 
     /// Whether the action may be used: the word typed (a sign-in needs none), nothing running, no wait left.
     public func canAct(typed: String, now: Date = Date()) -> Bool {
-        guard !working, !session.isSigningIn, !(notBefore.map { $0 > now } ?? false) else { return false }
+        guard !working, !session.isDeletingAccount, !session.isSigningIn, !(notBefore.map { $0 > now } ?? false) else {
+            return false
+        }
         return action == .signIn || DeleteWord.matches(typed)
     }
 
@@ -75,11 +77,11 @@ public final class DeleteAccountModel {
                 passes = pass
                 restarted = restarted || again
             })
+        session.refreshDeletions()
+        await show(outcome)
         session.isDeletingAccount = false
         working = false
         stopping = false
-        session.refreshDeletions()
-        await show(outcome)
     }
 
     private func show(_ outcome: DeletionOutcome) async {
