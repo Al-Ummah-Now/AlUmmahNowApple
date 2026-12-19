@@ -566,6 +566,10 @@
 "live.chat.pinned" = "Pinned";
 "live.chat.role.owner" = "Host";
 "live.chat.role.moderator" = "Moderator";
+"live.chat.remove" = "Remove";
+"live.chat.removeOwnTitle" = "Remove your message?";
+"live.chat.removeOwnBody" = "Nobody can bring it back.";
+"live.chat.removeFailed" = "Your message could not be removed. Try again.";
 "live.event.filter" = "Filter by event";
 "live.event.chosen" = "Event: %@";
 "live.event.all" = "All";

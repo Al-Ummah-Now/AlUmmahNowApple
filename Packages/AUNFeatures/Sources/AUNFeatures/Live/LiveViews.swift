@@ -191,7 +191,12 @@ import SwiftUI
         private func chat(_ content: LiveContent) -> some View {
             LiveChatView(
                 streamID: content.stream.id, webBaseURL: webBaseURL, messages: model.messages, pinned: model.pinned,
-                isReplay: content.mode == .recording)
+                isReplay: content.mode == .recording,
+                onRemoveOwnMessage: { message in Task { await model.removeOwn(message) } }
+            )
+            .alert(l10n("live.chat.removeFailed"), isPresented: $model.removeFailed) {
+                Button(l10n("common.done"), role: .cancel) {}
+            }
         }
 
         private func main(_ content: LiveContent) -> some View {

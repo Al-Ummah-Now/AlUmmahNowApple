@@ -126,4 +126,47 @@ private let base = URL(string: "https://api.test")!
         }
         #expect(try await live.beat(id: "s", viewerID: "v", leaving: false) == 7)
     }
+
+    private struct SignedIn: AuthSessionProviding {
+        func accessToken() async throws -> String? { "token-1" }
+        func currentUserID() async throws -> String? { "u-1" }
+    }
+
+    @Test func anAuthorRemovesTheirOwnMessageSignedIn() async throws {
+        let live = NativeLiveService(
+            baseURL: base,
+            session: StubURLProtocol.session { request in
+                guard request.httpMethod == "POST", request.url?.path == "/api/live-streams/s/chat/m-1/moderate",
+                    request.value(forHTTPHeaderField: "Authorization") == "Bearer token-1",
+                    let body = try? JSONSerialization.jsonObject(with: StubURLProtocol.body(of: request)) as? [String: String],
+                    body == ["action": "remove"]
+                else { return (400, [:], Data()) }
+                return (200, [:], Data(#"{"success":true,"result":{"messageId":"m-1","action":"remove"}}"#.utf8))
+            },
+            auth: SignedIn())
+        try await live.removeOwnMessage(streamID: "s", messageID: "m-1")
+    }
+
+    @Test func aMessageRemovedAlreadyIsDone() async throws {
+        let live = NativeLiveService(
+            baseURL: base, session: StubURLProtocol.session { _ in (409, [:], Data()) }, auth: SignedIn())
+        try await live.removeOwnMessage(streamID: "s", messageID: "m-1")
+    }
+
+    @Test func aGuestRemovesNothing() async throws {
+        let live = service { _ in
+            Issue.record("a guest's removal was sent"); return (200, [:], Data())
+        }
+        await #expect(throws: CoreError.signInRequired) {
+            try await live.removeOwnMessage(streamID: "s", messageID: "m-1")
+        }
+    }
+
+    @Test func someoneElsesMessageIsRefused() async throws {
+        let live = NativeLiveService(
+            baseURL: base, session: StubURLProtocol.session { _ in (403, [:], Data()) }, auth: SignedIn())
+        await #expect(throws: CoreError.http(status: 403)) {
+            try await live.removeOwnMessage(streamID: "s", messageID: "m-1")
+        }
+    }
 }

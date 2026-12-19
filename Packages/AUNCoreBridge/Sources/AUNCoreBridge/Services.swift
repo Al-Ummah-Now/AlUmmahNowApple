@@ -187,7 +187,7 @@ public struct CoreBridge: Sendable {
         var bridge = CoreBridge(
             environment: environment,
             catalog: NativeCatalogService(baseURL: environment.apiBaseURL, session: session, auth: auth),
-            live: NativeLiveService(baseURL: environment.apiBaseURL, session: session),
+            live: NativeLiveService(baseURL: environment.apiBaseURL, session: session, auth: auth),
             auth: auth,
             uploads: NativeTUSUploadEngine(session: session),
             siteTheme: NativeSiteThemeService(adminAPIBaseURL: environment.adminAPIBaseURL, session: session),

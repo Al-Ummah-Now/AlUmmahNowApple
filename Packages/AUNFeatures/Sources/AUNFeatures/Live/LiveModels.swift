@@ -202,6 +202,27 @@ public final class LiveWatchModel {
         player.stop()
     }
 
+    /// Messages this viewer removed: gone at once, and a read that crossed the removal does not bring one back.
+    private var removedIDs: Set<String> = []
+    /// The last removal failed; the page says so until it is dismissed.
+    public var removeFailed = false
+
+    /// Removes the viewer's own message, as on the website (the server lets an author remove what they wrote).
+    @discardableResult
+    public func removeOwn(_ message: LiveChatMessage) async -> Bool {
+        do {
+            try await live.removeOwnMessage(streamID: streamID, messageID: message.id)
+        } catch {
+            AUNLog.network.error("Removing an own chat message failed: \(error)")
+            removeFailed = true
+            return false
+        }
+        removedIDs.insert(message.id)
+        messages.removeAll { $0.id == message.id }
+        if pinned?.id == message.id { pinned = nil }
+        return true
+    }
+
     /// What is being reported, while its page is open (Apple TV).
     public private(set) var reportRequest: ViewerReportRequest?
     private enum AfterReport { case nothing, plays, returnsToLive }
@@ -488,7 +509,8 @@ public final class LiveWatchModel {
                 return
             }
             chatDue = now().addingTimeInterval(Self.pollAfter(page.pollAfter) ?? (content.mode == .live ? 10 : 30))
-            (messages, pinned) = (page.messages, page.pinned)
+            messages = page.messages.filter { !removedIDs.contains($0.id) }
+            pinned = page.pinned.flatMap { removedIDs.contains($0.id) ? nil : $0 }
         case .recording where chat.replay:
             try await refreshReplay()
         default: break

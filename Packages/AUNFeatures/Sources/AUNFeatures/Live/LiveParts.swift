@@ -145,11 +145,14 @@ struct LiveChatView: View {
     let pinned: LiveChatMessage?
     let isReplay: Bool
     let onReportMessage: ((LiveChatMessage) -> Void)?
+    /// Removes the viewer's own message (not in a replay), as on the website.
+    let onRemoveOwnMessage: ((LiveChatMessage) -> Void)?
+    @State private var removingMessage: LiveChatMessage?
 
     init(
         streamID: String = "", webBaseURL: URL,
         messages: [LiveChatMessage], pinned: LiveChatMessage?, isReplay: Bool,
-        onReportMessage: ((LiveChatMessage) -> Void)? = nil
+        onReportMessage: ((LiveChatMessage) -> Void)? = nil, onRemoveOwnMessage: ((LiveChatMessage) -> Void)? = nil
     ) {
         self.streamID = streamID
         self.webBaseURL = webBaseURL
@@ -157,6 +160,7 @@ struct LiveChatView: View {
         self.pinned = pinned
         self.isReplay = isReplay
         self.onReportMessage = onReportMessage
+        self.onRemoveOwnMessage = onRemoveOwnMessage
     }
 
     private var blockStore: ViewerBlockStore { .shared }
@@ -230,6 +234,17 @@ struct LiveChatView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("live-chat")
         #if os(iOS) || os(macOS)
+            .alert(
+                l10n("live.chat.removeOwnTitle"),
+                isPresented: Binding(get: { removingMessage != nil }, set: { if !$0 { removingMessage = nil } }),
+                presenting: removingMessage
+            ) { message in
+                Button(l10n("live.chat.remove"), role: .destructive) { onRemoveOwnMessage?(message) }
+                .accessibilityIdentifier("remove-own-chat-confirm")
+                Button(l10n("common.cancel"), role: .cancel) {}
+            } message: { _ in
+                Text(l10n("live.chat.removeOwnBody"))
+            }
             .sheet(
                 isPresented: Binding(
                     get: { blockingMessage != nil },
@@ -270,11 +285,26 @@ struct LiveChatView: View {
             #else
                 let userID = message.userID?.trimmingCharacters(in: .whitespacesAndNewlines)
                 let hasUserID = userID?.isEmpty == false
-                // The viewer's own message: no Report or Block (the website's rule)
+                // The viewer's own message: Remove, never Report or Block (the website's rule)
                 let isOwn = ViewerOwnershipStore.shared.ownership.wrote(userID: userID)
+                let canRemove = isOwn && !isReplay && onRemoveOwnMessage != nil
                 HStack(alignment: .top, spacing: FanousScale.spacingXs) {
                     messageBody(message)
-                    if !isOwn {
+                    if canRemove {
+                        Menu {
+                            Button(role: .destructive) {
+                                removingMessage = message
+                            } label: {
+                                Label(l10n("live.chat.remove"), systemImage: "trash")
+                            }
+                            .accessibilityIdentifier("remove-own-chat-\(message.id)")
+                        } label: {
+                            moreLabel(message)
+                        }
+                        .menuIndicator(.hidden)
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("chat-actions-\(message.id)")
+                    } else if !isOwn {
                         Menu {
                             Link(
                                 destination: ViewerReportURL.liveChat(
@@ -293,12 +323,7 @@ struct LiveChatView: View {
                                 .accessibilityIdentifier("block-chat-user-\(message.id)")
                             }
                         } label: {
-                            Image(systemName: "ellipsis")
-                                .font(.caption)
-                                .foregroundStyle(Fanous.textSecondary)
-                                .frame(width: 44, height: 44)
-                                .contentShape(Rectangle())
-                                .accessibilityLabel(l10n("safety.moreActionsFor", message.authorName))
+                            moreLabel(message)
                         }
                         .menuIndicator(.hidden)
                         .buttonStyle(.plain)
@@ -310,6 +335,17 @@ struct LiveChatView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("live-chat-message-\(message.id)")
     }
+
+    #if !os(tvOS)
+        private func moreLabel(_ message: LiveChatMessage) -> some View {
+            Image(systemName: "ellipsis")
+                .font(.caption)
+                .foregroundStyle(Fanous.textSecondary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+                .accessibilityLabel(l10n("safety.moreActionsFor", message.authorName))
+        }
+    #endif
 
     @ViewBuilder private func messageMetadata<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         #if os(tvOS)

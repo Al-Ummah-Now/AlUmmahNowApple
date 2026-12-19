@@ -290,6 +290,13 @@ public protocol LiveServicing: Sendable {
     func chatReplay(id: String, fromMs: Int, toMs: Int) async throws -> LiveChatPage
     /// Counts this screen among those watching, and answers how many there are.
     func beat(id: String, viewerID: String, leaving: Bool) async throws -> Int?
+    /// Removes the signed-in viewer's own message, as on the website: the server lets an author remove what they wrote
+    /// (`POST /api/live-streams/:id/chat/:messageId/moderate`, `remove`). One already removed is done.
+    func removeOwnMessage(streamID: String, messageID: String) async throws
+}
+
+extension LiveServicing {
+    public func removeOwnMessage(streamID: String, messageID: String) async throws { throw CoreError.signInRequired }
 }
 
 public struct NativeLiveService: LiveServicing {
@@ -297,11 +304,16 @@ public struct NativeLiveService: LiveServicing {
     private let session: URLSession
     private let decoder: JSONDecoder
     private let now: @Sendable () -> Date
+    private let auth: any AuthSessionProviding
     private static let listLimit = 50
 
-    public init(baseURL: URL, session: URLSession = .shared, now: @escaping @Sendable () -> Date = { Date() }) {
+    public init(
+        baseURL: URL, session: URLSession = .shared, auth: any AuthSessionProviding = GuestAuthSession(),
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.baseURL = baseURL
         self.session = session
+        self.auth = auth
         self.now = now
         decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in
@@ -380,6 +392,27 @@ public struct NativeLiveService: LiveServicing {
             Envelope<LiveChatPage>.self, try path(id, "/chat"),
             query: [URLQueryItem(name: "fromMs", value: String(fromMs)), URLQueryItem(name: "toMs", value: String(toMs))]
         ).result
+    }
+
+    public func removeOwnMessage(streamID: String, messageID: String) async throws {
+        guard SafeInput.isSafePathSegment(messageID),
+            let url = SafeInput.resolveSameOrigin(base: baseURL, path: try path(streamID, "/chat/\(messageID)/moderate"))
+        else { throw CoreError.notFound }
+        guard let token = try await auth.accessToken(), !token.isEmpty else { throw CoreError.signInRequired }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setAUNClient()
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["action": "remove"])
+        let (_, response) = try await session.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        // 409: removed already
+        guard (200..<300).contains(status) || status == 409 else {
+            AUNLog.network.error("Removing a chat message failed: \(status)")
+            if let refused = LiveRefused(response, now: now()) { throw refused }
+            throw status == 404 ? CoreError.notFound : CoreError.http(status: status)
+        }
     }
 
     public func beat(id: String, viewerID: String, leaving: Bool) async throws -> Int? {

@@ -135,6 +135,14 @@ actor StubLive: LiveServicing {
             messages: [LiveChatMessage(id: "m", authorName: "A", text: "x", offsetMs: 0)], pinned: pinned,
             pollAfter: chatPollAfter)
     }
+    /// The messages removed by their author, in order; `removeFails` refuses the next one.
+    private(set) var removed: [String] = []
+    var removeFails = false
+    func set(removeFails: Bool) { self.removeFails = removeFails }
+    func removeOwnMessage(streamID: String, messageID: String) async throws {
+        if removeFails { throw CoreError.http(status: 503) }
+        removed.append(messageID)
+    }
     func chatReplay(id: String, fromMs: Int, toMs: Int) async throws -> LiveChatPage {
         windowReads.append(fromMs)
         return windows[fromMs] ?? LiveChatPage(messages: [])

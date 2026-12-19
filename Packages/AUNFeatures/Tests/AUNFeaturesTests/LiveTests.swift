@@ -84,6 +84,28 @@ import Testing
         model.player.stop()
     }
 
+    @Test func theViewersOwnMessageIsRemovedAndStaysGone() async throws {
+        let url = URL(string: "https://x.test/p.m3u8")
+        let live = StubLive(LiveState(status: .live, playbackURL: url, chat: .init(enabled: true)))
+        let model = model(live)
+        await model.load(language: .en)
+        await model.tick()
+        let message = try #require(model.messages.first)
+        await live.set(removeFails: true)
+        #expect(await model.removeOwn(message) == false)
+        #expect(model.removeFailed)
+        #expect(model.messages.map(\.id) == ["m"])
+        await live.set(removeFails: false)
+        #expect(await model.removeOwn(message))
+        #expect(await live.removed == ["m"])
+        #expect(model.messages.isEmpty)
+        // A read that crossed the removal does not bring it back
+        clock.advance(10)
+        await model.tick()
+        #expect(await live.chatReads == 2)
+        #expect(model.messages.isEmpty)
+    }
+
     @Test func chatIsReadOnlyWhileTheServerSaysSo() async throws {
         let url = URL(string: "https://x.test/p.m3u8")
         let live = StubLive(LiveState(status: .live, playbackURL: url))
