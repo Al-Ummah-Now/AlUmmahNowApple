@@ -29,7 +29,7 @@ REDACTED = "[redacted]"
 FAILURE_PREFIX = re.compile(
     r"XCTAssert(?:True|False) failed|XCTAssert(?:Not)?Equal failed"
     r'(?:: \("[0-9]{1,3}"\) is (?:not )?equal to \("[0-9]{1,3}"\))?'
-    r"|failed(?= - )|Failed to (?:tap|type|scroll|find|launch|install|get matching snapshot)"
+    r"|failed(?= - )|Failed to (?:tap|type|scroll|find|launch|install|terminate|get matching snapshot)"
     r"|Multiple matching elements found|Early unexpected exit|Lost connection to test runner"
     r"|(?:The )?[Tt]est runner exited"
     r"|Test exceeded execution time allowance of [1-9][0-9]? minutes?\b"

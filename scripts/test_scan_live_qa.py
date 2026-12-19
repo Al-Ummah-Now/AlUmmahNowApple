@@ -53,6 +53,13 @@ class ScanLiveQATests(unittest.TestCase):
         ):
             self.assertEqual(scanner.failure_message(message, PASSWORD), message)
 
+    def test_keeps_only_the_kind_of_an_app_launch_failure(self):
+        # A launch() that could not end the app left running by the previous stage (run 50527156692) must say so.
+        self.assertEqual(
+            scanner.failure_message("Failed to terminate net.alummahnow.studio.qa:4242", PASSWORD),
+            "Failed to terminate [redacted]",
+        )
+
     def test_keeps_the_explicit_xctfail_description(self):
         value = "failed - The QA sign-in password field was still empty after paste."
         self.assertEqual(scanner.failure_message(value, PASSWORD), value)
