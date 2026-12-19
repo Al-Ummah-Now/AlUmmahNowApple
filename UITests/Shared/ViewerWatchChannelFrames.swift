@@ -27,14 +27,21 @@ import XCTest
                 app, test, .init(language: language, theme: theme, index: 50, name: "watch-channel"), edgeAttempts: 6,
                 adjustEdges: fit(app))
 
-            let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card-channel-")).firstMatch
+            // The second Up next card's channel line: the first is already in the watch frame above.
+            let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card-channel-"))
+            let card = cards.element(boundBy: 1)
             XCTAssertTrue(card.waitForExistence(timeout: 20), app.debugDescription)
             reveal(card, in: app)
             StoreScreenshot.capture(
                 app, test, .init(language: language, theme: theme, index: 51, name: "watch-up-next"), edgeAttempts: 6,
                 adjustEdges: fit(app))
 
-            reveal(link, in: app)
+            #if os(iOS)
+                // Back to the top: the player stays at the top of an iPhone screen, and the row could sit under it.
+                for _ in 0..<4 { scroll(app, at: link, by: 300) }
+            #else
+                reveal(link, in: app)
+            #endif
             ViewerNavigationFrames.open(link, in: app)
             XCTAssertTrue(
                 app.buttons["viewer-channel-tab-home"].firstMatch.waitForExistence(timeout: 30), app.debugDescription)
@@ -51,27 +58,44 @@ import XCTest
         /// screen, the text bands of a card that may run past the bottom (its title on the art, its badge and title)
         /// whole on screen. Each step reads the frame again, so a step that lands another cut is corrected by the next.
         static func fit(_ app: XCUIApplication) -> (Int, FrameEdges.Reading) -> Void {
-            { _, edges in
+            let last = LastStep()
+            return { _, edges in
                 guard let cut = edges.cuts.first, let bounds = edges.layout.first.flatMap(edgesOf),
                     let frame = frameOf(cut)
                 else { return }
+                // The same cut after a step means the page could not move that way (its top or end): go the other way.
+                let stuck = last.cut == cut
                 let limit = bounds.bottom - FrameEdges.gap
-                let delta: CGFloat
+                var delta: CGFloat
                 if cut.hasPrefix("top") {
                     delta = bounds.top - frame.minY + 6
                 } else if isCard(cut) {
                     #if os(macOS)
                         delta = -(frame.maxY - limit + 6)
                     #else
+                        // Up: the card's text bands above the edge. Down: its title on the art below the screen.
                         let art = min(frame.width * 9 / 16, frame.height)
                         let titleOnArt = frame.minY + art * 0.33
-                        delta = titleOnArt > limit ? -(titleOnArt - limit + 6) : -(frame.maxY - limit + 6)
+                        let up = titleOnArt > limit ? -(titleOnArt - limit + 6) : -(frame.maxY - limit + 6)
+                        let down = bounds.bottom - (frame.minY + art * 0.05) + 4
+                        delta = down > 0 && down < -up ? down : up
+                        if stuck, let previous = last.delta, (previous > 0) == (delta > 0) {
+                            delta = delta > 0 ? up : down
+                        }
                     #endif
                 } else {
                     delta = -(frame.maxY - limit + 6)
                 }
+                last.cut = cut
+                last.delta = delta
                 scroll(app, x: frame.midX, by: delta)
             }
+        }
+
+        /// The previous step of a fit: the cut it answered and how far it scrolled.
+        private final class LastStep {
+            var cut: String?
+            var delta: CGFloat?
         }
 
         private static func isCard(_ cut: String) -> Bool {
