@@ -9,7 +9,8 @@ git fetch origin && git tag -a v0.1.0 -m "v0.1.0" origin/main && git push origin
 ```
 
 The iOS and Mac release workflows use Xcode 27.1 (27A9275) on the GitHub `xcode-27` image. Each job selects
-`XCODE_VERSION` and logs `xcodebuild -version`. iOS screenshots and tests use the 27.0 simulators.
+`XCODE_VERSION` and logs `xcodebuild -version`. iOS store screenshots (the release `listings` job and Store
+screenshots) and the iOS simulator test jobs use Xcode 27.2 and the iOS 27.2 simulator: 27.0 wedges on slow runners.
 ViewerTV release, CI and screenshot builds all prefer Xcode 27.2 and fall back to the workflow toolchain
 when it is absent. Tests and screenshots prefer tvOS 27.2 and Apple TV 4K (4th generation). Setup picks
 the newest available tvOS with an Apple TV if needed and excludes runtimes with duplicate registrations.
