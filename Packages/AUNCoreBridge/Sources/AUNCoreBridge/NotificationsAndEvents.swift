@@ -482,9 +482,10 @@ public actor FixtureNotificationsService: NotificationsServicing {
     private var unseen: Int
     private var items: [NotificationEntry]
 
-    public init(initiallySeen: Bool = false) {
+    /// `empty` starts with no notifications (`-AUNFixtureNoNotifications YES` in Studio), for the empty inbox.
+    public init(initiallySeen: Bool = false, empty: Bool = false) {
         let now = Date(timeIntervalSince1970: 1_797_414_060)
-        items = [
+        items = empty ? [] : [
             NotificationEntry(
                 id: "fixture-upload", category: "uploads", notificationType: "video", notificationKey: "uploadReady",
                 title: "", params: ["videoTitle": "Surat Al-Kahf recitation", "videoTitle_ar": "تلاوة سورة الكهف"],

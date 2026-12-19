@@ -60,9 +60,22 @@ final class StoreScreenshots: XCTestCase {
                 XCTAssertTrue(inbox.buttons["notifications-mark-all-read"].firstMatch.waitForExistence(timeout: 10))
                 StoreScreenshot.capture(inbox, self, .init(language: language, theme: theme, index: 21, name: "inbox"))
                 inbox.buttons["notifications-done"].firstMatch.click()
+                // Opening the inbox marks what it showed seen, so the badge clears, as on the web.
                 XCTAssertTrue(bell.waitForExistence(timeout: 10))
-                XCTAssertEqual(bell.value as? String, count)
+                expectation(for: NSPredicate(format: "value == ''"), evaluatedWith: bell)
+                waitForExpectations(timeout: 10)
                 inbox.terminate()
+
+                let empty = launch(
+                    language, theme, height: language == "ar" ? 770 : 790, extra: ["-AUNFixtureNoNotifications", "YES"])
+                let quietBell = empty.buttons["notifications-bell"].firstMatch
+                XCTAssertTrue(quietBell.waitForExistence(timeout: 15))
+                XCTAssertFalse(empty.descendants(matching: .any)["notifications-badge"].exists)
+                quietBell.click()
+                XCTAssertTrue(empty.buttons["notifications-done"].firstMatch.waitForExistence(timeout: 10))
+                XCTAssertFalse(empty.buttons["notifications-mark-all-read"].exists)
+                StoreScreenshot.capture(empty, self, .init(language: language, theme: theme, index: 22, name: "inbox-empty"))
+                empty.terminate()
             }
         }
     }
