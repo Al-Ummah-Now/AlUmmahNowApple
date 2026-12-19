@@ -95,7 +95,7 @@ enum ViewerNavigationFrames {
         }
     }
 
-    #if os(iOS)
+    #if os(iOS) || os(macOS)
         /// A frame whose content is taller than the fixed drags of `capture` (a post, a row of Up next cards): each
         /// retry lifts the page by what clears its cuts (a cut at the top wholly above the top edge, one at the bottom
         /// wholly above the bottom edge with its gap), so the page only moves up and settles on whole content.
@@ -111,11 +111,16 @@ enum ViewerNavigationFrames {
                     lift = max(lift, clear + 2)
                 }
                 guard lift > 0 else { return }
-                // A drag under about 12 points does not start the scroll view's pan.
-                let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.65))
-                start.press(
-                    forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -max(lift, 12))),
-                    withVelocity: .slow, thenHoldForDuration: 0.25)
+                #if os(macOS)
+                    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.65))
+                        .scroll(byDeltaX: 0, deltaY: -lift)
+                #else
+                    // A drag under about 12 points does not start the scroll view's pan.
+                    let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.65))
+                    start.press(
+                        forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -max(lift, 12))),
+                        withVelocity: .slow, thenHoldForDuration: 0.25)
+                #endif
             }
         }
 
