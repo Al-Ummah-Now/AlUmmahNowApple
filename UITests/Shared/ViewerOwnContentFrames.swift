@@ -1,7 +1,7 @@
 import XCTest
 
 /// Review frames of the website's rule on own content: signed in as the fixture viewer (Maryam Siddiqui), her own
-/// live-chat message has no menu (no Report or Block), and someone else's opens with Report and Block.
+/// live-chat message's menu offers Remove (never Report or Block), and someone else's opens with Report and Block.
 @MainActor
 enum ViewerOwnContentFrames {
     static func record(_ test: XCTestCase, language: String, theme: String) {
@@ -20,9 +20,27 @@ enum ViewerOwnContentFrames {
             // The page to its end, so the chat's last message (hers) clears the tab bar
             app.descendants(matching: .any)["live-title"].firstMatch.swipeUp()
         #endif
-        let ownActions = app.descendants(matching: .any)["chat-actions-\(FixtureIDs.message(5))"]
-        XCTAssertFalse(ownActions.exists, "own message offers Report or Block")
-        StoreScreenshot.capture(app, test, .init(language: language, theme: theme, index: 60, name: "chat-own-message"))
+        // Her own message: Remove only, never Report or Block
+        let ownActions = app.descendants(matching: .any)["chat-actions-\(FixtureIDs.message(5))"].firstMatch
+        XCTAssertTrue(ownActions.waitForExistence(timeout: 10), app.debugDescription)
+        #if os(macOS)
+            ownActions.click()
+        #elseif os(iOS)
+            ownActions.tap()
+        #endif
+        let remove = app.descendants(matching: .any)["remove-own-chat-\(FixtureIDs.message(5))"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(
+            app.descendants(matching: .any)["block-chat-user-\(FixtureIDs.message(5))"].exists, "own message offers Block")
+        StoreScreenshot.capture(
+            app, test, .init(language: language, theme: theme, index: 60, name: "chat-own-message"), wholeScreen: true)
+        // The menu closes without choosing
+        #if os(macOS)
+            app.typeKey(.escape, modifierFlags: [])
+        #elseif os(iOS)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).tap()
+        #endif
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 10), app.debugDescription)
         // Someone else's message whose name is in view: Khadija Haddad on the Mac, Bilal Ahmed under the iPhone's pin
         #if os(macOS)
             let otherIndex = 2

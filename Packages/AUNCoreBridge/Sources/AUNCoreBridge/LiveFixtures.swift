@@ -115,7 +115,7 @@ public struct FixtureLiveService: LiveServicing {
                 id: Self.messageID(index), userID: "fixture-user-\(index)", authorName: text(m.0, m.1), authorRole: m.2,
                 text: text(m.3, m.4), offsetMs: index * 400)
         } + [
-            // The fixture viewer's own message: signed in, it offers no Report or Block
+            // The fixture viewer's own message: signed in, it offers Remove, never Report or Block
             LiveChatMessage(
                 id: Self.messageID(5), userID: ViewerAccountServices.fixtureViewer.id,
                 authorName: text("Maryam Siddiqui", "مريم صديقي"),
@@ -141,4 +141,7 @@ public struct FixtureLiveService: LiveServicing {
     }
 
     public func beat(id: String, viewerID: String, leaving: Bool) async -> Int? { 128 }
+
+    /// The fixture viewer's own message is removed; the model keeps it out of later reads.
+    public func removeOwnMessage(streamID: String, messageID: String) async throws {}
 }

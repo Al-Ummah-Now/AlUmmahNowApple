@@ -566,6 +566,10 @@
 "live.chat.pinned" = "مثبّتة";
 "live.chat.role.owner" = "المضيف";
 "live.chat.role.moderator" = "مشرف";
+"live.chat.remove" = "إزالة";
+"live.chat.removeOwnTitle" = "إزالة رسالتك؟";
+"live.chat.removeOwnBody" = "لا يمكن لأحد استعادتها.";
+"live.chat.removeFailed" = "تعذّرت إزالة رسالتك. حاول مرة أخرى.";
 "live.event.filter" = "التصفية حسب الفعالية";
 "live.event.chosen" = "الفعالية: %@";
 "live.event.all" = "الكل";
