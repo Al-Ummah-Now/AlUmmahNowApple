@@ -60,6 +60,7 @@ import Testing
         }
         #expect(c.textMuted.contrast(with: c.background) >= 4.5, "\(label) textMuted on background")
         #expect(c.onPrimary.contrast(with: c.primary) >= 4.5, "\(label) onPrimary")
+        #expect(theme.parts.buttonDestructiveText.contrast(with: theme.parts.buttonDestructiveBg) >= 4.5, "\(label) badge")
     }
 
     @Test(arguments: everyTheme)
