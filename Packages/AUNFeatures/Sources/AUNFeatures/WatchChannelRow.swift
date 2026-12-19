@@ -67,14 +67,30 @@
     }
 
     /// The web watch page's channel row under the title: the logo, the name over its subscriber count, and Subscribe.
-    /// The logo and the name open the channel's page.
-    struct WatchChannelRow: View {
+    /// The logo and the name open the channel's page. Signed-in actions put their own Subscribe and bell in the row
+    /// (`controls`), in place of the row's Subscribe, and their count in place of the profile's.
+    struct WatchChannelRow<Controls: View>: View {
         @Environment(\.l10n) private var l10n
         @State private var profile: ViewerChannelProfile?
         @State private var count: Int?
         let video: Video
         let collections: (any ViewerCollectionsServing)?
         let openVideo: (String) -> Void
+        /// The subscriber count the controls know, which follows the viewer's own Subscribe.
+        var subscribers: Int?
+        /// Replaces the row's Subscribe when given.
+        let controls: Controls?
+
+        init(
+            video: Video, collections: (any ViewerCollectionsServing)?, openVideo: @escaping (String) -> Void,
+            subscribers: Int?, @ViewBuilder controls: () -> Controls
+        ) {
+            self.video = video
+            self.collections = collections
+            self.openVideo = openVideo
+            self.subscribers = subscribers
+            self.controls = controls()
+        }
 
         private var channelID: String? {
             let trimmed = video.channelID?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -97,7 +113,7 @@
                             .lineLimit(1)
                     }
                     .accessibilityIdentifier("watch-channel-link")
-                    if let shown = count ?? profile?.subscribersCount {
+                    if let shown = subscribers ?? count ?? profile?.subscribersCount {
                         Text(DisplayFormat.subscribers(shown, l10n))
                             .fanousFont(.caption)
                             .foregroundStyle(Fanous.textSecondary)
@@ -106,7 +122,9 @@
                     }
                 }
                 Spacer(minLength: FanousScale.spacingSm)
-                if let channelID, let collections, let profile {
+                if let controls {
+                    controls.fixedSize()
+                } else if let channelID, let collections, let profile {
                     ViewerChannelSubscribeButton(
                         id: channelID, profile: profile, service: collections, showsCount: false
                     ) { count = $0 }
@@ -120,6 +138,17 @@
                 guard let channelID, let collections else { return }
                 profile = try? await collections.channelProfile(id: channelID)
             }
+        }
+    }
+
+    extension WatchChannelRow where Controls == EmptyView {
+        /// The row with its own Subscribe, where the page has no signed-in actions.
+        init(video: Video, collections: (any ViewerCollectionsServing)?, openVideo: @escaping (String) -> Void) {
+            self.video = video
+            self.collections = collections
+            self.openVideo = openVideo
+            self.subscribers = nil
+            self.controls = nil
         }
     }
 #endif
