@@ -48,7 +48,17 @@ struct StudioHTTPClient: Sendable {
     private struct ErrorBody: Decodable {
         let error: String?
         let code: String?
+        let completed: Bool?
         let missing: [String]?
+    }
+
+    func token(for accountID: String?) async throws -> String? {
+        if let owner = StudioUploadAccount.id {
+            try Task.checkCancellation()
+            guard accountID == nil || accountID == owner else { throw CoreError.cancelled }
+            return try await accounts.uploadToken(for: owner)
+        }
+        return try await accounts.accessToken(for: accountID)
     }
 
     func request(
@@ -62,7 +72,7 @@ struct StudioHTTPClient: Sendable {
         request.httpMethod = method.rawValue
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.setAUNClient()
-        guard let token = try await accounts.accessToken(for: accountID) else { throw CoreError.signInRequired }
+        guard let token = try await token(for: accountID) else { throw CoreError.signInRequired }
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         if let channelID {
             guard SafeInput.isSafeHeaderValue(channelID) else { throw CoreError.invalid("channelId") }
@@ -113,7 +123,7 @@ struct StudioHTTPClient: Sendable {
         // Proofs are per account: the server binds a proof to the first account that sends it.
         var account: String?
         if method != .get && proofs != nil {
-            account = accountID
+            account = StudioUploadAccount.id ?? accountID
             if account == nil { account = try? await accounts.activeAccount()?.id }
         }
         var (data, response) = try await exchange(request, account: account, fresh: false, accountID: accountID)
@@ -129,6 +139,9 @@ struct StudioHTTPClient: Sendable {
             )
             if let refusal = Refusal.parse(data) { throw CoreError.refused(refusal) }
             if status == 404 && body?.code == Refusal.featureOff { throw CoreError.featureOff }
+            if status == 409 && path.hasPrefix("/api/videos/upload/resume/") && body?.completed == true {
+                throw UploadAlreadyCompleted()
+            }
             switch status {
             case 401: throw CoreError.signInRequired
             case 403: throw CoreError.forbidden
@@ -148,7 +161,10 @@ struct StudioHTTPClient: Sendable {
         if let account, let proofs, let proof = await proofs.proof(account: account, fresh: fresh) {
             request.setValue(proof, forHTTPHeaderField: Self.proofHeader)
         }
-        if let accountID, try await accounts.activeAccount()?.id != accountID { throw CoreError.cancelled }
+        try Task.checkCancellation()
+        if StudioUploadAccount.id == nil, let accountID, try await accounts.activeAccount()?.id != accountID {
+            throw CoreError.cancelled
+        }
         do {
             return try await session.data(for: request)
         } catch let error as URLError where [.notConnectedToInternet, .networkConnectionLost].contains(error.code) {
@@ -161,4 +177,9 @@ struct StudioHTTPClient: Sendable {
         guard let body = try? decoder.decode(ErrorBody.self, from: data) else { return false }
         return body.code == proofRequired || body.error == proofRequired
     }
+}
+
+/// Inherited by an upload’s TUS, rendition, publish and failure-report requests.
+public enum StudioUploadAccount {
+    @TaskLocal public static var id: String?
 }

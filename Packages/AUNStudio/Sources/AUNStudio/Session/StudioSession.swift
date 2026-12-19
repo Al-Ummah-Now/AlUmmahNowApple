@@ -45,15 +45,10 @@ public final class StudioSession {
     public private(set) var canAddPasskey = true
     /// A deletion is running: accounts can't be switched, added or signed out meanwhile.
     public var isDeletingAccount = false
+    var accountBusy: Bool { isSigningIn || isDeletingAccount }
     /// The deletions that started on this device and are not finished, of signed-in and signed-out accounts.
     public internal(set) var openDeletions: [DeletionRecord] = []
     public var notice: StudioNotice?
-    /// An in-app message about a passkey sign-in or "Add a passkey".
-    public var passkeyDialog: PasskeyDialog?
-    /// The accounts sheet is open, so passkey dialogs present over it.
-    var accountsOpen = false
-    /// Files another screen hands to the upload form (the editor's export); the upload screen takes them once.
-    public var pendingUploads: [URL] = []
     /// What the account may do as a creator; nil until read (or when the server cannot say).
     public internal(set) var creator: CreatorAccess?
     /// The account and the Creator Terms (`CreatorTerms.swift`).
@@ -72,10 +67,6 @@ public final class StudioSession {
     public private(set) var features: UserFeatures?
     /// Sections a gated API answered 404 `feature_off` for, hidden until the account or channel changes.
     public private(set) var hiddenSections: Set<StudioLink.Section> = []
-    /// The section a universal link asked for, until the shell shows it (`consumeLink`).
-    public private(set) var linkedSection: StudioLink.Section?
-    /// Changes with every link, so the same link opened twice still moves the shell.
-    public private(set) var linkSerial = 0
     /// A link's channel that arrived before the channels were read.
     private var linkedChannelID: String?
     /// Monotonic generation counters that drop stale async completions across account/channel switches.
@@ -84,11 +75,10 @@ public final class StudioSession {
     private var featuresGeneration = 0
 
     public let services: StudioServices
-    /// Uploads of every account on this device; only the active account's run.
+    private let uploadEvents = UploadQueueEvents()
     public let uploads: UploadQueue
     /// What was picked and not sent yet, in this window.
     let composer = UploadComposer()
-    var isCheckingDeletions = false
     @ObservationIgnored var lastDeletionCheck: ContinuousClock.Instant?
     /// Invoked right before the active account's refresh token is revoked on sign-out, with its ID and bearer token.
     /// Never invoked for a non-active account: the device's push registration belongs to the active one.
@@ -98,41 +88,56 @@ public final class StudioSession {
     let defaults: UserDefaults
     @ObservationIgnored public private(set) lazy var deletion = AccountDeletion(
         records: services.deletionRecords, service: services.deletion, device: self)
-    /// Other windows of this process on the same uploads (Mac): told when an account is gone.
-    @ObservationIgnored private var removals: ObserverToken?
+    @ObservationIgnored private var startup: Task<Void, Never>?
 
     public init(
-        services: StudioServices, authenticator: any WebAuthenticating,
+        services: StudioServices, uploads: UploadQueue, authenticator: any WebAuthenticating,
         passkeyAuthenticator: any PasskeyAuthenticating = SystemPasskeyAuthenticator(),
         defaults: UserDefaults = .standard
     ) {
         self.services = services
-        uploads = UploadQueue(services: services, defaults: defaults)
+        self.uploads = uploads
         self.authenticator = authenticator
         self.passkeyAuthenticator = passkeyAuthenticator
         self.defaults = defaults
-        uploads.onAccountState = { [weak self] in self?.accountState = $0 }
-        uploads.onFeatureOff = { [weak self] in Task { await self?.refreshFeatures() } }
-        uploads.onTermsRequired = { [weak self] accountID in self?.requireCreatorTerms(for: accountID) }
-        removals = observeRemovedAccounts()
+        uploadEvents.onAccountState = { [weak self] accountID, refusal in
+            if self?.account?.id == accountID { self?.accountState = refusal }
+        }
+        uploadEvents.onFeatureOff = { [weak self] accountID in
+            guard self?.account?.id == accountID else { return }
+            Task {
+                guard self?.account?.id == accountID else { return }
+                await self?.refreshFeatures()
+            }
+        }
+        uploadEvents.onTermsRequired = { [weak self] accountID in self?.requireCreatorTerms(for: accountID) }
+        uploads.events = uploadEvents
     }
 
     /// Every accessible channel returned by `/api/channels/access`, including non-upload roles such as moderators.
     public var channels: [StudioChannel] { allChannels }
 
     public func start() async {
+        if let startup { return await startup.value }
+        let task = Task { await self.restoreSession() }
+        startup = task
+        await task.value
+    }
+
+    private func restoreSession() async {
         // Before anyone is shown: what an earlier run of the app left of a deletion.
         await settleDeletions()
         await refreshAccounts()
-        account = await nextActiveAccount()
-        phase = account == nil ? .signedOut : .signedIn
-        uploads.accountID = account?.id
-        composer.switchAccount(to: account?.id)
-        if account != nil { await loadChannels() }
+        if let active = await nextActiveAccount() {
+            selectAccount(active)
+            await loadChannels()
+        } else {
+            resetSignedOut()
+        }
     }
 
     public func signIn(addingAccount: Bool = false) async {
-        guard !isSigningIn, !isDeletingAccount else { return }
+        guard !accountBusy else { return }
         isSigningIn = true
         defer { isSigningIn = false }
         do {
@@ -154,83 +159,88 @@ public final class StudioSession {
     }
 
     /// Signs in with a passkey from this device, a password manager, a phone or a security key (no browser).
-    public func signInWithPasskey(addingAccount: Bool = false) async {
-        guard !isSigningIn, !isDeletingAccount else { return }
+    public func signInWithPasskey(addingAccount: Bool = false) async -> PasskeyDialog? {
+        guard !accountBusy else { return nil }
         isSigningIn = true
         defer { isSigningIn = false }
         do {
             let signedIn = try await passkeys.signIn(addingAccount ? .addAccount : .standard)
             accountIsLive(signedIn.id)
             await adopt(signedIn)
+            return nil
         } catch {
             AUNLog.studio.error("Passkey sign-in failed: \(error)")
-            passkeyDialog = PasskeyDialog.signInFailure(error, addingAccount: addingAccount)
+            return PasskeyDialog.signInFailure(error, addingAccount: addingAccount)
         }
     }
 
     /// Adds a passkey to the active account. A sign-in older than the server allows asks to sign in again first.
-    public func addPasskey() async {
-        guard account != nil, !isAddingPasskey else { return }
+    public func addPasskey() async -> PasskeyDialog? {
+        guard account != nil, !accountBusy else { return nil }
         isAddingPasskey = true
-        defer { isAddingPasskey = false }
+        isSigningIn = true
+        defer { isAddingPasskey = false; isSigningIn = false }
         do {
             _ = try await passkeys.register()
-            passkeyDialog = .added
+            return .added
         } catch {
             AUNLog.studio.error("Adding a passkey failed: \(error)")
-            noteRegisterFailure(error)
+            return noteRegisterFailure(error)
         }
     }
 
     /// Runs the follow-up a passkey dialog offered.
-    public func perform(_ action: PasskeyDialog.Action) async {
-        passkeyDialog = nil
+    public func perform(_ action: PasskeyDialog.Action) async -> PasskeyDialog? {
         switch action {
-        case .signInAnotherWay(let adding): await signIn(addingAccount: adding)
-        case .signInAgain: await reauthenticateAndAddPasskey()
+        case .signInAnotherWay(let adding):
+            await signIn(addingAccount: adding)
+            return nil
+        case .signInAgain: return await reauthenticateAndAddPasskey()
         // Opened by the dialog itself, in the browser.
-        case .openSetupPage: break
+        case .openSetupPage: return nil
         }
     }
 
-    private func noteRegisterFailure(_ error: any Error) {
+    private func noteRegisterFailure(_ error: any Error) -> PasskeyDialog? {
         if (error as? PasskeyError) == .featureOff { canAddPasskey = false }
-        passkeyDialog = PasskeyDialog.registerFailure(error)
+        return PasskeyDialog.registerFailure(error)
     }
 
-    private func reauthenticateAndAddPasskey() async {
-        guard let current = account, !isAddingPasskey, !isDeletingAccount else { return }
+    private func reauthenticateAndAddPasskey() async -> PasskeyDialog? {
+        guard let current = account, !accountBusy else { return nil }
         isAddingPasskey = true
-        defer { isAddingPasskey = false }
+        isSigningIn = true
+        defer { isAddingPasskey = false; isSigningIn = false }
         // As in `stepUp(for:)`: uploads stand still while the browser sign-in may make another account active, so
         // none of theirs asks for a token meanwhile.
         do {
             try await uploads.hold(current.id)
         } catch {
             AUNLog.studio.error("Uploads not held, so no sign-in before adding a passkey: \(error)")
-            passkeyDialog = PasskeyDialog.registerFailure(PasskeyError.failed("hold"))
-            return
+            return PasskeyDialog.registerFailure(PasskeyError.failed("hold"))
         }
         defer { if openDeletion(of: current.id)?.stage != .deleteSent { uploads.release(current.id) } }
         do {
             switch try await passkeys.reauthenticateAndRegister(accountID: current.id) {
             case .added:
                 accountIsLive(current.id)
-                accounts = (try? await services.accounts.accounts()) ?? accounts
-                passkeyDialog = .added
+                await refreshAccounts()
+                return .added
             case .otherAccount(let other):
                 accountIsLive(other.id)
                 await adopt(other)
-                passkeyDialog = .otherAccount(current.label)
+                return .otherAccount(current.label)
             }
         } catch {
             AUNLog.studio.error("Adding a passkey after signing in again failed: \(error)")
-            noteRegisterFailure(error)
+            return noteRegisterFailure(error)
         }
     }
 
     public func switchAccount(to id: String) async {
-        guard !isDeletingAccount, id != account?.id else { return }
+        guard !accountBusy, id != account?.id else { return }
+        isSigningIn = true
+        defer { isSigningIn = false }
         do {
             await adopt(try await services.accounts.switchAccount(to: id))
         } catch {
@@ -240,7 +250,9 @@ public final class StudioSession {
 
     /// Signs one account out of this device and revokes its refresh token. Other accounts stay signed in.
     public func signOut(_ id: String) async {
-        guard !isDeletingAccount else { return }
+        guard !accountBusy else { return }
+        isSigningIn = true
+        defer { isSigningIn = false }
         uploads.discardJobs(of: id)
         composer.discard(of: id)
         // The device's push registration belongs to the active account: only signing that one out unregisters it
@@ -262,7 +274,7 @@ public final class StudioSession {
         accounts = accounts.filter { $0.id != id }
         await refreshAccounts()
         if let next = await nextActiveAccount() {
-            if next.id != account?.id { await adopt(next) }
+            if next.id == account?.id { composer.switchAccount(to: next.id) } else { await adopt(next) }
         } else {
             resetSignedOut()
         }
@@ -273,9 +285,7 @@ public final class StudioSession {
         selectionGeneration += 1
         featuresGeneration += 1
         account = nil
-        uploads.accountID = nil
         composer.switchAccount(to: nil)
-        pendingUploads = []
         creator = nil
         forgetTerms()
         features = nil
@@ -289,9 +299,7 @@ public final class StudioSession {
 
     /// Opens a Studio address from a universal link (`/studio/<channel>/<section>`): its channel when the account can
     /// work in it, and its section. Links for other accounts' channels keep the current channel.
-    public func open(_ link: StudioLink) async {
-        linkedSection = link.section
-        linkSerial += 1
+    func openChannel(for link: StudioLink) async {
         guard let id = link.channelID else { return }
         if let match = channels.first(where: { $0.id == id }) {
             if match.id != channel?.id { await select(match) }
@@ -300,11 +308,8 @@ public final class StudioSession {
         }
     }
 
-    /// The shell has shown `linkedSection`.
-    public func consumeLink() { linkedSection = nil }
-
     public func select(_ channel: StudioChannel) async {
-        guard let accountID = account?.id else { return }
+        guard !accountBusy, let accountID = account?.id else { return }
         let changed = channel.id != self.channel?.id
         self.channel = channel
         selectionGeneration += 1
@@ -420,9 +425,17 @@ public final class StudioSession {
     /// Records an account-wide refusal from any call; a feature that turned out to be off makes Studio read its features
     /// again. Other errors are left to the screen that made the call.
     func note(_ error: any Error, forAccount accountID: String? = nil) {
+        guard let owner = accountID ?? account?.id else { return }
+        if let refusal = StudioFailure.accountState(error) { uploads.block(owner, refusal: refusal) }
+        guard account?.id == owner else { return }
         if let refusal = StudioFailure.accountState(error) { accountState = refusal }
         if (error as? CoreError)?.refusal?.code == Refusal.termsRequired { requireCreatorTerms(for: accountID) }
-        if (error as? CoreError)?.hidesEntryPoint == true { Task { await refreshFeatures() } }
+        if (error as? CoreError)?.hidesEntryPoint == true {
+            Task {
+                guard account?.id == owner else { return }
+                await refreshFeatures()
+            }
+        }
     }
 
     public func loadChannels() async {
@@ -457,17 +470,63 @@ public final class StudioSession {
         }
     }
 
+}
+
+extension StudioSession {
+    /// Check the current credential before the form hands its staged files to the queue.
+    func submitUpload(for id: String, enqueue: () -> Void) async -> Bool {
+        guard account?.id == id, !accountBusy else { return false }
+        let current = try? await services.accounts.accounts()
+        guard account?.id == id, !accountBusy else { return false }
+        if let current { updateAccounts(current) }
+        guard let current, current.contains(where: { $0.id == id && !$0.needsReauth }),
+            uploads.signedInAccounts.contains(id)
+        else {
+            notice = StudioNotice("studio.error.signIn")
+            return false
+        }
+        enqueue()
+        return true
+    }
+
+    func resumeUpload(_ job: UploadJob) async -> Bool {
+        await submitUpload(for: job.accountID) {
+            guard let current = uploads.job(job.id), current.state == .failed || current.state == .paused,
+                !uploads.isBlocked(job.accountID)
+            else { return }
+            uploads.resume(job.id)
+        }
+    }
+
+    func updateAccounts(_ current: [StudioAccount]) {
+        let gone = deletedAccounts
+        accounts = current.filter { !gone.contains($0.id) }
+        if let id = account?.id, let updated = accounts.first(where: { $0.id == id }) { account = updated }
+        uploads.setSignedInAccounts(Set(accounts.filter { !$0.needsReauth }.map(\.id)))
+    }
+
     func adopt(_ next: StudioAccount) async {
+        await refreshAccounts()
+        var refreshed = accounts
+        if let index = refreshed.firstIndex(where: { $0.id == next.id }) {
+            refreshed[index] = next
+        } else {
+            refreshed.append(next)
+        }
+        updateAccounts(refreshed)
+        guard let available = accounts.first(where: { $0.id == next.id }) else { return }
+        if account?.id == available.id { account = available } else { selectAccount(available) }
+        if notice?.key == "studio.error.signIn" { notice = nil }
+        await loadChannels()
+    }
+
+    private func selectAccount(_ next: StudioAccount) {
         channelsGeneration += 1
         selectionGeneration += 1
         featuresGeneration += 1
         account = next
         uploads.clearPendingPurge(for: next.id)
-        uploads.accountID = next.id
         composer.switchAccount(to: next.id)
-        pendingUploads = []
-        await refreshAccounts()
-        if !accounts.contains(where: { $0.id == next.id }) { accounts.append(next) }
         phase = .signedIn
         allChannels = []
         channel = nil
@@ -475,17 +534,16 @@ public final class StudioSession {
         forgetTerms()
         features = nil
         hiddenSections = []
-        accountState = nil
-        uploads.unblock()
-        await loadChannels()
+        if uploads.termsBlocked.contains(next.id) { creatorTerms = .required(.init(version: nil)) }
+        accountState = uploads.accountBlocks[next.id]
     }
 
-    /// The last channel picked on this device, then the account's active channel, the main channel, an uploadable one,
+    /// The current channel, then the last channel picked on this device, then the account's active channel, the main channel, an uploadable one,
     /// then the first accessible channel.
     private func preferredChannel() -> StudioChannel? {
         let eligible = channels
         let remembered = account.flatMap { defaults.string(forKey: Self.channelKey($0.id)) }
-        for id in [remembered, account?.activeChannelID].compactMap({ $0 }) {
+        for id in [channel?.id, remembered, account?.activeChannelID].compactMap({ $0 }) {
             if let match = eligible.first(where: { $0.id == id }) { return match }
         }
         return eligible.first(where: \.isMain) ?? eligible.first(where: \.canUpload) ?? eligible.first

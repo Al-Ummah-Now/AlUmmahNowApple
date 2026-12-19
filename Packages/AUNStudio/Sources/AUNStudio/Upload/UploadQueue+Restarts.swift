@@ -36,9 +36,7 @@ extension UploadQueue {
         }
     }
 
-    public func clearFinished() {
-        for job in jobs where job.state == .done && job.ownsFile { try? FileManager.default.removeItem(at: job.file) }
-        jobs.removeAll { $0.state == .done }
-        save()
+    public func clearFinished(for accountID: String) {
+        for job in jobs where job.accountID == accountID && job.state == .done { remove(job.id) }
     }
 }

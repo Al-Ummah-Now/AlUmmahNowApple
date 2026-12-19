@@ -37,8 +37,9 @@ public final class FixtureTUSTransfer: TUSTransferring, @unchecked Sendable {
     ) async throws -> Int64 {
         // URL resource values are cached per URL, and the chunk file is rewritten for every chunk.
         let size = ((try? FileManager.default.attributesOfItem(atPath: file.path())[.size]) as? NSNumber)?.int64Value ?? 0
-        if stalls { try await Task.sleep(for: .seconds(3600)) }
         progress(size / 2)
+        // Half the chunk goes, then nothing more: what a creator sees when the server stops answering mid-chunk.
+        if stalls { try await Task.sleep(for: .seconds(3600)) }
         try await Task.sleep(for: delay)
         progress(size)
         return lock.withLock {
@@ -107,6 +108,12 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
         guard let http = response as? HTTPURLResponse else { throw CoreError.upload("no response") }
         if !(200..<300).contains(http.statusCode), let body, let refusal = Refusal.parse(body) {
             throw CoreError.refused(refusal)
+        }
+        if http.statusCode == 404, let body,
+            let object = try? JSONSerialization.jsonObject(with: body) as? [String: Any],
+            object["code"] as? String == Refusal.featureOff
+        {
+            throw CoreError.featureOff
         }
         switch http.statusCode {
         case 200..<300: return http

@@ -25,8 +25,8 @@ final class StudioUploadTests: XCTestCase {
         XCTAssertTrue(pattern.waitForExistence(timeout: 30))
         // The pattern starts as {{filename}}: replace it.
         pattern.tap()
-        pattern.press(forDuration: 1.2)
-        if app.menuItems["Select All"].waitForExistence(timeout: 3) { app.menuItems["Select All"].tap() }
+        pattern.typeKey(.rightArrow, modifierFlags: .command)
+        pattern.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "{{filename}}".count))
         pattern.typeText("Tafsir {{episode}}")
         XCTAssertEqual(app.textFields["upload-title-1"].placeholderValue, "Tafsir 2")
 
@@ -147,13 +147,14 @@ final class StudioUploadTests: XCTestCase {
         while !send.exists || !send.isHittable { app.swipeUp() }
         XCTAssertTrue(send.label.hasPrefix("بدء الرفع ("), send.label)
         XCTAssertTrue(send.label.contains("2"), send.label)
+        let columnMidX = send.frame.midX
         keep("upload-form-ar")
         let photos = app.buttons["upload-photos"]
         app.swipeDown()
         XCTAssertTrue(photos.waitForExistence(timeout: 10))
         // The pick buttons sit at the row's end, which is the left in Arabic, with Photos (the primary) last.
         let files = app.buttons["upload-files"]
-        XCTAssertLessThan(photos.frame.midX, app.windows.firstMatch.frame.midX)
+        XCTAssertLessThan(photos.frame.midX, columnMidX)
         if files.exists { XCTAssertLessThan(photos.frame.midX, files.frame.midX) }
     }
 

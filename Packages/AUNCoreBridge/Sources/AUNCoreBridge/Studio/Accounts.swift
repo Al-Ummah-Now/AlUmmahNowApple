@@ -71,11 +71,14 @@ public protocol AccountServicing: Sendable {
     func setActiveChannel(_ channelID: String?) async throws
     /// A valid access token for the active account, refreshed when it is close to expiry.
     func accessToken() async throws -> String?
+    /// A background upload can continue for any signed-in account.
+    func uploadToken(for accountID: String) async throws -> String?
     /// A valid token for the active account. A supplied ID pins the request to that account.
     func accessToken(for accountID: String?) async throws -> String?
 }
 
 extension AccountServicing {
+    public func uploadToken(for accountID: String) async throws -> String? { try await accessToken(for: accountID) }
     public func accessToken(for accountID: String?) async throws -> String? {
         guard let token = try await accessToken() else { return nil }
         if let accountID, DeletionToken.accountID(of: token) != accountID { throw CoreError.cancelled }
@@ -183,6 +186,11 @@ public actor FixtureAccountService: AccountServicing {
     public func setActiveChannel(_ channelID: String?) {
         guard let index = stored.firstIndex(where: { $0.id == active }) else { return }
         stored[index].activeChannelID = channelID
+    }
+
+    public func uploadToken(for accountID: String) async throws -> String? {
+        guard hasSession, stored.contains(where: { $0.id == accountID && !$0.needsReauth }) else { return nil }
+        return DeletionToken.fixture(accountID: accountID, authTime: signedInAt)
     }
 
     public func accessToken() -> String? {

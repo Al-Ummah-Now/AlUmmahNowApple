@@ -73,10 +73,11 @@ struct DeleteAccountRig {
     init(
         _ spy: SpyDeletion = SpyDeletion(), accounts: FixtureAccountService = FixtureAccountService(signedIn: [creator]),
         records: MemoryDeletionRecords = MemoryDeletionRecords(), authenticator: (any WebAuthenticating)? = nil,
-        transfer: (any TUSTransferring)? = nil
+        transfer: (any TUSTransferring)? = nil, studio: (any StudioServicing)? = nil
     ) async {
         var services = StudioServices.fixtures(signedIn: true)
         services.accounts = accounts
+        if let studio { services.studio = studio }
         services.deletion = spy
         services.deletionRecords = records
         if let transfer { services.transfer = transfer }

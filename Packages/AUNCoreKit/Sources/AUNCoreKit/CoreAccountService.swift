@@ -84,6 +84,10 @@ public final class CoreAccountService: AccountServicing, @unchecked Sendable {
         try await mapAsync { try await manager.accessToken() }
     }
 
+    public func uploadToken(for accountID: String) async throws -> String? {
+        try await mapAsync { try await manager.tokenForAccount(userId: accountID, forceRefresh: false) }
+    }
+
     public func accessToken(for accountID: String?) async throws -> String? {
         guard let accountID else { return try await accessToken() }
         guard let active = try await activeAccount() else { return nil }

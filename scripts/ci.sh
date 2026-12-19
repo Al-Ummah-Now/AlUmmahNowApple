@@ -335,6 +335,10 @@ case "${1:-}" in
     for device in ipad iphone; do
       if [[ "$device" == ipad ]]; then UDID=$(settled "$IPAD"); else UDID=$(settled "$IPHONE"); fi
       rm -rf "build/frames/$device.xcresult"
+      # The same status bar in every frame: full bars and battery. The clock is left live, so SpringBoard draws it in
+      # Arabic-Indic digits in Arabic (simctl's --time would draw Latin digits in both languages).
+      xcrun simctl status_bar "$UDID" override --dataNetwork wifi --wifiMode active --wifiBars 3 \
+        --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
       TEST_RUNNER_AUN_FRAME_THEMES=dark,light xcodebuild test "${COMMON[@]}" -scheme "$SCHEME" \
         -parallel-testing-enabled NO -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}" \
         "-only-testing:${SCHEME}UITests/$CLASS" -resultBundlePath "build/frames/$device.xcresult"
