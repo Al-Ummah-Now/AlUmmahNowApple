@@ -164,10 +164,16 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.verify.outputs.listings) }}
     env:
-      AUN_IOS_SIM_OS: "27.0"
+      AUN_IOS_SIM_OS: "27.2"
       AUN_TVOS_SIM_OS: "27.2"
     steps:
       - uses: actions/checkout@v5
+      # The iOS frames use Xcode 27.2 and the iOS 27.2 simulator, as Store screenshots and the CI test jobs do: the
+      # image pins a booted iOS 27.0 simulator (actions/runner-images#15553) and 27.0 wedges on slow runners. On 27.0
+      # the v0.1.11 listings never finished (run 50358363011: viewer-ios hit the 2-hour limit, studio-ios lost its
+      # runner after 50 minutes); on 27.2 Store screenshots makes the same sets in 46 and 67 minutes.
+      - if: matrix.platform == 'ios'
+        run: echo "XCODE_VERSION=27.2" >> "$GITHUB_ENV"
       - if: matrix.screenshots == 'viewer-tv'
         run: bash scripts/tvos-xcode.sh
       - name: Xcode ${{ env.XCODE_VERSION }}
@@ -195,6 +201,7 @@ jobs:
           key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
       - if: steps.gate.outputs.run == 'true'
         run: scripts/screenshots.sh ${{ matrix.screenshots }} build/screenshots
+        timeout-minutes: 95
       - if: steps.gate.outputs.run == 'true'
         name: fastlane deliver (metadata + screenshots, no binary, no review)
         env:
