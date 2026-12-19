@@ -73,7 +73,7 @@ enum FrameEdges {
         if item.elementType == .button, item.frame.height > 60 { return [] }
         // A row whose lines are their own elements is checked line by line, through them.
         if item.children.contains(where: { isText($0.elementType) }) { return [] }
-        return line(item.frame, top: top, bottom: bottom)
+        return line(item.frame, top: top, bottom: bottom, crop: crop)
     }
 
     /// A Studio content card on the Mac: whole with its border and shadow, or not at all.
@@ -111,12 +111,14 @@ enum FrameEdges {
 
     /// One line of text. A line box takes in its leading, about a fifth of one line's height (at most 6 points) at
     /// each end, and the leading shows no glyph: a line wholly under the tab bar but for its leading is hidden, not
-    /// cut, and the gap above the bottom edge is measured from the last glyphs.
-    private static func line(_ frame: CGRect, top: CGFloat, bottom: CGFloat) -> [String] {
+    /// cut, and the gap above the bottom edge is measured from the last glyphs. On the Mac the bottom edge is a crop,
+    /// not a bar: Arabic marks (the tanween of «صوتًا») reach into the leading, so a line whose box starts above the
+    /// crop shows and is cut.
+    private static func line(_ frame: CGRect, top: CGFloat, bottom: CGFloat, crop: Bool) -> [String] {
         let leading = max(3, min(frame.height, 30) * 0.2)
         var edges: [String] = []
         if frame.minY < top, frame.maxY > top + 3 { edges.append("top") }
-        if frame.minY < bottom - leading, frame.maxY - leading > bottom - gap { edges.append("bottom") }
+        if frame.minY < bottom - (crop ? 0 : leading), frame.maxY - leading > bottom - gap { edges.append("bottom") }
         return edges
     }
 
