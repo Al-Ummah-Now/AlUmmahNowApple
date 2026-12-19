@@ -151,6 +151,11 @@ enum ViewerDetailFrames {
                     // The page opens with the second post's link a point under the tab bar (the poll's total under
                     // the Mac window's bottom), and the fixed drags put Subscribe under the navigation bar: lift it
                     // onto whole content instead.
+                    #if os(iOS)
+                        // Start from the page's top, as a fresh channel page opens: after the earlier tabs it could
+                        // keep their scroll, and lifting from there left Subscribe across the navigation bar.
+                        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+                    #endif
                     ViewerNavigationFrames.captureLifting(app, test, shot)
                     continue
                 }
