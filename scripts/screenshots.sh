@@ -53,11 +53,16 @@ virtual_display_pid=""
 stop_virtual_display() { [[ -z "$virtual_display_pid" ]] || kill "$virtual_display_pid" 2>/dev/null || true; }
 trap stop_virtual_display EXIT
 
-# Override battery and signal and set the clock to 9:41 in both locales: «٩:٤١» in Arabic-Indic digits for Arabic,
-# as the system writes it there. Changing the host clock instead disrupts XCTest timeouts.
+# Override battery and signal and set the clock to 9:41 in both locales. Arabic takes an ISO time, today at 9:41 in the
+# simulator's (the host's) time zone, which the system formats itself, «٩:٤١»: simctl rejects a time written in
+# Arabic-Indic digits (POSIX error 22). Changing the host clock instead disrupts XCTest timeouts.
 status_bar_overrides() { # udid lang
   local clock=(--time "9:41")
-  [[ "$2" == ar ]] && clock=(--time "٩:٤١")
+  if [[ "$2" == ar ]]; then
+    local offset
+    offset=$(date +%z)
+    clock=(--time "$(date +%Y-%m-%d)T09:41:00${offset:0:3}:${offset:3:2}")
+  fi
   xcrun simctl status_bar "$1" clear &&
     xcrun simctl status_bar "$1" override ${clock[@]+"${clock[@]}"} --dataNetwork wifi --wifiMode active --wifiBars 3 \
       --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
