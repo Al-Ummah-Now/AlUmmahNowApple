@@ -24,6 +24,12 @@ public final class EncodeQueue {
     private let encoder = VideoToolboxEncoder()
     private let outputDirectory: URL
     private var task: Task<Void, Never>?
+    /// The preset of the last Start, while jobs still wait for it: resuming uploads goes on with it.
+    private var startedPreset: EncodePreset?
+    /// The job "Pause everything now" stopped: it waits to begin again from the start.
+    private var interrupted: UUID?
+    /// Uploads are paused (the Upload page): no job begins until they are resumed.
+    public private(set) var isHeld = false
 
     public init(planner: any EncodePlanning = NativeEncodePlanner(), outputDirectory: URL) {
         self.planner = planner
@@ -35,7 +41,8 @@ public final class EncodeQueue {
     }
 
     public func start(preset: EncodePreset = .lecture) {
-        guard !isRunning else { return }
+        startedPreset = preset
+        guard !isRunning, !isHeld else { return }
         isRunning = true
         task = Task { [weak self] in
             await self?.drain(preset)
@@ -43,7 +50,29 @@ public final class EncodeQueue {
         }
     }
 
-    public func cancel() { task?.cancel() }
+    public func cancel() {
+        interrupted = nil
+        task?.cancel()
+    }
+
+    /// Follows the Upload page's pause: `newWork` lets the running job finish and begins no other; `everything` stops
+    /// the running one too (it waits to begin again); `off` goes on where Start left off.
+    public func follow(_ hold: UploadHold) {
+        switch hold {
+        case .off:
+            guard isHeld else { return }
+            isHeld = false
+            if let startedPreset, items.contains(where: { $0.status == .waiting }) { start(preset: startedPreset) }
+        case .newWork:
+            isHeld = true
+        case .everything:
+            isHeld = true
+            if let running = items.first(where: { $0.status == .running }) {
+                interrupted = running.id
+                task?.cancel()
+            }
+        }
+    }
 
     public func waitUntilFinished() async { await task?.value }
 
@@ -53,7 +82,7 @@ public final class EncodeQueue {
     }
 
     private func drain(_ preset: EncodePreset) async {
-        while !Task.isCancelled, let item = items.first(where: { $0.status == .waiting }) {
+        while !Task.isCancelled, !isHeld, let item = items.first(where: { $0.status == .waiting }) {
             update(item.id) { $0.status = .running }
             let accessing = item.source.startAccessingSecurityScopedResource()
             defer { if accessing { item.source.stopAccessingSecurityScopedResource() } }
@@ -71,9 +100,19 @@ public final class EncodeQueue {
                     $0.output = outcome.output
                 }
             } catch {
-                AUNLog.studio.error("Encode failed: \(error)")
-                update(item.id) { $0.status = .failed }
+                if interrupted == item.id {
+                    // Stopped by "Pause everything now": it begins again from the start
+                    interrupted = nil
+                    update(item.id) {
+                        $0.status = .waiting
+                        $0.fraction = 0
+                    }
+                } else {
+                    AUNLog.studio.error("Encode failed: \(error)")
+                    update(item.id) { $0.status = .failed }
+                }
             }
         }
+        if !items.contains(where: { $0.status == .waiting }) { startedPreset = nil }
     }
 }

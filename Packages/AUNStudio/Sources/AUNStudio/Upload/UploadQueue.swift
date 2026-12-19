@@ -23,6 +23,8 @@ public final class UploadQueue {
     private let transfer: any TUSTransferring
     let store: UploadStore
     let defaults: UserDefaults
+    /// Where the pause is kept per account: a throwaway suite on fixtures, so no run leaves the next one paused.
+    let holdDefaults: UserDefaults
     private let maxParallel: Int
     /// A byte transfer step (token, offset, create, one chunk) with no sign of life this long has stalled (Apple #105).
     private let stallLimit: Duration
@@ -43,10 +45,17 @@ public final class UploadQueue {
     static let queues = NSHashTable<UploadQueue>.weakObjects()
     /// When this process started, near enough: touched by the first queue.
     static let started = Date()
+    /// The Upload page's pause for the active account: "Pause new uploads" (what runs finishes, nothing new starts) or
+    /// "Pause everything now" (what runs stops too). Saved per account, so it holds after a relaunch.
+    public internal(set) var hold: UploadHold = .off
+    /// Uploads the person resumed on their own row while uploads are paused: they go.
+    var letGo: Set<UUID> = []
     /// Only jobs of this account run; the token belongs to the active account.
     public var accountID: String? {
         didSet {
             guard accountID != oldValue else { return }
+            hold = accountID.map { UploadHold.saved(for: $0, in: holdDefaults) } ?? .off
+            letGo = []
             blockedByTerms = false
             // A running upload belongs to its own account: stop the ones of any other account now, so none of them
             // asks for a token (or retries a chunk) as the account that just became active.
@@ -72,8 +81,9 @@ public final class UploadQueue {
     init(
         studio: any StudioServicing, transfer: any TUSTransferring, store: UploadStore, maxParallel: Int = 2,
         preEncoder: PreEncoder? = nil, encoderName: String = PreEncoder.encoderName(),
-        stallLimit: Duration = .seconds(60), defaults: UserDefaults = .standard
+        stallLimit: Duration = .seconds(60), defaults: UserDefaults = .standard, holdDefaults: UserDefaults? = nil
     ) {
+        self.holdDefaults = holdDefaults ?? defaults
         self.stallLimit = stallLimit
         self.studio = studio
         self.transfer = transfer
@@ -97,23 +107,13 @@ public final class UploadQueue {
             ? UploadStore.live()
             : UploadStore(url: FileManager.default.temporaryDirectory.appending(path: "studio-uploads-\(UUID().uuidString).json"))
         let preEncoder = services.renditionPackaging.map {
-            PreEncoder(packaging: $0, renditions: services.renditions, workRoot: PreEncoder.defaultWorkRoot)
+            Self.fixturePreEncoder(
+                PreEncoder(packaging: $0, renditions: services.renditions, workRoot: PreEncoder.defaultWorkRoot), services)
         }
         self.init(
             studio: services.studio, transfer: services.transfer, store: store, preEncoder: preEncoder,
-            stallLimit: Self.fixtureStallLimit(services) ?? .seconds(60), defaults: defaults)
-    }
-
-    /// UI tests shorten the stall limit (`-AUNUploadStallSeconds 3`) to show a stalled upload without a minute's wait. Only
-    /// in a debug build, and only on fixtures (they never persist uploads); a release build ignores it.
-    private static func fixtureStallLimit(_ services: StudioServices) -> Duration? {
-        #if DEBUG
-            guard !services.persistsUploads else { return nil }
-            let seconds = UserDefaults.standard.double(forKey: "AUNUploadStallSeconds")
-            return seconds > 0 ? .seconds(seconds) : nil
-        #else
-            return nil
-        #endif
+            stallLimit: Self.fixtureStallLimit(services) ?? .seconds(60), defaults: defaults,
+            holdDefaults: services.persistsUploads ? defaults : UserDefaults(suiteName: "studio-hold-\(UUID().uuidString)"))
     }
 
     /// True when this build can pre-encode renditions (desktop Studio with Core's packaging).
@@ -132,6 +132,13 @@ public final class UploadQueue {
             accepted.append(job)
         }
         guard !accepted.isEmpty else { return }
+        if hold != .off {
+            // Uploads are paused: what is added now waits for Resume uploads
+            for index in accepted.indices where accepted[index].accountID == accountID {
+                accepted[index].state = .paused
+                accepted[index].failure = Self.heldKey
+            }
+        }
         jobs += accepted
         save()
         kick()
@@ -145,6 +152,7 @@ public final class UploadQueue {
 
     public func resume(_ id: UUID) {
         termsResumes[id] = nil
+        if hold != .off { letGo.insert(id) }
         update(id) {
             $0.state = .waiting
             $0.failure = nil
@@ -183,7 +191,9 @@ public final class UploadQueue {
     public func kick() {
         guard let accountID, !isBlocked, !heldAccounts.contains(accountID) else { return }
         let running = jobs.filter { tasks[$0.id] != nil }.count
-        let ready = jobs.filter { $0.state == .waiting && $0.accountID == accountID && tasks[$0.id] == nil }
+        let ready = jobs.filter {
+            $0.state == .waiting && $0.accountID == accountID && tasks[$0.id] == nil && (hold == .off || letGo.contains($0.id))
+        }
         for job in ready.prefix(max(0, maxParallel - running)) {
             let id = job.id
             taskAccounts[id] = job.accountID
@@ -199,15 +209,15 @@ public final class UploadQueue {
 
     // MARK: Running a job
 
-    private func job(_ id: UUID) -> UploadJob? { jobs.first { $0.id == id } }
+    func job(_ id: UUID) -> UploadJob? { jobs.first { $0.id == id } }
 
-    private func update(_ id: UUID, save persist: Bool = true, _ change: (inout UploadJob) -> Void) {
+    func update(_ id: UUID, save persist: Bool = true, _ change: (inout UploadJob) -> Void) {
         guard let index = jobs.firstIndex(where: { $0.id == id }) else { return }
         change(&jobs[index])
         if persist { save() }
     }
 
-    private func save() { store.save(jobs) }
+    func save() { store.save(jobs) }
 
     private func run(_ id: UUID) async {
         #if canImport(UIKit)
@@ -293,8 +303,9 @@ public final class UploadQueue {
 
     /// Starts encoding the file's renditions alongside its upload, once per file.
     private func startPreEncode(_ id: UUID, ticket: UploadTicket, file: URL) {
+        // While uploads are paused no encode begins (an upload that runs on finishes without one; the server encodes)
         guard let preEncoder, let job = job(id), job.settings.preEncode, job.preEncode == nil, !job.completed,
-            preEncodeTasks[id] == nil
+            preEncodeTasks[id] == nil, hold == .off || letGo.contains(id)
         else { return }
         update(id) {
             $0.preEncode = .running
@@ -319,6 +330,15 @@ public final class UploadQueue {
 
     private func finishPreEncode(_ id: UUID, _ outcome: RenditionUploader.Outcome) {
         preEncodeTasks[id] = nil
+        if outcome == .cancelled, let job = job(id), Self.isHeld(job) {
+            // Stopped by "Pause everything now": it begins again, from the start, when uploads are resumed
+            update(id) {
+                $0.preEncode = nil
+                $0.preEncodeFraction = nil
+                $0.preEncodeRung = nil
+            }
+            return
+        }
         update(id) {
             $0.preEncode = Self.preEncodeState(outcome)
             $0.preEncodeRung = nil
@@ -472,48 +492,6 @@ public final class UploadQueue {
                 update(id) { $0.inFlight = 0 }
             }
         }
-    }
-}
-
-extension UploadQueue {
-    /// A saved job as a new start finds it.
-    static func restarted(_ saved: UploadJob) -> UploadJob {
-        var job = saved
-        if job.isActive { job.state = .waiting }
-        job.inFlight = 0
-        // A pre-encode cut short by a relaunch is not resumed: the server encodes that file.
-        if job.preEncode == .running { job.preEncode = .skipped }
-        return job
-    }
-
-    private static func resolve(_ bookmark: Data) -> URL? {
-        var stale = false
-        #if os(macOS)
-            return try? URL(resolvingBookmarkData: bookmark, options: .withSecurityScope, bookmarkDataIsStale: &stale)
-        #else
-            return try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &stale)
-        #endif
-    }
-
-    /// The job's failure text, or nil when uploads are off for the account (nothing is said; the tab goes away).
-    static func failureKey(_ error: any Error) -> String? {
-        if error is UploadStalled { return "studio.upload.error.stalled" }
-        if let core = error as? CoreError, core.hidesEntryPoint { return nil }
-        if let refusal = (error as? CoreError)?.refusal { return StudioFailure.refusalMessage(refusal) }
-        return switch error as? CoreError {
-        case .offline: "studio.error.offline"
-        case .signInRequired: "studio.error.signIn"
-        case .forbidden: "studio.upload.error.forbidden"
-        case .http(let status) where status == 429: "studio.upload.error.limit"
-        case .invalid: "studio.upload.error.invalid"
-        default: "studio.upload.error.generic"
-        }
-    }
-
-    public func clearFinished() {
-        for job in jobs where job.state == .done && job.ownsFile { try? FileManager.default.removeItem(at: job.file) }
-        jobs.removeAll { $0.state == .done }
-        save()
     }
 }
 

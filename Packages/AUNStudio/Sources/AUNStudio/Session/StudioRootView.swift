@@ -436,6 +436,10 @@ struct ChannelGate<Content: View>: View {
             .onChange(of: session.account?.id) { _, _ in
                 history.reset(section ?? .home)
             }
+            // Pause new uploads holds the Encode page too
+            .onChange(of: session.uploads.hold, initial: true) { _, hold in
+                encodes.follow(hold)
+            }
             .onAppear {
                 FixtureSnapshots.installIfFixtures()
                 reconcileVisibility(shown: sections)

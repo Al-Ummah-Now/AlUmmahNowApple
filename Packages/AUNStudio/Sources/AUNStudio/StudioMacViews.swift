@@ -41,7 +41,13 @@
                     Text(l10n("studio.encode.title")).font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button(l10n("studio.encode.add")) { importing = true }
-                    Button(l10n("studio.encode.start")) { queue.start() }.disabled(queue.items.isEmpty || queue.isRunning)
+                    Button(l10n("studio.encode.start")) { queue.start() }
+                        .disabled(queue.items.isEmpty || queue.isRunning || queue.isHeld)
+                }
+                if queue.isHeld {
+                    // Pause new uploads holds this queue too
+                    Text(l10n("studio.upload.state.held")).font(.caption).foregroundStyle(Fanous.textSecondary)
+                        .accessibilityIdentifier("encode-held")
                 }
                 if queue.items.isEmpty {
                     Text(l10n("studio.encode.empty")).foregroundStyle(Fanous.textSecondary).frame(
