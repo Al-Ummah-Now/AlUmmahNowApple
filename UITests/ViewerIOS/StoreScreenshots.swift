@@ -68,6 +68,37 @@ final class StoreScreenshots: XCTestCase {
         }
     }
 
+    /// The Upcoming events and Short comments sheets, each titled in the dark header (#200).
+    @MainActor
+    func testSheetTitleFrames() throws {
+        try XCTSkipUnless(StoreScreenshot.reviewShots)
+        for language in StoreScreenshot.languages {
+            let arabic = language == "ar"
+            for theme in StoreScreenshot.themes {
+                let events = StoreScreenshot.launch(language, theme, extra: ["-AUNFixtureEvents", "YES"])
+                ViewerNavigationFrames.open(events.buttons["events-button"].firstMatch, in: events)
+                XCTAssertTrue(
+                    events.staticTexts[arabic ? "الفعاليات القادمة" : "Upcoming events"].firstMatch
+                        .waitForExistence(timeout: 30), events.debugDescription)
+                StoreScreenshot.capture(events, self, .init(language: language, theme: theme, index: 70, name: "events"))
+                events.terminate()
+
+                let shorts = StoreScreenshot.launch(language, theme, extra: ["-AUNReviewDestination", "more"])
+                ViewerNavigationFrames.open(shorts.buttons[arabic ? "المقاطع القصيرة" : "Shorts"].firstMatch, in: shorts)
+                XCTAssertTrue(
+                    shorts.descendants(matching: .any)["viewer-short-player"].firstMatch.waitForExistence(timeout: 30),
+                    shorts.debugDescription)
+                ViewerNavigationFrames.open(shorts.buttons["viewer-short-comments"].firstMatch, in: shorts)
+                XCTAssertTrue(
+                    shorts.staticTexts[arabic ? "التعليقات" : "Comments"].firstMatch.waitForExistence(timeout: 30),
+                    shorts.debugDescription)
+                StoreScreenshot.capture(
+                    shorts, self, .init(language: language, theme: theme, index: 71, name: "short-comments"))
+                shorts.terminate()
+            }
+        }
+    }
+
     /// The live page at rest: the chat's newest message (Bilal Ahmed's) shows above the floating tab bar.
     @MainActor
     func testLiveChatFrames() throws {

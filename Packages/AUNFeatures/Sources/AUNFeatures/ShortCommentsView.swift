@@ -44,8 +44,12 @@ struct ShortCommentsView: View {
                 }
             }
             .navigationTitle(l10n("viewer.short.comments"))
+            // A sheet's large title never shows on the dark header; inline, the header draws it.
+            #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+            #endif
             #if os(iOS) || os(macOS)
-                .fanousHeaderBar()
+                .fanousHeaderBar(title: l10n("viewer.short.comments"))
             #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
