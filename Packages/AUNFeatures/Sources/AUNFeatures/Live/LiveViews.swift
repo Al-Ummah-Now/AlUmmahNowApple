@@ -106,9 +106,10 @@ import SwiftUI
 
     public struct LiveWatchView: View {
         @Environment(\.l10n) private var l10n
-        /// The chat card's least height below the player: 280 pt at the default text size, growing with it (its header,
-        /// a pinned message of several lines and a message or two need the room).
-        @ScaledMetric(relativeTo: .body) private var chatMinimum: CGFloat = 280
+        /// The chat card's least height below the player: 200 pt at the default text size (its header, a pinned message
+        /// and the newest message), growing with it. A phone has about that much room left under the player and its
+        /// details above the tab bar.
+        @ScaledMetric(relativeTo: .body) private var chatMinimum: CGFloat = 200
         /// The player and details above the chat, measured, so the chat fills what is left of the screen.
         @State private var mainHeight: CGFloat = 0
         @Environment(\.scenePhase) private var scenePhase
