@@ -234,6 +234,10 @@ private struct ViewerCalendarList: View {
                     .foregroundStyle(Fanous.textPrimary)
                 }
                 .clipShape(FanousShape.rounded(12))
+                #if !os(tvOS)
+                    // The raised surface is the light page's own white: without an edge the tile vanished into it.
+                    .overlay { FanousShape.rounded(12).strokeBorder(Fanous.outline, lineWidth: 1) }
+                #endif
                 .accessibilityHidden(true)
             eventCaption(event)
         }
