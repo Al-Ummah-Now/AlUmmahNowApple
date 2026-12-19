@@ -353,6 +353,13 @@ case "${1:-}" in
       allowance=420
       if [[ "$tests" == LiveQAViewerSignInTests ]]; then allowance=600; fi
       export TEST_RUNNER_AUN_QA_ALLOWANCE=$allowance
+      # Each stage is its own xcodebuild session, and the last stage left its app running in the foreground. The next
+      # stage's first launch() then had to terminate an instance its own session never started, and on 2026-12-19
+      # (run 50527156692) that launch failed at LiveQASignIn.swift's app.launch() with Studio still on screen. End
+      # both apps here so every stage starts from a stopped app; the sign-in stays in the simulator's Keychain.
+      for app in net.alummahnow.studio.qa net.alummahnow.viewer.qa; do
+        xcrun simctl terminate "$UDID" "$app" 2>/dev/null || true
+      done
       started=$SECONDS
       status=0
       watched_xcodebuild "$RESULTS/$tests.log" test-without-building \
