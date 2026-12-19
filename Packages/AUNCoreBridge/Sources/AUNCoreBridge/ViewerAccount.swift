@@ -4,14 +4,20 @@ import Foundation
 public struct ViewerAccountServices: Sendable {
     public var environment: AppEnvironment
     public var accounts: any AccountServicing
+    public var profilePhoto: @Sendable (String) async throws -> URL?
+    public var managedChannels: @Sendable (String) async throws -> [StudioChannel]
     public var deletion: any DeletionServicing
     public var deletionRecords: any DeletionRecordStoring
 
     public init(
         environment: AppEnvironment, accounts: any AccountServicing,
         deletion: any DeletionServicing = UnavailableDeletionService(),
-        deletionRecords: any DeletionRecordStoring = MemoryDeletionRecords()
+        deletionRecords: any DeletionRecordStoring = MemoryDeletionRecords(),
+        profilePhoto: @escaping @Sendable (String) async throws -> URL? = { _ in nil },
+        managedChannels: @escaping @Sendable (String) async throws -> [StudioChannel] = { _ in [] }
     ) {
+        self.profilePhoto = profilePhoto
+        self.managedChannels = managedChannels
         self.environment = environment
         self.accounts = accounts
         self.deletion = deletion
@@ -34,7 +40,19 @@ public struct ViewerAccountServices: Sendable {
         ViewerAccountServices(
             environment: environment,
             accounts: FixtureAccountService(signedIn: signedIn ? [viewer] : [], firstAccount: viewer),
-            deletion: FixtureDeletionService(mode: deletion), deletionRecords: MemoryDeletionRecords())
+            deletion: FixtureDeletionService(mode: deletion), deletionRecords: MemoryDeletionRecords(),
+            profilePhoto: { _ in Bundle.module.url(forResource: "profile-moon", withExtension: "png", subdirectory: "thumbs") },
+            managedChannels: { _ in
+                // The two channels a creator usually runs; the Studio fixture's moderation desk is not one of them.
+                FixtureStudioService.channels.prefix(2).map {
+                    var channel = $0
+                    if channel.id == "fixture-channel" {
+                        channel.avatarURL = Bundle.module.url(
+                            forResource: "channel-logo", withExtension: "png", subdirectory: "thumbs")
+                    }
+                    return channel
+                }
+            })
     }
 }
 
@@ -51,6 +69,13 @@ public struct AccountAuthSession: AuthSessionProviding {
         } catch let error as CoreError where error == .signInRequired {
             return nil
         }
+    }
+
+    public func viewerCredentials() async throws -> ViewerCredentials {
+        guard let account = try await accounts.activeAccount() else {
+            return ViewerCredentials(token: nil, channelID: nil)
+        }
+        return try await ViewerCredentials(token: accounts.accessToken(for: account.id), channelID: account.activeChannelID)
     }
 
     public func currentUserID() async throws -> String? {

@@ -236,3 +236,20 @@ extension View {
     /// 4.5:1 on the cream page in light mode (Apple #107); `textMuted` is checked against the page in every theme.
     public func fanousSectionText() -> some View { foregroundStyle(Fanous.textMuted) }
 }
+
+extension View {
+    /// Sheets use the page text colour. The main navigation bar uses the theme's separate header text colour.
+    public func fanousSheetTitle(_ title: String) -> some View {
+        navigationTitle(title)
+            #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        Text(title).fanousFont(.label).fontWeight(.semibold)
+                        .foregroundStyle(Fanous.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                    }
+                }
+            #endif
+    }
+}

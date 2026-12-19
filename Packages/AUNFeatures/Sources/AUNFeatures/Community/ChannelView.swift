@@ -25,6 +25,11 @@
         @State private var reporting: ReportSubject?
         @State private var blockingAuthor: CommunityPost?
         @State private var commenting: CommunityPost?
+        @State private var composing = false
+        @State private var editedPost: CommunityPost?
+        @State private var deletingPost: CommunityPost?
+        @State private var draft = ""
+        @State private var sending = false
         private let actions: ViewerActions
         private let openVideo: (String) -> Void
 
@@ -38,7 +43,43 @@
 
         var body: some View {
             posts
-                .task(id: actions.isSignedIn) { await model.loadPosts() }
+                .task(id: actions.identityKey) { await model.loadPosts() }
+                .sheet(isPresented: $composing) {
+                    VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
+                        Text(l10n(editedPost == nil ? "viewer.post.new" : "viewer.comments.edit")).fanousFont(.title)
+                        HStack(alignment: .top, spacing: FanousScale.spacingSm) {
+                            ActingAvatar(actions: actions)
+                            TextEditor(text: $draft).frame(minHeight: 120)
+                                .accessibilityLabel(l10n(editedPost == nil ? "viewer.post.new" : "viewer.comments.edit"))
+                                .accessibilityIdentifier("post-draft")
+                        }
+                        HStack {
+                            Button(l10n("common.cancel")) { composing = false }
+                            Spacer()
+                            Button(l10n("viewer.post.publish")) { Task { await savePost() } }
+                                .disabled(
+                                    sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                                        || draft.count > 5000)
+                        }
+                        ViewerActionToast(actions: actions)
+                    }
+                    .padding()
+                    .interactiveDismissDisabled(sending)
+                }
+                .confirmationDialog(
+                    l10n("viewer.post.deleteTitle"),
+                    isPresented: Binding(get: { deletingPost != nil }, set: { if !$0 { deletingPost = nil } }),
+                    presenting: deletingPost
+                ) { post in
+                    Button(l10n("viewer.comments.delete"), role: .destructive) {
+                        Task {
+                            do {
+                                try await actions.community.deletePost(post)
+                                await model.loadPosts()
+                            } catch { await actions.failed(error, .community) }
+                        }
+                    }
+                }
                 .sheet(item: $reporting) { subject in ReportSheet(subject: subject, actions: actions) }
                 .sheet(item: $commenting) { post in
                     PostCommentsSheet(post: post, actions: actions) { model.commentsChanged(post, count: $0) }
@@ -54,11 +95,35 @@
                 .accessibilityIdentifier("channel-posts")
         }
 
+        private func compose(_ post: CommunityPost?) {
+            editedPost = post
+            draft = post?.content ?? ""
+            composing = true
+        }
+
+        private func savePost() async {
+            guard !sending, actions.canManagePosts(in: model.channelID) else { return }
+            sending = true
+            defer { sending = false }
+            do {
+                if let editedPost {
+                    try await actions.community.editPost(editedPost, content: draft)
+                } else {
+                    try await actions.community.createPost(channelID: model.channelID, content: draft)
+                }
+                composing = false
+                await model.loadPosts()
+            } catch { await actions.failed(error, .community) }
+        }
+
         @ViewBuilder private var posts: some View {
             switch model.postsPhase {
             case .loading: ThemeLoader().frame(maxWidth: .infinity, minHeight: 200)
             case .failed: ErrorStateView { Task { await model.loadPosts() } }
             case .loaded:
+                if actions.canManagePosts(in: model.channelID) && !actions.isHidden(.community) {
+                    Button(l10n("viewer.post.new")) { compose(nil) }.buttonStyle(FanousButtonStyle(.secondary))
+                }
                 let shown = model.posts.filter { !blockStore.isPersonBlocked(id: $0.userID) }
                 if shown.isEmpty || actions.isHidden(.community) {
                     EmptyStateView(title: l10n("viewer.channel.noPosts")).accessibilityIdentifier("channel-posts-empty")
@@ -66,7 +131,10 @@
                     LazyVStack(spacing: FanousScale.spacingLg) {
                         ForEach(shown) { post in
                             PostCard(
-                                post: post, isVoting: model.voting == post.id,
+                                post: post, ownPhoto: actions.currentChannelID == post.channelID ? actions.authorPhoto : nil,
+                                edit: actions.canManagePosts(in: post.channelID) ? { compose(post) } : nil,
+                                delete: actions.canManagePosts(in: post.channelID) ? { deletingPost = post } : nil,
+                                isVoting: model.voting == post.id,
                                 like: { Task { await model.toggleLike(post) } },
                                 vote: { options in Task { await model.vote(post, options: options) } },
                                 comment: { commenting = post },
@@ -96,6 +164,9 @@
         @Environment(\.l10n) private var l10n
         @State private var chosen: Set<String> = []
         let post: CommunityPost
+        let ownPhoto: URL?
+        let edit: (() -> Void)?
+        let delete: (() -> Void)?
         let isVoting: Bool
         let like: () -> Void
         let vote: ([String]) -> Void
@@ -109,12 +180,12 @@
         var body: some View {
             VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
                 HStack(spacing: FanousScale.spacingSm) {
-                    AvatarView(name: name, url: post.channelAvatar, size: 32, ring: false).accessibilityHidden(true)
+                    AvatarView(name: name, url: ownPhoto ?? post.channelAvatar, size: 32, ring: false).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(name).fanousFont(.caption).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary)
                             .lineLimit(1)
                         if let date = post.createdAt {
-                            Text(DisplayFormat.relative(date, to: Date(), l10n.language)).fanousFont(.caption)
+                            Text(DisplayFormat.published(date, to: Date(), l10n.language)).fanousFont(.caption)
                                 .foregroundStyle(Fanous.textSecondary)
                         }
                     }
@@ -183,6 +254,8 @@
 
         private var menu: some View {
             Menu {
+                if let edit { Button(l10n("viewer.comments.edit"), action: edit) }
+                if let delete { Button(l10n("viewer.comments.delete"), role: .destructive, action: delete) }
                 Button(action: report) { Label(l10n("viewer.report.post"), systemImage: "flag") }
                     .accessibilityIdentifier("post-report-\(post.id)")
                 Button(action: block) { Label(l10n("safety.block.channel"), systemImage: "hand.raised.slash") }
