@@ -158,7 +158,12 @@
                     saving = true
                 }
             } label: {
-                Label(l10n("viewer.actions.save"), systemImage: "text.badge.plus")
+                // One line, as the like count: in the Mac's side column «Save» broke as «Sav / e».
+                Label {
+                    Text(l10n("viewer.actions.save")).lineLimit(1).fixedSize()
+                } icon: {
+                    Image(systemName: "text.badge.plus")
+                }
             }
             .buttonStyle(FanousButtonStyle(.secondary))
             .accessibilityIdentifier("watch-save")
