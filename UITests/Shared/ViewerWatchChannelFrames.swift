@@ -9,7 +9,7 @@ import XCTest
         static func record(_ test: XCTestCase, language: String, theme: String) {
             #if os(macOS)
                 // The store watch frame's height (ViewerMac/StoreScreenshots.swift): it ends between two Up next cards.
-                let app = StoreScreenshot.launch(language, theme, extra: ["-AUNWatchWindowHeight", "823"])
+                let app = StoreScreenshot.launch(language, theme, extra: ["-AUNWatchWindowHeight", "881"])
                 let watch = app.buttons[language == "ar" ? "شاهد الآن" : "Watch now"].firstMatch
                 ViewerNavigationFrames.open(watch, in: app)
             #else
