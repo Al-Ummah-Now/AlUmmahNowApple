@@ -27,11 +27,14 @@ import XCTest
                 app, test, .init(language: language, theme: theme, index: 50, name: "watch-channel"), edgeAttempts: 6,
                 adjustEdges: fit(app))
 
-            // The second Up next card's channel line: the first is already in the watch frame above.
-            let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card-channel-"))
-            let card = cards.element(boundBy: 1)
+            let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card-channel-")).firstMatch
             XCTAssertTrue(card.waitForExistence(timeout: 20), app.debugDescription)
-            reveal(card, in: app)
+            #if os(iOS)
+                // The first Up next card whole, its channel line just above the bottom of the screen.
+                scroll(app, at: card, by: app.frame.maxY - FrameEdges.gap - 16 - card.frame.maxY)
+            #else
+                reveal(card, in: app)
+            #endif
             StoreScreenshot.capture(
                 app, test, .init(language: language, theme: theme, index: 51, name: "watch-up-next"), edgeAttempts: 6,
                 adjustEdges: fit(app))
