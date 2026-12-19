@@ -531,6 +531,10 @@
         private func singleColumn(_ content: WatchContent) -> some View {
             VStack(spacing: 0) {
                 playerArea(content)
+                    // The page scrolls under the player and its controls, which stay put: their bottom is the page's
+                    // top edge (UITests FrameEdges).
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("watch-pinned-player")
                 ScrollView {
                     VStack(spacing: FanousScale.spacingXl) {
                         details(content)
