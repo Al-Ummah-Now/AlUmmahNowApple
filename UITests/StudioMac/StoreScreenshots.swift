@@ -14,9 +14,8 @@ final class StoreScreenshots: XCTestCase {
     private let sections: [(name: String, height: CGFloat)] = [
         // Between Recent uploads (to 584) and Drafts and scheduled (from 600).
         ("home", 592),
-        // All seven videos whole: the seventh card ends at 718 and its shadow by 728. The cards are 82 points apart
-        // with 8 between them, too little for a window edge with the shadow above it and a clear gap.
-        ("content", 740),
+        // The window ends in the gap between the fourth and fifth visible cards.
+        ("content", 726),
         ("upload", 680),
         // Between the daily chart (to 648) and Top videos (from 665).
         ("analytics", 656),
@@ -40,6 +39,42 @@ final class StoreScreenshots: XCTestCase {
         }
         XCTFail("the window never opened \(Int(height)) points tall")
         return XCUIApplication()
+    }
+
+    @MainActor
+    func testNotificationScreenshots() throws {
+        try XCTSkipUnless(StoreScreenshot.reviewShots)
+        for language in StoreScreenshot.languages {
+            for theme in StoreScreenshot.themes {
+                let inbox = launch(language, theme, height: language == "ar" ? 770 : 790)
+                let bell = inbox.buttons["notifications-bell"].firstMatch
+                let count = language == "ar" ? "٢" : "2"
+                XCTAssertTrue(bell.waitForExistence(timeout: 15))
+                expectation(for: NSPredicate(format: "value == %@", count), evaluatedWith: bell)
+                waitForExpectations(timeout: 10)
+                StoreScreenshot.capture(inbox, self, .init(language: language, theme: theme, index: 20, name: "bell"))
+                bell.click()
+                XCTAssertTrue(inbox.buttons["notifications-mark-all-read"].firstMatch.waitForExistence(timeout: 10))
+                StoreScreenshot.capture(inbox, self, .init(language: language, theme: theme, index: 21, name: "inbox"))
+                inbox.buttons["notifications-done"].firstMatch.click()
+                // Opening the inbox marks what it showed seen, so the badge clears, as on the web.
+                XCTAssertTrue(bell.waitForExistence(timeout: 10))
+                expectation(for: NSPredicate(format: "value == ''"), evaluatedWith: bell)
+                waitForExpectations(timeout: 10)
+                inbox.terminate()
+
+                let empty = launch(
+                    language, theme, height: language == "ar" ? 770 : 790, extra: ["-AUNFixtureNoNotifications", "YES"])
+                let quietBell = empty.buttons["notifications-bell"].firstMatch
+                XCTAssertTrue(quietBell.waitForExistence(timeout: 15))
+                XCTAssertFalse(empty.descendants(matching: .any)["notifications-badge"].exists)
+                quietBell.click()
+                XCTAssertTrue(empty.buttons["notifications-done"].firstMatch.waitForExistence(timeout: 10))
+                XCTAssertFalse(empty.buttons["notifications-mark-all-read"].exists)
+                StoreScreenshot.capture(empty, self, .init(language: language, theme: theme, index: 22, name: "inbox-empty"))
+                empty.terminate()
+            }
+        }
     }
 
     @MainActor

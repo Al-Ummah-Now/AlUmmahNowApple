@@ -480,31 +480,51 @@ public actor FixtureNotificationsService: NotificationsServicing {
         enabled: true, timezone: "Asia/Riyadh", startMinute: 1320, endMinute: 360, prayerQuietEnabled: true,
         prayerWindows: [PrayerQuietWindow(startMinute: 300, endMinute: 325)])
     private var unseen: Int
+    private var items: [NotificationEntry]
 
-    public init(unseenCount: Int = 2) { self.unseen = unseenCount }
+    /// `empty` starts with no notifications (`-AUNFixtureNoNotifications YES` in Studio), for the empty inbox.
+    public init(initiallySeen: Bool = false, empty: Bool = false) {
+        // Relative to now, so frames read "5 min ago" as a person would see them, whenever they are recorded.
+        let now = Date.now
+        let all = [
+            NotificationEntry(
+                id: "fixture-upload", category: "uploads", notificationType: "video", notificationKey: "uploadReady",
+                title: "", params: ["videoTitle": "Surat Al-Kahf recitation", "videoTitle_ar": "تلاوة سورة الكهف"],
+                actionUrl: "/studio/video/fixture-content-1/edit", createdAt: now.addingTimeInterval(-300)),
+            NotificationEntry(
+                id: "fixture-comment", category: "comments", notificationType: "comment", notificationKey: "newComment",
+                title: "", params: ["videoTitle": "Introduction to Tafsir", "videoTitle_ar": "مقدمة في التفسير"],
+                actionUrl: "/video/fixture-content-2", createdAt: now.addingTimeInterval(-3600)),
+            NotificationEntry(
+                id: "fixture-live", category: "live", notificationType: "stream", notificationKey: "liveStarted",
+                title: "",
+                params: [
+                    "channelName": "Al Ummah Now", "channelName_ar": "الأمة الآن",
+                    "streamTitle": "Friday khutbah: patience", "streamTitle_ar": "خطبة الجمعة: الصبر",
+                ],
+                actionUrl: "/live/fixture-live", readAt: now, createdAt: now.addingTimeInterval(-7200)),
+        ]
+        items = empty ? [] : all
+        unseen = initiallySeen ? 0 : items.filter { !$0.isRead }.count
+    }
 
     public func badge() async throws -> NotificationBadge {
-        NotificationBadge(unreadCount: max(unseen, 1), unseenCount: unseen, menuOpen: .seen)
+        NotificationBadge(unreadCount: items.filter { !$0.isRead }.count, unseenCount: unseen, menuOpen: .seen)
     }
 
     public func list(limit: Int) async throws -> ([NotificationEntry], NotificationBadge) {
-        let now = Date(timeIntervalSince1970: 1_795_450_000)
-        let items = [
-            NotificationEntry(
-                id: "notif-1", category: "live", notificationType: "stream", notificationKey: "liveStarted",
-                title: "Al Ummah Now", createdAt: now)
-        ]
-        return (Array(items.prefix(limit)), NotificationBadge(unreadCount: 1, unseenCount: unseen, menuOpen: .seen))
+        (Array(items.prefix(max(0, limit))), try await badge())
     }
 
     public func markSeen(ids: [String]) async throws -> (NotificationBadge, [String]) {
         unseen = 0
-        return (NotificationBadge(unreadCount: 1, unseenCount: 0, menuOpen: .seen), [])
+        return (try await badge(), [])
     }
 
     public func markAllRead() async throws -> NotificationBadge {
         unseen = 0
-        return NotificationBadge(unreadCount: 0, unseenCount: 0, menuOpen: .seen)
+        for index in items.indices { items[index].readAt = items[index].readAt ?? .now }
+        return try await badge()
     }
 
     public func quietHours() async throws -> NotificationQuietHours { storedQuiet }

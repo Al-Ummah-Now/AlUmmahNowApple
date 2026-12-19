@@ -27,6 +27,7 @@ enum StoreScreenshot {
     @MainActor
     static func launch(_ language: String, _ theme: String, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchEnvironment["TZ"] = "UTC"
         app.launchArguments =
             [
                 "-AUNUseFixtures", "YES", "-AUNFixturePlayable", "YES", "-AUNLanguage", language, "-AUNTheme", theme,

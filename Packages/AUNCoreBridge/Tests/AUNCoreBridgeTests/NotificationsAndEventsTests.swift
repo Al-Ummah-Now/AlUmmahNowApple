@@ -10,6 +10,25 @@ struct NotificationsAndEventsTests {
         func accessToken() async throws -> String? { "tok_e22" }
     }
 
+    @Test func studioBadgeMatchesUnreadInboxBeforeAndAfterOpening() async throws {
+        let service = StudioServices.fixtures(signedIn: true).notifications
+        let initial = try await service.badge()
+        let (items, counts) = try await service.list(limit: 20)
+        #expect(initial == counts)
+        #expect(counts.unreadCount == 2)
+        #expect(counts.unreadCount == items.filter { !$0.isRead }.count)
+        let (opened, _) = try await service.markSeen(ids: items.map(\.id))
+        #expect(opened.unseenCount == 0)
+        #expect(opened.unreadCount == counts.unreadCount)
+        let (_, pageCounts) = try await service.list(limit: 1)
+        #expect(pageCounts == opened)
+        let cleared = try await service.markAllRead()
+        let (readItems, readCounts) = try await service.list(limit: 20)
+        #expect(cleared == readCounts)
+        #expect(cleared.unreadCount == 0)
+        #expect(readItems.allSatisfy { $0.isRead })
+    }
+
     @Test func notificationBadgeFallsBackAndMarksSeen() async throws {
         let quietReply =
             #"{"success":true,"result":{"quietHours":{"enabled":true,"timezone":"Asia/Riyadh","#
@@ -25,6 +44,9 @@ struct NotificationsAndEventsTests {
             switch (req.httpMethod, req.url?.path()) {
             case ("GET", "/api/notifications/unread-count"):
                 return (200, [:], Data(countReply.utf8))
+            case ("GET", "/api/notifications"):
+                let page = #"{"success":true,"result":{"items":[],"unreadCount":4,"unseenCount":2,"menuOpen":"seen"}}"#
+                return (200, [:], Data(page.utf8))
             case ("POST", "/api/notifications/seen"):
                 return (200, [:], Data(seenReply.utf8))
             case ("PUT", "/api/notifications/settings"):
@@ -35,6 +57,8 @@ struct NotificationsAndEventsTests {
         }
         let svc = NativeNotificationsService(baseURL: base, auth: StaticAuth(), session: session)
         let badge = try await svc.badge()
+        let (_, pageCounts) = try await svc.list(limit: 1)
+        #expect(pageCounts == badge)
         #expect(badge.unreadCount == 4)
         #expect(badge.unseenCount == 2)
         #expect(badge.menuOpen == .seen)
