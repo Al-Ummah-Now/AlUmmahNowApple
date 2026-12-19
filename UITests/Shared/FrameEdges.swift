@@ -131,28 +131,9 @@ enum FrameEdges {
             _ node: XCUIElementSnapshot, into items: inout [XCUIElementSnapshot], top: inout CGFloat,
             bottom: inout CGFloat, window: CGRect, clip: CGRect = .infinite
         ) {
+            if setsEdge(node, top: &top, bottom: &bottom, window: window) { return }
             let shown = node.frame.maxY > clip.minY && node.frame.minY < clip.maxY
             switch node.elementType {
-            case .navigationBar, .toolbar:
-                // Only a bar on screen at the top: other tabs keep their (hidden) navigation bars in the tree.
-                let bar = node.frame
-                if bar.minY < window.minY + 120, bar.maxY < window.midY, bar.height > 0 { top = max(top, bar.maxY) }
-                return
-            case _ where node.elementType == .keyboard || node.identifier == "SystemInputAssistantView":
-                // Content ends at the keyboard while typing. Its keys are system controls drawn above the tab bar.
-                if node.frame.height > 0, node.frame.minY > window.minY {
-                    bottom = min(bottom, node.frame.minY)
-                }
-                return
-            case _ where node.identifier == "watch-pinned-player":
-                // The iPhone watch page's player and controls stay at the top while the page scrolls under them.
-                if node.frame.minY < window.minY + 120, node.frame.height > 0 { top = max(top, node.frame.maxY) }
-                return
-            case .tabBar:
-                if node.frame.minY > window.midY { bottom = min(bottom, node.frame.minY) }
-                return
-            case .statusBar, .menuBar, .scrollBar:
-                return
             case let type where isText(type):
                 if shown { items.append(node) }
                 if isVideoCard(node) { return }
@@ -169,6 +150,33 @@ enum FrameEdges {
             for child in node.children {
                 collect(child, into: &items, top: &top, bottom: &bottom, window: window, clip: inner)
             }
+        }
+
+        /// Bars and what stands for one: they set the page's top or bottom edge and are not page content. True for those.
+        private static func setsEdge(
+            _ node: XCUIElementSnapshot, top: inout CGFloat, bottom: inout CGFloat, window: CGRect
+        ) -> Bool {
+            switch node.elementType {
+            case .navigationBar, .toolbar:
+                // Only a bar on screen at the top: other tabs keep their (hidden) navigation bars in the tree.
+                let bar = node.frame
+                if bar.minY < window.minY + 120, bar.maxY < window.midY, bar.height > 0 { top = max(top, bar.maxY) }
+            case _ where node.elementType == .keyboard || node.identifier == "SystemInputAssistantView":
+                // Content ends at the keyboard while typing. Its keys are system controls drawn above the tab bar.
+                if node.frame.height > 0, node.frame.minY > window.minY {
+                    bottom = min(bottom, node.frame.minY)
+                }
+            case _ where node.identifier == "watch-pinned-player":
+                // The iPhone watch page's player and controls stay at the top while the page scrolls under them.
+                if node.frame.minY < window.minY + 120, node.frame.height > 0 { top = max(top, node.frame.maxY) }
+            case .tabBar:
+                if node.frame.minY > window.midY { bottom = min(bottom, node.frame.minY) }
+            case .statusBar, .menuBar, .scrollBar:
+                break
+            default:
+                return false
+            }
+            return true
         }
     #endif
 
