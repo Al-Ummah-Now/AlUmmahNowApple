@@ -2,22 +2,19 @@
     import AUNCoreBridge
     import SwiftUI
 
-    /// Header notification bell showing the localized notification count (`Core#40`).
+    /// Header notification bell: what is new since the inbox was last opened, capped at `9+` / `٩+` like the web's
+    /// `unreadBadge` (`Core#40`). Opening the inbox marks the shown notifications seen, which clears it.
     public struct NotificationBellButton: View {
         @Environment(\.l10n) private var l10n
-        let badgeCount: Int
+        let unseenCount: Int
         let action: () -> Void
 
         public init(unseenCount: Int, action: @escaping () -> Void) {
-            self.init(count: unseenCount, action: action)
-        }
-
-        public init(count: Int, action: @escaping () -> Void) {
-            self.badgeCount = count
+            self.unseenCount = unseenCount
             self.action = action
         }
 
-        private var badgeText: String? { badgeCount > 0 ? DisplayFormat.number(badgeCount, l10n.language) : nil }
+        private var badgeText: String? { DisplayFormat.badgeCap9(unseenCount, l10n.language) }
 
         public var body: some View {
             Button(action: action) {
@@ -47,7 +44,6 @@
     /// Notification inbox & quiet-hours sheet (`Core#40` + `E22-D6`).
     public struct NotificationsSheetView: View {
         @Environment(\.l10n) private var l10n
-        @Environment(\.fanous) private var theme
         @Environment(\.dismiss) private var dismiss
         let service: any NotificationsServicing
         let quietHoursEnabled: Bool
@@ -216,23 +212,17 @@
                         }
                     }
                     .padding(FanousScale.spacingLg)
+                    .tint(Fanous.link)
                 }
-                .tint(Fanous.link)
                 .fanousPage()
                 .navigationTitle(l10n("notifications.title"))
-                #if os(iOS)
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbarBackground(Color(theme.colors.background), for: .navigationBar)
-                    .toolbarBackground(.visible, for: .navigationBar)
-                    .toolbarColorScheme(theme.isDark ? .dark : .light, for: .navigationBar)
+                #if os(iOS) || os(macOS)
+                    .fanousHeaderBar()
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(l10n("common.done")) { dismiss() }
                             .accessibilityIdentifier("notifications-done")
-                            #if os(iOS)
-                                .tint(Fanous.link)
-                            #endif
                     }
                 }
             }
