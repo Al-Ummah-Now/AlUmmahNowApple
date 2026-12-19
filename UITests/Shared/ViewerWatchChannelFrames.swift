@@ -37,8 +37,13 @@ import XCTest
             let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card-channel-")).firstMatch
             XCTAssertTrue(card.waitForExistence(timeout: 20), app.debugDescription)
             #if os(iOS)
-                // The Up next heading at the top of the page, the chapters wholly above it and the first card whole.
-                align(app.staticTexts["watch-up-next"].firstMatch, at: pageTop(app) + 8, in: app)
+                if UIDevice.current.userInterfaceIdiom == .phone {
+                    // The Up next heading just under the player, the chapters wholly above it, the first card whole.
+                    align(app.staticTexts["watch-up-next"].firstMatch, at: pageTop(app) + 8, in: app)
+                } else {
+                    // The player scrolls with an iPad page: the first card's channel line just above the bottom.
+                    scroll(app, at: card, by: app.frame.maxY - FrameEdges.gap - 16 - card.frame.maxY)
+                }
             #else
                 reveal(card, in: app)
             #endif
