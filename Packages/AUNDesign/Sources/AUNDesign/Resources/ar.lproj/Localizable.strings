@@ -992,7 +992,7 @@
 
 "common.share" = "مشاركة";
 "notifications.title" = "الإشعارات";
-"notifications.empty" = "لا توجد إشعارات بعد.";
+"notifications.empty" = "لا توجد إشعارات جديدة";
 "notifications.ago.justNow" = "الآن";
 "notifications.ago.minutes.one" = "منذ دقيقة";
 "notifications.ago.minutes.two" = "منذ دقيقتين";
@@ -1009,6 +1009,9 @@
 "notifications.ago.days.few" = "منذ %@ أيام";
 "notifications.ago.days.many" = "منذ %@ يومًا";
 "notifications.ago.days.other" = "منذ %@ يوم";
+"notifications.markRead" = "تحديد كمقروء";
+"notifications.markUnread" = "تحديد كغير مقروء";
+"notifications.unread" = "غير مقروء";
 "notifications.markAllRead" = "تحديد الكل كمقروء";
 "notifications.item.default" = "إشعار";
 "notifications.item.newVideo" = "مرئي جديد";

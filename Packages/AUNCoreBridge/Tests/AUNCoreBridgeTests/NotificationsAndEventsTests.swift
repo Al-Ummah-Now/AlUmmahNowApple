@@ -78,6 +78,18 @@ struct NotificationsAndEventsTests {
         #expect(saved.prayerWindows.count == 1)
     }
 
+    @Test func notificationsServiceSetsOneRowReadOrUnread() async throws {
+        let paths = PathLog()
+        let session = StubURLProtocol.session { request in
+            paths.append(request.url?.path ?? "")
+            return (200, [:], Data(#"{"success":true,"result":{"updated":1,"unreadCount":3,"unseenCount":0}}"#.utf8))
+        }
+        let svc = NativeNotificationsService(baseURL: base, auth: StaticAuth(), session: session)
+        #expect(try await svc.setRead(true, ids: ["n1"]).unreadCount == 3)
+        _ = try await svc.setRead(false, ids: ["n1"])
+        #expect(paths.values == ["/api/notifications/read", "/api/notifications/unread"])
+    }
+
     @Test func eventsServiceEnforcesFeatureOffAndParsesCalendar() async throws {
         let offSession = StubURLProtocol.session { _ in
             (404, [:], Data(#"{"success":false,"code":"feature_off"}"#.utf8))
@@ -201,4 +213,11 @@ struct NotificationsAndEventsTests {
             #expect(store.load() == [svc.late])
         }
     #endif
+}
+
+private final class PathLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [String] = []
+    var values: [String] { lock.withLock { stored } }
+    func append(_ path: String) { lock.withLock { stored.append(path) } }
 }
