@@ -373,3 +373,20 @@ import Testing
         #expect(model.event == nil)
     }
 }
+
+#if os(iOS) || os(macOS)
+    /// The phone's live page: the chat ends above the floating tab bar, so its newest message shows.
+    @Suite struct LiveChatHeightTests {
+        @Test func fillsTheRoomLeftAboveTheTabBar() {
+            #expect(LiveWatchView.chatHeight(room: 330, minimum: 280) == 330)
+        }
+
+        @Test func keepsItsLeastHeightOnAShortScreen() {
+            #expect(LiveWatchView.chatHeight(room: 120, minimum: 280) == 280)
+        }
+
+        @Test func neverGrowsBeyondAThousandPoints() {
+            #expect(LiveWatchView.chatHeight(room: 1400, minimum: 280) == 1000)
+        }
+    }
+#endif

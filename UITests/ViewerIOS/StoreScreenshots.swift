@@ -60,6 +60,22 @@ final class StoreScreenshots: XCTestCase {
         }
     }
 
+    /// The live page at rest: the chat's newest message (Bilal Ahmed's) shows above the floating tab bar.
+    @MainActor
+    func testLiveChatFrames() throws {
+        try XCTSkipUnless(StoreScreenshot.reviewShots)
+        for language in StoreScreenshot.languages {
+            for theme in StoreScreenshot.themes {
+                let app = StoreScreenshot.launch(
+                    language, theme, extra: ["-AUNFixtureLive", "YES", "-AUNOpenLive", FixtureIDs.live])
+                let newest = app.descendants(matching: .any)["live-chat-message-\(FixtureIDs.message(4))"].firstMatch
+                XCTAssertTrue(newest.waitForExistence(timeout: 30), app.debugDescription)
+                StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: 62, name: "live-chat"))
+                app.terminate()
+            }
+        }
+    }
+
     @MainActor
     func testStoreScreenshots() {
         for language in StoreScreenshot.languages {

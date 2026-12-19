@@ -106,13 +106,20 @@ import SwiftUI
 
     public struct LiveWatchView: View {
         @Environment(\.l10n) private var l10n
-        /// The chat card's height below the player: 420 pt at the default text size, growing with it (its header, a
-        /// pinned message of several lines and the messages need the room), never beyond 1000.
-        @ScaledMetric(relativeTo: .body) private var chatHeight: CGFloat = 420
+        /// The chat card's least height below the player: 280 pt at the default text size, growing with it (its header,
+        /// a pinned message of several lines and a message or two need the room).
+        @ScaledMetric(relativeTo: .body) private var chatMinimum: CGFloat = 280
+        /// The player and details above the chat, measured, so the chat fills what is left of the screen.
+        @State private var mainHeight: CGFloat = 0
         @Environment(\.scenePhase) private var scenePhase
         /// Wide enough for the chat beside the player: landscape iPad and Mac windows. A portrait iPad of any size has it
         /// under the player.
         private static let twoPaneWidth: CGFloat = 960
+        private static let pagePadding: CGFloat = 16
+
+        /// The chat card's height under the player: the room left on the screen, never under `minimum` and never
+        /// beyond 1000.
+        static func chatHeight(room: CGFloat, minimum: CGFloat) -> CGFloat { min(max(room, minimum), 1000) }
         @State private var model: LiveWatchModel
         private let webBaseURL: URL
 
@@ -159,14 +166,23 @@ import SwiftUI
                 }
                 .padding()
             } else {
+                // The chat ends where the visible page ends, above the tab bar and the home indicator (the safe area),
+                // so its newest message shows without scrolling the page; on a short screen it keeps its least height
+                // and the page scrolls to it, ending clear of the bar too.
+                let room = size.height - mainHeight - FanousScale.spacingLg - 2 * Self.pagePadding
                 ScrollView {
                     VStack(spacing: FanousScale.spacingLg) {
                         main(content)
+                            .onGeometryChange(for: CGFloat.self) {
+                                $0.size.height
+                            } action: {
+                                mainHeight = $0
+                            }
                         if content.hasChat, !isChannelBlocked(content) {
-                            chat(content).frame(height: min(chatHeight, 1000))
+                            chat(content).frame(height: Self.chatHeight(room: room, minimum: chatMinimum))
                         }
                     }
-                    .padding()
+                    .padding(Self.pagePadding)
                 }
             }
         }
