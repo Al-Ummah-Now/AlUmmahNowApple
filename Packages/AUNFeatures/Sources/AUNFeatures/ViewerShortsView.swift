@@ -207,6 +207,7 @@ private struct ShortPlayer: View {
                             "text.bubble", title: l10n("viewer.short.comments"),
                             value: DisplayFormat.compact(Double(video.commentsCount), l10n.language))
                     }
+                    .accessibilityIdentifier("viewer-short-comments")
                     .sheet(isPresented: $comments) {
                         ShortCommentsView(id: video.id, service: engagement)
                     }
