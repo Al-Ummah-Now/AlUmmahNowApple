@@ -103,7 +103,11 @@ import XCTest
 
         /// Scrolls until `element` is on screen, a few steps at most.
         private static func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-            let bounds = app.windows.firstMatch.frame
+            #if os(macOS)
+                let bounds = app.windows.firstMatch.frame
+            #else
+                let bounds = app.frame
+            #endif
             for _ in 0..<8 {
                 let frame = element.frame
                 if frame.minY >= bounds.minY + 60, frame.maxY <= bounds.maxY - 40 { return }
@@ -119,15 +123,21 @@ import XCTest
         /// player) by `delta` points: positive shows what is above.
         private static func scroll(_ app: XCUIApplication, x: CGFloat, by delta: CGFloat) {
             guard abs(delta) >= 1 else { return }
-            let window = app.windows.firstMatch
-            let bounds = window.frame
-            let column = CGVector(dx: min(max((x - bounds.minX) / max(bounds.width, 1), 0.05), 0.95), dy: 0.6)
             #if os(macOS)
+                let window = app.windows.firstMatch
+                let bounds = window.frame
+                let column = CGVector(dx: min(max((x - bounds.minX) / max(bounds.width, 1), 0.05), 0.95), dy: 0.65)
                 window.coordinate(withNormalizedOffset: column).scroll(byDeltaX: 0, deltaY: delta)
             #else
-                let start = window.coordinate(withNormalizedOffset: column)
+                // The app's coordinates, not its first window's: on an iPad that window is not the one that scrolls.
+                let bounds = app.frame
+                let column = CGVector(dx: min(max((x - bounds.minX) / max(bounds.width, 1), 0.05), 0.95), dy: 0.65)
+                let start = app.coordinate(withNormalizedOffset: column)
+                // A drag moves the page by its length less the touch slop (about 10 points), so add the slop back.
+                let slop: CGFloat = 10
+                let drag = delta + (delta > 0 ? slop : -slop)
                 start.press(
-                    forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: delta)),
+                    forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: drag)),
                     withVelocity: .slow, thenHoldForDuration: 0.3)
             #endif
         }
