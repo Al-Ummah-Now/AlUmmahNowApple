@@ -69,57 +69,17 @@
 
         public var body: some View {
             NavigationStack {
-                List {
-                    if let account = session.account {
-                        Section { identity(account) }
-                            .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
-                        if let record = session.openDeletion(of: account.id), !session.isDeletingAccount {
-                            Section { pendingDeletion(record, account) }
-                                .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
+                sections
+                    .navigationTitle(l10n("viewer.account.title"))
+                    .fanousHeaderBar()
+                    #if os(iOS)
+                        .navigationBarTitleDisplayMode(.inline)
+                    #endif
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(l10n("common.dismiss")) { dismiss() }.accessibilityIdentifier("account-done")
                         }
                     }
-                    extra
-                    if let account = session.account {
-                        Section {
-                            Button {
-                                leaving = true
-                            } label: {
-                                Label(l10n("studio.account.signOut"), systemImage: "rectangle.portrait.and.arrow.right")
-                                    .foregroundStyle(Fanous.textPrimary)
-                            }
-                            .disabled(session.isDeletingAccount)
-                            .accessibilityIdentifier("account-sign-out")
-                            Button(role: .destructive) {
-                                deleting = account
-                            } label: {
-                                Label(l10n("studio.deleteAccount.button"), systemImage: "trash")
-                                    .foregroundStyle(Fanous.errorText)
-                            }
-                            .disabled(session.isSigningIn || session.isDeletingAccount)
-                            .accessibilityIdentifier("account-delete")
-                        }
-                        .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
-                    }
-                    if let notice = session.notice {
-                        Section {
-                            Text(l10n(notice)).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
-                                .accessibilityIdentifier("notice")
-                        }
-                        .listRowBackground(Color.clear)
-                    }
-                }
-                .scrollContentBackground(.hidden)
-                .fanousPage()
-                .navigationTitle(l10n("viewer.account.title"))
-                .fanousHeaderBar()
-                #if os(iOS)
-                    .navigationBarTitleDisplayMode(.inline)
-                #endif
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(l10n("common.dismiss")) { dismiss() }.accessibilityIdentifier("account-done")
-                    }
-                }
             }
             .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
             .sheet(isPresented: $leaving) {
@@ -138,8 +98,88 @@
             }
             .onChange(of: session.phase) { _, phase in if phase == .signedOut { dismiss() } }
             #if os(macOS)
-                .frame(minWidth: 420, minHeight: 420)
+                // As wide as before, and only as tall as its cards (`sections`).
+                .frame(width: 420)
             #endif
+        }
+
+        @ViewBuilder private var sections: some View {
+            #if os(macOS)
+                // A Mac sheet takes its content's height. A List filled the old fixed height, which left a dead gap under
+                // the last section, and drew each section as a full-width strip on the page: the sections are the raised
+                // cards the iOS list draws instead.
+                VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
+                    if let account = session.account {
+                        card { identity(account) }
+                        if let record = session.openDeletion(of: account.id), !session.isDeletingAccount {
+                            card { pendingDeletion(record, account) }
+                        }
+                        card { extra }
+                        card { accountActions(account) }.buttonStyle(.plain)
+                    }
+                    if let notice = session.notice {
+                        Text(l10n(notice)).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
+                            .accessibilityIdentifier("notice")
+                    }
+                }
+                .padding(FanousScale.spacingLg)
+                .frame(maxWidth: .infinity, alignment: .top)
+                .fixedSize(horizontal: false, vertical: true)
+                .fanousPage()
+            #else
+                List {
+                    if let account = session.account {
+                        Section { identity(account) }
+                            .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
+                        if let record = session.openDeletion(of: account.id), !session.isDeletingAccount {
+                            Section { pendingDeletion(record, account) }
+                                .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
+                        }
+                    }
+                    extra
+                    if let account = session.account {
+                        Section { accountActions(account) }
+                            .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
+                    }
+                    if let notice = session.notice {
+                        Section {
+                            Text(l10n(notice)).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
+                                .accessibilityIdentifier("notice")
+                        }
+                        .listRowBackground(Color.clear)
+                    }
+                }
+                .scrollContentBackground(.hidden)
+                .fanousPage()
+            #endif
+        }
+
+        #if os(macOS)
+            private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+                VStack(alignment: .leading, spacing: FanousScale.spacingSm) { content() }
+                    .padding(FanousScale.spacingMd)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Fanous.surfaceRaised, in: FanousShape.rounded(10))
+            }
+        #endif
+
+        @ViewBuilder private func accountActions(_ account: StudioAccount) -> some View {
+            Button {
+                leaving = true
+            } label: {
+                Label(l10n("studio.account.signOut"), systemImage: "rectangle.portrait.and.arrow.right")
+                    .foregroundStyle(Fanous.textPrimary)
+            }
+            .disabled(session.isDeletingAccount)
+            .accessibilityIdentifier("account-sign-out")
+            Button(role: .destructive) {
+                deleting = account
+            } label: {
+                Label(l10n("studio.deleteAccount.button"), systemImage: "trash")
+                    .foregroundStyle(Fanous.errorText)
+            }
+            .disabled(session.isSigningIn || session.isDeletingAccount)
+            .accessibilityIdentifier("account-delete")
         }
 
         private func identity(_ account: StudioAccount) -> some View {
