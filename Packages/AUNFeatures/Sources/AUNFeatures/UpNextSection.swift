@@ -55,8 +55,14 @@
                         Text(DisplayFormat.meta([channel], l10n.language)).lineLimit(1)
                     }
                     .layoutPriority(-1)
-                    .accessibilityIdentifier("up-next-channel-\(video.id)")
-                    Text(DisplayFormat.separator(l10n.language)).fixedSize()
+                    // Not "up-next-…": the review frames read those as cards.
+                    .accessibilityIdentifier("card-channel-\(video.id)")
+                    // The separator's space is padding: a trailing space of its own was dropped in right-to-left rows
+                    // («الأمة الآن،مليونا مشاهدة»).
+                    Text(DisplayFormat.separator(l10n.language).trimmingCharacters(in: .whitespaces))
+                        .fixedSize()
+                        .padding(.leading, l10n.language == .ar ? 0 : 4)
+                        .padding(.trailing, 4)
                 }
                 Text(DisplayFormat.meta([views], l10n.language)).lineLimit(1).fixedSize()
                 Spacer(minLength: 0)
