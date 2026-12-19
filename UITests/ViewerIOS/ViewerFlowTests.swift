@@ -187,7 +187,7 @@ final class ViewerFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["settings-menu"].waitForExistence(timeout: 15))
         app.buttons["settings-menu"].tap()
         app.buttons["settings-blocked-list"].tap()
-        let unblock = app.buttons["unblock-user:id:fixture-user-0"]
+        let unblock = app.buttons["unblock-user:id:fixture-user-4"]
         XCTAssertTrue(unblock.waitForExistence(timeout: 10))
         unblock.tap()
         XCTAssertTrue(app.descendants(matching: .any)["blocked-list-empty"].firstMatch.waitForExistence(timeout: 10))
