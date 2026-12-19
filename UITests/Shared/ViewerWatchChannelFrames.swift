@@ -21,9 +21,7 @@ import XCTest
             XCTAssertTrue(app.staticTexts["watch-channel-subscribers"].firstMatch.waitForExistence(timeout: 15))
             #if os(iOS)
                 if UIDevice.current.userInterfaceIdiom == .phone {
-                    // The player stays at the top of an iPhone screen: the row just under it, the title and views
-                    // wholly above, so nothing shows cut in half where the page meets the player.
-                    align(app.otherElements["watch-channel"].firstMatch, at: pageTop(app) + 2, in: app)
+                    rowUnderPlayer(app)
                 } else {
                     // The channel row where the title was, with the description and Up next under it.
                     let title = app.staticTexts["watch-title"].firstMatch
@@ -141,6 +139,13 @@ import XCTest
         }
 
         #if os(iOS)
+            /// On an iPhone, where the player stays at the top: the channel row just under it, the title, views and menu
+            /// wholly above, so nothing shows cut in half where the page meets the player. Nothing on an iPad.
+            static func rowUnderPlayer(_ app: XCUIApplication) {
+                guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+                align(app.otherElements["watch-channel"].firstMatch, at: pageTop(app) + 2, in: app)
+            }
+
             /// The top of the page's visible part on an iPhone: the bottom of the player and its controls, which stay
             /// put while the page scrolls under them (FrameEdges reads the same edge).
             private static func pageTop(_ app: XCUIApplication) -> CGFloat {

@@ -70,7 +70,9 @@ final class StoreScreenshots: XCTestCase {
                 StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: 1, name: "home"))
                 app.buttons[language == "ar" ? "شاهد الآن" : "Watch now"].tap()
                 XCTAssertTrue(app.staticTexts["watch-title"].waitForExistence(timeout: 20))
-                // Ends on whole content: the first Up next card under the channel row reaches the bottom of an iPhone.
+                // Ends on whole content: the first Up next card under the channel row reaches the bottom of an iPhone,
+                // whose page starts at the channel row under the player.
+                ViewerWatchChannelFrames.rowUnderPlayer(app)
                 StoreScreenshot.capture(
                     app, self, .init(language: language, theme: theme, index: 2, name: "watch"), edgeAttempts: 6,
                     adjustEdges: ViewerWatchChannelFrames.fit(app))
