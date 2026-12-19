@@ -51,7 +51,9 @@ struct ShortCommentsView: View {
                 .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
             }
             // The theme's page and raised rows, as the blocked list, not the system's grey grouped list.
-            .scrollContentBackground(.hidden)
+            #if !os(tvOS)
+                .scrollContentBackground(.hidden)
+            #endif
             .tint(Fanous.link)
             .fanousPage()
             .navigationTitle(l10n("viewer.short.comments"))
