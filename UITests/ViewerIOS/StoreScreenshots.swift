@@ -70,7 +70,10 @@ final class StoreScreenshots: XCTestCase {
                 StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: 1, name: "home"))
                 app.buttons[language == "ar" ? "شاهد الآن" : "Watch now"].tap()
                 XCTAssertTrue(app.staticTexts["watch-title"].waitForExistence(timeout: 20))
-                StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: 2, name: "watch"))
+                // Ends on whole content: the first Up next card under the channel row reaches the bottom of an iPhone.
+                StoreScreenshot.capture(
+                    app, self, .init(language: language, theme: theme, index: 2, name: "watch"), edgeAttempts: 6,
+                    adjustEdges: ViewerWatchChannelFrames.fit(app))
                 app.terminate()
                 if StoreScreenshot.reviewShots {
                     // Home scrolled to a section edge (`-AUNScrollTo`): "Recently added" on iPhone; on iPad, whose screen
