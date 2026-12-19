@@ -88,6 +88,7 @@
             }
             .environment(\.viewerSubscriptionSession, .init(generation: session.generation) { showingAccount = true })
             .environment(actions)
+            .environment(\.openViewerDestination, OpenViewerDestination { open($0) })
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)
             }
@@ -160,7 +161,7 @@
             switch destination {
             case .liveList: selection = "live"
             case .library: openLibrary(nil)
-            case .video, .live: openWindow(id: Self.watchWindowID, value: destination)
+            case .video, .live, .channel: openWindow(id: Self.watchWindowID, value: destination)
             }
         }
 
@@ -200,10 +201,19 @@
                             openVideo: { openWindow(id: ViewerRootView.watchWindowID, value: ViewerDestination.video($0)) })
                     }
                 case .live(let id): LiveWatchView(streamID: id, core: core)
+                case .channel(let id):
+                    NavigationStack {
+                        ViewerChannelScreen(id: id, core: core) {
+                            openWindow(id: ViewerRootView.watchWindowID, value: ViewerDestination.video($0))
+                        }
+                    }
                 case .liveList, .library: EmptyView()
                 }
             }
             .environment(actions)
+            .environment(
+                \.openViewerDestination, OpenViewerDestination { openWindow(id: ViewerRootView.watchWindowID, value: $0) }
+            )
             .frame(minWidth: 860, minHeight: 480)
             // The window title in the app's language («الأمة الآن»), not the system's bundle name.
             .navigationTitle(l10n("app.name"))

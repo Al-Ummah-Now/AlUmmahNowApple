@@ -4,7 +4,7 @@
     "viewer-ios": {
       "tracking": false,
       "dataCollected": true,
-      "summary": "Signing in is optional. Signed in: Data Linked to You (email, name, user ID; watch history, likes and subscriptions as product interaction; playlists and reports as other user content) for App Functionality only. Signed out or in: Data Not Linked to You, a random per-view live-viewer id held in server memory up to ~75 s. No tracking, no third-party sharing for advertising.",
+      "summary": "Signing in is optional. Signed in: Data Linked to You (email, name, user ID; watch history, likes and subscriptions as product interaction; comments, chat messages, poll votes, playlists and reports as other user content) for App Functionality only. Signed out or in: Data Not Linked to You, a random per-view live-viewer id held in server memory up to ~75 s. No tracking, no third-party sharing for advertising.",
       "collected": [
         {
           "category": "Identifiers",
@@ -85,9 +85,12 @@
           "purposes": [
             "App Functionality"
           ],
-          "why": "Signed in: playlists the viewer makes (title, privacy, videos) and reports with their optional details",
+          "why": "Signed in: what the viewer writes and makes: comments and replies on videos and community posts, live chat messages, poll votes, playlists (title, privacy, videos) and reports with their optional details. Comments and chat messages are public on the site and scanned for the community guidelines",
           "sources": [
             "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Viewer/Library.swift",
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Viewer/Comments.swift",
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Viewer/Community.swift",
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Viewer/LiveChatWriting.swift",
             "Packages/AUNFeatures/Sources/AUNFeatures/Actions/ActionSheets.swift"
           ]
         }
@@ -245,7 +248,7 @@
     "viewer-mac": {
       "tracking": false,
       "dataCollected": true,
-      "summary": "Signing in is optional. Signed in: Data Linked to You (email, name, user ID; watch history, likes and subscriptions as product interaction; playlists and reports as other user content) for App Functionality only. Signed out or in: Data Not Linked to You, a random per-view live-viewer id held in server memory up to ~75 s. No tracking, no third-party sharing for advertising.",
+      "summary": "Signing in is optional. Signed in: Data Linked to You (email, name, user ID; watch history, likes and subscriptions as product interaction; comments, chat messages, poll votes, playlists and reports as other user content) for App Functionality only. Signed out or in: Data Not Linked to You, a random per-view live-viewer id held in server memory up to ~75 s. No tracking, no third-party sharing for advertising.",
       "collected": [
         {
           "category": "Identifiers",
@@ -326,9 +329,12 @@
           "purposes": [
             "App Functionality"
           ],
-          "why": "Signed in: playlists the viewer makes (title, privacy, videos) and reports with their optional details",
+          "why": "Signed in: what the viewer writes and makes: comments and replies on videos and community posts, live chat messages, poll votes, playlists (title, privacy, videos) and reports with their optional details. Comments and chat messages are public on the site and scanned for the community guidelines",
           "sources": [
             "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Viewer/Library.swift",
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Viewer/Comments.swift",
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Viewer/Community.swift",
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Viewer/LiveChatWriting.swift",
             "Packages/AUNFeatures/Sources/AUNFeatures/Actions/ActionSheets.swift"
           ]
         }

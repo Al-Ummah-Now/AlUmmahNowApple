@@ -125,43 +125,58 @@ enum FrameEdges {
     #if !os(tvOS)
         /// Text-bearing elements of the page, and the edges the bars set. Bars (and everything in them) are not page
         /// content: a navigation bar or toolbar at the top sets the top edge, a tab bar at the bottom the bottom edge.
+        /// `clip` is the band the enclosing scroll views show: text scrolled wholly out of it (under a fixed player
+        /// above the scroll view, say) is not drawn, so it cannot be cut, though the tree still reports its frame.
         private static func collect(
             _ node: XCUIElementSnapshot, into items: inout [XCUIElementSnapshot], top: inout CGFloat,
-            bottom: inout CGFloat, window: CGRect
+            bottom: inout CGFloat, window: CGRect, clip: CGRect = .infinite
         ) {
+            if setsEdge(node, top: &top, bottom: &bottom, window: window) { return }
+            let shown = node.frame.maxY > clip.minY && node.frame.minY < clip.maxY
+            switch node.elementType {
+            case let type where isText(type):
+                if shown { items.append(node) }
+                if isVideoCard(node) { return }
+            default:
+                // A content card is checked whole, then line by line through its children; the chart has none.
+                if node.identifier.hasPrefix("content-card-"), shown { items.append(node) }
+                if node.identifier == "analytics-chart" {
+                    if shown { items.append(node) }
+                    return
+                }
+            }
+            var inner = clip
+            if node.elementType == .scrollView, node.frame.height > 0 { inner = clip.intersection(node.frame) }
+            for child in node.children {
+                collect(child, into: &items, top: &top, bottom: &bottom, window: window, clip: inner)
+            }
+        }
+
+        /// Bars and what stands for one: they set the page's top or bottom edge and are not page content. True for those.
+        private static func setsEdge(
+            _ node: XCUIElementSnapshot, top: inout CGFloat, bottom: inout CGFloat, window: CGRect
+        ) -> Bool {
             switch node.elementType {
             case .navigationBar, .toolbar:
                 // Only a bar on screen at the top: other tabs keep their (hidden) navigation bars in the tree.
                 let bar = node.frame
                 if bar.minY < window.minY + 120, bar.maxY < window.midY, bar.height > 0 { top = max(top, bar.maxY) }
-                return
             case _ where node.elementType == .keyboard || node.identifier == "SystemInputAssistantView":
                 // Content ends at the keyboard while typing. Its keys are system controls drawn above the tab bar.
                 if node.frame.height > 0, node.frame.minY > window.minY {
                     bottom = min(bottom, node.frame.minY)
                 }
-                return
             case _ where node.identifier == "watch-pinned-player":
                 // The iPhone watch page's player and controls stay at the top while the page scrolls under them.
                 if node.frame.minY < window.minY + 120, node.frame.height > 0 { top = max(top, node.frame.maxY) }
-                return
             case .tabBar:
                 if node.frame.minY > window.midY { bottom = min(bottom, node.frame.minY) }
-                return
             case .statusBar, .menuBar, .scrollBar:
-                return
-            case let type where isText(type):
-                items.append(node)
-                if isVideoCard(node) { return }
+                break
             default:
-                // A content card is checked whole, then line by line through its children; the chart has none.
-                if node.identifier.hasPrefix("content-card-") { items.append(node) }
-                if node.identifier == "analytics-chart" {
-                    items.append(node)
-                    return
-                }
+                return false
             }
-            for child in node.children { collect(child, into: &items, top: &top, bottom: &bottom, window: window) }
+            return true
         }
     #endif
 

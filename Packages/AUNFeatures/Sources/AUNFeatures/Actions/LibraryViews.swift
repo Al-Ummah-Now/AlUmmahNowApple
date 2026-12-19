@@ -493,6 +493,7 @@
 
     /// The channels the viewer subscribes to; unsubscribe.
     struct SubscriptionsScreen: View {
+        @Environment(\.openViewerDestination) private var openDestination
         @Environment(\.l10n) private var l10n
         @State private var list: LibraryList<ChannelSummary>
         let actions: ViewerActions
@@ -522,16 +523,29 @@
                     }
                     ForEach(list.items) { channel in
                         HStack(spacing: FanousScale.spacingMd) {
-                            AvatarView(name: channel.displayName(l10n.language), url: channel.avatarURL, size: 40, ring: false)
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(channel.displayName(l10n.language)).fanousFont(.body)
-                                    .foregroundStyle(Fanous.textPrimary)
-                                if let count = channel.subscribersCount {
-                                    Text(DisplayFormat.subscribers(count, l10n)).fanousFont(.caption)
-                                        .foregroundStyle(Fanous.textSecondary)
+                            Button {
+                                openDestination?(.channel(channel.id))
+                            } label: {
+                                HStack(spacing: FanousScale.spacingMd) {
+                                    AvatarView(
+                                        name: channel.displayName(l10n.language), url: channel.avatarURL, size: 40,
+                                        ring: false
+                                    )
+                                    .accessibilityHidden(true)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(channel.displayName(l10n.language)).fanousFont(.body)
+                                            .foregroundStyle(Fanous.textPrimary)
+                                        if let count = channel.subscribersCount {
+                                            Text(DisplayFormat.subscribers(count, l10n)).fanousFont(.caption)
+                                                .foregroundStyle(Fanous.textSecondary)
+                                        }
+                                    }
                                 }
+                                .contentShape(Rectangle())
                             }
+                            .buttonStyle(.plain)
+                            .disabled(openDestination == nil)
+                            .accessibilityIdentifier("subscription-open-\(channel.id)")
                             Spacer(minLength: 0)
                             Button(l10n("viewer.actions.unsubscribe")) {
                                 Task { await unsubscribe(channel) }

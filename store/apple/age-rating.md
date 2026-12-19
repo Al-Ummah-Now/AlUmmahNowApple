@@ -18,7 +18,10 @@ Admin and the QA records are TestFlight internal only and have no rating. Studio
   answering Yes now means the rating and the Social Media time allowance don't change when those features ship. TV only
   plays videos: No. **Disabled under 13: No**, because a Yes also promises a feed made for children.
 - **User-generated content: Yes**, the videos come from creators.
-- **Messaging and chat: No** until comments or chat ship in an app; Apple counts public posting. Change it in the same PR.
+- **Messaging and chat: Yes** on iOS and Mac: signed-in viewers write comments, reply, comment on community posts and
+  send live chat messages. Each first post asks for the community guidelines (report, block, filtering and review, and
+  the contact link), every comment and message has Report and Block, and the server scans what is written. TV only reads
+  the chat: No.
 - **Age assurance: No.** A date of birth people type themselves is not assurance. **Parental controls: No.** Parents use
   the device's own.
 - **Infrequent** where creators' talks and news can touch a theme (realistic violence, weapons, alcohol and drug

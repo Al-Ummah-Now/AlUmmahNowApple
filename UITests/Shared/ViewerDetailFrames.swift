@@ -84,7 +84,8 @@ enum ViewerDetailFrames {
             more.tap()
             let titles = [
                 "videos": arabic ? "المرئيات" : "Videos", "shorts": arabic ? "المقاطع القصيرة" : "Shorts",
-                "playlists": arabic ? "قوائم التشغيل" : "Playlists", "about": arabic ? "نبذة" : "About",
+                "playlists": arabic ? "قوائم التشغيل" : "Playlists", "posts": arabic ? "المنشورات" : "Posts",
+                "about": arabic ? "نبذة" : "About",
             ]
             if control.waitForExistence(timeout: 5) { return control }
             return app.buttons[titles[key] ?? key].firstMatch
@@ -93,12 +94,16 @@ enum ViewerDetailFrames {
 
     private static func recordChannelTabs(_ app: XCUIApplication, test: XCTestCase, language: String, theme: String) {
         let arabic = language == "ar"
-        let tabs = [
+        var tabs = [
             ("videos", "video-card-fixture-7"),
             ("shorts", "video-card-fixture-5"),
             ("playlists", "viewer-collection-card-fixture-playlist"),
-            ("about", arabic ? "تأملات في القرآن وحياة المجتمع." : "Reflections on the Quran and community life."),
         ]
+        #if !os(tvOS)
+            // The channel's community posts (the viewer's actions are not on Apple TV).
+            tabs.append(("posts", "post-comments-post-1"))
+        #endif
+        tabs.append(("about", arabic ? "تأملات في القرآن وحياة المجتمع." : "Reflections on the Quran and community life."))
         for (offset, tab) in tabs.enumerated() {
             let (key, content) = tab
             #if os(iOS)
@@ -140,8 +145,22 @@ enum ViewerDetailFrames {
                         .scroll(byDeltaX: 0, deltaY: -500)
                 }
             #endif
-            ViewerNavigationFrames.capture(
-                app, test, .init(language: language, theme: theme, index: 43 + offset, name: "channel-" + key))
+            let shot = StoreScreenshot.Shot(language: language, theme: theme, index: 43 + offset, name: "channel-" + key)
+            #if os(iOS) || os(macOS)
+                if key == "posts" {
+                    // The page opens with the second post's link a point under the tab bar (the poll's total under
+                    // the Mac window's bottom), and the fixed drags put Subscribe under the navigation bar: lift it
+                    // onto whole content instead.
+                    #if os(iOS)
+                        // Start from the page's top, as a fresh channel page opens: after the earlier tabs it could
+                        // keep their scroll, and lifting from there left Subscribe across the navigation bar.
+                        for _ in 0..<3 { app.swipeDown(velocity: .fast) }
+                    #endif
+                    ViewerNavigationFrames.captureLifting(app, test, shot)
+                    continue
+                }
+            #endif
+            ViewerNavigationFrames.capture(app, test, shot)
         }
     }
 

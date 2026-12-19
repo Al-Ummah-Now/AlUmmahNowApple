@@ -45,6 +45,7 @@
                     case .video(let id):
                         TVWatchView(videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL)
                     case .live(let id): TVLiveWatchView(streamID: id, core: core)
+                    case .channel(let id): ViewerChannelScreen(id: id, core: core) { path.append(.video($0)) }
                     case .liveList, .library: EmptyView()
                     }
                 }

@@ -89,6 +89,36 @@
             }
         }
     #else
+        /// A sheet of its own on the Mac (comments, a post's comments, held chat messages): the page material, a
+        /// Done button that Escape also presses, and the app's reading direction.
+        struct ActionSheetFrame<Content: View>: View {
+            @Environment(\.l10n) private var l10n
+            @Environment(\.dismiss) private var dismiss
+            let title: String
+            let doneIdentifier: String
+            var fullHeight = false
+            @ViewBuilder let content: () -> Content
+
+            var body: some View {
+                NavigationStack {
+                    content()
+                        .scrollContentBackground(.hidden)
+                        .fanousPage()
+                        .navigationTitle(title)
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button(l10n("common.done")) { dismiss() }
+                                    .keyboardShortcut(.cancelAction)
+                                    .foregroundStyle(Fanous.textPrimary)
+                                    .accessibilityIdentifier(doneIdentifier)
+                            }
+                        }
+                }
+                .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
+                .frame(minWidth: 440, minHeight: fullHeight ? 560 : 420)
+            }
+        }
+
         private struct MacActionSheet<Content: View, Footer: View>: View {
             @Environment(\.l10n) private var l10n
             let title: String

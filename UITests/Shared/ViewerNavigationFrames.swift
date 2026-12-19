@@ -99,7 +99,8 @@ enum ViewerNavigationFrames {
         /// A frame whose content is taller than the fixed drags of `capture` (a post, a row of Up next cards): each
         /// retry lifts the page so its cuts clear their edges (a cut at the top wholly above the top edge, one at the
         /// bottom wholly above the bottom edge with its gap). The lift is the smallest that also moves no other listed
-        /// line onto an edge, so a lift that clears the bottom does not push the line above it through the top.
+        /// line onto an edge, so a lift that clears the bottom does not push the line above it through the top. Once the
+        /// page stops moving at its end, it drops the page instead, by the smallest step that clears every line.
         static func captureLifting(_ app: XCUIApplication, _ test: XCTestCase, _ shot: StoreScreenshot.Shot) {
             #if os(macOS)
                 let crop = true
@@ -109,7 +110,17 @@ enum ViewerNavigationFrames {
                 // A drag under about 12 points does not start the scroll view's pan.
                 let shortest: CGFloat = 12
             #endif
+            // What the last drag asked for and where the lines then stood: a drag moves the page less than asked (the
+            // pan starts only after the finger has moved a little), and not at all once the page is at its end.
+            var last: (request: CGFloat, places: [String: CGFloat])?
+            var shortfall: CGFloat = 0
+            var atEnd = false
             StoreScreenshot.capture(app, test, shot, edgeAttempts: 8) { _, edges in
+                let places = linePlaces(edges.layout)
+                if let last, let moved = shift(from: last.places, to: places) {
+                    if last.request > 0, moved < 1 { atEnd = true }
+                    if abs(moved) >= 1 { shortfall = max(0, abs(last.request) - abs(moved)) }
+                }
                 guard let window = edges.layout.first, let top = value(after: " top ", in: window),
                     let bottom = value(after: " bottom ", in: window)
                 else { return }
@@ -124,15 +135,20 @@ enum ViewerNavigationFrames {
                 let lines = edges.layout.dropFirst().compactMap { verticalSpan($0, after: "y ") }.filter {
                     $0.upperBound - $0.lowerBound <= 60
                 }
+                func clears(_ move: CGFloat) -> Bool {
+                    lines.allSatisfy { span in
+                        let height = span.upperBound - span.lowerBound
+                        let moved = CGRect(x: 0, y: span.lowerBound - move, width: 1, height: height)
+                        return FrameEdges.line(moved, top: top, bottom: bottom, crop: crop).isEmpty
+                    }
+                }
                 let first = max(need, shortest)
-                let lift =
-                    stride(from: first, through: first + 300, by: 1).first { lift in
-                        lines.allSatisfy { span in
-                            let height = span.upperBound - span.lowerBound
-                            let moved = CGRect(x: 0, y: span.lowerBound - lift, width: 1, height: height)
-                            return FrameEdges.line(moved, top: top, bottom: bottom, crop: crop).isEmpty
-                        }
-                    } ?? first
+                // At the page's end only a drop (a negative lift) can still move the lines off the edges.
+                let lifts = atEnd ? [] : Array(stride(from: first, through: first + 300, by: 1))
+                let drops = Array(stride(from: -shortest, through: -300, by: -1))
+                let found = (lifts + drops).first(where: clears) ?? (atEnd ? -shortest : first)
+                let lift = found + (found > 0 ? shortfall : -shortfall)
+                last = (lift, places)
                 #if os(macOS)
                     app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.65))
                         .scroll(byDeltaX: 0, deltaY: -lift)
@@ -143,6 +159,26 @@ enum ViewerNavigationFrames {
                         withVelocity: .slow, thenHoldForDuration: 0.25)
                 #endif
             }
+        }
+
+        /// Each layout line's top, keyed by the rest of the line (its x range, kind, id and label), which a vertical
+        /// scroll leaves alone.
+        private static func linePlaces(_ layout: [String]) -> [String: CGFloat] {
+            var places: [String: CGFloat] = [:]
+            for line in layout.dropFirst() {
+                guard let span = verticalSpan(line, after: "y "), let gap = line.dropFirst(2).firstIndex(of: " ") else {
+                    continue
+                }
+                places[String(line[gap...])] = span.lowerBound
+            }
+            return places
+        }
+
+        /// How far the page moved up between two readings: the commonest shift of the lines in both.
+        private static func shift(from before: [String: CGFloat], to after: [String: CGFloat]) -> CGFloat? {
+            let shifts = before.compactMap { key, y in after[key].map { (y - $0).rounded() } }
+            let counts = Dictionary(shifts.map { ($0, 1) }, uniquingKeysWith: +)
+            return counts.max { $0.value < $1.value }?.key
         }
 
         /// The number after `label` in a layout line ("window y 0–956 x 0–440 top 116 bottom 873").
