@@ -10,17 +10,19 @@ final class StoreScreenshots: XCTestCase {
     /// Each section with the window height (points) at which its frame ends below whole content: the window bottom is
     /// a crop, so it falls in the gap between two cards, never through one (UITests/Shared/FrameEdges.swift). The width
     /// stays 1100, so the layout above the edge is the same as at the default height. Every launch names its height
-    /// (680 is the default): a launch without one once opened at the previous launch's height.
-    private let sections: [(name: String, height: CGFloat)] = [
+    /// (680 is the default): a launch without one once opened at the previous launch's height. A section with a
+    /// `scrollTo` opens in its own launch with `-AUNScrollTo`, so the landing never touches another section.
+    private let sections: [(name: String, height: CGFloat, scrollTo: String?)] = [
         // Between Recent uploads (to 584) and Drafts and scheduled (from 600).
-        ("home", 592),
-        // All seven videos whole: the seventh card ends at 718 and its shadow by 728. The cards are 82 points apart
-        // with 8 between them, too little for a window edge with the shadow above it and a clear gap.
-        ("content", 740),
-        ("upload", 680),
+        ("home", 592, nil),
+        // Videos opens on All: ten videos. The cards are 82 points apart, but each takes 84 with its border and
+        // shadow, so no window edge falls between two of them. The frame lands on the fourth card and ends on the
+        // list's last one: seven cards whole, the last card's shadow ending above the window bottom.
+        ("content", 740, "fixture-content-9"),
+        ("upload", 680, nil),
         // Between the daily chart (to 648) and Top videos (from 665).
-        ("analytics", 656),
-        ("encode", 680),
+        ("analytics", 656, nil),
+        ("encode", 680, nil),
     ]
 
     /// The lower analytics frame: the daily chart scrolled to the top with its table open (`-AUNScrollTo
@@ -46,14 +48,15 @@ final class StoreScreenshots: XCTestCase {
     func testStoreScreenshots() {
         for language in StoreScreenshot.languages {
             for theme in StoreScreenshot.themes {
-                // One launch per window height: a window keeps the size it opened at.
+                // One launch per window height and landing: a window keeps the size it opened at.
                 var app: XCUIApplication?
-                var openHeight: CGFloat?
+                var open: (height: CGFloat, scrollTo: String?)?
                 for (index, section) in sections.enumerated() {
-                    if openHeight != section.height {
+                    if open?.height != section.height || open?.scrollTo != section.scrollTo {
                         app?.terminate()
-                        app = launch(language, theme, height: section.height)
-                        openHeight = section.height
+                        let landing = section.scrollTo.map { ["-AUNScrollTo", $0] } ?? []
+                        app = launch(language, theme, height: section.height, extra: landing)
+                        open = (section.height, section.scrollTo)
                     }
                     guard let app else { continue }
                     app.descendants(matching: .any)["section-\(section.name)"].click()
