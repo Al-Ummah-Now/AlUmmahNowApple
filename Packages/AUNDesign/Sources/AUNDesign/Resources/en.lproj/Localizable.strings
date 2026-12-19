@@ -992,7 +992,7 @@
 
 "common.share" = "Share";
 "notifications.title" = "Notifications";
-"notifications.empty" = "No notifications yet.";
+"notifications.empty" = "You’re all caught up";
 "notifications.ago.justNow" = "Just now";
 "notifications.ago.minutes.one" = "%@ min ago";
 "notifications.ago.minutes.two" = "%@ min ago";
@@ -1009,6 +1009,9 @@
 "notifications.ago.days.few" = "%@ d ago";
 "notifications.ago.days.many" = "%@ d ago";
 "notifications.ago.days.other" = "%@ d ago";
+"notifications.markRead" = "Mark as read";
+"notifications.markUnread" = "Mark as unread";
+"notifications.unread" = "Unread";
 "notifications.markAllRead" = "Mark all as read";
 "notifications.item.default" = "Notification";
 "notifications.item.newVideo" = "New video";
