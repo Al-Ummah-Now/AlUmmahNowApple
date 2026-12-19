@@ -71,9 +71,9 @@ final class StoreScreenshots: XCTestCase {
     }
 
     @MainActor
-    private func launch(_ language: String, _ theme: String, scrollTo: String?) -> XCUIApplication {
+    private func launch(_ language: String, _ theme: String, scrollTo: String?, extra: [String] = []) -> XCUIApplication {
         let target = scrollTo.map { ["-AUNScrollTo", $0] } ?? []
-        let app = StoreScreenshot.launch(language, theme, extra: ["-AUNFixtureSignedIn", "YES"] + target)
+        let app = StoreScreenshot.launch(language, theme, extra: ["-AUNFixtureSignedIn", "YES"] + target + extra)
         XCTAssertTrue(
             app.descendants(matching: .any).matching(identifier: "account-button").firstMatch.waitForExistence(timeout: 30))
         return app
@@ -97,9 +97,23 @@ final class StoreScreenshots: XCTestCase {
                 XCTAssertTrue(inbox.buttons["notifications-mark-all-read"].firstMatch.waitForExistence(timeout: 10))
                 StoreScreenshot.capture(inbox, self, .init(language: language, theme: theme, index: 21, name: "inbox"))
                 inbox.buttons["notifications-done"].firstMatch.tap()
+                // Opening the inbox marks what it showed seen, so the badge clears, as on the web.
                 XCTAssertTrue(bell.waitForExistence(timeout: 10))
-                XCTAssertEqual(bell.value as? String, count)
+                expectation(for: NSPredicate(format: "value == ''"), evaluatedWith: bell)
+                waitForExpectations(timeout: 10)
                 inbox.terminate()
+
+                let empty = launch(language, theme, scrollTo: scroll.dashboard, extra: ["-AUNFixtureNoNotifications", "YES"])
+                open(empty, tab: (tabs[language] ?? tabs["en"]!)[0].label)
+                open(empty, tab: dashboard[language] ?? "Dashboard")
+                let quietBell = empty.buttons["notifications-bell"].firstMatch
+                XCTAssertTrue(quietBell.waitForExistence(timeout: 15))
+                XCTAssertFalse(empty.descendants(matching: .any)["notifications-badge"].exists)
+                quietBell.tap()
+                XCTAssertTrue(empty.buttons["notifications-done"].firstMatch.waitForExistence(timeout: 10))
+                XCTAssertFalse(empty.buttons["notifications-mark-all-read"].exists)
+                StoreScreenshot.capture(empty, self, .init(language: language, theme: theme, index: 22, name: "inbox-empty"))
+                empty.terminate()
             }
         }
     }
