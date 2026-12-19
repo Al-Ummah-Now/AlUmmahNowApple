@@ -92,15 +92,23 @@ final class StoreScreenshots: XCTestCase {
                 let card = StoreScreenshot.firstTrendingCard(app)
                 XCTAssertTrue(card.waitForExistence(timeout: 30))
                 StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: 1, name: "home"))
-                app.buttons[language == "ar" ? "شاهد الآن" : "Watch now"].tap()
-                XCTAssertTrue(app.staticTexts["watch-title"].waitForExistence(timeout: 20))
+                var watch = app
+                if UIDevice.current.userInterfaceIdiom == .phone {
+                    // The khutbah (FixtureIDs.shortVideo), not the hero's recitation: under the player an iPhone has
+                    // room for its channel row, Like and Save, two chapters and the first Up next card's title.
+                    app.terminate()
+                    watch = StoreScreenshot.launch(language, theme, extra: ["-AUNOpenVideo", FixtureIDs.shortVideo])
+                } else {
+                    app.buttons[language == "ar" ? "شاهد الآن" : "Watch now"].tap()
+                }
+                XCTAssertTrue(watch.staticTexts["watch-title"].waitForExistence(timeout: 20))
                 // Ends on whole content: the first Up next card under the channel row reaches the bottom of an iPhone,
                 // whose page starts at the channel row under the player.
-                ViewerWatchChannelFrames.rowUnderPlayer(app)
+                ViewerWatchChannelFrames.rowUnderPlayer(watch)
                 StoreScreenshot.capture(
-                    app, self, .init(language: language, theme: theme, index: 2, name: "watch"), edgeAttempts: 6,
-                    adjustEdges: ViewerWatchChannelFrames.fit(app))
-                app.terminate()
+                    watch, self, .init(language: language, theme: theme, index: 2, name: "watch"), edgeAttempts: 6,
+                    adjustEdges: ViewerWatchChannelFrames.fit(watch))
+                watch.terminate()
                 if StoreScreenshot.reviewShots {
                     // Home scrolled to a section edge (`-AUNScrollTo`): "Recently added" on iPhone; on iPad, whose screen
                     // holds two rails, "Trending" with "Recently added" under it, so the frame is full to the bottom.
