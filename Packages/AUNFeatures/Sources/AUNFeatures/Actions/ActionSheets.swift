@@ -70,7 +70,22 @@
                 }
                 .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
                 .presentationDetents(fullHeight ? [.large] : [.medium, .large])
+                .modifier(PageSizedOnPad(enabled: fullHeight))
                 .presentationBackground { FanousSurfaceKind(kind: .page, shape: .rect) }
+            }
+        }
+
+        /// On the iPad a sheet is a form-sized card whatever its detents: the Report form ran past its bottom edge, its
+        /// Send button cut in half in Arabic. A full-height sheet takes the page size there (iOS 18).
+        private struct PageSizedOnPad: ViewModifier {
+            let enabled: Bool
+
+            func body(content: Content) -> some View {
+                if enabled, #available(iOS 18, *) {
+                    content.presentationSizing(.page)
+                } else {
+                    content
+                }
             }
         }
     #else
@@ -435,6 +450,10 @@
             Text(l10n("viewer.report.footer")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, FanousScale.spacingXs)
+                #if os(iOS)
+                    // The note belongs to the Send button: no rule between them (it showed inset under the button).
+                    .listRowSeparator(.hidden)
+                #endif
         }
 
         private var sendButton: some View {
