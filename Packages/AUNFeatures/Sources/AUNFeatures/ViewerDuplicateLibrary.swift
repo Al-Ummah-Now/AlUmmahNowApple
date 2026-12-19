@@ -25,6 +25,14 @@ struct ViewerDuplicateLibrary: View {
                         Text(l10n("duplicates.removeEntries")).font(.subheadline).foregroundStyle(Fanous.textMuted)
                     }
                 }
+                #if os(tvOS)
+                    // The focus ring is drawn on the label's own frame: without room inside it and the
+                    // label's full width, the focused row cut its title and icon at the ring.
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 12)
+                    .contentShape(Rectangle())
+                #endif
             }
             #if os(tvOS)
                 .buttonStyle(TVRowButtonStyle())
