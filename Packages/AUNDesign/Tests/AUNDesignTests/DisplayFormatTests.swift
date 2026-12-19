@@ -281,4 +281,34 @@ import Testing
         #expect(text.contains("نوفمبر") && text.contains("٢٠٢٦"), "\(text)")
         #expect(DisplayFormat.shortDay(date, .ar, now: date).contains("نوفمبر"))
     }
+
+    /// The web's `relativeTime` (apps/web/src/lib/notifications/render.ts): its cut-offs and strings.
+    @Test func notificationTimeMatchesTheWeb() {
+        let now = Self.date
+        func ago(_ seconds: TimeInterval, _ language: AppLanguage) -> String {
+            Self.visible(DisplayFormat.notificationTime(now.addingTimeInterval(-seconds), now: now, L10n(language)))
+        }
+        #expect(ago(59, .en) == "Just now")
+        #expect(ago(60, .en) == "1 min ago")
+        #expect(ago(5 * 60, .en) == "5 min ago")
+        #expect(ago(59 * 60 + 59, .en) == "59 min ago")
+        #expect(ago(3600, .en) == "1 h ago")
+        #expect(ago(23 * 3600, .en) == "23 h ago")
+        #expect(ago(86_400, .en) == "1 d ago")
+        #expect(ago(29 * 86_400, .en) == "29 d ago")
+        let month = now.addingTimeInterval(-30 * 86_400)
+        let numeric = Date.FormatStyle.dateTime.day().month(.defaultDigits).year()
+        #expect(ago(30 * 86_400, .en) == Self.visible(DisplayFormat.date(month, numeric, .en)))
+        #expect(ago(30 * 86_400, .en).contains("/2026"))
+        #expect(ago(30, .ar) == "الآن")
+        #expect(ago(60, .ar) == "منذ دقيقة")
+        #expect(ago(2 * 60, .ar) == "منذ دقيقتين")
+        #expect(ago(5 * 60, .ar) == "منذ ٥ دقائق")
+        #expect(ago(11 * 60, .ar) == "منذ ١١ دقيقة")
+        #expect(ago(2 * 3600, .ar) == "منذ ساعتين")
+        #expect(ago(3 * 86_400, .ar) == "منذ ٣ أيام")
+        #expect(ago(11 * 86_400, .ar) == "منذ ١١ يومًا")
+        #expect(ago(30 * 86_400, .ar) == Self.visible(DisplayFormat.date(month, numeric, .ar)))
+        #expect(ago(30 * 86_400, .ar).contains("٢٠٢٦"))
+    }
 }

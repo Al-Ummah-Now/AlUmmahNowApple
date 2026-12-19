@@ -484,7 +484,8 @@ public actor FixtureNotificationsService: NotificationsServicing {
 
     /// `empty` starts with no notifications (`-AUNFixtureNoNotifications YES` in Studio), for the empty inbox.
     public init(initiallySeen: Bool = false, empty: Bool = false) {
-        let now = Date(timeIntervalSince1970: 1_797_414_060)
+        // Relative to now, so frames read "5 min ago" as a person would see them, whenever they are recorded.
+        let now = Date.now
         let all = [
             NotificationEntry(
                 id: "fixture-upload", category: "uploads", notificationType: "video", notificationKey: "uploadReady",

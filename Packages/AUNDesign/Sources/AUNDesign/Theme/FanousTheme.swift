@@ -82,6 +82,9 @@ public enum Fanous {
     public static let accent = FanousRole(key: \.accent)
     public static let motif = FanousRole(key: \.motif)
     public static let errorText = FanousRole(key: \.errorText)
+    /// The notification badge, red as the web's (`--fanous-c-button-destructive-bg` / `-text`) in every theme and mode.
+    public static let badge = FanousPartRole(key: \.buttonDestructiveBg)
+    public static let onBadge = FanousPartRole(key: \.buttonDestructiveText)
     public static let successText = FanousRole(key: \.successText)
     public static let live = FanousRole(key: \.live)
     public static let onLive = FanousRole(key: \.onLive)

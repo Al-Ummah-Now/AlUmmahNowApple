@@ -27,10 +27,10 @@
                         Text(badge)
                             .fanousFont(.caption)
                             .fontWeight(.bold)
-                            .foregroundStyle(Fanous.onPrimary)
+                            .foregroundStyle(Fanous.onBadge)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
-                            .background(Capsule().fill(Fanous.primary))
+                            .background(Capsule().fill(Fanous.badge))
                             .accessibilityIdentifier("notifications-badge")
                     }
                 }
@@ -221,12 +221,16 @@
                     .navigationBarTitleDisplayMode(.inline)
                 #endif
                 .fanousHeaderBar(title: l10n("notifications.title"))
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(l10n("common.done")) { dismiss() }
+                #if os(macOS)
+                    .safeAreaInset(edge: .bottom, spacing: 0) { NotificationsDoneBar() }
+                #else
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button(l10n("common.done")) { dismiss() }
                             .accessibilityIdentifier("notifications-done")
+                        }
                     }
-                }
+                #endif
             }
             .task { await load() }
         }
@@ -309,7 +313,7 @@
                         .fanousFont(.body)
                         .fontWeight(item.isRead ? .regular : .semibold)
                         .foregroundStyle(Fanous.textPrimary)
-                    Text(DisplayFormat.dateTime(item.createdAt, l10n.language))
+                    Text(DisplayFormat.notificationTime(item.createdAt, l10n))
                         .fanousFont(.caption)
                         .foregroundStyle(Fanous.textSecondary)
                 }
@@ -475,4 +479,27 @@
         }
 
     }
+
+    #if os(macOS)
+        /// The Mac sheet's Done bar on the page's colour: the sheet's own toolbar draws a system bar instead (white, or
+        /// grey in dark mode).
+        private struct NotificationsDoneBar: View {
+            @Environment(\.l10n) private var l10n
+            @Environment(\.dismiss) private var dismiss
+
+            var body: some View {
+                HStack {
+                    Spacer()
+                    Button(l10n("common.done")) { dismiss() }
+                        .buttonStyle(FanousButtonStyle(.primary))
+                        .keyboardShortcut(.defaultAction)
+                        .accessibilityIdentifier("notifications-done")
+                }
+                .padding(.horizontal, FanousScale.spacingLg)
+                .padding(.vertical, FanousScale.spacingMd)
+                .background(Fanous.background)
+                .overlay(alignment: .top) { Rectangle().fill(Fanous.divider).frame(height: 1) }
+            }
+        }
+    #endif
 #endif
