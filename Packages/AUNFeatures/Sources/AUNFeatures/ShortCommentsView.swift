@@ -29,20 +29,31 @@ struct ShortCommentsView: View {
                                     for: l10n.language, fallback: comment.author.displayName) ?? comment.author.displayName
                             )
                             .font(.headline)
+                            .foregroundStyle(Fanous.textPrimary)
                             Text(comment.text)
+                                .foregroundStyle(Fanous.textPrimary)
                         }
                     }
+                    .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
                 }
-                if loading {
-                    ProgressView()
-                } else if failed {
-                    Button(l10n("common.retry")) { request += 1 }
-                } else if cursor?.isEmpty == false {
-                    Button(l10n("playlistSuggest.loadMore")) { request += 1 }
-                } else if comments.isEmpty {
-                    Text(l10n(disabled ? "viewer.short.commentsOff" : "viewer.short.noComments"))
+                Group {
+                    if loading {
+                        ProgressView()
+                    } else if failed {
+                        Button(l10n("common.retry")) { request += 1 }
+                    } else if cursor?.isEmpty == false {
+                        Button(l10n("playlistSuggest.loadMore")) { request += 1 }
+                    } else if comments.isEmpty {
+                        Text(l10n(disabled ? "viewer.short.commentsOff" : "viewer.short.noComments"))
+                            .foregroundStyle(Fanous.textSecondary)
+                    }
                 }
+                .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
             }
+            // The theme's page and raised rows, as the blocked list, not the system's grey grouped list.
+            .scrollContentBackground(.hidden)
+            .tint(Fanous.link)
+            .fanousPage()
             .navigationTitle(l10n("viewer.short.comments"))
             // A sheet's large title never shows on the dark header; inline, the header draws it.
             #if os(iOS)
