@@ -103,7 +103,8 @@
         }
 
         /// iPad's sidebar row, selected in the theme's active-drawer colours. The system selection fills the row with
-        /// the tint, which is gold in the dark themes, and writes white on it (about 1.6:1).
+        /// the tint, which is gold in the dark themes, and writes white on it (about 1.6:1). With its own background the
+        /// focused row would also get a square tint ring around the rounded fill, so the fill alone marks it.
         private func sidebarRow(_ item: (id: String, key: String, icon: String)) -> some View {
             let selected = (section ?? "home") == item.id
             return Label(l10n(item.key), systemImage: item.icon)
@@ -113,6 +114,7 @@
                         .fill(selected ? AnyShapeStyle(Fanous.part(\.drawerActiveBg)) : AnyShapeStyle(Color.clear))
                         .padding(.horizontal, 10)
                 )
+                .focusEffectDisabled()
                 .tag(item.id)
         }
 
