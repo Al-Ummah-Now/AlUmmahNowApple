@@ -97,28 +97,49 @@ enum ViewerNavigationFrames {
 
     #if os(iOS) || os(macOS)
         /// A frame whose content is taller than the fixed drags of `capture` (a post, a row of Up next cards): each
-        /// retry lifts the page by what clears its cuts (a cut at the top wholly above the top edge, one at the bottom
-        /// wholly above the bottom edge with its gap), so the page only moves up and settles on whole content.
+        /// retry lifts the page so its cuts clear their edges (a cut at the top wholly above the top edge, one at the
+        /// bottom wholly above the bottom edge with its gap). The lift is the smallest that also moves no other listed
+        /// line onto an edge, so a lift that clears the bottom does not push the line above it through the top.
         static func captureLifting(_ app: XCUIApplication, _ test: XCTestCase, _ shot: StoreScreenshot.Shot) {
-            StoreScreenshot.capture(app, test, shot, edgeAttempts: 6) { _, edges in
+            #if os(macOS)
+                let crop = true
+                let shortest: CGFloat = 1
+            #else
+                let crop = false
+                // A drag under about 12 points does not start the scroll view's pan.
+                let shortest: CGFloat = 12
+            #endif
+            StoreScreenshot.capture(app, test, shot, edgeAttempts: 8) { _, edges in
                 guard let window = edges.layout.first, let top = value(after: " top ", in: window),
                     let bottom = value(after: " bottom ", in: window)
                 else { return }
-                var lift: CGFloat = 0
+                var need: CGFloat = 0
                 for cut in edges.cuts {
-                    guard let span = verticalSpan(cut) else { continue }
+                    guard let span = verticalSpan(cut, after: " at y ") else { continue }
                     let clear = cut.hasPrefix("top edge:") ? span.upperBound - top : span.upperBound - (bottom - FrameEdges.gap)
-                    lift = max(lift, clear + 2)
+                    need = max(need, clear + 2)
                 }
-                guard lift > 0 else { return }
+                guard need > 0 else { return }
+                // Lines only: a taller element is a picture or a card, which the next reading checks in its own way.
+                let lines = edges.layout.dropFirst().compactMap { verticalSpan($0, after: "y ") }.filter {
+                    $0.upperBound - $0.lowerBound <= 60
+                }
+                let first = max(need, shortest)
+                let lift =
+                    stride(from: first, through: first + 300, by: 1).first { lift in
+                        lines.allSatisfy { span in
+                            let height = span.upperBound - span.lowerBound
+                            let moved = CGRect(x: 0, y: span.lowerBound - lift, width: 1, height: height)
+                            return FrameEdges.line(moved, top: top, bottom: bottom, crop: crop).isEmpty
+                        }
+                    } ?? first
                 #if os(macOS)
                     app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.65))
                         .scroll(byDeltaX: 0, deltaY: -lift)
                 #else
-                    // A drag under about 12 points does not start the scroll view's pan.
                     let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 0.65))
                     start.press(
-                        forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -max(lift, 12))),
+                        forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -lift)),
                         withVelocity: .slow, thenHoldForDuration: 0.25)
                 #endif
             }
@@ -130,10 +151,17 @@ enum ViewerNavigationFrames {
             return Double(line[range.upperBound...].prefix { $0.isNumber || $0 == "-" }).map { CGFloat($0) }
         }
 
-        /// The y range of a cut ("… at y 867–911 x 32–206").
-        private static func verticalSpan(_ cut: String) -> ClosedRange<CGFloat>? {
-            guard let range = cut.range(of: " at y ", options: .backwards) else { return nil }
-            let bounds = cut[range.upperBound...].prefix { $0 != " " }.split(separator: "–").compactMap { Double($0) }
+        /// The y range after `marker`: a cut's ("… at y 867–911 x 32–206", after " at y ") or a layout line's
+        /// ("y 95–139 x 16–95 48 - «…»", after its leading "y ").
+        private static func verticalSpan(_ text: String, after marker: String) -> ClosedRange<CGFloat>? {
+            let range: Range<String.Index>?
+            if marker == "y " {
+                range = text.hasPrefix(marker) ? text.range(of: marker) : nil
+            } else {
+                range = text.range(of: marker, options: .backwards)
+            }
+            guard let range else { return nil }
+            let bounds = text[range.upperBound...].prefix { $0 != " " }.split(separator: "–").compactMap { Double($0) }
             guard bounds.count == 2, bounds[0] <= bounds[1] else { return nil }
             return CGFloat(bounds[0])...CGFloat(bounds[1])
         }
