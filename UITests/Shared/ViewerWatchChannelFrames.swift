@@ -141,12 +141,12 @@ import XCTest
         }
 
         #if os(iOS)
-            /// The top of the page's visible part: under the navigation bar, and on an iPhone under the player, which
-            /// stays put while the page scrolls.
+            /// The top of the page's visible part on an iPhone: under the player's controls, which stay put while the
+            /// page scrolls. The page draws above its own frame up to them, so its frame's top is not the edge.
             private static func pageTop(_ app: XCUIApplication) -> CGFloat {
-                let page = app.scrollViews.containing(.staticText, identifier: "watch-up-next").firstMatch
-                let bar = app.navigationBars.firstMatch
-                return max(page.exists ? page.frame.minY : 0, bar.exists ? bar.frame.maxY : 0)
+                let controls = app.buttons["skip-back"].firstMatch
+                XCTAssertTrue(controls.exists, app.debugDescription)
+                return controls.frame.maxY + 8
             }
 
             /// Scrolls until `element`'s top is at `y`, within a few points.
