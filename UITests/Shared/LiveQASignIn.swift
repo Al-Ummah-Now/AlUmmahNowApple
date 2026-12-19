@@ -52,9 +52,11 @@
         /// sign-in such an issue is held back and turns into a sheet failure that the sign-in retries once.
         private var inSignIn = false
         private var uiQueryFailed = false
-        /// Sign-ins must fit the 7-minute XCTest allowance (ci.sh live-qa); a second one needs this much left.
+        /// Sign-ins must fit the test's XCTest allowance (ci.sh live-qa passes it: 7 minutes, the viewer's 10); a second
+        /// one needs this much left.
         private static let retryBudget: TimeInterval = 200
-        private static let allowance: TimeInterval = 420
+        private static let allowance: TimeInterval =
+            ProcessInfo.processInfo.environment["AUN_QA_ALLOWANCE"].flatMap { TimeInterval($0) } ?? 420
         private static let unresponsive = "The QA sign-in sheet stopped responding."
         private var testStarted = Date()
 

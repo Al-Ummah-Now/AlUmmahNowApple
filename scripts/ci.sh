@@ -339,22 +339,28 @@ case "${1:-}" in
     esac
     batch=$(uuidgen)
     export TEST_RUNNER_AUN_QA_UPLOAD_BATCH="${AUN_QA_UPLOAD_BATCH:-${batch:0:8}}"
-    # Each test has 7 minutes. A stage that writes nothing for 9 minutes is stuck outside a test (the runner or the
-    # app never launched), where XCTest's allowance does not reach: stop it and say so, instead of waiting for the
-    # step limit.
-    STALL_LIMIT="${AUN_STALL_LIMIT:-540}"
+    # Each Studio test has 7 minutes. The viewer stage is one test with 10: on a cold CI simulator the first pass
+    # through the system sign-in sheet took over 3 minutes (runs 49910735178, 50513737261), which left no time for
+    # the one retry LiveQATestCase makes. A stage that writes nothing for 12 minutes is stuck outside a test (the
+    # runner or the app never launched), where XCTest's allowance does not reach: stop it and say so, instead of
+    # waiting for the step limit.
+    STALL_LIMIT="${AUN_STALL_LIMIT:-720}"
     export TEST_RUNNER_AUN_EXPECT_TEST_UPLOADS=1
     for tests in "${stages[@]}"; do
       scheme=StudioIOS
       if [[ "$tests" == LiveQAViewerSignInTests ]]; then scheme=ViewerIOS; fi
       echo "Live QA stage: $tests"
+      allowance=420
+      if [[ "$tests" == LiveQAViewerSignInTests ]]; then allowance=600; fi
+      export TEST_RUNNER_AUN_QA_ALLOWANCE=$allowance
       started=$SECONDS
       status=0
       watched_xcodebuild "$RESULTS/$tests.log" test-without-building \
         "${COMMON[@]}" -scheme "$scheme" \
         "-only-testing:${scheme}UITests/$tests" -destination "platform=iOS Simulator,id=$UDID" \
         -parallel-testing-enabled NO -collect-test-diagnostics never \
-        -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 \
+        -test-timeouts-enabled YES -default-test-execution-time-allowance "$allowance" \
+        -maximum-test-execution-time-allowance "$allowance" \
         -resultBundlePath "$RESULTS/$tests.xcresult" || status=$?
       minutes=$(( (SECONDS - started + 59) / 60 ))
       if ((status == 124)); then

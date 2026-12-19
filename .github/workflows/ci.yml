@@ -382,7 +382,7 @@ jobs:
           AUN_DERIVED_DATA: build/DerivedData
         run: scripts/ci.sh live-qa-build ${{ matrix.app }}
       - name: Run live QA with private test output
-        # Every test has 7 minutes; a stage silent for 9 minutes is stopped by the script, well inside this limit.
+        # A test has 7 minutes (the viewer's one test 10); a stage silent for 12 minutes is stopped by the script.
         timeout-minutes: 30
         id: live-tests
         if: steps.gate.outputs.run == 'true'
