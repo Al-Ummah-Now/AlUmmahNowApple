@@ -126,17 +126,24 @@
 
         /// Comments are on for the video, and a private video's only for a signed-in viewer (who may be its owner).
         @ViewBuilder private var buttons: some View {
+            // One row with Comments labelled, then with Comments as its icon (the Mac's side column), and only where
+            // even that is too wide, Comments under Like and Save.
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: FanousScale.spacingSm) {
-                    likeAndSave
-                    if showsComments { commentsButton }
-                }
-                .fixedSize(horizontal: true, vertical: false)
+                buttonRow(labelled: true)
+                buttonRow(labelled: false)
                 VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
                     HStack(spacing: FanousScale.spacingSm) { likeAndSave }
                     if showsComments { commentsButton }
                 }
             }
+        }
+
+        private func buttonRow(labelled: Bool) -> some View {
+            HStack(spacing: FanousScale.spacingSm) {
+                likeAndSave
+                if showsComments { commentsButton(labelled: labelled) }
+            }
+            .fixedSize(horizontal: true, vertical: false)
         }
 
         @ViewBuilder private var likeAndSave: some View {
