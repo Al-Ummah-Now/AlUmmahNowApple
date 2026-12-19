@@ -12,6 +12,8 @@ COMMON=(-workspace AlUmmahNow.xcworkspace -derivedDataPath "$DERIVED" -configura
 UNSIGNED=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
 # Ad hoc Mac builds drop Associated Domains: macOS kills an app claiming it without a provisioning profile.
 ADHOC=(CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= AUN_ENTITLEMENTS_VARIANT=.debug)
+# Every app this job built is named as the app in the menu bar, Info.plist and InfoPlist.strings, never the target.
+check_names() { python3 scripts/check_app_names.py "$DERIVED"; }
 IPHONE="iPhone 17"
 IPAD="iPad Pro 11-inch (M5)"
 
@@ -118,6 +120,7 @@ case "${1:-}" in
     selection=skip
     if [[ "$1" == ios-flows ]]; then selection=only; fi
     split_ios_scheme ViewerIOS "$selection" ViewerFlowTests DiagnosticsSnapshotTests
+    check_names
     ;;
   ios-clip)
     # Build the release App Clip for device arm64 and enforce the <= 15 MB payload limit (E22-D8).
@@ -132,6 +135,7 @@ case "${1:-}" in
       echo "error: ViewerClip.app (${CLIP_BYTES} bytes) exceeds 15 MB App Clip cap (${MAX_CLIP_BYTES} bytes)" >&2
       exit 1
     fi
+    check_names
     ;;
   diagnostics-record)
     UDID=$(settled "$IPHONE")
@@ -154,9 +158,11 @@ case "${1:-}" in
     listed ViewerTV "$UDID"
     xcodebuild test "${COMMON[@]}" -scheme ViewerTV -parallel-testing-enabled NO \
       -destination "platform=tvOS Simulator,id=$UDID" "${UNSIGNED[@]}"
+    check_names
     ;;
   mac)
     xcodebuild test "${COMMON[@]}" -scheme ViewerMac -destination "platform=macOS" "${ADHOC[@]}"
+    check_names
     ;;
   studio)
     "$0" studio-ios-flows
@@ -167,6 +173,7 @@ case "${1:-}" in
     selection=skip
     if [[ "$1" == studio-ios-flows ]]; then selection=only; fi
     split_ios_scheme StudioIOS "$selection" StudioSignInTests StudioManageTests StudioUploadTests
+    check_names
     # Shut down the iOS simulator before Mac UI tests so simulator daemons (e.g. MobileCal) cannot crash and pop a
     # system alert over the Mac window.
     xcrun simctl shutdown "$(found "$IPHONE")" 2>/dev/null || true
@@ -177,6 +184,7 @@ case "${1:-}" in
     xcodebuild test "${COMMON[@]}" -scheme StudioMac -destination "platform=macOS" \
       -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 900 \
       "${ADHOC[@]}"
+    check_names
     ;;
   boot)
     # CI runs this first, so the simulator settles while the job installs tools and builds.
@@ -198,6 +206,7 @@ case "${1:-}" in
     # The Admin app on fixtures (no network, no pushes, no AI): unit tests and UI flows on iPhone. iPad: admin-ipad.
     UDID=$(settled "$IPHONE")
     run_ios_tests AdminIOS "$UDID"
+    check_names
     ;;
   admin-ipad)
     UDID=$(settled "$IPAD")
@@ -205,6 +214,7 @@ case "${1:-}" in
     ;;
   admin-mac)
     xcodebuild test "${COMMON[@]}" -scheme AdminMac -destination "platform=macOS" "${ADHOC[@]}"
+    check_names
     ;;
   live-qa)
     # Real sign-in, upload and manage against auth.qa and videos.api.qa, as the QA creator, then the viewer's sign-in. Signed to run locally

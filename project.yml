@@ -59,6 +59,11 @@ targetTemplates:
         # The release scripts set these from the tag (scripts/release-version.sh); without them every build is 1.0 (1).
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+    settings:
+      base:
+        # Info.plist (above, per target) is the whole list. Xcode's generated one forces CFBundleName to the target
+        # name ("ViewerMac"), which the Mac menu bar shows, over the app's name: scripts/check_app_names.py.
+        GENERATE_INFOPLIST_FILE: NO
     postBuildScripts:
       # InfoPlist.strings can't expand build settings, so the Arabic name with the QA suffix is written at build time.
       - name: Arabic display name
@@ -105,6 +110,8 @@ targets:
     info:
       path: Apps/ViewerIOS/Info.plist
       properties:
+        # Was added by the generated Info.plist, which the apps no longer use (GENERATE_INFOPLIST_FILE).
+        LSRequiresIPhoneOS: true
         CFBundleDisplayName: "$(AUN_APP_NAME)$(AUN_DISPLAY_SUFFIX)"
         # The Mac menu bar and window fallbacks use CFBundleName: the same name, never the target name.
         CFBundleName: "$(AUN_APP_NAME)$(AUN_DISPLAY_SUFFIX)"
@@ -155,6 +162,9 @@ targets:
     info:
       path: Apps/ViewerClip/Info.plist
       properties:
+        # Was added by the generated Info.plist, which the apps no longer use (GENERATE_INFOPLIST_FILE).
+        LSRequiresIPhoneOS: true
+        CFBundlePackageType: APPL
         ITSAppUsesNonExemptEncryption: false
         NSAppClip:
           NSAppClipRequestEphemeralUserNotification: false
@@ -177,6 +187,8 @@ targets:
     info:
       path: Apps/ViewerTV/Info.plist
       properties:
+        # Was added by the generated Info.plist, which the apps no longer use (GENERATE_INFOPLIST_FILE).
+        LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false
     dependencies:
       - package: AUNFeatures
@@ -243,6 +255,8 @@ targets:
     info:
       path: Apps/StudioIOS/Info.plist
       properties:
+        # Was added by the generated Info.plist, which the apps no longer use (GENERATE_INFOPLIST_FILE).
+        LSRequiresIPhoneOS: true
         # The header is dark in every theme (FanousHeader), so the status bar always draws light content.
         UIViewControllerBasedStatusBarAppearance: false
         UIStatusBarStyle: UIStatusBarStyleLightContent
@@ -320,6 +334,8 @@ targets:
     info:
       path: Apps/AdminIOS/Info.plist
       properties:
+        # Was added by the generated Info.plist, which the apps no longer use (GENERATE_INFOPLIST_FILE).
+        LSRequiresIPhoneOS: true
         CFBundleDisplayName: "$(AUN_APP_NAME)$(AUN_DISPLAY_SUFFIX)"
         # The Mac menu bar and window fallbacks use CFBundleName: the same name, never the target name.
         CFBundleName: "$(AUN_APP_NAME)$(AUN_DISPLAY_SUFFIX)"
