@@ -33,12 +33,17 @@ struct StudioToolbar: ToolbarContent {
         }
     #else
         private var macTitle: some ToolbarContent { ToolbarItem(placement: .navigation) { FanousHeaderTitle(title) } }
+
+        private func macHistory(_ actions: StudioNavigationActions) -> some ToolbarContent {
+            ToolbarItemGroup(placement: .navigation) {
+                navigationButtons(actions).buttonStyle(.plain)
+            }
+        }
     #endif
 
     @ViewBuilder private func navigationButtons(_ actions: StudioNavigationActions) -> some View {
         Button(action: actions.goBack) {
-            Label(l10n("studio.nav.back"), systemImage: "chevron.backward")
-                .labelStyle(.iconOnly)
+            HistoryGlyph(systemImage: "chevron.backward", label: l10n("studio.nav.back"))
         }
         .disabled(!actions.canGoBack)
         .help(l10n("studio.nav.back.help"))
@@ -47,8 +52,7 @@ struct StudioToolbar: ToolbarContent {
         .keyboardShortcut("[", modifiers: .command)
 
         Button(action: actions.goForward) {
-            Label(l10n("studio.nav.forward"), systemImage: "chevron.forward")
-                .labelStyle(.iconOnly)
+            HistoryGlyph(systemImage: "chevron.forward", label: l10n("studio.nav.forward"))
         }
         .disabled(!actions.canGoForward)
         .help(l10n("studio.nav.forward.help"))
@@ -74,8 +78,13 @@ struct StudioToolbar: ToolbarContent {
             }
         #else
             if let navigation {
-                ToolbarItemGroup(placement: .navigation) {
-                    navigationButtons(navigation)
+                // No glass behind Back/Forward: the system's follows the window, so in light mode it was a white
+                // capsule on the dark header with the arrows white on white. Plain buttons in the header's icon colour,
+                // as the sidebar button.
+                if #available(macOS 26, *) {
+                    macHistory(navigation).sharedBackgroundVisibility(.hidden)
+                } else {
+                    macHistory(navigation)
                 }
             }
             // The title is text on the header, not a control: no glass capsule behind it on macOS 26.
@@ -117,3 +126,24 @@ extension View {
         }
     }
 #endif
+
+/// A Back or Forward arrow. On the Mac it is drawn in the header's icon colour with no glass behind it (dimmed while
+/// there is nowhere to go); iOS keeps the system's bar button look.
+private struct HistoryGlyph: View {
+    @Environment(\.fanous) private var theme
+    @Environment(\.isEnabled) private var isEnabled
+    let systemImage: String
+    let label: String
+
+    var body: some View {
+        #if os(macOS)
+            Image(systemName: systemImage)
+                .foregroundStyle(Color(theme.parts.navIcon))
+                .opacity(isEnabled ? 1 : 0.4)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        #else
+            Label(label, systemImage: systemImage).labelStyle(.iconOnly)
+        #endif
+    }
+}
