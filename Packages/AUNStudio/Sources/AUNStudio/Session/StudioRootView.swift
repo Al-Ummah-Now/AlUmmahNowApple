@@ -288,6 +288,11 @@ struct ChannelGate<Content: View>: View {
             session.uploads.jobs.filter { $0.isActive && $0.accountID == session.account?.id }.count
         }
 
+        /// Upload's badge in the app's language (١ in Arabic): `.badge(Int)` would count in the system's digits.
+        private func tabBadge(_ tab: Tab) -> Text? {
+            tab == .upload && activeUploads > 0 ? Text(DisplayFormat.number(activeUploads, l10n.language)) : nil
+        }
+
         @ViewBuilder private func page(_ tab: Tab) -> some View {
             switch tab {
             case .home: screen(title(tab)) { StudioHomeView(session: session) }
@@ -314,7 +319,7 @@ struct ChannelGate<Content: View>: View {
                         SwiftUI.Tab(title(item), systemImage: icon(item), value: item) {
                             page(item).tint(Fanous.link)
                         }
-                        .badge(item == .upload ? activeUploads : 0)
+                        .badge(tabBadge(item))
                         .accessibilityIdentifier("tab-\(item)")
                     }
                 }
@@ -324,7 +329,7 @@ struct ChannelGate<Content: View>: View {
                     ForEach(ordered, id: \.self) { item in
                         page(item)
                             .tabItem { Label(title(item), systemImage: icon(item)) }
-                            .badge(item == .upload ? activeUploads : 0)
+                            .badge(tabBadge(item))
                             .tag(item)
                     }
                 }
