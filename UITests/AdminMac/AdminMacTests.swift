@@ -17,6 +17,16 @@ final class AdminMacTests: XCTestCase {
         return app
     }
 
+    /// The menu bar names the app as people know it ("Admin QA", the Debug build's QA name), never the target
+    /// ("AdminMac"): Xcode's generated Info.plist forced CFBundleName to the target name (scripts/check_app_names.py).
+    @MainActor
+    func testAppMenuIsNamedForTheApp() {
+        let app = launch()
+        let appMenu = app.menuBars.menuBarItems["Admin QA"]
+        XCTAssertTrue(appMenu.waitForExistence(timeout: 30), app.menuBars.firstMatch.debugDescription)
+        XCTAssertFalse(app.menuBars.menuBarItems["AdminMac"].exists, "the app menu is named for the target")
+    }
+
     @MainActor
     private func row(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: "queue-row-\(id)").firstMatch

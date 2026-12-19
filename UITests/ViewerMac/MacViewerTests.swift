@@ -13,6 +13,16 @@ final class MacViewerTests: XCTestCase {
 
     private let card = "video-card-trending-fixture-6"
 
+    /// The menu bar names the app as people know it ("Ummah Now QA", the Debug build's QA name), never the target
+    /// ("ViewerMac"): Xcode's generated Info.plist forced CFBundleName to the target name (scripts/check_app_names.py).
+    @MainActor
+    func testAppMenuIsNamedForTheApp() {
+        let app = launch("en")
+        let appMenu = app.menuBars.menuBarItems["Ummah Now QA"]
+        XCTAssertTrue(appMenu.waitForExistence(timeout: 30), app.menuBars.firstMatch.debugDescription)
+        XCTAssertFalse(app.menuBars.menuBarItems["ViewerMac"].exists, "the app menu is named for the target")
+    }
+
     @MainActor
     func testEnglishHome() {
         let app = launch("en")

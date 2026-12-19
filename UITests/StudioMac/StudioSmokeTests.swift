@@ -24,6 +24,16 @@ final class StudioSmokeTests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: "account-button").firstMatch
     }
 
+    /// The menu bar names the app as people know it ("Studio QA", the Debug build's QA name), never the target
+    /// ("StudioMac"): Xcode's generated Info.plist forced CFBundleName to the target name (scripts/check_app_names.py).
+    @MainActor
+    func testAppMenuIsNamedForTheApp() {
+        let app = launch("en")
+        let appMenu = app.menuBars.menuBarItems["Studio QA"]
+        XCTAssertTrue(appMenu.waitForExistence(timeout: 30), app.menuBars.firstMatch.debugDescription)
+        XCTAssertFalse(app.menuBars.menuBarItems["StudioMac"].exists, "the app menu is named for the target")
+    }
+
     @MainActor
     func testTagsLabelsInUploadAndEdit() {
         for (language, label) in [("en", "Tags"), ("ar", "الوسوم")] {
