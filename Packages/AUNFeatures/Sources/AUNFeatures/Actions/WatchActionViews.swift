@@ -4,24 +4,35 @@
     import AUNDesign
     import SwiftUI
 
-    /// Under the title, as on the web's watch page: the channel with Subscribe and its bell, then Like and Save. A guest
-    /// who taps one is asked to sign in first.
+    /// Under the title, as on the web's watch page: the channel row with Subscribe and its bell, then Like and Save. A
+    /// guest who taps one is asked to sign in first.
     struct WatchActionBar: View {
         @Environment(\.l10n) private var l10n
         @State private var model: WatchEngagementModel
         @State private var saving = false
         let video: Video
         let actions: ViewerActions
+        let collections: (any ViewerCollectionsServing)?
+        let openVideo: (String) -> Void
 
-        init(video: Video, actions: ViewerActions) {
+        init(
+            video: Video, actions: ViewerActions, collections: (any ViewerCollectionsServing)?,
+            openVideo: @escaping (String) -> Void
+        ) {
             self.video = video
             self.actions = actions
+            self.collections = collections
+            self.openVideo = openVideo
             _model = State(initialValue: WatchEngagementModel(videoID: video.id, channelID: video.channelID, actions: actions))
         }
 
         var body: some View {
             VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
-                if model.channelID != nil { channelRow }
+                WatchChannelRow(
+                    video: video, collections: collections, openVideo: openVideo, subscribers: model.subscriberCount
+                ) {
+                    if model.channelID != nil { subscriptionControls }
+                }
                 HStack(spacing: FanousScale.spacingSm) {
                     if !actions.isHidden(.like) { likeButton }
                     if !actions.isHidden(.save) { saveButton }
@@ -31,46 +42,6 @@
             .task(id: actions.isSignedIn) { await model.load() }
             .sheet(isPresented: $saving) {
                 SaveToPlaylistSheet(videoID: video.id, actions: actions)
-            }
-        }
-
-        private var channelName: String {
-            model.channel?.displayName(l10n.language) ?? video.displayChannelName(l10n.language) ?? ""
-        }
-
-        private var channelRow: some View {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: FanousScale.spacingMd) {
-                    channelIdentity.fixedSize(horizontal: true, vertical: false)
-                    Spacer(minLength: FanousScale.spacingSm)
-                    subscriptionControls.fixedSize(horizontal: true, vertical: false)
-                }
-                .frame(minWidth: 320)
-
-                VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-                    channelIdentity
-                    subscriptionControls
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .contain)
-        }
-
-        private var channelIdentity: some View {
-            HStack(spacing: FanousScale.spacingMd) {
-                AvatarView(name: channelName, url: model.channel?.avatarURL, size: 40, ring: false)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(channelName).fanousFont(.label).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("watch-channel-name")
-                    if let count = model.subscriberCount {
-                        Text(DisplayFormat.subscribers(count, l10n)).fanousFont(.caption)
-                            .foregroundStyle(Fanous.textSecondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("watch-subscribers")
-                    }
-                }
             }
         }
 
