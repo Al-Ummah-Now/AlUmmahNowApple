@@ -146,10 +146,11 @@ enum ViewerDetailFrames {
                 }
             #endif
             let shot = StoreScreenshot.Shot(language: language, theme: theme, index: 43 + offset, name: "channel-" + key)
-            #if os(iOS)
+            #if os(iOS) || os(macOS)
                 if key == "posts" {
-                    // The page opens with the second post's link a point under the tab bar, and the fixed drags put
-                    // Subscribe under the navigation bar: lift it onto whole content instead.
+                    // The page opens with the second post's link a point under the tab bar (the poll's total under
+                    // the Mac window's bottom), and the fixed drags put Subscribe under the navigation bar: lift it
+                    // onto whole content instead.
                     ViewerNavigationFrames.captureLifting(app, test, shot)
                     continue
                 }
