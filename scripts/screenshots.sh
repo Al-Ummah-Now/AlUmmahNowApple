@@ -53,11 +53,11 @@ virtual_display_pid=""
 stop_virtual_display() { [[ -z "$virtual_display_pid" ]] || kill "$virtual_display_pid" 2>/dev/null || true; }
 trap stop_virtual_display EXIT
 
-# Override battery and signal for both locales and set the English clock to 9:41. Let SpringBoard format
-# the live Arabic clock with Arabic-Indic digits. Changing the host clock disrupts XCTest timeouts.
+# Override battery and signal and set the clock to 9:41 in both locales: «٩:٤١» in Arabic-Indic digits for Arabic,
+# as the system writes it there. Changing the host clock instead disrupts XCTest timeouts.
 status_bar_overrides() { # udid lang
-  local clock=()
-  [[ "$2" == ar ]] || clock=(--time "9:41")
+  local clock=(--time "9:41")
+  [[ "$2" == ar ]] && clock=(--time "٩:٤١")
   xcrun simctl status_bar "$1" clear &&
     xcrun simctl status_bar "$1" override ${clock[@]+"${clock[@]}"} --dataNetwork wifi --wifiMode active --wifiBars 3 \
       --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
