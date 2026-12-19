@@ -11,6 +11,15 @@ struct CreatorTermsUploadTests {
         session.uploads.jobs.first { $0.id == job.id }?.state
     }
 
+    @Test func termsRefreshLeavesTheUploadCredentialContext() async throws {
+        let studio = TermsStudioStub(.terms(false))
+        let session = await TermsTest.started(studio)
+        await studio.refuseUploads()
+        session.uploads.enqueue([try TermsTest.job()])
+        await TermsTest.until { await studio.reads >= 2 }
+        #expect(await studio.readOwners == [nil, nil])
+    }
+
     @Test func aRefusedUploadWaitsUnderTheGateAndGoesOnOnceAccepted() async throws {
         let studio = TermsStudioStub(.terms(true))
         let session = await TermsTest.started(studio)
@@ -20,7 +29,7 @@ struct CreatorTermsUploadTests {
         session.uploads.enqueue([job])
         await TermsTest.until { state(session, job) == .paused && session.needsCreatorTerms }
         #expect(session.uploads.jobs.first?.failure == UploadQueue.termsRequiredKey)
-        #expect(session.uploads.isBlocked)
+        #expect(session.uploads.isBlocked(session.account!.id))
         #expect(await TermsTest.agree(session))
         await TermsTest.until { state(session, job) == .done }
         #expect(state(session, job) == .done)
@@ -171,7 +180,7 @@ struct CreatorTermsUploadTests {
         #expect(state(session, deletion) == .paused && state(session, waiting) == .paused)
     }
 
-    @Test func aLateRefusalOfAnotherAccountsUploadGatesNobody() async throws {
+    @Test func aLateRefusalBlocksOnlyTheOwningAccount() async throws {
         let studio = TermsStudioStub(.terms(true))
         let session = await TermsTest.started(studio)
         await studio.refuseUploads(1)
@@ -181,9 +190,34 @@ struct CreatorTermsUploadTests {
         await TermsTest.until { await studio.isHolding(.initiate) }
         await session.switchAccount(to: TermsTest.accountB.id)
         await studio.release(.initiate)
-        await TermsTest.until { state(session, job) == .paused || state(session, job) == .waiting }
+        await TermsTest.until { state(session, job) == .paused }
+        #expect(session.uploads.isBlocked(job.accountID))
         #expect(session.creatorTerms == .accepted)
-        #expect(!session.uploads.isBlocked)
+        #expect(!session.uploads.isBlocked(session.account!.id))
+        await studio.failReads()
+        await session.switchAccount(to: job.accountID)
+        #expect(session.creatorTerms.gate != nil)
+        #expect(session.uploads.isBlocked(job.accountID))
+    }
+
+    @Test func aNewWindowKeepsTheBannedAccountsReason() async throws {
+        let studio = TermsStudioStub(.terms(true))
+        let session = await TermsTest.started(studio)
+        await studio.refuseUploads(with: .refused(Refusal(code: Refusal.banned)))
+        let job = try TermsTest.job()
+        session.uploads.enqueue([job])
+        await TermsTest.until { session.uploads.isBlocked(job.accountID) }
+        let fresh = StudioSession(services: session.services, uploads: session.uploads, authenticator: FixtureWebAuthenticator())
+        await fresh.start()
+        #expect(fresh.accountState?.code == Refusal.banned)
+        await fresh.switchAccount(to: TermsTest.accountB.id)
+        #expect(fresh.accountState == nil)
+        fresh.note(CoreError.refused(Refusal(code: Refusal.accountPendingDeletion)), forAccount: job.accountID)
+        #expect(fresh.accountState == nil)
+        #expect(fresh.uploads.accountBlocks[job.accountID]?.code == Refusal.accountPendingDeletion)
+        fresh.note(CoreError.refused(Refusal(code: Refusal.banned)), forAccount: job.accountID)
+        await fresh.switchAccount(to: job.accountID)
+        #expect(fresh.accountState?.code == Refusal.banned)
     }
 
     @Test func theTermsNeverEndAnAccountBlock() async throws {
@@ -192,10 +226,10 @@ struct CreatorTermsUploadTests {
         await studio.refuseUploads(with: .refused(Refusal(code: Refusal.accountPendingDeletion)))
         let job = try TermsTest.job()
         session.uploads.enqueue([job])
-        await TermsTest.until { session.uploads.isBlocked }
+        await TermsTest.until { session.uploads.isBlocked(session.account!.id) }
         session.uploads.remove(job.id)
         await session.refreshCreatorAccess()
-        #expect(session.uploads.isBlocked)
+        #expect(session.uploads.isBlocked(session.account!.id))
     }
 
     @Test func aWaitingRowOffersResumeOnlyWithoutTheGate() throws {

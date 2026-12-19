@@ -1,4 +1,5 @@
 import AUNCoreBridge
+import AUNDesign
 import Foundation
 import Observation
 
@@ -19,61 +20,64 @@ public final class UploadQueue {
     public internal(set) var jobs: [UploadJob]
     public private(set) var isRunning = false
 
-    private let studio: any StudioServicing
-    private let transfer: any TUSTransferring
+    let studio: any StudioServicing
+    let transfer: any TUSTransferring
     let store: UploadStore
     let defaults: UserDefaults
     /// Where the pause is kept per account: a throwaway suite on fixtures, so no run leaves the next one paused.
     let holdDefaults: UserDefaults
     private let maxParallel: Int
     /// A byte transfer step (token, offset, create, one chunk) with no sign of life this long has stalled (Apple #105).
-    private let stallLimit: Duration
+    let stallLimit: Duration
     /// A stalled chunk is asked for again once; a second stall stops the job.
-    private static let stallRetries = 1
+    static let stallRetries = 1
     var tasks: [UUID: Task<Void, Never>] = [:]
     private let preEncoder: PreEncoder?
     private let encoderName: String
     var preEncodeTasks: [UUID: Task<Void, Never>] = [:]
     /// The account each running task belongs to, also once its job is off the list.
+    private var reuploadsInFlight: [UUID: String] = [:]
+    var failureReports: [UUID: Task<Void, Never>] = [:]
+    var removingJobs: [UUID: UploadJob] = [:]
+    var finishedFailureReports: [String: [String: Int]] = [:]
+    var reportedFailures: [String: [String: Int]] = [:]
     var taskAccounts: [UUID: String] = [:]
     /// Accounts whose uploads stand still while they are being deleted, or while another account signs in for that.
     var heldAccounts: Set<String> = []
     /// Accounts whose uploads were dropped: none of theirs is taken or written back.
     var purgedAccounts: Set<String> = []
     static let pendingPurgesKey = "AUNStudioPendingUploadPurges"
-    /// Every queue of this process: on the Mac each window has its own, on one saved file.
-    static let queues = NSHashTable<UploadQueue>.weakObjects()
     /// When this process started, near enough: touched by the first queue.
     static let started = Date()
-    /// The Upload page's pause for the active account: "Pause new uploads" (what runs finishes, nothing new starts) or
-    /// "Pause everything now" (what runs stops too). Saved per account, so it holds after a relaunch.
-    public internal(set) var hold: UploadHold = .off
+    /// The Upload page's pause, per account: "Pause new uploads" (what runs finishes, nothing new starts) or "Pause
+    /// everything now" (what runs stops too). Saved per account, so it holds after a relaunch (`uploadHold(for:)`).
+    var holds: [String: UploadHold] = [:]
     /// Uploads the person resumed on their own row while uploads are paused: they go.
     var letGo: Set<UUID> = []
-    /// Only jobs of this account run; the token belongs to the active account.
-    public var accountID: String? {
-        didSet {
-            guard accountID != oldValue else { return }
-            hold = accountID.map { UploadHold.saved(for: $0, in: holdDefaults) } ?? .off
-            letGo = []
-            blockedByTerms = false
-            // A running upload belongs to its own account: stop the ones of any other account now, so none of them
-            // asks for a token (or retries a chunk) as the account that just became active.
-            for job in jobs where job.accountID != accountID { tasks[job.id]?.cancel() }
-            kick()
-        }
+    private(set) var signedInAccounts: Set<String> = []
+    private(set) var accountBlocks: [String: Refusal] = [:]
+    private(set) var termsBlocked: Set<String> = []
+    weak var events: UploadQueueEvents?
+
+    func block(_ id: String, refusal: Refusal) {
+        if signedInAccounts.contains(id) { accountBlocks[id] = refusal }
     }
-    /// Called when the server refuses for the whole account (pending deletion, ban). The queue pauses rather than
-    /// fails its jobs, and runs nothing until `unblock()`.
-    var onAccountState: ((Refusal) -> Void)?
-    /// Called when the server says uploads are off for the account (`feature_off`, 402, no creator tier). The job is
-    /// dropped without a message and Studio reads its features again, which hides the Upload tab.
-    var onFeatureOff: (() -> Void)?
-    /// Called when an upload fails with `403 terms_required`, carrying the job's account ID so a late response from a
-    /// previous account never gates the newly active account.
-    var onTermsRequired: ((String) -> Void)?
-    private(set) var isBlocked = false
-    private var blockedByTerms = false
+
+    func isBlocked(_ accountID: String) -> Bool { accountBlocks[accountID] != nil || termsBlocked.contains(accountID) }
+
+    func setSignedInAccounts(_ ids: Set<String>) {
+        let removed = signedInAccounts.subtracting(ids)
+        signedInAccounts = ids
+        for job in jobs where removed.contains(job.accountID) {
+            tasks[job.id]?.cancel()
+            preEncodeTasks[job.id]?.cancel()
+            failureReports.removeValue(forKey: job.id)?.cancel()
+        }
+        for accountID in removed { accountBlocks.removeValue(forKey: accountID) }
+        termsBlocked.subtract(removed)
+        kick()
+    }
+
     /// How often each upload was resumed by itself after `403 terms_required`, while the server called the Terms accepted.
     var termsResumes: [UUID: Int] = [:]
     private static let maxTermsResumes = 2
@@ -94,14 +98,16 @@ public final class UploadQueue {
         self.encoderName = encoderName
         purgedAccounts = Set(defaults.stringArray(forKey: Self.pendingPurgesKey) ?? [])
         jobs = store.load().map(Self.restarted)
+        deduplicateReuploads()
         // Finish what an app that was killed, or a file that could not be removed, left of a purge.
         for id in purgedAccounts { removeJobs(of: id) }
-        Self.queues.add(self)
         _ = Self.started
         transfer.onOrphanCompletion = { [weak self] in Task { @MainActor in self?.kick() } }
     }
 
-    convenience init(services: StudioServices, defaults: UserDefaults = .standard) {
+    isolated deinit { for report in failureReports.values { report.cancel() } }
+
+    public convenience init(services: StudioServices, defaults: UserDefaults = .standard) {
         let store =
             services.persistsUploads
             ? UploadStore.live()
@@ -121,25 +127,56 @@ public final class UploadQueue {
 
     // MARK: Queue changes
 
+    func deduplicateReuploads() {
+        var newest: [String: [String: UploadJob]] = [:]
+        for job in jobs {
+            guard let video = job.reuploadVideoID else { continue }
+            if let previous = newest[job.accountID]?[video] {
+                if (previous.createdAt ?? .distantPast) > (job.createdAt ?? .distantPast) { continue }
+                // The old multi-window writer could put an inactive record last. With no dates, keep unfinished work.
+                if previous.createdAt == nil, job.createdAt == nil, previous.state == .waiting, job.state != .waiting { continue }
+            }
+            newest[job.accountID, default: [:]][video] = job
+        }
+        for job in jobs {
+            if let video = job.reuploadVideoID, newest[job.accountID]?[video]?.id != job.id { remove(job.id) }
+        }
+    }
+
     public func enqueue(_ new: [UploadJob]) {
-        var accepted: [UploadJob] = []
+        var changed = false
         for job in new {
-            if purgedAccounts.contains(job.accountID) {
+            guard !jobs.contains(where: { $0.id == job.id }) else { continue }
+            if purgedAccounts.contains(job.accountID) || !signedInAccounts.contains(job.accountID) {
                 // The account is gone from this device: its staged copy must not stay on disk.
-                if job.ownsFile { try? FileManager.default.removeItem(at: job.file) }
+                deleteUnreferencedCopy(job)
                 continue
             }
-            accepted.append(job)
-        }
-        guard !accepted.isEmpty else { return }
-        if hold != .off {
-            // Uploads are paused: what is added now waits for Resume uploads
-            for index in accepted.indices where accepted[index].accountID == accountID {
-                accepted[index].state = .paused
-                accepted[index].failure = Self.heldKey
+            if let videoID = job.reuploadVideoID,
+                jobs.contains(where: {
+                    $0.reuploadVideoID == videoID && $0.accountID == job.accountID
+                        && ($0.state == .waiting || $0.isActive)
+                })
+            {
+                deleteUnreferencedCopy(job)
+                continue
+            }
+            var job = job
+            if uploadHold(for: job.accountID) != .off {
+                // Uploads are paused: what is added now waits for Resume uploads
+                job.state = .paused
+                job.failure = Self.heldKey
+            }
+            jobs.append(job)
+            changed = true
+            if let videoID = job.reuploadVideoID {
+                for previous in jobs
+                where previous.id != job.id && previous.reuploadVideoID == videoID && previous.accountID == job.accountID {
+                    remove(previous.id)
+                }
             }
         }
-        jobs += accepted
+        guard changed else { return }
         save()
         kick()
     }
@@ -151,9 +188,14 @@ public final class UploadQueue {
     }
 
     public func resume(_ id: UUID) {
+        failureReports.removeValue(forKey: id)?.cancel()
         termsResumes[id] = nil
-        if hold != .off { letGo.insert(id) }
+        if let job = job(id), uploadHold(for: job.accountID) != .off { letGo.insert(id) }
         update(id) {
+            if $0.state == .failed, $0.reuploadVideoID != nil {
+                $0.ticket = nil
+                $0.uploadURL = nil
+            }
             $0.state = .waiting
             $0.failure = nil
         }
@@ -162,20 +204,41 @@ public final class UploadQueue {
 
     /// Removes a job from the list. A started upload stays on the server as an unfinished video.
     public func remove(_ id: UUID) {
-        tasks[id]?.cancel()
-        preEncodeTasks[id]?.cancel()
-        if let job = jobs.first(where: { $0.id == id }), job.ownsFile { try? FileManager.default.removeItem(at: job.file) }
+        guard let job = job(id) else { return }
+        let upload = tasks[id]
+        let encode = preEncodeTasks[id]
+        upload?.cancel()
+        encode?.cancel()
+        failureReports.removeValue(forKey: id)?.cancel()
         jobs.removeAll { $0.id == id }
         termsResumes[id] = nil
         save()
+        if upload == nil && encode == nil {
+            deleteUnreferencedCopy(job)
+        } else {
+            removingJobs[id] = job
+            Task {
+                await upload?.value
+                await encode?.value
+                removingJobs[id] = nil
+                deleteUnreferencedCopy(job)
+            }
+        }
+    }
+
+    private func deleteUnreferencedCopy(_ removed: UploadJob, excluding id: UUID? = nil) {
+        guard removed.ownsFile,
+            !(jobs + removingJobs.values).contains(where: {
+                $0.id != id && $0.file.standardizedFileURL == removed.file.standardizedFileURL
+            })
+        else { return }
+        try? FileManager.default.removeItem(at: removed.file)
     }
 
     /// The account may write again (an admin restored it): resume the jobs the refusal paused.
-    func unblock() {
-        guard isBlocked else { return }
-        isBlocked = false
-        blockedByTerms = false
-        for job in jobs where job.state == .paused && job.failure == Self.accountStateKey {
+    func unblock(_ accountID: String) {
+        guard accountBlocks.removeValue(forKey: accountID) != nil else { return }
+        for job in jobs where job.accountID == accountID && job.state == .paused && job.failure == Self.accountStateKey {
             update(job.id) {
                 $0.state = .waiting
                 $0.failure = nil
@@ -187,18 +250,26 @@ public final class UploadQueue {
     static let accountStateKey = "studio.account.pendingDeletion"
     static let termsRequiredKey = "studio.terms.title"
 
-    /// Starts as many waiting jobs of the active account as the parallel limit allows.
+    /// Starts as many eligible jobs across signed-in accounts as the parallel limit allows.
     public func kick() {
-        guard let accountID, !isBlocked, !heldAccounts.contains(accountID) else { return }
-        let running = jobs.filter { tasks[$0.id] != nil }.count
-        let ready = jobs.filter {
-            $0.state == .waiting && $0.accountID == accountID && tasks[$0.id] == nil && (hold == .off || letGo.contains($0.id))
-        }
-        for job in ready.prefix(max(0, maxParallel - running)) {
+        for job in jobs
+        where job.state == .waiting && signedInAccounts.contains(job.accountID)
+            && !isBlocked(job.accountID) && !heldAccounts.contains(job.accountID) && tasks[job.id] == nil
+            && (uploadHold(for: job.accountID) == .off || letGo.contains(job.id))
+        {
+            let accountID = job.accountID
+            guard tasks.count < maxParallel else { break }
+            if let videoID = job.reuploadVideoID,
+                reuploadsInFlight.contains(where: { $0.value == videoID && taskAccounts[$0.key] == accountID })
+            {
+                continue
+            }
             let id = job.id
+            reuploadsInFlight[id] = job.reuploadVideoID
             taskAccounts[id] = job.accountID
             tasks[id] = Task { [weak self] in
-                await self?.run(id)
+                await StudioUploadAccount.$id.withValue(accountID) { await self?.run(id) }
+                self?.reuploadsInFlight[id] = nil
                 self?.tasks[id] = nil
                 self?.taskAccounts[id] = nil
                 self?.kick()
@@ -224,26 +295,42 @@ public final class UploadQueue {
             let background = UIApplication.shared.beginBackgroundTask(withName: "studio-upload")
             defer { UIApplication.shared.endBackgroundTask(background) }
         #endif
-        guard let job = job(id), !heldAccounts.contains(job.accountID) else { return }
+        guard !Task.isCancelled, let job = job(id), !heldAccounts.contains(job.accountID) else { return }
         let scoped = job.bookmark.flatMap(Self.resolve) ?? job.file
         let accessing = scoped.startAccessingSecurityScopedResource()
         defer { if accessing { scoped.stopAccessingSecurityScopedResource() } }
-        // However the run ends, a pre-encode still going stops with it (it is never resumed).
-        defer { preEncodeTasks[id]?.cancel() }
+
         do {
-            let ticket = try await prepare(id)
-            startPreEncode(id, ticket: ticket, file: scoped)
-            try await transmit(id, ticket: ticket, file: scoped)
-            try await publish(id, ticket: ticket)
-            update(id) {
-                $0.state = .done
-                $0.failure = nil
+            do {
+                let ticket = try await prepare(id)
+                startPreEncode(id, ticket: ticket, file: scoped)
+                try await transmit(id, ticket: ticket, file: scoped)
+            } catch is UploadAlreadyCompleted {
+                preEncodeTasks[id]?.cancel()
+                await waitForPreEncode(id)
+                update(id) {
+                    $0.completed = true
+                    $0.offset = $0.fileSize
+                    $0.inFlight = 0
+                }
             }
-            termsResumes[id] = nil
-            if job.ownsFile { try? FileManager.default.removeItem(at: job.file) }
+            try await publish(id, videoID: self.job(id)?.ticket?.videoID ?? job.reuploadVideoID ?? job.videoID)
         } catch {
+            preEncodeTasks[id]?.cancel()
             handleRunFailure(error, for: job)
+            if let videoID = job.reuploadVideoID, let current = self.job(id), current.state == .failed, let key = current.failure
+            {
+                reportFailure(job, videoID: videoID, reason: L10n(.en)(key))
+            }
+            await waitForPreEncode(id)
+            return
         }
+        update(id) {
+            $0.state = .done
+            $0.failure = nil
+        }
+        termsResumes[id] = nil
+        deleteUnreferencedCopy(job, excluding: job.id)
     }
 
     private func putBack(_ id: UUID) {
@@ -254,7 +341,7 @@ public final class UploadQueue {
     }
 
     /// Between two requests of a job: goes no further once its account is held.
-    private func checkHeld(_ id: UUID) throws {
+    func checkHeld(_ id: UUID) throws {
         try Task.checkCancellation()
         if let account = taskAccounts[id], heldAccounts.contains(account) { throw CancellationError() }
     }
@@ -264,7 +351,13 @@ public final class UploadQueue {
         update(id) { $0.state = .preparing }
         guard var job = job(id) else { throw CancellationError() }
         if job.ticket == nil {
-            let ticket = try await studio.initiateUpload(job.initiation, channelID: job.channelID, accountID: job.accountID)
+            // A file going back into its failed video is never initiated: its session comes from upload/resume.
+            let ticket =
+                if let videoID = job.reuploadVideoID {
+                    try await studio.resumeUpload(videoID: videoID, channelID: job.channelID, accountID: job.accountID)
+                } else {
+                    try await studio.initiateUpload(job.initiation, channelID: job.channelID, accountID: job.accountID)
+                }
             update(id) { $0.ticket = ticket }
             job.ticket = ticket
         }
@@ -305,7 +398,7 @@ public final class UploadQueue {
     private func startPreEncode(_ id: UUID, ticket: UploadTicket, file: URL) {
         // While uploads are paused no encode begins (an upload that runs on finishes without one; the server encodes)
         guard let preEncoder, let job = job(id), job.settings.preEncode, job.preEncode == nil, !job.completed,
-            preEncodeTasks[id] == nil, hold == .off || letGo.contains(id)
+            preEncodeTasks[id] == nil, uploadHold(for: job.accountID) == .off || letGo.contains(id)
         else { return }
         update(id) {
             $0.preEncode = .running
@@ -370,129 +463,14 @@ public final class UploadQueue {
     }
 
     /// The publish time, when the batch is scheduled (once).
-    private func publish(_ id: UUID, ticket: UploadTicket) async throws {
-        guard let job = job(id), let date = job.scheduleDate, !job.scheduled else { return }
+    private func publish(_ id: UUID, videoID: String?) async throws {
+        guard let job = job(id), let videoID, let date = job.scheduleDate, !job.scheduled else { return }
         try checkHeld(id)
         try await studio.schedule(
-            videoID: ticket.videoID, at: date, timeZone: .current, channelID: job.channelID, accountID: job.accountID)
+            videoID: videoID, at: date, timeZone: .current, channelID: job.channelID, accountID: job.accountID)
         update(id) { $0.scheduled = true }
     }
 
-    /// The TUS upload URL and how much the server has: the saved upload, the reused one, or a new one.
-    private func locate(_ id: UUID, endpoint: URL, headers: [String: String]) async throws -> (URL, Int64) {
-        guard var job = job(id), var ticket = job.ticket else { throw CancellationError() }
-        let transfer = self.transfer
-        var location = job.uploadURL
-        if location == nil, let reused = ticket.tusUploadID { location = endpoint.appending(path: reused) }
-        if let known = location {
-            do {
-                return (
-                    known, try await guardedByStall(limit: stallLimit) { try await transfer.offset(of: known, headers: headers) }
-                )
-            } catch CoreError.notFound {
-                // The proxy session expired: ask for a new one and start a new TUS upload.
-                ticket = try await studio.resumeUpload(
-                    videoID: ticket.videoID, channelID: job.channelID, accountID: job.accountID)
-                let fresh = ticket
-                update(id) {
-                    $0.ticket = fresh
-                    $0.uploadURL = nil
-                }
-                job.ticket = ticket
-            }
-        }
-        let size = job.fileSize
-        let metadata = [
-            "tusSessionId": ticket.tusSessionID, "videoId": ticket.videoID, "filename": job.fileName,
-            "filetype": job.mimeType,
-        ]
-        let created = try await guardedByStall(limit: stallLimit) {
-            try await transfer.create(endpoint: endpoint, headers: headers, size: size, metadata: metadata)
-        }
-        update(id) { $0.uploadURL = created }
-        return (created, 0)
-    }
-
-    /// The upload endpoint and the token of the job's own account, under the stall guard. It refuses (cancels) when
-    /// another account has become the active one: that token is not this job's.
-    private func endpoint(for id: UUID) async throws -> (url: URL, headers: [String: String]) {
-        guard let job = job(id), job.accountID == accountID else { throw CancellationError() }
-        let studio = self.studio
-        return try await guardedByStall(limit: stallLimit) { try await studio.tusEndpoint() }
-    }
-
-    /// Sends the bytes the server does not have yet, one chunk file at a time.
-    private func sendBytes(_ id: UUID, file: URL) async throws {
-        guard let job = job(id), let ticket = job.ticket else { return }
-        let transfer = self.transfer
-        var (endpoint, headers) = try await self.endpoint(for: id)
-        let (location, start) = try await locate(id, endpoint: endpoint, headers: headers)
-        var offset = start
-        update(id) { $0.offset = offset }
-
-        let chunkSize = Int64(max(1 << 20, min(self.job(id)?.ticket?.chunkSize ?? ticket.chunkSize, 90 << 20)))
-        let handle = try FileHandle(forReadingFrom: file)
-        defer { try? handle.close() }
-        let chunkFile = FileManager.default.temporaryDirectory.appending(path: "studio-chunk-\(id.uuidString)")
-        defer { try? FileManager.default.removeItem(at: chunkFile) }
-        var attempts = 0
-        var stalls = 0
-        while offset < job.fileSize {
-            try Task.checkCancellation()
-            try handle.seek(toOffset: UInt64(offset))
-            let data = try handle.read(upToCount: Int(min(chunkSize, job.fileSize - offset))) ?? Data()
-            guard !data.isEmpty else { throw CoreError.upload("file ended early") }
-            try data.write(to: chunkFile, options: .atomic)
-            do {
-                let start = offset
-                let activity = UploadActivity()
-                let sendHeaders = headers
-                offset = try await guardedByStall(limit: stallLimit, activity: activity) {
-                    try await transfer.send(chunk: chunkFile, to: location, offset: start, headers: sendHeaders) {
-                        [weak self] sent in
-                        activity.touch()
-                        Task { @MainActor in self?.update(id, save: false) { $0.inFlight = sent } }
-                    }
-                }
-                attempts = 0
-                stalls = 0
-                update(id) {
-                    $0.offset = offset
-                    $0.inFlight = 0
-                }
-            } catch let error as CoreError where error == .signInRequired && attempts == 0 {
-                attempts += 1
-                (endpoint, headers) = try await self.endpoint(for: id)
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch let error as CoreError where error.refusal != nil {
-                throw error
-            } catch is UploadStalled {
-                // Nothing moved for the whole limit: ask the server where it is and send the chunk again, once.
-                stalls += 1
-                guard stalls <= Self.stallRetries else { throw UploadStalled() }
-                (endpoint, headers) = try await self.endpoint(for: id)
-                let current = headers
-                // The chunk may have landed before the silence: take the server's offset, and save it. An offset that
-                // stalls too, or a session that is gone (404), ends the job here; Retry opens the upload again.
-                offset = try await guardedByStall(limit: stallLimit) { try await transfer.offset(of: location, headers: current) }
-                update(id) {
-                    $0.offset = offset
-                    $0.inFlight = 0
-                }
-            } catch {
-                attempts += 1
-                guard attempts <= 4 else { throw error }
-                try await Task.sleep(for: .seconds(Double(attempts * attempts)))
-                (endpoint, headers) = try await self.endpoint(for: id)
-                let current = headers
-                offset =
-                    (try? await guardedByStall(limit: stallLimit) { try await transfer.offset(of: location, headers: current) })
-                    ?? offset
-                update(id) { $0.inFlight = 0 }
-            }
-        }
-    }
 }
 
 extension UploadQueue {
@@ -506,15 +484,8 @@ extension UploadQueue {
         }
         if !automatic { for job in jobs where job.accountID == targetAccountID { termsResumes[job.id] = nil } }
         let ready = automatic ? paused.filter { termsResumes[$0.id, default: 0] < Self.maxTermsResumes } : paused
-        guard !ready.isEmpty || (paused.isEmpty && blockedByTerms && accountID == targetAccountID) else { return paused.isEmpty }
-        if accountID == targetAccountID {
-            blockedByTerms = false
-            if !jobs.contains(where: {
-                $0.accountID == targetAccountID && $0.state == .paused && $0.failure == Self.accountStateKey
-            }) {
-                isBlocked = false
-            }
-        }
+        guard !ready.isEmpty || (paused.isEmpty && termsBlocked.contains(targetAccountID)) else { return paused.isEmpty }
+        termsBlocked.remove(targetAccountID)
         for job in ready {
             if automatic { termsResumes[job.id, default: 0] += 1 }
             update(job.id) {
@@ -529,36 +500,33 @@ extension UploadQueue {
     func handleRunFailure(_ error: Error, for job: UploadJob) {
         let id = job.id
         // A request that was cancelled under it says so in its own words.
-        if error is CancellationError || Task.isCancelled { return putBack(id) }
+        if error is CancellationError || error as? CoreError == .cancelled || Task.isCancelled { return putBack(id) }
         if let coreError = error as? CoreError, coreError.refusal?.code == Refusal.termsRequired {
             // Pause the job cleanly and reopen the Creator Terms gate for its account; accepting resumes it via `unblockTerms()`.
-            if job.accountID == accountID {
-                isBlocked = true
-                blockedByTerms = true
-            }
+            termsBlocked.insert(job.accountID)
             update(id) {
                 $0.state = .paused
                 $0.inFlight = 0
                 $0.failure = Self.termsRequiredKey
             }
-            onTermsRequired?(job.accountID)
+            StudioUploadAccount.$id.withValue(nil) { events?.onTermsRequired?(job.accountID) }
             return
         }
         if let coreError = error as? CoreError, let refusal = coreError.refusal, refusal.isAccountState {
             // Not a failure of this file: pause it, keep its progress, and wait for the account to be restored.
-            isBlocked = true
+            accountBlocks[job.accountID] = refusal
             update(id) {
                 $0.state = .paused
                 $0.inFlight = 0
                 $0.failure = Self.accountStateKey
             }
-            onAccountState?(refusal)
+            StudioUploadAccount.$id.withValue(nil) { events?.onAccountState?(job.accountID, refusal) }
             return
         }
         AUNLog.studio.error("Upload \(id, privacy: .public) failed: \(error)")
         guard let key = Self.failureKey(error) else {
             remove(id)
-            onFeatureOff?()
+            StudioUploadAccount.$id.withValue(nil) { events?.onFeatureOff?(job.accountID) }
             return
         }
         update(id) {
@@ -567,4 +535,17 @@ extension UploadQueue {
             $0.failure = key
         }
     }
+}
+
+@MainActor
+final class UploadQueueEvents {
+    /// Called when the server refuses for the whole account (pending deletion, ban). The queue pauses rather than
+    /// fails its jobs, and runs nothing until `unblock()`.
+    var onAccountState: ((String, Refusal) -> Void)?
+    /// Called when the server says uploads are off for the account (`feature_off`, 402, no creator tier). The job is
+    /// dropped without a message and Studio reads its features again, which hides the Upload tab.
+    var onFeatureOff: ((String) -> Void)?
+    /// Called when an upload fails with `403 terms_required`, carrying the job's account ID so a late response from a
+    /// previous account never gates the newly active account.
+    var onTermsRequired: ((String) -> Void)?
 }

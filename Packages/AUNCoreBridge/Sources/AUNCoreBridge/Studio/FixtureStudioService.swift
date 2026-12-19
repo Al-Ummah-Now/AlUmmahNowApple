@@ -2,6 +2,16 @@ import Foundation
 
 /// Videos that fixture actions change, shared by every copy of one `FixtureStudioService`.
 actor FixtureContentStore {
+    func markReupload(_ id: String, failed: Bool) {
+        guard let i = videos.firstIndex(where: { $0.id == id }) else { return }
+        videos[i].uploadStatus = failed ? "failed" : "uploading"
+        videos[i].studioStatus = failed ? .failed : .processing
+        videos[i].failureKind = failed ? "upload" : nil
+        videos[i].failureRecovery = failed ? "upload_again" : nil
+        videos[i].attention.removeAll { $0 == .failed }
+        if failed { videos[i].attention.append(.failed) }
+    }
+
     var videos: [StudioVideo]
     var deleted: [DeletedVideo] = []
 
@@ -22,6 +32,27 @@ actor FixtureContentStore {
                 attention: Self.attention[item.studioID] ?? [],
                 duplicateGroupID: Self.attention[item.studioID]?.contains(.duplicate) == true ? "fixture-duplicate-group" : nil)
         }
+        if UserDefaults.standard.bool(forKey: "AUNFixtureFailedUploads") { videos += Self.failedUploads(now: now) }
+    }
+
+    /// Two failed uploads that only sending the file again fixes (`-AUNFixtureFailedUploads YES`, Upload again's UI
+    /// tests and review frames): one whose original name and size the server kept, one with only its title.
+    static func failedUploads(now: Date) -> [StudioVideo] {
+        [
+            StudioVideo(
+                id: "fixture-failed-khutbah", title: "Friday khutbah: patience",
+                titleLocalized: LocalizedText(en: "Friday khutbah: patience", ar: "خطبة الجمعة: الصبر"),
+                thumbnailURL: FixtureLibrary.thumbnail("khutbah"), channelID: "fixture-channel", durationSeconds: 1_840,
+                dateCreated: now.addingTimeInterval(-2 * 86_400), uploadStatus: "failed", studioStatus: .failed,
+                failureKind: "upload", attention: [.failed], originalFilename: "khutbah-2026-12-06.mp4",
+                fileSize: 734_003_200, failureRecovery: "upload_again"),
+            StudioVideo(
+                id: "fixture-failed-adhkar", title: "Morning adhkar",
+                titleLocalized: LocalizedText(en: "Morning adhkar", ar: "أذكار الصباح"),
+                thumbnailURL: FixtureLibrary.thumbnail("ramadan"), channelID: "fixture-channel", durationSeconds: 420,
+                dateCreated: now.addingTimeInterval(-3 * 86_400), uploadStatus: "failed", studioStatus: .failed,
+                failureKind: "upload", attention: [.failed], failureRecovery: "upload_again"),
+        ]
     }
 
     /// Three videos that need the creator, each for a different reason, so Needs attention and its reason chips show.
@@ -355,7 +386,13 @@ public struct FixtureStudioService: StudioServicing {
     }
 
     public func resumeUpload(videoID: String, channelID: String) async throws -> UploadTicket {
-        UploadTicket(videoID: videoID, tusSessionID: "fixture", chunkSize: 1 << 20)
+        // A server-sized chunk: a review frame of a file sent again shows how far it got, not 0 %.
+        await store.markReupload(videoID, failed: false)
+        return UploadTicket(videoID: videoID, tusSessionID: "fixture", chunkSize: 64 << 20)
+    }
+
+    public func reportUploadFailure(videoID: String, reason: String, channelID: String, accountID: String?) async throws {
+        await store.markReupload(videoID, failed: true)
     }
 
     public func completeUpload(videoID: String, fileSize: Int64, channelID: String) async throws {}

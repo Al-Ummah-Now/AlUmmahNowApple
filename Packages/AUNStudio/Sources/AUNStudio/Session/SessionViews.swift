@@ -4,6 +4,7 @@ import SwiftUI
 
 /// The first screen when no account is signed in.
 struct SignInView: View {
+    @Environment(StudioWindowState.self) private var window
     @Environment(\.l10n) private var l10n
     let session: StudioSession
 
@@ -19,7 +20,7 @@ struct SignInView: View {
                     ProgressView(l10n("studio.signIn.progress")).accessibilityIdentifier("sign-in-progress")
                 } else {
                     PasskeySignInButtons {
-                        Task { await session.signInWithPasskey() }
+                        Task { window.passkeyDialog = await session.signInWithPasskey() }
                     } onAnotherWay: {
                         Task { await session.signIn() }
                     }
@@ -48,6 +49,7 @@ struct SignInView: View {
 
 /// Signed-in accounts: switch, add, and sign out (each with an in-app confirmation).
 struct AccountsView: View {
+    @Environment(StudioWindowState.self) private var window
     @Environment(\.l10n) private var l10n
     @Environment(\.dismiss) private var dismiss
     let session: StudioSession
@@ -63,15 +65,17 @@ struct AccountsView: View {
                 .studioRows()
                 if session.canAddPasskey {
                     Section(l10n("passkey.heading")) {
-                        AddPasskeyRow(isBusy: session.isAddingPasskey) { Task { await session.addPasskey() } }
+                        AddPasskeyRow(isBusy: session.isAddingPasskey) {
+                            Task { window.passkeyDialog = await session.addPasskey() }
+                        }
                     }
                     .studioRows()
                 }
                 Section {
                     Button {
                         Task {
-                            await session.signInWithPasskey(addingAccount: true)
-                            if session.notice == nil, session.passkeyDialog == nil { dismiss() }
+                            window.passkeyDialog = await session.signInWithPasskey(addingAccount: true)
+                            if session.notice == nil, window.passkeyDialog == nil { dismiss() }
                         }
                     } label: {
                         Label(l10n("passkey.addAccount"), systemImage: "person.badge.key")
@@ -134,8 +138,8 @@ struct AccountsView: View {
         }
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         .passkeyDialog(session: session, host: .accounts)
-        .onAppear { session.accountsOpen = true }
-        .onDisappear { session.accountsOpen = false }
+        .onAppear { window.accountsOpen = true }
+        .onDisappear { window.accountsOpen = false }
         .sheet(item: $leaving) { account in
             ConfirmSheet(
                 title: l10n("studio.signOut.title", account.label), message: l10n("studio.signOut.message"),
@@ -193,12 +197,12 @@ struct AccountsView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(session.isDeletingAccount)
+            .disabled(session.isDeletingAccount || session.isSigningIn)
             .accessibilityHint(isActive ? "" : l10n("studio.account.switch", account.label))
             .accessibilityIdentifier("account-\(account.id)")
             Button(l10n("studio.account.signOut")) { leaving = account }
                 .buttonStyle(.borderless)
-                .disabled(session.isDeletingAccount)
+                .disabled(session.isDeletingAccount || session.isSigningIn)
                 .foregroundStyle(Fanous.errorText)
                 .accessibilityIdentifier("account-sign-out-\(account.id)")
         }
@@ -323,6 +327,7 @@ struct StudioHomeView: View {
 
 /// One channel’s Dashboard for the signed-in account.
 struct DashboardContent: View {
+    @Environment(StudioWindowState.self) private var window
     @Environment(\.l10n) private var l10n
     let session: StudioSession
     let channel: StudioChannel
@@ -431,7 +436,7 @@ struct DashboardContent: View {
             ], language)
     }
 
-    private func openContent() { Task { await session.open(StudioLink(section: .content)) } }
+    private func openContent() { Task { await window.open(StudioLink(section: .content), in: session) } }
 }
 
 /// One Dashboard card: its title, then a spinner while it loads, its rows, a plain empty line, or Retry. Hidden

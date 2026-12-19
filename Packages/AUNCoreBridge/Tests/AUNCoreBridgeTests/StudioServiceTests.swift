@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import os
 
 @testable import AUNCoreBridge
 
@@ -11,6 +12,78 @@ struct StudioServiceTests {
             baseURL: base,
             accounts: FixtureAccountService(signedIn: signedIn ? [FixtureAccountService.creator] : []),
             session: StubURLProtocol.session(handler: handler))
+    }
+
+    @Test func backgroundUploadUsesItsOwnersBearerForHTTPAndTUS() async throws {
+        let owner = StudioAccount(id: "owner", email: "owner@example.org")
+        let accounts = FixtureAccountService(signedIn: [FixtureAccountService.creator, owner])
+        let token = try #require(try await accounts.uploadToken(for: owner.id))
+        let service = NativeStudioService(
+            baseURL: base, accounts: accounts,
+            session: StubURLProtocol.session { request in
+                #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer \(token)")
+                return (200, [:], Data())
+            })
+        try await StudioUploadAccount.$id.withValue(owner.id) {
+            let endpoint = try await service.tusEndpoint()
+            #expect(endpoint.headers["Authorization"] == "Bearer \(token)")
+            try await service.reportUploadFailure(videoID: "v", reason: "Offline", channelID: "c", accountID: owner.id)
+            await #expect(throws: CoreError.cancelled) {
+                try await service.reportUploadFailure(
+                    videoID: "v", reason: "Offline", channelID: "c", accountID: FixtureAccountService.creator.id)
+            }
+            try await accounts.signOut(owner.id)
+            await #expect(throws: CoreError.signInRequired) { _ = try await service.tusEndpoint() }
+        }
+    }
+
+    @Test func resumeDecodesEarlierFileSize() async throws {
+        let ticket = try await service { _ in
+            (
+                200, [:],
+                Data(
+                    #"{"result":{"videoId":"v","tusSessionId":"s","chunkSize":1024,"tusUploadId":"old","tusUploadFileSize":4294967296}}"#
+                        .utf8)
+            )
+        }.resumeUpload(videoID: "v", channelID: "c")
+        #expect(ticket.tusUploadFileSize == 4294967296)
+    }
+
+    @Test func reportingFailurePostsTheReasonForThisVideo() async throws {
+        try await service { request in
+            #expect(request.httpMethod == "POST")
+            #expect(request.url?.path == "/api/videos/upload/failed/v1")
+            #expect(request.value(forHTTPHeaderField: "channelId") == "c")
+            let body = try JSONDecoder().decode([String: String].self, from: StubURLProtocol.body(of: request))
+            #expect(body["reason"] == "stalled")
+            return (200, [:], Data())
+        }.reportUploadFailure(videoID: "v1", reason: "stalled", channelID: "c", accountID: nil)
+    }
+
+    @Test(arguments: [401, 408, 429, 503, 403, 404, 422]) func failureReportsRetryOnlyTransientStatuses(_ status: Int) async {
+        let attempts = OSAllocatedUnfairLock(initialState: 0)
+        let client = service { _ in
+            let count = attempts.withLock { value in
+                value += 1; return value
+            }
+            return (count == 1 ? status : 200, [:], Data())
+        }
+        try? await client.reportUploadFailure(videoID: "v", reason: "Offline", channelID: "c", accountID: nil)
+        #expect(attempts.withLock { $0 } == ([408, 429, 503].contains(status) ? 2 : 1))
+    }
+
+    @Test func completedConflictEndsAResume() async {
+        await #expect(throws: UploadAlreadyCompleted.self) {
+            try await service { _ in (409, [:], Data(#"{"completed":true}"#.utf8)) }.resumeUpload(videoID: "v", channelID: "c")
+        }
+    }
+
+    @Test func createRecognizesDisabledUploads() async {
+        let control = StubURLProtocol.session { _ in (404, [:], Data(#"{"code":"feature_off"}"#.utf8)) }
+        let transfer = TUSTransfer(chunkConfiguration: .ephemeral, control: control)
+        await #expect(throws: CoreError.featureOff) {
+            try await transfer.create(endpoint: base, headers: [:], size: 1, metadata: [:])
+        }
     }
 
     @Test func channelsUseTheBearerTokenAndNoChannelHeader() async throws {

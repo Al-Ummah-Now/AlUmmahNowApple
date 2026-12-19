@@ -5,7 +5,7 @@ import Foundation
 
 /// The server of the Creator Terms tests: what it answers, what it was asked, and calls it holds until a test lets go.
 actor TermsStudioStub: StudioServicing {
-    enum Call { case access, accept, initiate }
+    enum Call { case access, accept, initiate, channels }
 
     private let base = FixtureStudioService()
     private var access: Result<CreatorAccess, any Error>
@@ -14,6 +14,7 @@ actor TermsStudioStub: StudioServicing {
     private var uploadError: CoreError = .refused(Refusal(code: Refusal.termsRequired))
     private var held: Set<Call> = []
     private var waiting: [Call: [CheckedContinuation<Void, Never>]] = [:]
+    private(set) var readOwners: [String?] = []
     private(set) var reads = 0
     private(set) var posted: [String] = []
     private(set) var initiated = 0
@@ -42,6 +43,7 @@ actor TermsStudioStub: StudioServicing {
     }
 
     func creatorAccess() async throws -> CreatorAccess {
+        readOwners.append(StudioUploadAccount.id)
         reads += 1
         // The server answers when it is asked; a held answer arrives late.
         let answer = access
@@ -64,7 +66,10 @@ actor TermsStudioStub: StudioServicing {
         return try await base.initiateUpload(upload, channelID: channelID)
     }
 
-    func channels() async throws -> [StudioChannel] { try await base.channels() }
+    func channels() async throws -> [StudioChannel] {
+        await pass(.channels)
+        return try await base.channels()
+    }
     func playlists(channelID: String) async throws -> [StudioPlaylist] { try await base.playlists(channelID: channelID) }
     func resumeUpload(videoID: String, channelID: String) async throws -> UploadTicket {
         try await base.resumeUpload(videoID: videoID, channelID: channelID)

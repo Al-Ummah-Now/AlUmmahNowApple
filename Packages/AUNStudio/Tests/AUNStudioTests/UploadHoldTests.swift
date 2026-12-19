@@ -78,7 +78,7 @@ struct UploadHoldTests {
         let queue = UploadQueue(
             studio: studio, transfer: FixtureTUSTransfer(delay: .zero), store: store(),
             defaults: UserDefaults(suiteName: "hold-\(UUID().uuidString)")!)
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 32), title: "Clip", account: "a1")])
         while await studio.calls.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
         return queue
@@ -107,27 +107,25 @@ struct UploadHoldTests {
         while queue.jobs.first?.state != .done { try await Task.sleep(for: .milliseconds(5)) }
     }
 
-    @Test func anotherWindowIsHeldTooAndCantWriteADeletedAccountsUploadsBack() async throws {
+    @Test func heldQueueCannotWriteADeletedAccountsUploadsBack() async throws {
         let shared = store()
         let suite = UserDefaults(suiteName: "windows-\(UUID().uuidString)")!
         let first = UploadQueue(
-            studio: SlowStudio(delay: .zero), transfer: FixtureTUSTransfer(delay: .zero), store: shared, defaults: suite)
-        let second = UploadQueue(
             studio: SlowStudio(delay: .zero), transfer: FixtureTUSTransfer(delay: .seconds(30)), store: shared, defaults: suite)
-        second.accountID = "a1"
-        second.enqueue([
+        first.setSignedInAccounts(["a1", "a2"])
+        first.enqueue([
             job(try file(bytes: 32), title: "Deleted", account: "a1"), job(try file(bytes: 32), title: "Kept", account: "a2"),
         ])
-        while second.jobs.first?.state != .uploading { try await Task.sleep(for: .milliseconds(5)) }
+        while first.jobs.first?.state != .uploading { try await Task.sleep(for: .milliseconds(5)) }
         try await first.hold("a1")
-        #expect(second.heldAccounts == ["a1"])
-        #expect(second.jobs.first?.state == .waiting)
+        #expect(first.heldAccounts == ["a1"])
+        #expect(first.jobs.first?.state == .waiting)
         try first.purgeJobs(of: "a1")
-        #expect(second.jobs.map(\.title) == ["Kept"])
-        second.pause(second.jobs[0].id)
+        #expect(first.jobs.map(\.title) == ["Kept"])
+        first.pause(first.jobs[0].id)
         #expect(shared.load().map(\.accountID) == ["a2"])
-        second.enqueue([job(try file(bytes: 32), title: "Late", account: "a1")])
-        #expect(second.jobs.map(\.title) == ["Kept"])
+        first.enqueue([job(try file(bytes: 32), title: "Late", account: "a1")])
+        #expect(first.jobs.map(\.title) == ["Kept"])
     }
 
     private func queue(_ store: UploadStore, _ suite: UserDefaults) -> UploadQueue {
@@ -135,21 +133,13 @@ struct UploadHoldTests {
             studio: SlowStudio(delay: .zero), transfer: FixtureTUSTransfer(delay: .zero), store: store, defaults: suite)
     }
 
-    @Test func removingAnAccountKeepsWhatAClosedWindowQueuedForAnother() throws {
+    @Test func removingAnAccountKeepsRestoredJobsForAnother() throws {
         let shared = store()
         let suite = UserDefaults(suiteName: "closed-\(UUID().uuidString)")!
-        let first = queue(shared, suite)
         let mine = try file(bytes: 32)
         let theirs = try file(bytes: 32)
-        weak var closedWindow: UploadQueue?
-        // Drain autoreleased references before checking that this queue is no longer a live peer.
-        autoreleasepool {
-            let closed = queue(shared, suite)
-            closedWindow = closed
-            closed.enqueue([job(mine, title: "Deleted", account: "a1"), job(theirs, title: "Kept", account: "a2")])
-        }
-        try #require(closedWindow == nil)
-        #expect(first.jobs.isEmpty)
+        #expect(shared.save([job(mine, title: "Deleted", account: "a1"), job(theirs, title: "Kept", account: "a2")]))
+        let first = queue(shared, suite)
         try first.purgeJobs(of: "a1")
         #expect(shared.load().map(\.title) == ["Kept"])
         #expect(!FileManager.default.fileExists(atPath: mine.path))
@@ -194,6 +184,7 @@ struct UploadHoldTests {
         let form = UploadComposer()
         form.add([try #require(PickedVideo.make(file: picked, ownsFile: true))])
         let first = queue(shared, UserDefaults(suiteName: "copies-\(UUID().uuidString)")!)
+        first.setSignedInAccounts(["a2"])
         first.enqueue([job(queued, title: "Queued", account: "a2")])
         try first.purgeJobs(of: "a1")
         func exists(_ file: URL) -> Bool { FileManager.default.fileExists(atPath: file.path) }

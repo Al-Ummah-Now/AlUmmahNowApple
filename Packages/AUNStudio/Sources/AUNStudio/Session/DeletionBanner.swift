@@ -32,7 +32,7 @@ struct DeletionBanner: View {
                     }
                     .buttonStyle(FanousButtonStyle(.secondary))
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                    .disabled(session.isSigningIn || session.isCheckingDeletions)
+                    .disabled(session.isSigningIn)
                     .accessibilityIdentifier("deletion-finish")
                 }
                 .padding(FanousScale.spacingMd)

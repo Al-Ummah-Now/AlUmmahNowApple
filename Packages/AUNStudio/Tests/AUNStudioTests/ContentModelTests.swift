@@ -41,6 +41,22 @@ struct ContentModelTests {
         #expect(VideoFilterText.counted("Recently deleted", model.count(of: .trash), language: .en) == "Recently deleted")
     }
 
+    @Test func failureReportRefreshKeepsALocallyFailedVideo() async throws {
+        let services = StudioServices.fixtures(signedIn: true)
+        let channel = "fixture-channel"
+        let id = "fixture-content-1"
+        let model = ContentModel(channelID: channel, services: services)
+        try await services.studio.reportUploadFailure(videoID: id, reason: "Offline", channelID: channel, accountID: nil)
+        model.list = .status(.failed)
+        try await settle(model)
+        try #require(model.items.map(\.id).contains(id))
+        _ = try await services.studio.resumeUpload(videoID: id, channelID: channel)
+        model.reload(retainingFailedIDs: [id])
+        for _ in 0..<100 where model.count(of: .status(.failed)) != 0 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.count(of: .status(.failed)) == 0)
+        #expect(model.items.map(\.id).contains(id))
+    }
+
     @Test func softDeleteThenRestoreFromRecentlyDeleted() async throws {
         let services = StudioServices.fixtures(signedIn: true)
         let model = ContentModel(channelID: "fixture-channel", services: services)
