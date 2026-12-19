@@ -13,7 +13,12 @@ UNSIGNED=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
 # Ad hoc Mac builds drop Associated Domains: macOS kills an app claiming it without a provisioning profile.
 ADHOC=(CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= AUN_ENTITLEMENTS_VARIANT=.debug)
 # Every app this job built is named as the app in the menu bar, Info.plist and InfoPlist.strings, never the target.
-check_names() { python3 scripts/check_app_names.py "$DERIVED"; }
+# A simulator job that tests a prebuilt plan has its apps beside the .xctestrun, not in DerivedData.
+check_names() {
+  local products="$DERIVED/Build/Products"
+  if [[ -n "${AUN_TEST_XCTESTRUN:-}" ]]; then products=$(dirname "$AUN_TEST_XCTESTRUN"); fi
+  python3 scripts/check_app_names.py "$products"
+}
 IPHONE="iPhone 17"
 IPAD="iPad Pro 11-inch (M5)"
 
