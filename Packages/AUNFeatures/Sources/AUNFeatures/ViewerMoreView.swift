@@ -205,8 +205,15 @@ private struct ViewerCalendarList: View {
             do { events = try await service.upcomingEvents() } catch { failed = true }
         }
     }
+    /// On tvOS the card button style draws the whole poster on a grey platter, so the title and time sit on the theme's
+    /// raised surface, inset from the platter's edges, as they do on the other platforms' backgrounds.
     private func eventPoster(_ event: CalendarEvent) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        #if os(tvOS)
+            let spacing: CGFloat = 0
+        #else
+            let spacing: CGFloat = 8
+        #endif
+        return VStack(alignment: .leading, spacing: spacing) {
             Rectangle()
                 .fill(Fanous.surfaceRaised)
                 .aspectRatio(16 / 9, contentMode: .fit)
@@ -228,13 +235,27 @@ private struct ViewerCalendarList: View {
                 }
                 .clipShape(FanousShape.rounded(12))
                 .accessibilityHidden(true)
+            eventCaption(event)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func eventCaption(_ event: CalendarEvent) -> some View {
+        let caption = VStack(alignment: .leading, spacing: 8) {
             Text(event.title).font(.headline).foregroundStyle(Fanous.textPrimary).lineLimit(2)
             Text(event.viewerMetadata(l10n.language))
                 .font(.caption)
                 .foregroundStyle(Fanous.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        #if os(tvOS)
+            return caption
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Fanous.surfaceRaised)
+        #else
+            return caption
+        #endif
     }
 
 }
