@@ -2,29 +2,34 @@ import AUNCoreBridge
 import AUNDesign
 import SwiftUI
 
+@MainActor @Observable
+final class StudioWindowState {
+    var passkeyDialog: PasskeyDialog?
+    var accountsOpen = false
+    var linkedSection: StudioLink.Section?
+    var linkSerial = 0
+
+    func open(_ link: StudioLink, in session: StudioSession) async {
+        linkedSection = link.section
+        linkSerial += 1
+        await session.openChannel(for: link)
+    }
+}
+
 /// Studio's window content on iPhone, iPad and Mac: sign-in until an account is active, then the Studio shell.
 public struct StudioRootView: View {
     @Environment(\.scenePhase) private var scenePhase
-    @State private var session: StudioSession
+    @State private var window = StudioWindowState()
+    let session: StudioSession
     private let onActiveAccountChanged: ((String) async -> Void)?
     private let onForeground: ((_ activeAccountID: String?) async -> Void)?
 
-    /// `preferences` holds per-device choices such as the last channel per account. `passkeyAuthenticator` runs the
-    /// platform passkey sheet (nil: the system one).
     public init(
-        services: StudioServices,
-        authenticator: any WebAuthenticating,
-        passkeyAuthenticator: (any PasskeyAuthenticating)? = nil,
-        preferences: UserDefaults = .standard,
+        session: StudioSession,
         onActiveAccountChanged: ((String) async -> Void)? = nil,
-        onBeforeSignOut: ((_ accountID: String, _ bearerToken: String?) async -> Void)? = nil,
         onForeground: ((_ activeAccountID: String?) async -> Void)? = nil
     ) {
-        let created = StudioSession(
-            services: services, authenticator: authenticator,
-            passkeyAuthenticator: passkeyAuthenticator ?? SystemPasskeyAuthenticator(), defaults: preferences)
-        created.onBeforeSignOut = onBeforeSignOut
-        _session = State(initialValue: created)
+        self.session = session
         self.onActiveAccountChanged = onActiveAccountChanged
         self.onForeground = onForeground
     }
@@ -38,6 +43,7 @@ public struct StudioRootView: View {
             }
         }
         .passkeyDialog(session: session)
+        .environment(window)
         .task {
             await session.start()
             await session.services.telemetry.flush()
@@ -64,7 +70,7 @@ public struct StudioRootView: View {
         // Universal links on the videos host (`/studio/…`, `/app/studio/…`); the viewer's links are not Studio's.
         .onOpenURL { url in
             guard case .studio(let link) = AppLink.parse(url) else { return }
-            Task { await session.open(link) }
+            Task { await window.open(link, in: session) }
         }
     }
 }
@@ -120,6 +126,7 @@ struct ChannelGate<Content: View>: View {
 
 #if os(iOS)
     struct StudioShell: View {
+        @Environment(StudioWindowState.self) private var window
         enum Tab: Hashable { case home, content, upload, analytics, editor }
 
         @Environment(\.l10n) private var l10n
@@ -140,15 +147,15 @@ struct ChannelGate<Content: View>: View {
             tabs
                 .safeAreaInset(edge: .top, spacing: 0) { AccountStateBanner(session: session) }
                 .sheet(isPresented: $showingAccounts) { AccountsView(session: session) }
-                .task(id: session.linkSerial) {
-                    guard let section = session.linkedSection else { return }
+                .task(id: window.linkSerial) {
+                    guard let section = window.linkedSection else { return }
                     let linked = Self.tab(for: section)
                     let target =
                         session.channelsState == .loaded
                         ? (visible.contains(linked) ? linked : Self.first(visible))
                         : linked
                     navigate(to: target)
-                    session.consumeLink()
+                    window.linkedSection = nil
                 }
                 // A tab that disappears (a feature switched off) never stays selected once channels have loaded.
                 .onChange(of: visible) { _, shown in
@@ -338,6 +345,7 @@ struct ChannelGate<Content: View>: View {
     }
 #elseif os(macOS)
     struct StudioShell: View {
+        @Environment(StudioWindowState.self) private var window
         @Environment(\.l10n) private var l10n
         let session: StudioSession
         @State private var section: StudioSection? = StudioSection.initial()
@@ -393,10 +401,14 @@ struct ChannelGate<Content: View>: View {
                             ChannelGate(session: session) { AssetLibraryView(services: session.services, channelID: $0) }
                         case .encode: EncodeQueueView(queue: encodes)
                         case .editor:
+                            let generation = session.composer.pickGeneration
                             EditorView(services: session.services, channelID: session.channel?.id) { exported in
-                                session.pendingUploads = [exported]
+                                guard generation == session.composer.pickGeneration, let file = UploadView.importFile(exported)
+                                else { return }
+                                session.composer.add([file], from: generation)
                                 navigate(to: .upload)
                             }
+                            .id(generation)
                         }
                     }
                     .toolbar {
@@ -421,15 +433,15 @@ struct ChannelGate<Content: View>: View {
             // (AutomationWindow), which a higher minimum would stretch.
             .frame(minWidth: 960, minHeight: 520)
             .sheet(isPresented: $showingAccounts) { AccountsView(session: session) }
-            .task(id: session.linkSerial) {
-                guard let linked = session.linkedSection else { return }
+            .task(id: window.linkSerial) {
+                guard let linked = window.linkedSection else { return }
                 let target = Self.section(for: linked)
                 let resolved =
                     session.channelsState == .loaded
                     ? (sections.contains(target) ? target : Self.first(sections))
                     : target
                 navigate(to: resolved)
-                session.consumeLink()
+                window.linkedSection = nil
             }
             // A section that disappears (a feature switched off) never stays selected once channels have loaded.
             .onChange(of: sections) { _, shown in
@@ -442,7 +454,7 @@ struct ChannelGate<Content: View>: View {
                 history.reset(section ?? .home)
             }
             // Pause new uploads holds the Encode page too
-            .onChange(of: session.uploads.hold, initial: true) { _, hold in
+            .onChange(of: session.account.map { session.uploads.uploadHold(for: $0.id) } ?? .off, initial: true) { _, hold in
                 encodes.follow(hold)
             }
             .onAppear {

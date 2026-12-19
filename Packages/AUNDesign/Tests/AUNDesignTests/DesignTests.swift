@@ -43,6 +43,21 @@ import Testing
             #expect(searchBar.effectiveUserInterfaceLayoutDirection == .leftToRight)
             #expect(searchBar.searchTextField.effectiveUserInterfaceLayoutDirection == .leftToRight)
         }
+
+        /// Sheets read their direction from the window's traits: the app's language sets it, whatever the system's.
+        @MainActor @Test func theWindowsTraitsCarryTheAppLanguagesDirectionToSheets() {
+            // Presentations take the window's traits; an off-screen window does not push them to children at once,
+            // so the window itself is checked (the review frames show the sheets).
+            let window = UIWindow()
+            defer { UIKitLayoutDirection.match(.en, in: [window]) }
+
+            UIKitLayoutDirection.match(.ar, in: [window])
+            #expect(window.traitOverrides.layoutDirection == .rightToLeft)
+            #expect(window.traitCollection.layoutDirection == .rightToLeft)
+
+            UIKitLayoutDirection.match(.en, in: [window])
+            #expect(window.traitCollection.layoutDirection == .leftToRight)
+        }
     #endif
 
     static let everyTheme = FanousThemeID.allCases.flatMap { [FanousTheme($0, dark: false), FanousTheme($0, dark: true)] }

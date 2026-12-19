@@ -140,9 +140,17 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
     /// A title suggested from its captions waits for review (the web's "Has title suggestion").
     public var captionTitleReady: Bool
 
+    /// The name of the file it was first uploaded with, when the API keeps it ("Look for" when uploading it again).
+    public var originalFilename: String?
+    /// That file's size in bytes, when the API keeps it (a picked file is compared with it).
+    public var fileSize: Int64?
+    /// What fixes a failed video (`processingFailure.recovery`): "process_again", "upload_again" or "contact_team".
+    public var failureRecovery: String?
+
     enum CodingKeys: String, CodingKey {
         case id, title, titleLocalized, description, descriptionLocalized, isPublic, isDraft, tags, category, language
         case views, dateCreated, uploadStatus, studioStatus, failureKind, scheduledPublishDate, attention, captionTitleReady
+        case originalFilename, fileSize, processingFailure
         case duplicateGroupID = "duplicateGroupId"
         case thumbnailURL = "thumbnailUrl"
         case channelID = "channelId"
@@ -158,7 +166,8 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
         durationSeconds: Double? = nil, views: Int = 0, likes: Int = 0, comments: Int = 0, dateCreated: Date? = nil,
         uploadStatus: String? = "ready", studioStatus: StudioStatus? = .published, failureKind: String? = nil,
         scheduledPublishDate: Date? = nil, attention: [StudioAttentionReason] = [], duplicateGroupID: String? = nil,
-        captionTitleReady: Bool = false
+        captionTitleReady: Bool = false, originalFilename: String? = nil, fileSize: Int64? = nil,
+        failureRecovery: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -184,7 +193,12 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
         self.attention = attention
         self.duplicateGroupID = duplicateGroupID
         self.captionTitleReady = captionTitleReady
+        self.originalFilename = originalFilename
+        self.fileSize = fileSize
+        self.failureRecovery = failureRecovery
     }
+
+    private struct ProcessingFailure: Decodable { var recovery: String? }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -221,6 +235,18 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
         attention = reasons.compactMap(StudioAttentionReason.init(rawValue:))
         duplicateGroupID = try? c.decodeIfPresent(String.self, forKey: .duplicateGroupID)
         captionTitleReady = (try? c.decodeIfPresent(Bool.self, forKey: .captionTitleReady)) == true
+        let name = (try? c.decodeIfPresent(String.self, forKey: .originalFilename))?.trimmingCharacters(in: .whitespaces)
+        originalFilename = name?.isEmpty == false ? name : nil
+        let size =
+            (try? c.decodeIfPresent(Int64.self, forKey: .fileSize))
+            ?? (try? c.decodeIfPresent(Double.self, forKey: .fileSize)).map { Int64($0) }
+        fileSize = size.flatMap { $0 > 0 ? $0 : nil }
+        failureRecovery = (try? c.decodeIfPresent(ProcessingFailure.self, forKey: .processingFailure))??.recovery
+    }
+
+    /// A failed upload whose only fix is sending the file again (Studio's "Upload again", as on the web and Desktop).
+    public var needsUploadAgain: Bool {
+        failureKind == "upload" && failureRecovery == "upload_again" && (studioStatus ?? .failed) == .failed
     }
 
     public func displayTitle(_ language: AppLanguage) -> String {

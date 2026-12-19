@@ -345,6 +345,7 @@
 "studio.status.scheduled" = "مجدولة";
 "studio.status.drafts" = "مسودة";
 "studio.status.processing" = "قيد المعالجة";
+"studio.edit.descriptionPrompt" = "أضف وصفًا";
 "studio.edit.title" = "العنوان";
 "studio.edit.heading" = "تعديل المرئي";
 "studio.edit.save" = "حفظ";
@@ -1627,3 +1628,48 @@
 "viewer.identity.as" = "تتفاعل باسم %@";
 "viewer.identity.open" = "يعرض قنواتك وملفك الشخصي.";
 "viewer.identity.close" = "يُخفي القائمة.";
+||||||| parent of 2a05a911 (feat(studio): Upload again for failed videos)
+
+/* الرفع مرة أخرى */
+"studio.reupload.action" = "الرفع مرة أخرى";
+"studio.reupload.rowFailed" = "تعذّر الرفع";
+"studio.reupload.title" = "الرفع مرة أخرى";
+"studio.reupload.intro" = "اختر الملف الذي رفعته أول مرة. سيعود إلى هذا المرئي بعنوانه وتفاصيله.";
+"studio.reupload.lookFor" = "ابحث عن";
+"studio.reupload.lookForHintSize" = "لا يستطيع منتقي الملفات البحث عنه: ابحث عن هذا الاسم، أو عن ملف حجمه %@.";
+"studio.reupload.lookForHint" = "لا يستطيع منتقي الملفات البحث عنه: ابحث عن هذا الاسم.";
+"studio.reupload.fromVideos" = "الاختيار من المرئيات";
+"studio.reupload.browse" = "تصفّح الملفات";
+"studio.reupload.chooseFile" = "اختيار ملف…";
+"studio.reupload.searchFolder" = "البحث في مجلد…";
+"studio.reupload.searchPrompt" = "تصفية بالاسم";
+"studio.reupload.clearFilter" = "مسح التصفية";
+"studio.reupload.folderCount.zero" = "في مجلد ‹%1$@›: لا ملفات مرئيات";
+"studio.reupload.folderCount.one" = "في مجلد ‹%1$@›: ملف مرئي واحد";
+"studio.reupload.folderCount.two" = "في مجلد ‹%1$@›: ملفّا مرئي";
+"studio.reupload.folderCount.few" = "في مجلد ‹%1$@›: %2$@ ملفات مرئيات";
+"studio.reupload.folderCount.many" = "في مجلد ‹%1$@›: %2$@ ملفًا مرئيًا";
+"studio.reupload.folderCount.other" = "في مجلد ‹%1$@›: %2$@ ملف مرئي";
+"studio.reupload.noMatches" = "لا يوجد في هذا المجلد ملف يطابق البحث.";
+"studio.reupload.picked" = "الملف المختار";
+"studio.reupload.reason.nameAndSize" = "الاسم والحجم نفسهما";
+"studio.reupload.reason.filename" = "اسم الملف نفسه";
+"studio.reupload.reason.title" = "اسم الملف يطابق العنوان";
+"studio.reupload.reason.size" = "حجم الملف نفسه";
+"studio.reupload.unknown" = "اسم الملف الأول وحجمه غير معروفين، فتعذّرت المقارنة.";
+"studio.reupload.warnTitle" = "قد لا يكون هذا الملف نفسه";
+"studio.reupload.warnSize" = "حجمه %1$@، وكان حجم الملف المرفوع أول مرة %2$@.";
+"studio.reupload.warnName" = "اسمه غير اسم الملف الأول (%@).";
+"studio.reupload.warnHint" = "يمكنك رفعه مع ذلك إن كنت متأكدًا أنه هذا المرئي.";
+"studio.reupload.upload" = "الرفع";
+"studio.reupload.uploadAnyway" = "الرفع مع ذلك";
+"studio.reupload.chooseAnother" = "اختيار ملف آخر";
+"studio.reupload.preparing" = "جارٍ تجهيز الملف…";
+"studio.reupload.uploading" = "جارٍ الرفع مرة أخرى: %@";
+"studio.reupload.background" = "يمكنك إغلاق هذه النافذة، فالرفع مستمر وتجده في صفحة الرفع.";
+"studio.reupload.done" = "رُفع الملف. تجري معالجته على الخادم.";
+"studio.reupload.failed" = "توقف الرفع.";
+"studio.reupload.retry" = "حاول مرة أخرى";
+"studio.reupload.close" = "إغلاق";
+"studio.reupload.unreadable" = "تعذّرت قراءة هذا الملف. اختر ملفًا آخر.";
+"studio.reupload.editBanner" = "لم يكتمل رفع ملف هذا المرئي. ارفعه مرة أخرى لنشره.";

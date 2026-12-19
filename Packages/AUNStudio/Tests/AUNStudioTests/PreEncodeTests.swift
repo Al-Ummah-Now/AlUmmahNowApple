@@ -184,7 +184,7 @@ struct PreEncodeQueueTests {
             studio: MinimalStudio(log: log), transfer: FixtureTUSTransfer(delay: .zero),
             store: UploadStore(url: FileManager.default.temporaryDirectory.appending(path: "q-\(UUID().uuidString).json")),
             preEncoder: encoder, encoderName: "Studio test")
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         return queue
     }
 
@@ -468,7 +468,7 @@ struct UploadPauseTests {
             store: UploadStore(url: FileManager.default.temporaryDirectory.appending(path: "q-\(UUID().uuidString).json")),
             maxParallel: maxParallel, preEncoder: encoder, encoderName: "Studio test",
             holdDefaults: holds ?? UserDefaults(suiteName: "hold-\(UUID().uuidString)"))
-        queue.accountID = "a1"
+        queue.setSignedInAccounts(["a1"])
         return queue
     }
 
@@ -486,13 +486,13 @@ struct UploadPauseTests {
         queue.enqueue([try job("first"), try job("second")])
         try await until { gate.files == ["first"] }
 
-        queue.pauseNewUploads()
+        queue.pauseNewUploads(for: "a1")
 
-        #expect(queue.hold == .newWork)
+        #expect(queue.uploadHold(for: "a1") == .newWork)
         #expect(queue.jobs[1].state == .paused)
         #expect(UploadQueue.isHeld(queue.jobs[1]))
-        #expect(queue.runningUploadCount == 1)
-        #expect(queue.runningEncodeCount == 1)
+        #expect(queue.runningUploadCount(for: "a1") == 1)
+        #expect(queue.runningEncodeCount(for: "a1") == 1)
         gate.opens()
         try await until { queue.jobs[0].state == .done }
         try await Task.sleep(for: .milliseconds(200))
@@ -501,8 +501,8 @@ struct UploadPauseTests {
         #expect(queue.jobs[1].state == .paused)
         #expect(queue.jobs[1].preEncode == nil)
 
-        queue.resumeUploads()
-        #expect(queue.hold == .off)
+        queue.resumeUploads(for: "a1")
+        #expect(queue.uploadHold(for: "a1") == .off)
         try await until { queue.jobs[1].state == .done }
         #expect(gate.files == ["first", "second"])
     }
@@ -512,19 +512,19 @@ struct UploadPauseTests {
         let gate = Gate()
         let queue = queue(log, encoder: gatedEncoder(log, gate))
         queue.enqueue([try job("first"), try job("second")])
-        try await until { gate.files == ["first"] && queue.runningEncodeCount == 1 }
+        try await until { gate.files == ["first"] && queue.runningEncodeCount(for: "a1") == 1 }
 
-        queue.pauseEverythingNow()
+        queue.pauseEverythingNow(for: "a1")
 
-        #expect(queue.hold == .everything)
+        #expect(queue.uploadHold(for: "a1") == .everything)
         #expect(queue.jobs.allSatisfy(UploadQueue.isHeld))
-        try await until { queue.runningUploadCount == 0 && queue.runningEncodeCount == 0 }
+        try await until { queue.runningUploadCount(for: "a1") == 0 && queue.runningEncodeCount(for: "a1") == 0 }
         // The encode stopped and waits to begin again from the start
         try await until { queue.jobs[0].preEncode == nil }
         #expect(queue.jobs[0].state == .paused)
 
         gate.opens()
-        queue.resumeUploads()
+        queue.resumeUploads(for: "a1")
         try await until { queue.jobs.allSatisfy { $0.state == .done } }
         #expect(queue.jobs[0].preEncode == .ready)
         #expect(queue.jobs[1].preEncode == .ready)
@@ -533,7 +533,7 @@ struct UploadPauseTests {
     @Test func filesAddedWhilePausedWaitAndARowResumedByHandGoes() async throws {
         let log = CallLog()
         let queue = queue(log, encoder: nil)
-        queue.pauseNewUploads()
+        queue.pauseNewUploads(for: "a1")
         queue.enqueue([try job("one"), try job("two")])
         #expect(queue.jobs.allSatisfy(UploadQueue.isHeld))
         try await Task.sleep(for: .milliseconds(100))
@@ -542,23 +542,20 @@ struct UploadPauseTests {
         queue.resume(queue.jobs[1].id)
         try await until { queue.jobs[1].state == .done }
         #expect(queue.jobs[0].state == .paused)
-        #expect(queue.hold == .newWork)
+        #expect(queue.uploadHold(for: "a1") == .newWork)
     }
 
     @Test func thePauseIsTheAccountsAndIsKeptForTheNextLaunch() throws {
         let holds = try #require(UserDefaults(suiteName: "hold-\(UUID().uuidString)"))
         let log = CallLog()
         let first = queue(log, encoder: nil, holds: holds)
-        first.pauseEverythingNow()
+        first.pauseEverythingNow(for: "a1")
 
         let again = queue(log, encoder: nil, holds: holds)
-        #expect(again.hold == .everything)
-        again.accountID = "a2"
-        #expect(again.hold == .off)
-        again.accountID = "a1"
-        #expect(again.hold == .everything)
-        again.resumeUploads()
-        #expect(queue(log, encoder: nil, holds: holds).hold == .off)
+        #expect(again.uploadHold(for: "a1") == .everything)
+        #expect(again.uploadHold(for: "a2") == .off)
+        again.resumeUploads(for: "a1")
+        #expect(queue(log, encoder: nil, holds: holds).uploadHold(for: "a1") == .off)
     }
 
     @Test func theNoteSaysWhatStillRunsAndThatItFinishes() async throws {
@@ -566,19 +563,19 @@ struct UploadPauseTests {
         let gate = Gate()
         let queue = queue(log, encoder: gatedEncoder(log, gate), maxParallel: 2)
         queue.enqueue([try job("one"), try job("two"), try job("three")])
-        try await until { queue.runningEncodeCount == 2 }
+        try await until { queue.runningEncodeCount(for: "a1") == 2 }
 
-        queue.pauseNewUploads()
+        queue.pauseNewUploads(for: "a1")
 
         #expect(
-            UploadQueueSection.holdNote(queue, L10n(.en))
+            UploadQueueSection.holdNote(queue, accountID: "a1", L10n(.en))
                 == "Uploads are paused: nothing new starts, no upload and no encode, until you choose Resume uploads, also after "
                 + "you close the app. Still running, and will finish: 2 files uploading and 2 files encoding.")
-        let arabic = UploadQueueSection.holdNote(queue, L10n(.ar))
+        let arabic = UploadQueueSection.holdNote(queue, accountID: "a1", L10n(.ar))
         #expect(arabic.contains("ملفان يُرفعان"))
         #expect(arabic.contains("ملفان يُرمَّزان"))
-        queue.pauseEverythingNow()
-        #expect(UploadQueueSection.holdNote(queue, L10n(.en)) == L10n(.en)("studio.upload.hold.everything"))
+        queue.pauseEverythingNow(for: "a1")
+        #expect(UploadQueueSection.holdNote(queue, accountID: "a1", L10n(.en)) == L10n(.en)("studio.upload.hold.everything"))
         gate.opens()
     }
 

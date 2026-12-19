@@ -22,6 +22,10 @@
             // Appearance changes apply when views enter a window. Update search bars already on screen too.
             for window in windows {
                 updateSearchBars(in: window, direction: direction)
+                // A sheet's SwiftUI content takes its layout direction from the presentation's traits, not from the
+                // root view's environment: without this, sheets laid out left to right in Arabic while their UIKit
+                // bars were right to left. Every presentation in the window inherits the window's override.
+                window.traitOverrides.layoutDirection = language.isRTL ? .rightToLeft : .leftToRight
             }
         }
 

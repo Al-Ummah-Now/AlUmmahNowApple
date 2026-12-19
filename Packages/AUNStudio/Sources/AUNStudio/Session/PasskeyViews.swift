@@ -163,16 +163,17 @@ extension View {
 }
 
 private struct StudioPasskeyDialog: ViewModifier {
+    @Environment(StudioWindowState.self) private var window
     @Bindable var session: StudioSession
     let host: PasskeyDialogHost
 
     func body(content: Content) -> some View {
         content.sheet(
             item: Binding(
-                get: { (session.accountsOpen == (host == .accounts)) ? session.passkeyDialog : nil },
-                set: { session.passkeyDialog = $0 })
+                get: { (window.accountsOpen == (host == .accounts)) ? window.passkeyDialog : nil },
+                set: { window.passkeyDialog = $0 })
         ) { dialog in
-            PasskeyDialogSheet(dialog: dialog) { action in Task { await session.perform(action) } }
+            PasskeyDialogSheet(dialog: dialog) { action in Task { window.passkeyDialog = await session.perform(action) } }
         }
     }
 }

@@ -114,10 +114,10 @@ struct PasskeyFlowTests {
         let authenticator = FixturePasskeyAuthenticator()
         let session = session(service: service, authenticator: authenticator, accounts: accounts)
         await session.start()
-        await session.signInWithPasskey()
+        let dialog = await session.signInWithPasskey()
         #expect(session.phase == .signedIn)
         #expect(session.account?.id == creator.id)
-        #expect(session.passkeyDialog == nil)
+        #expect(dialog == nil)
         #expect(await service.calls == ["options auth.fixtures.invalid", "verify k1"])
         #expect(await service.signInClient == "fixture-client")
         #expect(await service.signInChallenge == "fixture-challenge")
@@ -131,30 +131,30 @@ struct PasskeyFlowTests {
     @Test func cancellingTheSheetShowsNothing() async {
         let session = session(authenticator: FixturePasskeyAuthenticator(outcome: .cancel))
         await session.start()
-        await session.signInWithPasskey()
+        let dialog = await session.signInWithPasskey()
         #expect(session.phase == .signedOut)
-        #expect(session.passkeyDialog == nil)
+        #expect(dialog == nil)
         #expect(session.notice == nil)
     }
 
     @Test func noPasskeyForTheAccountOffersAnotherWay() async {
         let session = session(service: FixturePasskeyService(outcome: .noCredential))
         await session.start()
-        await session.signInWithPasskey()
+        var dialog = await session.signInWithPasskey()
         #expect(session.phase == .signedOut)
-        #expect(session.passkeyDialog?.messageKey == "passkey.noCredential")
-        #expect(session.passkeyDialog?.action == .signInAnotherWay(addingAccount: false))
+        #expect(dialog?.messageKey == "passkey.noCredential")
+        #expect(dialog?.action == .signInAnotherWay(addingAccount: false))
         // "Sign in another way" is the unchanged browser sign-in.
-        await session.perform(.signInAnotherWay(addingAccount: false))
-        #expect(session.passkeyDialog == nil)
+        dialog = await session.perform(.signInAnotherWay(addingAccount: false))
+        #expect(dialog == nil)
         #expect(session.phase == .signedIn)
     }
 
     @Test func tooManyTriesSaysSo() async {
         let session = session(service: FixturePasskeyService(outcome: .rateLimited))
         await session.start()
-        await session.signInWithPasskey()
-        #expect(session.passkeyDialog?.messageKey == "passkey.rateLimited")
+        let dialog = await session.signInWithPasskey()
+        #expect(dialog?.messageKey == "passkey.rateLimited")
     }
 
     @Test func addingAPasskeyToTheActiveAccount() async throws {
@@ -163,8 +163,8 @@ struct PasskeyFlowTests {
         let session = session(signedIn: true, service: service, accounts: accounts)
         await session.start()
         let expectedToken = try #require(await accounts.accessToken())
-        await session.addPasskey()
-        #expect(session.passkeyDialog == .added)
+        let dialog = await session.addPasskey()
+        #expect(dialog == .added)
         #expect(await service.calls == ["register/options", "register/verify k2"])
         #expect(await service.tokens == [expectedToken])
     }
@@ -173,11 +173,11 @@ struct PasskeyFlowTests {
         let service = RecordingPasskeyService(stepUps: 1)
         let session = session(signedIn: true, service: service)
         await session.start()
-        await session.addPasskey()
-        #expect(session.passkeyDialog?.messageKey == "passkey.stale")
-        #expect(session.passkeyDialog?.action == .signInAgain)
-        await session.perform(.signInAgain)
-        #expect(session.passkeyDialog == .added)
+        var dialog = await session.addPasskey()
+        #expect(dialog?.messageKey == "passkey.stale")
+        #expect(dialog?.action == .signInAgain)
+        dialog = await session.perform(.signInAgain)
+        #expect(dialog == .added)
         #expect(session.account?.id == FixtureAccountService.creator.id)
         #expect(await service.calls == ["register/options", "register/options", "register/verify k2"])
     }
@@ -185,10 +185,10 @@ struct PasskeyFlowTests {
     @Test func aSecondStepUpAfterSigningInAgainFailsInsteadOfLooping() async {
         let session = session(signedIn: true, service: RecordingPasskeyService(stepUps: 2))
         await session.start()
-        await session.addPasskey()
-        await session.perform(.signInAgain)
-        #expect(session.passkeyDialog?.messageKey == "passkey.addFailed")
-        #expect(session.passkeyDialog?.action == nil)
+        var dialog = await session.addPasskey()
+        dialog = await session.perform(.signInAgain)
+        #expect(dialog?.messageKey == "passkey.addFailed")
+        #expect(dialog?.action == nil)
     }
 
     @Test func signingInAgainAsAnotherAccountAddsNothing() async {
@@ -198,9 +198,9 @@ struct PasskeyFlowTests {
         let session = session(
             signedIn: true, service: service, accounts: ScriptedAccounts(signedIn: creator, next: other))
         await session.start()
-        await session.addPasskey()
-        await session.perform(.signInAgain)
-        #expect(session.passkeyDialog == .otherAccount(creator.label))
+        var dialog = await session.addPasskey()
+        dialog = await session.perform(.signInAgain)
+        #expect(dialog == .otherAccount(creator.label))
         #expect(session.account?.id == "other")
         #expect(await service.calls == ["register/options"])
     }
@@ -209,16 +209,16 @@ struct PasskeyFlowTests {
         let session = session(
             signedIn: true, authenticator: ThrowingPasskeyAuthenticator(error: PasskeyError.alreadyRegistered))
         await session.start()
-        await session.addPasskey()
-        #expect(session.passkeyDialog?.messageKey == "passkey.exists")
+        let dialog = await session.addPasskey()
+        #expect(dialog?.messageKey == "passkey.exists")
     }
 
     @Test func firstPasskeyOnTheWebOffersTheSetupPage() async {
         let session = session(signedIn: true, service: FixturePasskeyService(outcome: .emailCode))
         await session.start()
-        await session.addPasskey()
-        #expect(session.passkeyDialog?.messageKey == "passkey.emailCode")
-        guard case .openSetupPage(let url) = session.passkeyDialog?.action else {
+        let dialog = await session.addPasskey()
+        #expect(dialog?.messageKey == "passkey.emailCode")
+        guard case .openSetupPage(let url) = dialog?.action else {
             Issue.record("no setup page offered")
             return
         }
@@ -230,10 +230,10 @@ struct PasskeyFlowTests {
         let session = session(signedIn: true, service: FixturePasskeyService(outcome: .featureOff))
         await session.start()
         #expect(session.canAddPasskey)
-        await session.addPasskey()
+        let dialog = await session.addPasskey()
         #expect(!session.canAddPasskey)
-        #expect(session.passkeyDialog?.messageKey == "passkey.unavailable")
-        #expect(session.passkeyDialog?.action == nil)
+        #expect(dialog?.messageKey == "passkey.unavailable")
+        #expect(dialog?.action == nil)
     }
 
     @Test func noPasskeySignInWhileAnAccountIsBeingDeleted() async {
@@ -241,7 +241,7 @@ struct PasskeyFlowTests {
         let session = session(service: service)
         await session.start()
         session.isDeletingAccount = true
-        await session.signInWithPasskey(addingAccount: true)
+        _ = await session.signInWithPasskey(addingAccount: true)
         #expect(await service.calls.isEmpty)
         #expect(session.phase == .signedOut)
     }

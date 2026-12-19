@@ -9,9 +9,14 @@ extension UploadQueue {
 
     static func isHeld(_ job: UploadJob) -> Bool { job.state == .paused && job.failure == heldKey }
 
+    /// The pause of `accountID`'s uploads: the one set in this run, else the saved one.
+    public func uploadHold(for accountID: String) -> UploadHold {
+        holds[accountID] ?? UploadHold.saved(for: accountID, in: holdDefaults)
+    }
+
     /// Nothing new starts: no upload that has not started, and no pre-encode. What runs finishes.
-    public func pauseNewUploads() {
-        guard let accountID, hold == .off else { return }
+    public func pauseNewUploads(for accountID: String) {
+        guard uploadHold(for: accountID) == .off else { return }
         setHold(.newWork, for: accountID)
         for job in jobs where job.accountID == accountID && job.state == .waiting && tasks[job.id] == nil {
             update(job.id) {
@@ -22,10 +27,10 @@ extension UploadQueue {
     }
 
     /// What runs stops too: uploads where they are (they go on from there), pre-encodes to begin again from the start.
-    public func pauseEverythingNow() {
-        guard let accountID, hold != .everything else { return }
+    public func pauseEverythingNow(for accountID: String) {
+        guard uploadHold(for: accountID) != .everything else { return }
         setHold(.everything, for: accountID)
-        letGo = []
+        letGo.subtract(jobs.filter { $0.accountID == accountID }.map(\.id))
         for job in jobs where job.accountID == accountID && (job.state == .waiting || job.isActive) {
             update(job.id) {
                 $0.state = .paused
@@ -38,10 +43,10 @@ extension UploadQueue {
     }
 
     /// Everything that waits for it goes again, in the queue's order (the uploads that were running come first in it).
-    public func resumeUploads() {
-        guard let accountID, hold != .off else { return }
+    public func resumeUploads(for accountID: String) {
+        guard uploadHold(for: accountID) != .off else { return }
         setHold(.off, for: accountID)
-        letGo = []
+        letGo.subtract(jobs.filter { $0.accountID == accountID }.map(\.id))
         for job in jobs where job.accountID == accountID && Self.isHeld(job) {
             update(job.id) {
                 $0.state = .waiting
@@ -51,16 +56,18 @@ extension UploadQueue {
         kick()
     }
 
-    /// Uploads of the active account that run now.
-    public var runningUploadCount: Int { jobs.filter { $0.accountID == accountID && tasks[$0.id] != nil }.count }
+    /// Uploads of `accountID` that run now.
+    public func runningUploadCount(for accountID: String) -> Int {
+        jobs.filter { $0.accountID == accountID && tasks[$0.id] != nil }.count
+    }
 
-    /// Pre-encodes of the active account that run now.
-    public var runningEncodeCount: Int {
+    /// Pre-encodes of `accountID` that run now.
+    public func runningEncodeCount(for accountID: String) -> Int {
         jobs.filter { $0.accountID == accountID && preEncodeTasks[$0.id] != nil }.count
     }
 
     fileprivate func setHold(_ value: UploadHold, for accountID: String) {
-        hold = value
+        holds[accountID] = value
         value.save(for: accountID, in: holdDefaults)
     }
 }

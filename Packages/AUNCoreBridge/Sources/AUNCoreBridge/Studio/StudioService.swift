@@ -1,5 +1,7 @@
 import Foundation
 
+public struct UploadAlreadyCompleted: Error, Equatable { public init() {} }
+
 /// Creator Studio calls to api-videos, the same routes the web Studio uses. Every call acts as the active account.
 public protocol StudioServicing: Sendable {
     /// Channels the person owns or helps run, owned first (`GET /api/channels/access`).
@@ -8,6 +10,8 @@ public protocol StudioServicing: Sendable {
     /// A channel's playlists, private ones included for its owner.
     func playlists(channelID: String) async throws -> [StudioPlaylist]
     func playlists(channelID: String, accountID: String?) async throws -> [StudioPlaylist]
+
+    func reportUploadFailure(videoID: String, reason: String, channelID: String, accountID: String?) async throws
 
     // MARK: Upload (initiate → TUS through the api-videos proxy → complete)
     func initiateUpload(_ upload: UploadInitiation, channelID: String) async throws -> UploadTicket
@@ -235,6 +239,26 @@ public struct NativeStudioService: StudioServicing {
         ).result
     }
 
+    public func reportUploadFailure(videoID: String, reason: String, channelID: String, accountID: String?) async throws {
+        let path = "/api/videos/upload/failed/\(try Self.checkedSegment(videoID))"
+        for delay in [0, 2, 10, 30] {
+            try Task.checkCancellation()
+            if delay > 0 { try await Task.sleep(for: .seconds(delay)) }
+            do {
+                try await client.sendRaw(
+                    .post, path, channelID: channelID, body: ["reason": String(reason.prefix(500))], accountID: accountID)
+                return
+            } catch {
+                guard delay < 30 else { throw error }
+                switch error {
+                case CoreError.offline, is URLError: continue
+                case CoreError.http(let status) where status >= 500 || [408, 429].contains(status): continue
+                default: throw error
+                }
+            }
+        }
+    }
+
     private struct Complete: Encodable {
         let videoId: String
         let fileSize: Int64
@@ -251,7 +275,7 @@ public struct NativeStudioService: StudioServicing {
     }
 
     public func tusEndpoint() async throws -> (url: URL, headers: [String: String]) {
-        guard let token = try await client.accounts.accessToken() else { throw CoreError.signInRequired }
+        guard let token = try await client.token(for: nil) else { throw CoreError.signInRequired }
         return (client.baseURL.appending(path: "/api/videos/tus"), ["Authorization": "Bearer \(token)"])
     }
 

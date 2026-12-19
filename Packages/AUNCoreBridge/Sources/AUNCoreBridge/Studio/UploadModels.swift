@@ -236,18 +236,24 @@ public struct UploadTicket: Hashable, Sendable, Codable {
     public var chunkSize: Int
     /// Set when the server reuses an earlier unfinished upload: resume at `/api/videos/tus/<id>`.
     public var tusUploadID: String?
+    /// The size of that earlier upload's file (resume only): another size is another file, which starts a new upload.
+    public var tusUploadFileSize: Int64?
 
-    public init(videoID: String, tusSessionID: String, chunkSize: Int, tusUploadID: String? = nil) {
+    public init(
+        videoID: String, tusSessionID: String, chunkSize: Int, tusUploadID: String? = nil, tusUploadFileSize: Int64? = nil
+    ) {
         self.videoID = videoID
         self.tusSessionID = tusSessionID
         self.chunkSize = chunkSize
         self.tusUploadID = tusUploadID
+        self.tusUploadFileSize = tusUploadFileSize
     }
 
     enum CodingKeys: String, CodingKey {
         case videoID = "videoId"
         case tusSessionID = "tusSessionId"
         case tusUploadID = "tusUploadId"
+        case tusUploadFileSize
         case chunkSize
     }
 }
