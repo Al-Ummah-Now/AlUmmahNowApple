@@ -240,22 +240,25 @@ private struct ViewerCalendarList: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func eventCaption(_ event: CalendarEvent) -> some View {
-        let caption = VStack(alignment: .leading, spacing: 8) {
+    @ViewBuilder private func eventCaption(_ event: CalendarEvent) -> some View {
+        #if os(tvOS)
+            eventText(event)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Fanous.surfaceRaised)
+        #else
+            eventText(event)
+        #endif
+    }
+
+    private func eventText(_ event: CalendarEvent) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             Text(event.title).font(.headline).foregroundStyle(Fanous.textPrimary).lineLimit(2)
             Text(event.viewerMetadata(l10n.language))
                 .font(.caption)
                 .foregroundStyle(Fanous.textMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        #if os(tvOS)
-            return caption
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Fanous.surfaceRaised)
-        #else
-            return caption
-        #endif
     }
 
 }
