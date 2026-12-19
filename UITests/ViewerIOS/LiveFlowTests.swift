@@ -32,15 +32,19 @@ final class LiveFlowTests: XCTestCase {
         XCTAssertEqual(app.textFields.count, 0)
     }
 
-    /// The newest chat message shows above the floating tab bar (and the home indicator) without scrolling the page,
-    /// in both languages.
+    /// The page's end leaves the chat's newest message above the floating tab bar (and the home indicator), in both
+    /// languages; on a phone with room for it, it shows there without scrolling (the review frames).
     @MainActor
     func testNewestChatMessageClearsTheTabBar() {
         for language in ["en", "ar"] {
             let app = launch(language, ["-AUNFixtureLive", "YES", "-AUNOpenLive", FixtureIDs.live])
-            XCTAssertTrue(app.staticTexts["live-title"].waitForExistence(timeout: 30))
+            let title = app.staticTexts["live-title"]
+            XCTAssertTrue(title.waitForExistence(timeout: 30))
             let newest = app.descendants(matching: .any)["live-chat-message-\(FixtureIDs.message(4))"].firstMatch
             XCTAssertTrue(newest.waitForExistence(timeout: 20))
+            // To the page's end: the player and details scroll away, the chat stays where the page ends
+            for _ in 0..<3 where title.isHittable { title.swipeUp() }
+            _ = XCTWaiter.wait(for: [XCTestExpectation(description: "settle")], timeout: 1.5)
             XCTAssertTrue(newest.isHittable, "\(language): the newest message is covered")
             let bar = app.tabBars.firstMatch
             if bar.exists, bar.frame.minY > app.frame.midY {

@@ -166,10 +166,12 @@ final class ViewerFlowTests: XCTestCase {
             "-AUNLanguage", "en", "-AUNTheme", "dark",
         ]
         app.launch()
-        let chatMenu = app.buttons["chat-actions-\(FixtureIDs.message(0))"]
+        let chatMenu = app.buttons["chat-actions-\(FixtureIDs.message(4))"]
         XCTAssertTrue(chatMenu.waitForExistence(timeout: 30))
+        // The page's end, where the whole chat is on screen on a short phone too
+        app.staticTexts["live-title"].swipeUp()
         chatMenu.tap()
-        let blockUser = app.buttons["block-chat-user-\(FixtureIDs.message(0))"]
+        let blockUser = app.buttons["block-chat-user-\(FixtureIDs.message(4))"]
         XCTAssertTrue(blockUser.waitForExistence(timeout: 10))
         blockUser.tap()
         XCTAssertTrue(app.buttons["block-confirm-action"].waitForExistence(timeout: 10))
@@ -177,7 +179,8 @@ final class ViewerFlowTests: XCTestCase {
 
         let gone = NSPredicate(format: "exists == false")
         XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: gone, evaluatedWith: chatMenu)], timeout: 10), .completed)
-        XCTAssertTrue(app.buttons["chat-actions-\(FixtureIDs.message(2))"].exists)
+        // The message before it is the newest now, still there
+        XCTAssertTrue(app.buttons["chat-actions-\(FixtureIDs.message(3))"].waitForExistence(timeout: 10))
 
         // Navigate back to Home and remove the block from Settings so the unblock path is exercised too.
         returnHome(app)
