@@ -13,15 +13,22 @@ import XCTest
                 let watch = app.buttons[language == "ar" ? "شاهد الآن" : "Watch now"].firstMatch
                 ViewerNavigationFrames.open(watch, in: app)
             #else
-                let app = StoreScreenshot.launch(language, theme, extra: ["-AUNOpenVideo", FixtureIDs.video])
+                // The video under the id Up next and the home rails list it by, so Up next leaves it out.
+                let app = StoreScreenshot.launch(language, theme, extra: ["-AUNOpenVideo", FixtureIDs.firstVideo])
             #endif
             let link = app.buttons["watch-channel-link"].firstMatch
             XCTAssertTrue(link.waitForExistence(timeout: 30), app.debugDescription)
             XCTAssertTrue(app.staticTexts["watch-channel-subscribers"].firstMatch.waitForExistence(timeout: 15))
             #if os(iOS)
-                // The channel row where the title was, so the frame shows it with the description and Up next under it.
-                let title = app.staticTexts["watch-title"].firstMatch
-                scroll(app, at: link, by: -(link.frame.minY - title.frame.minY))
+                if UIDevice.current.userInterfaceIdiom == .phone {
+                    // The player stays at the top of an iPhone screen: the row just under it, the title and views
+                    // wholly above, so nothing shows cut in half where the page meets the player.
+                    align(app.otherElements["watch-channel"].firstMatch, at: pageTop(app) + 2, in: app)
+                } else {
+                    // The channel row where the title was, with the description and Up next under it.
+                    let title = app.staticTexts["watch-title"].firstMatch
+                    scroll(app, at: link, by: -(link.frame.minY - title.frame.minY))
+                }
             #endif
             StoreScreenshot.capture(
                 app, test, .init(language: language, theme: theme, index: 50, name: "watch-channel"), edgeAttempts: 6,
@@ -30,8 +37,8 @@ import XCTest
             let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "card-channel-")).firstMatch
             XCTAssertTrue(card.waitForExistence(timeout: 20), app.debugDescription)
             #if os(iOS)
-                // The first Up next card whole, its channel line just above the bottom of the screen.
-                scroll(app, at: card, by: app.frame.maxY - FrameEdges.gap - 16 - card.frame.maxY)
+                // The Up next heading at the top of the page, the chapters wholly above it and the first card whole.
+                align(app.staticTexts["watch-up-next"].firstMatch, at: pageTop(app) + 8, in: app)
             #else
                 reveal(card, in: app)
             #endif
@@ -127,6 +134,26 @@ import XCTest
             guard let y = range(parts[0]), let x = range(parts[2]) else { return nil }
             return CGRect(x: x.0, y: y.0, width: x.1 - x.0, height: y.1 - y.0)
         }
+
+        #if os(iOS)
+            /// The top of the page's visible part: under the navigation bar, and on an iPhone under the player, which
+            /// stays put while the page scrolls.
+            private static func pageTop(_ app: XCUIApplication) -> CGFloat {
+                let page = app.scrollViews.containing(.staticText, identifier: "watch-up-next").firstMatch
+                let bar = app.navigationBars.firstMatch
+                return max(page.exists ? page.frame.minY : 0, bar.exists ? bar.frame.maxY : 0)
+            }
+
+            /// Scrolls until `element`'s top is at `y`, within a few points.
+            private static func align(_ element: XCUIElement, at y: CGFloat, in app: XCUIApplication) {
+                XCTAssertTrue(element.waitForExistence(timeout: 15), app.debugDescription)
+                for _ in 0..<4 {
+                    let delta = y - element.frame.minY
+                    if abs(delta) <= 3 { return }
+                    scroll(app, at: element, by: delta)
+                }
+            }
+        #endif
 
         /// Scrolls until `element` is on screen, a few steps at most.
         private static func reveal(_ element: XCUIElement, in app: XCUIApplication) {

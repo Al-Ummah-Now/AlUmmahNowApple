@@ -18,7 +18,9 @@ public struct FixtureCatalogService: CatalogServicing {
         return copy
     }
 
-    /// The first video under an id as long as real ones (`-AUNOpenVideo`).
+    /// The first video under an id as long as real ones (`-AUNOpenVideo`), for addresses that carry it. The rails
+    /// still list that video under its own id, so a page opened by this id finds it again in Up next: open
+    /// `fixture-7` where other videos show.
     public static let longID = "9a4f6c20-e8d1-47b3-b5f9-0d72e6a18c34"
 
     /// The fixture channel's published public videos (`FixtureLibrary`), most viewed first; the ones Studio holds as
