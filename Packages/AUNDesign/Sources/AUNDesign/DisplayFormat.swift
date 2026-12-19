@@ -146,6 +146,26 @@ public enum DisplayFormat {
         self.date(date, .dateTime, language)
     }
 
+    /// A notification's time as the web's `relativeTime` (lib/notifications/render.ts): "Just now" under a minute, then
+    /// whole minutes, hours and days ("5 min ago", «منذ ٥ دقائق», «منذ ساعتين»), and from 30 days the numeric date
+    /// ("12/16/2026", «١٦‏/١٢‏/٢٠٢٦»). Keys `notifications.ago.*`, with the web's CLDR plural forms.
+    public static func notificationTime(_ date: Date, now: Date = .now, _ l10n: L10n) -> String {
+        let minutes = Int((now.timeIntervalSince(date) / 60).rounded(.down))
+        if minutes < 1 { return l10n("notifications.ago.justNow") }
+        let (unit, count): (String, Int) =
+            switch minutes {
+            case ..<60: ("minutes", minutes)
+            case ..<(24 * 60): ("hours", minutes / 60)
+            case ..<(30 * 24 * 60): ("days", minutes / (24 * 60))
+            default: ("", 0)
+            }
+        guard !unit.isEmpty else {
+            return self.date(date, .dateTime.day().month(.defaultDigits).year(), l10n.language)
+        }
+        let key = "notifications.ago.\(unit)"
+        return l10n("\(key).\(pluralCategory(count, l10n.language))", self.number(count, l10n.language))
+    }
+
     /// "3 hr. ago", "قبل ٣ ساعات".
     public static func relative(
         _ date: Date, to now: Date, _ language: AppLanguage,
