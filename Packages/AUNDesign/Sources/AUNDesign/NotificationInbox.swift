@@ -237,7 +237,8 @@
 
         private var inboxSection: some View {
             VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-                if !items.isEmpty {
+                // Only while something is unread, as on the web.
+                if items.contains(where: { !$0.isRead }) {
                     HStack {
                         Spacer()
                         Button(l10n("notifications.markAllRead")) {
@@ -286,41 +287,28 @@
                         .fanousMaterial(.card) { .rounded($0.lg) }
                 } else {
                     ForEach(items) { item in
-                        if let target = item.actionUrl, let onOpenItem {
-                            Button {
-                                dismiss()
-                                onOpenItem(target)
-                            } label: {
+                        // The read toggle sits beside the row, not inside its button, as the web's NotificationRow.
+                        HStack(alignment: .top, spacing: 0) {
+                            if let target = item.actionUrl, let onOpenItem {
+                                Button {
+                                    // Opening an unread notification reads it, as on the web.
+                                    if !item.isRead { Task { await setRead(true, item.id) } }
+                                    dismiss()
+                                    onOpenItem(target)
+                                } label: {
+                                    row(item)
+                                }.buttonStyle(.plain)
+                            } else {
                                 row(item)
-                            }.buttonStyle(.plain)
-                        } else {
-                            row(item)
+                            }
+                            readToggle(item)
+                                .padding(.top, FanousScale.spacingSm)
+                                .padding(.trailing, FanousScale.spacingSm)
                         }
+                        .fanousMaterial(.card) { .rounded($0.md) }
                     }
                 }
             }
-        }
-
-        private func row(_ item: NotificationEntry) -> some View {
-            HStack(alignment: .top, spacing: FanousScale.spacingMd) {
-                Circle()
-                    .fill(Fanous.primary)
-                    .opacity(item.isRead ? 0 : 1)
-                    .frame(width: 8, height: 8)
-                    .padding(.top, 6)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(Self.localizedTitle(for: item, l10n: l10n))
-                        .fanousFont(.body)
-                        .fontWeight(item.isRead ? .regular : .semibold)
-                        .foregroundStyle(Fanous.textPrimary)
-                    Text(DisplayFormat.notificationTime(item.createdAt, l10n))
-                        .fanousFont(.caption)
-                        .foregroundStyle(Fanous.textSecondary)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(FanousScale.spacingMd)
-            .fanousMaterial(.card) { .rounded($0.md) }
         }
 
         private var quietHoursSection: some View {
@@ -461,6 +449,59 @@
     }
 
     extension NotificationsSheetView {
+        fileprivate func row(_ item: NotificationEntry) -> some View {
+            HStack(alignment: .top, spacing: FanousScale.spacingMd) {
+                Circle()
+                    .fill(Fanous.primary)
+                    .opacity(item.isRead ? 0 : 1)
+                    .frame(width: 8, height: 8)
+                    .padding(.top, 6)
+                    .accessibilityLabel(l10n("notifications.unread"))
+                    .accessibilityHidden(item.isRead)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(Self.localizedTitle(for: item, l10n: l10n))
+                        .fanousFont(.body)
+                        .fontWeight(item.isRead ? .regular : .semibold)
+                        .foregroundStyle(Fanous.textPrimary)
+                    Text(DisplayFormat.notificationTime(item.createdAt, l10n))
+                        .fanousFont(.caption)
+                        .foregroundStyle(Fanous.textSecondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(FanousScale.spacingMd)
+            .contentShape(Rectangle())
+        }
+
+        /// The web row's Mark as read / Mark as unread button (`NotificationRow`).
+        fileprivate func readToggle(_ item: NotificationEntry) -> some View {
+            let label = l10n(item.isRead ? "notifications.markUnread" : "notifications.markRead")
+            return Button {
+                Task { await setRead(!item.isRead, item.id) }
+            } label: {
+                Image(systemName: item.isRead ? "envelope" : "checkmark")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(Fanous.textMuted)
+                    .frame(width: 32, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(label)
+            .accessibilityLabel(label)
+            .accessibilityIdentifier(item.isRead ? "notifications-mark-unread" : "notifications-mark-read")
+        }
+
+        fileprivate func setRead(_ read: Bool, _ id: String) async {
+            guard let badge = try? await service.setRead(read, ids: [id]) else { return }
+            onBadgeUpdate(badge)
+            items = items.map {
+                guard $0.id == id else { return $0 }
+                var copy = $0
+                copy.readAt = read ? (copy.readAt ?? .now) : nil
+                return copy
+            }
+        }
+
         /// Half-hour options plus any stored off-grid minute (web's `buildQuietMinuteOptions(extra)`), sorted.
         public static func quietMinuteOptions(including extra: [Int] = []) -> [Int] {
             var set = Set(stride(from: 0, to: 1440, by: 30))

@@ -141,6 +141,8 @@ public protocol NotificationsServicing: Sendable {
     func list(limit: Int) async throws -> ([NotificationEntry], NotificationBadge)
     func markSeen(ids: [String]) async throws -> (NotificationBadge, [String])
     func markAllRead() async throws -> NotificationBadge
+    /// `POST /api/notifications/read` or `/unread` with `{ ids }`: one row's read state, as the web's row buttons.
+    func setRead(_ read: Bool, ids: [String]) async throws -> NotificationBadge
     func quietHours() async throws -> NotificationQuietHours
     func updateQuietHours(_ quietHours: NotificationQuietHours) async throws -> NotificationQuietHours
 }
@@ -387,6 +389,15 @@ public struct NativeNotificationsService: NotificationsServicing {
         return env.result.toBadge()
     }
 
+    public func setRead(_ read: Bool, ids: [String]) async throws -> NotificationBadge {
+        guard let token = try await auth.accessToken() else { throw CoreError.signInRequired }
+        let body = try JSONSerialization.data(withJSONObject: ["ids": Array(ids.prefix(100))])
+        let path = read ? "/api/notifications/read" : "/api/notifications/unread"
+        let data = try await client.send(method: "POST", path: path, body: body, bearerToken: token)
+        let env = try JSONDecoder().decode(ResultEnvelope<CountsBody>.self, from: data)
+        return env.result.toBadge()
+    }
+
     public func quietHours() async throws -> NotificationQuietHours {
         guard let token = try await auth.accessToken() else { return NotificationQuietHours() }
         let env: ResultEnvelope<SettingsResult> = try await client.get("/api/notifications/settings", bearerToken: token)
@@ -524,6 +535,13 @@ public actor FixtureNotificationsService: NotificationsServicing {
     public func markAllRead() async throws -> NotificationBadge {
         unseen = 0
         for index in items.indices { items[index].readAt = items[index].readAt ?? .now }
+        return try await badge()
+    }
+
+    public func setRead(_ read: Bool, ids: [String]) async throws -> NotificationBadge {
+        for index in items.indices where ids.contains(items[index].id) {
+            items[index].readAt = read ? (items[index].readAt ?? .now) : nil
+        }
         return try await badge()
     }
 
