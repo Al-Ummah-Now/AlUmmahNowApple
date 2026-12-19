@@ -308,4 +308,53 @@ final class StudioNativeSectionsTests: XCTestCase {
             }
         }
     }
+
+    /// Pause new uploads and Pause everything now (the same controls as web and desktop Studio): the queue with uploads
+    /// sending and their encodes running, then after each control, in every language and theme.
+    @MainActor
+    func testUploadQueuePauseInEveryLanguageAndTheme() {
+        for language in ["en", "ar"] {
+            for theme in ["dark", "light"] {
+                let app = launch(
+                    "home", language, theme,
+                    extra: [
+                        "-AUNSampleVideos", "4", "-AUNFixtureStalledUploads", "YES", "-AUNFixturePreEncodeStallAt", "0.4",
+                    ])
+                let upload = element(app, "section-upload")
+                XCTAssertTrue(upload.waitForExistence(timeout: 30))
+                upload.click()
+                let toggle = element(app, "upload-preencode")
+                XCTAssertTrue(toggle.waitForExistence(timeout: 60))
+                reveal(toggle, in: app)
+                toggle.click()
+                let send = element(app, "upload-send")
+                reveal(send, in: app)
+                send.click()
+                // Two uploads sending with their encodes running, two waiting
+                XCTAssertTrue(element(app, "upload-preencode-1").waitForExistence(timeout: 60))
+                let pauseNew = element(app, "upload-pause-new")
+                XCTAssertTrue(pauseNew.waitForExistence(timeout: 30))
+                reveal(pauseNew, in: app)
+                Thread.sleep(forTimeInterval: 1)
+                keep(app, "upload-queue-running-\(language)-\(theme)")
+
+                pauseNew.click()
+                let note = element(app, "upload-hold-note")
+                XCTAssertTrue(note.waitForExistence(timeout: 10))
+                XCTAssertTrue(element(app, "upload-resume-all").exists)
+                reveal(element(app, "upload-pause-all"), in: app)
+                Thread.sleep(forTimeInterval: 1)
+                keep(app, "upload-paused-new-\(language)-\(theme)")
+
+                element(app, "upload-pause-all").click()
+                let gone = XCTNSPredicateExpectation(
+                    predicate: NSPredicate(format: "exists == false"), object: element(app, "upload-pause-all"))
+                XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed)
+                reveal(element(app, "upload-resume-all"), in: app)
+                Thread.sleep(forTimeInterval: 1)
+                keep(app, "upload-paused-all-\(language)-\(theme)")
+                app.terminate()
+            }
+        }
+    }
 }

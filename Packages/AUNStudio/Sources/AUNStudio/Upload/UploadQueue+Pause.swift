@@ -1,0 +1,97 @@
+import AUNCoreBridge
+import Foundation
+
+extension UploadQueue {
+    // MARK: Pause new uploads, pause everything now
+
+    /// The failure key of an upload that waits for "Resume uploads".
+    static let heldKey = "studio.upload.state.held"
+
+    static func isHeld(_ job: UploadJob) -> Bool { job.state == .paused && job.failure == heldKey }
+
+    /// Nothing new starts: no upload that has not started, and no pre-encode. What runs finishes.
+    public func pauseNewUploads() {
+        guard let accountID, hold == .off else { return }
+        setHold(.newWork, for: accountID)
+        for job in jobs where job.accountID == accountID && job.state == .waiting && tasks[job.id] == nil {
+            update(job.id) {
+                $0.state = .paused
+                $0.failure = Self.heldKey
+            }
+        }
+    }
+
+    /// What runs stops too: uploads where they are (they go on from there), pre-encodes to begin again from the start.
+    public func pauseEverythingNow() {
+        guard let accountID, hold != .everything else { return }
+        setHold(.everything, for: accountID)
+        letGo = []
+        for job in jobs where job.accountID == accountID && (job.state == .waiting || job.isActive) {
+            update(job.id) {
+                $0.state = .paused
+                $0.inFlight = 0
+                $0.failure = Self.heldKey
+            }
+            tasks[job.id]?.cancel()
+            preEncodeTasks[job.id]?.cancel()
+        }
+    }
+
+    /// Everything that waits for it goes again, in the queue's order (the uploads that were running come first in it).
+    public func resumeUploads() {
+        guard let accountID, hold != .off else { return }
+        setHold(.off, for: accountID)
+        letGo = []
+        for job in jobs where job.accountID == accountID && Self.isHeld(job) {
+            update(job.id) {
+                $0.state = .waiting
+                $0.failure = nil
+            }
+        }
+        kick()
+    }
+
+    /// Uploads of the active account that run now.
+    public var runningUploadCount: Int { jobs.filter { $0.accountID == accountID && tasks[$0.id] != nil }.count }
+
+    /// Pre-encodes of the active account that run now.
+    public var runningEncodeCount: Int {
+        jobs.filter { $0.accountID == accountID && preEncodeTasks[$0.id] != nil }.count
+    }
+
+    fileprivate func setHold(_ value: UploadHold, for accountID: String) {
+        hold = value
+        value.save(for: accountID, in: holdDefaults)
+    }
+}
+
+extension UploadQueue {
+    /// Review frames of the queue (`-AUNFixturePreEncodeStallAt 0.4`): every rung's encode stops at that point and runs
+    /// until it is cancelled, so the frame shows encoding in progress. Debug builds on fixtures only.
+    static func fixturePreEncoder(_ encoder: PreEncoder, _ services: StudioServices) -> PreEncoder {
+        #if DEBUG
+            let at = UserDefaults.standard.double(forKey: "AUNFixturePreEncodeStallAt")
+            guard !services.persistsUploads, at > 0 else { return encoder }
+            var stalled = encoder
+            stalled.encode = { _, _, _, progress in
+                await progress(at)
+                try await Task.sleep(for: .seconds(3600))
+            }
+            return stalled
+        #else
+            return encoder
+        #endif
+    }
+
+    /// UI tests shorten the stall limit (`-AUNUploadStallSeconds 3`) to show a stalled upload without a minute's wait. Only
+    /// in a debug build, and only on fixtures (they never persist uploads); a release build ignores it.
+    static func fixtureStallLimit(_ services: StudioServices) -> Duration? {
+        #if DEBUG
+            guard !services.persistsUploads else { return nil }
+            let seconds = UserDefaults.standard.double(forKey: "AUNUploadStallSeconds")
+            return seconds > 0 ? .seconds(seconds) : nil
+        #else
+            return nil
+        #endif
+    }
+}

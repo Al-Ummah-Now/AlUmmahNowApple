@@ -479,37 +479,6 @@ private struct SetForAllSection: View {
     }
 }
 
-/// The active account's uploads with progress and actions.
-struct UploadQueueSection: View {
-    @Environment(\.l10n) private var l10n
-    let session: StudioSession
-
-    var body: some View {
-        let jobs = session.uploads.jobs.filter { $0.accountID == session.account?.id }
-        if !jobs.isEmpty {
-            Section {
-                ForEach(jobs) { job in
-                    UploadJobRow(job: job, queue: session.uploads, isTermsGateOpen: session.needsCreatorTerms)
-                }
-            } header: {
-                HStack {
-                    FormHeader(l10n("studio.upload.queue"))
-                    Spacer()
-                    if jobs.contains(where: { $0.state == .done }) {
-                        Button(l10n("studio.upload.clearDone")) { session.uploads.clearFinished() }
-                            .buttonStyle(.borderless)
-                            .accessibilityIdentifier("upload-clear-done")
-                    }
-                }
-            } footer: {
-                #if os(iOS)
-                    Text(l10n("studio.upload.backgroundNote")).fanousSectionText()
-                #endif
-            }
-        }
-    }
-}
-
 struct UploadJobRow: View {
     @Environment(\.l10n) private var l10n
     let job: UploadJob
@@ -539,7 +508,8 @@ struct UploadJobRow: View {
     }
 
     static func pausedStatusKey(for job: UploadJob) -> String {
-        isPausedForTerms(job) ? "studio.upload.state.waitingForTerms" : "studio.upload.state.paused"
+        if UploadQueue.isHeld(job) { return UploadQueue.heldKey }
+        return isPausedForTerms(job) ? "studio.upload.state.waitingForTerms" : "studio.upload.state.paused"
     }
 
     static func showsResumeAction(for job: UploadJob, isTermsGateOpen: Bool) -> Bool {
