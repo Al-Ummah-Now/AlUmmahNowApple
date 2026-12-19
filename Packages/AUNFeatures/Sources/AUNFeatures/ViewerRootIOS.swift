@@ -36,7 +36,7 @@
                     NavigationSplitView {
                         List(selection: $section) {
                             ForEach(sections, id: \.id) { item in
-                                Label(l10n(item.key), systemImage: item.icon).tag(item.id)
+                                sidebarRow(item)
                             }
                         }
                     } detail: {
@@ -100,6 +100,20 @@
             if core.catalog is any ViewerSearching { items.append(("search", "viewer.search.title", "magnifyingglass")) }
             items.append(("more", "viewer.more.title", "ellipsis"))
             return items
+        }
+
+        /// iPad's sidebar row, selected in the theme's active-drawer colours. The system selection fills the row with
+        /// the tint, which is gold in the dark themes, and writes white on it (about 1.6:1).
+        private func sidebarRow(_ item: (id: String, key: String, icon: String)) -> some View {
+            let selected = (section ?? "home") == item.id
+            return Label(l10n(item.key), systemImage: item.icon)
+                .foregroundStyle(selected ? AnyShapeStyle(Fanous.part(\.drawerActiveText)) : AnyShapeStyle(Fanous.textPrimary))
+                .listRowBackground(
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(selected ? AnyShapeStyle(Fanous.part(\.drawerActiveBg)) : AnyShapeStyle(Color.clear))
+                        .padding(.horizontal, 10)
+                )
+                .tag(item.id)
         }
 
         @ViewBuilder private func sectionStack(_ id: String) -> some View {
