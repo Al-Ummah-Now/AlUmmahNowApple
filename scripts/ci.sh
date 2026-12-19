@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One entry point shared by CI and local runs:
-# scripts/ci.sh lint|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-remaining|studio-mac|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa [studio|viewer|all]|boot <job>
+# scripts/ci.sh lint|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-remaining|studio-mac|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa-build|live-qa [studio|viewer|all]|boot <job>
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -171,6 +171,16 @@ run_ios_tests() { # scheme destination [test filters]
     ${retry[@]+"${retry[@]}"} "$@"
 }
 
+# The schemes a live QA run needs.
+live_qa_schemes() { # studio|viewer|all
+  case "$1" in
+    studio) echo StudioIOS ;;
+    viewer) echo ViewerIOS ;;
+    all) echo StudioIOS ViewerIOS ;;
+    *) echo "usage: $0 live-qa-build [studio|viewer|all]" >&2; return 2 ;;
+  esac
+}
+
 # Each selected class runs on one runner. Its complement includes every remaining test, including new classes.
 split_ios_scheme() {
   local scheme=$1 selection=$2 class
@@ -292,14 +302,31 @@ case "${1:-}" in
     xcodebuild test "${COMMON[@]}" -scheme AdminMac -destination "platform=macOS" "${ADHOC[@]}"
     check_names
     ;;
+  live-qa-build)
+    # Build the live QA apps and tests before the private test step, in public: no QA secret is set here, and a slow
+    # or stuck build is visible in the job log with its own limit. On 2026-12-19 (run 50500895955) the build ran
+    # inside the private 30-minute step and no test had started when it timed out.
+    schemes=$(live_qa_schemes "${2:-all}")
+    for scheme in $schemes; do
+      echo "Live QA build: $scheme ($(date -u +%T) UTC)"
+      status=0
+      watched_xcodebuild "$(mktemp -t aun-live-qa-build)" build-for-testing "${COMMON[@]}" -scheme "$scheme" \
+        -destination "generic/platform=iOS Simulator" "${ADHOC[@]}" || status=$?
+      if ((status == 124)); then echo "::error::The live QA build of $scheme wrote nothing for $STALL_LIMIT s and was stopped."; fi
+      if ((status != 0)); then exit "$status"; fi
+      echo "Live QA build: $scheme done ($(date -u +%T) UTC)"
+    done
+    ;;
   live-qa)
     # Real sign-in, upload and manage against auth.qa and videos.api.qa, as the QA creator, then the viewer's sign-in. Signed to run locally
     # (ad hoc), because the Keychain needs entitlements. Keep the same simulator and session through sign-in,
-    # upload, and manage. The last test cleans up the uploads and signs out.
+    # upload, and manage. The last test cleans up the uploads and signs out. Built by live-qa-build first.
     : "${AUN_QA_EMAIL:?}" "${AUN_QA_PASSWORD:?}"
     export TEST_RUNNER_AUN_LIVE_QA=1 TEST_RUNNER_AUN_QA_EMAIL="$AUN_QA_EMAIL"
     export TEST_RUNNER_AUN_QA_PASSWORD="$AUN_QA_PASSWORD"
-    UDID=$(settled "$IPHONE")
+    # Public status: fixed words, stage names and minutes only, never test output. The workflow prints it.
+    STATUS="${AUN_LIVE_QA_STATUS:-/dev/null}"
+    UDID=$(settled "$IPHONE") || { echo "simulator: the iPhone did not boot" >>"$STATUS"; exit 1; }
     # Xcode may rotate its default bundles. Keep one explicit private result per stage for the report.
     RESULTS="${AUN_LIVE_QA_RESULTS:-$DERIVED/LiveQAResults/$(uuidgen)}"
     mkdir -p "$RESULTS"
@@ -312,15 +339,32 @@ case "${1:-}" in
     esac
     batch=$(uuidgen)
     export TEST_RUNNER_AUN_QA_UPLOAD_BATCH="${AUN_QA_UPLOAD_BATCH:-${batch:0:8}}"
+    # Each test has 7 minutes. A stage that writes nothing for 9 minutes is stuck outside a test (the runner or the
+    # app never launched), where XCTest's allowance does not reach: stop it and say so, instead of waiting for the
+    # step limit.
+    STALL_LIMIT="${AUN_STALL_LIMIT:-540}"
+    export TEST_RUNNER_AUN_EXPECT_TEST_UPLOADS=1
     for tests in "${stages[@]}"; do
       scheme=StudioIOS
       if [[ "$tests" == LiveQAViewerSignInTests ]]; then scheme=ViewerIOS; fi
       echo "Live QA stage: $tests"
-      TEST_RUNNER_AUN_EXPECT_TEST_UPLOADS=1 xcodebuild test "${COMMON[@]}" -scheme "$scheme" \
+      started=$SECONDS
+      status=0
+      watched_xcodebuild "$RESULTS/$tests.log" test-without-building \
+        "${COMMON[@]}" -scheme "$scheme" \
         "-only-testing:${scheme}UITests/$tests" -destination "platform=iOS Simulator,id=$UDID" \
         -parallel-testing-enabled NO -collect-test-diagnostics never \
         -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 \
-        -resultBundlePath "$RESULTS/$tests.xcresult" "${ADHOC[@]}"
+        -resultBundlePath "$RESULTS/$tests.xcresult" || status=$?
+      minutes=$(( (SECONDS - started + 59) / 60 ))
+      if ((status == 124)); then
+        echo "$tests: stalled, no output for $((STALL_LIMIT / 60)) minutes, stopped after $minutes min" >>"$STATUS"
+      elif ((status != 0)); then
+        echo "$tests: failed after $minutes min" >>"$STATUS"
+      else
+        echo "$tests: passed in $minutes min" >>"$STATUS"
+      fi
+      ((status == 0)) || exit "$status"
     done
     ;;
   frames)
@@ -341,5 +385,5 @@ case "${1:-}" in
       xcrun simctl shutdown "$UDID" 2>/dev/null || true
     done
     ;;
-  *) echo "usage: $0 lint|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-remaining|studio-mac|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa [studio|viewer|all]|boot <job>" >&2; exit 2 ;;
+  *) echo "usage: $0 lint|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-remaining|studio-mac|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa-build|live-qa [studio|viewer|all]|boot <job>" >&2; exit 2 ;;
 esac

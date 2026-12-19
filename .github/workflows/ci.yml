@@ -334,7 +334,8 @@ jobs:
   live-qa:
     if: github.event_name != 'pull_request' && !inputs.record_diagnostics && !inputs.review_frames
     runs-on: xcode-27
-    timeout-minutes: 45
+    # Setup, a public build (up to 30 min) and the private tests (up to 30 min), then the report.
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -343,6 +344,12 @@ jobs:
       AUN_QA_EMAIL: qa-creator@delivered.resend.dev
     steps:
       - uses: actions/checkout@v5
+      # The same Xcode and simulator as the other iOS test jobs. The iOS 27.0 simulator wedges on slow runners
+      # (launches stop, xcodebuild goes silent); live QA stayed on it after the test jobs moved to 27.2.
+      - name: Select the matching iOS SDK and runtime
+        run: |
+          echo "XCODE_VERSION=$IOS_TEST_XCODE_VERSION" >> "$GITHUB_ENV"
+          echo "AUN_IOS_SIM_OS=$IOS_TEST_SIM_OS" >> "$GITHUB_ENV"
       - name: Xcode ${{ env.XCODE_VERSION }}
         run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app" && xcodebuild -version && xcrun swift --version
       - name: Skip without the QA secret
@@ -364,20 +371,41 @@ jobs:
       - if: steps.gate.outputs.run == 'true'
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/aun-live-qa/DerivedData/SourcePackages
+          # The path and key of the iOS build jobs, so live QA restores their package checkouts.
+          path: build/DerivedData/SourcePackages
           key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
+      # No QA secret in this step: its log is public, so a slow or stuck build shows here with its own limit.
+      - name: Build the live QA app and tests
+        timeout-minutes: 30
+        if: steps.gate.outputs.run == 'true'
+        env:
+          AUN_DERIVED_DATA: build/DerivedData
+        run: scripts/ci.sh live-qa-build ${{ matrix.app }}
       - name: Run live QA with private test output
-        # Leave time for setup, redaction and upload within the 45-minute job.
+        # Every test has 7 minutes; a stage silent for 9 minutes is stopped by the script, well inside this limit.
         timeout-minutes: 30
         id: live-tests
         if: steps.gate.outputs.run == 'true'
         env:
           AUN_QA_PASSWORD: ${{ secrets.QA_SEED_PASSWORD }}
-          AUN_DERIVED_DATA: ${{ runner.temp }}/aun-live-qa/DerivedData
+          AUN_DERIVED_DATA: build/DerivedData
           AUN_LIVE_QA_RESULTS: ${{ runner.temp }}/aun-live-qa/Results
+          AUN_LIVE_QA_STATUS: ${{ runner.temp }}/aun-live-qa-status.txt
         run: |
           mkdir -p "$RUNNER_TEMP/aun-live-qa"
           scripts/ci.sh live-qa ${{ matrix.app }} > "$RUNNER_TEMP/aun-live-qa/xcodebuild.log" 2>&1
+      # The script writes only fixed words, stage names and minutes to the status file, never test output.
+      - name: Live QA stages
+        if: ${{ always() && steps.live-tests.outcome != 'skipped' && steps.gate.outputs.run == 'true' }}
+        env:
+          LIVE_TEST_OUTCOME: ${{ steps.live-tests.outcome }}
+        run: |
+          status="$RUNNER_TEMP/aun-live-qa-status.txt"
+          grep -E '^(simulator: the iPhone did not boot|LiveQA[A-Za-z]+: (passed in|failed after|stalled, no output for [0-9]+ minutes, stopped after) [0-9]+ min)$' "$status" 2>/dev/null || true
+          if [[ "$LIVE_TEST_OUTCOME" != success ]]; then
+            last=$(grep -E '^(simulator: the iPhone did not boot|LiveQA[A-Za-z]+: (failed after|stalled, no output for [0-9]+ minutes, stopped after) [0-9]+ min)$' "$status" 2>/dev/null | tail -1 || true)
+            echo "::error title=Live QA ${{ matrix.app }}::${last:-The live QA step ended ($LIVE_TEST_OUTCOME) before a stage finished; see the report artifact.}"
+          fi
       - name: Build the redacted live QA report
         id: scan
         timeout-minutes: 5
@@ -391,7 +419,7 @@ jobs:
         run: |
           rm -f "$RUNNER_TEMP/aun-live-qa/xcodebuild.log"
           python3 -c 'import shutil, sys; shutil.rmtree(sys.argv[1], ignore_errors=True)' \
-            "$RUNNER_TEMP/aun-live-qa/DerivedData/Logs/Test"
+            build/DerivedData/Logs/Test
           python3 -c 'import shutil, sys; shutil.rmtree(sys.argv[1], ignore_errors=True)' \
             "$RUNNER_TEMP/aun-live-qa/Results"
       - uses: actions/upload-artifact@v4
