@@ -12,6 +12,8 @@ struct UploadQueueSection: View {
         let jobs = queue.jobs.filter { $0.accountID == session.account?.id }
         if !jobs.isEmpty || queue.hold != .off {
             Section {
+                // At the top, not under the list: with a long queue the controls stay in view with the note.
+                holdControls(queue)
                 if queue.hold != .off {
                     Text(Self.holdNote(queue, l10n)).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                         .accessibilityIdentifier("upload-hold-note")
@@ -19,7 +21,6 @@ struct UploadQueueSection: View {
                 ForEach(jobs) { job in
                     UploadJobRow(job: job, queue: queue, isTermsGateOpen: session.needsCreatorTerms)
                 }
-                holdControls(queue)
             } header: {
                 HStack {
                     FormHeader(l10n("studio.upload.queue"))
