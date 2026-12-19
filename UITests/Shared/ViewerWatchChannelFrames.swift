@@ -13,8 +13,12 @@ import XCTest
                 let watch = app.buttons[language == "ar" ? "شاهد الآن" : "Watch now"].firstMatch
                 ViewerNavigationFrames.open(watch, in: app)
             #else
-                // The video under the id Up next and the home rails list it by, so Up next leaves it out.
-                let app = StoreScreenshot.launch(language, theme, extra: ["-AUNOpenVideo", FixtureIDs.firstVideo])
+                // The video under the id Up next and the home rails list it by, so Up next leaves it out. On an iPhone
+                // the khutbah, whose two chapters leave room under the player for the channel row and the first Up
+                // next card's title (the recitation's three do not).
+                let phone = UIDevice.current.userInterfaceIdiom == .phone
+                let app = StoreScreenshot.launch(
+                    language, theme, extra: ["-AUNOpenVideo", phone ? FixtureIDs.shortVideo : FixtureIDs.firstVideo])
             #endif
             let link = app.buttons["watch-channel-link"].firstMatch
             XCTAssertTrue(link.waitForExistence(timeout: 30), app.debugDescription)
