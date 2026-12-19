@@ -11,21 +11,28 @@
 
         var body: some View {
             let origin = core.environment.webBaseURL.appending(path: l10n.language.rawValue)
+            // On the sheet's raised rows in the theme's link colour, like the identity and sign-out sections: the list's
+            // own rows came out system grey on iOS dark, and bare in the system blue on the Mac.
             Section {
-                Link(l10n("viewer.more.settings"), destination: origin.appending(path: "settings"))
-                if hasChannels { Link(l10n("viewer.more.studio"), destination: origin.appending(path: "studio")) }
+                link(l10n("viewer.more.settings"), origin.appending(path: "settings"))
+                if hasChannels { link(l10n("viewer.more.studio"), origin.appending(path: "studio")) }
                 if invites > 0 {
-                    Link(
+                    link(
                         l10n("viewer.more.invites", DisplayFormat.number(invites, l10n.language)),
-                        destination: origin.appending(path: "settings/channel-invites"))
+                        origin.appending(path: "settings/channel-invites"))
                 }
             }
+            .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
             .task {
                 guard let service = core.subscriptions as? any ViewerAccountMenuServing else { return }
                 async let channels = try? service.hasChannels()
                 async let count = try? service.invitations()
                 (hasChannels, invites) = await (channels ?? false, count ?? 0)
             }
+        }
+
+        private func link(_ title: String, _ destination: URL) -> some View {
+            Link(destination: destination) { Text(title).foregroundStyle(Fanous.link) }
         }
     }
 #endif
