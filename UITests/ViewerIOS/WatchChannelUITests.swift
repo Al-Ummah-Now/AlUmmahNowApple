@@ -10,7 +10,7 @@ final class WatchChannelUITests: XCTestCase {
     func testArabicWatchPageNamesTheChannelInArabicAndOpensIt() {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-AUNUseFixtures", "YES", "-AUNOpenVideo", FixtureIDs.video, "-AUNLanguage", "ar", "-AUNTheme", "dark",
+            "-AUNUseFixtures", "YES", "-AUNOpenVideo", FixtureIDs.firstVideo, "-AUNLanguage", "ar", "-AUNTheme", "dark",
         ]
         app.launch()
         let link = app.buttons["watch-channel-link"].firstMatch
