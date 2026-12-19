@@ -114,7 +114,7 @@ enum FrameEdges {
     /// cut, and the gap above the bottom edge is measured from the last glyphs. On the Mac the bottom edge is a crop,
     /// not a bar: Arabic marks (the tanween of «صوتًا») reach into the leading, so a line whose box starts above the
     /// crop shows and is cut.
-    private static func line(_ frame: CGRect, top: CGFloat, bottom: CGFloat, crop: Bool) -> [String] {
+    static func line(_ frame: CGRect, top: CGFloat, bottom: CGFloat, crop: Bool) -> [String] {
         let leading = max(3, min(frame.height, 30) * 0.2)
         var edges: [String] = []
         if frame.minY < top, frame.maxY > top + 3 { edges.append("top") }
