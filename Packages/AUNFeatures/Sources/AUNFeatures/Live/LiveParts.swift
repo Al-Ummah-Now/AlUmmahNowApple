@@ -250,6 +250,7 @@ struct LiveChatView: View {
                         .padding(FanousScale.spacingMd)
                     }
                     .defaultScrollAnchor(isReplay ? .top : .bottom)
+                    .chatTopFade()
                     .onChange(of: visibleMessages.last?.id) { _, last in
                         if let last, !isReading { proxy.scrollTo(last, anchor: .bottom) }
                     }
