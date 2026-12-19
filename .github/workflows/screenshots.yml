@@ -17,6 +17,10 @@ on:
         description: Capture only the Studio notification review frames
         type: boolean
         default: false
+      test:
+        description: Only this StoreScreenshots test, in review mode (e.g. testSheetTitleFrames)
+        type: string
+        default: ''
 permissions: {contents: read}
 env:
   XCODE_VERSION: "27.1"
@@ -24,8 +28,8 @@ env:
   XCODEGEN_VERSION: "2.45.3"
   AUN_IOS_SIM_OS: "27.2"
   AUN_TVOS_SIM_OS: "27.2"
-  AUN_SCREENSHOT_THEMES: ${{ (inputs.review || inputs.notifications_only) && 'light,dark' || '' }}
-  AUN_REVIEW_SHOTS: ${{ (inputs.review || inputs.notifications_only) && '1' || '0' }}
+  AUN_SCREENSHOT_THEMES: ${{ (inputs.review || inputs.notifications_only || inputs.test != '') && 'light,dark' || '' }}
+  AUN_REVIEW_SHOTS: ${{ (inputs.review || inputs.notifications_only || inputs.test != '') && '1' || '0' }}
 jobs:
   plan:
     runs-on: ubuntu-latest
@@ -134,7 +138,7 @@ jobs:
           test "${#plans[@]}" = 1 && test -f "${plans[0]}"
           echo "AUN_TEST_XCTESTRUN=${plans[0]}" >> "$GITHUB_ENV"
       - env:
-          AUN_SCREENSHOT_TEST: ${{ inputs.notifications_only && startsWith(matrix.app, 'studio-') && '/testNotificationScreenshots' || '' }}
+          AUN_SCREENSHOT_TEST: ${{ inputs.test != '' && format('/{0}', inputs.test) || (inputs.notifications_only && startsWith(matrix.app, 'studio-') && '/testNotificationScreenshots' || '') }}
         run: scripts/screenshots.sh ${{ matrix.app }} build/screenshots
         timeout-minutes: ${{ matrix.device && 105 || 90 }}
       # Also when a frame failed the edge check, so the frames can be looked at.
