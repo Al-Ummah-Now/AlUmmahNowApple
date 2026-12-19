@@ -257,15 +257,26 @@ case "${1:-}" in
     # and then the CI iPhone, one simulator at a time: build/frames/ipad.xcresult and build/frames/iphone.xcresult.
     CLASS="${2:-}"
     [[ "$CLASS" =~ ^[A-Za-z0-9_]+$ ]] || { echo "frames: give a StudioIOS UI test class name" >&2; exit 2; }
+    SCHEME=StudioIOS
+    if [[ "$CLASS" == Viewer*Frames ]]; then SCHEME=ViewerIOS; fi
     mkdir -p build/frames
     for device in ipad iphone; do
+      [[ "${AUN_FRAME_PLATFORM:-all}" == all || "${AUN_FRAME_PLATFORM:-all}" == "$device" ]] || continue
       if [[ "$device" == ipad ]]; then UDID=$(settled "$IPAD"); else UDID=$(settled "$IPHONE"); fi
       rm -rf "build/frames/$device.xcresult"
-      TEST_RUNNER_AUN_FRAME_THEMES=dark,light xcodebuild test "${COMMON[@]}" -scheme StudioIOS \
+      TEST_RUNNER_AUN_FRAME_THEMES=dark,light xcodebuild test "${COMMON[@]}" -scheme "$SCHEME" \
         -parallel-testing-enabled NO -destination "platform=iOS Simulator,id=$UDID" "${UNSIGNED[@]}" \
-        "-only-testing:StudioIOSUITests/$CLASS" -resultBundlePath "build/frames/$device.xcresult"
+        "-only-testing:${SCHEME}UITests/$CLASS" -resultBundlePath "build/frames/$device.xcresult"
       xcrun simctl shutdown "$UDID" 2>/dev/null || true
     done
+    if [[ "$SCHEME" == ViewerIOS && ( "${AUN_FRAME_PLATFORM:-all}" == all || "${AUN_FRAME_PLATFORM:-all}" == mac ) ]]; then
+      source scripts/review-display.sh
+      trap stop_virtual_display EXIT
+      AUN_REVIEW_SHOTS=1 hidpi_display
+      TEST_RUNNER_AUN_FRAME_THEMES=dark,light xcodebuild test "${COMMON[@]}" -scheme ViewerMac \
+        -parallel-testing-enabled NO -destination "platform=macOS" "${ADHOC[@]}" \
+        "-only-testing:ViewerMacUITests/$CLASS" -resultBundlePath build/frames/mac.xcresult
+    fi
     ;;
   *) echo "usage: $0 lint|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-remaining|studio-mac|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa [studio|viewer|all]|boot <job>" >&2; exit 2 ;;
 esac

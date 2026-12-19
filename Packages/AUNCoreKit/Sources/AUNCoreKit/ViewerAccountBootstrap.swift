@@ -19,11 +19,13 @@ public enum ViewerAccountBootstrap {
         do {
             let accounts = try CoreAccountService.live(
                 environment: environment, bundleID: bundleID, callbackScheme: callbackScheme)
+            let photo = ViewerProfilePhoto(environment: environment, accounts: accounts)
             return ViewerAccountServices(
                 environment: environment, accounts: accounts,
                 deletion: NativeDeletionService(
                     apiBaseURL: environment.apiBaseURL, authIssuer: environment.authIssuer, proofs: nil),
-                deletionRecords: KeychainDeletionRecords(service: "\(bundleID).deletions"))
+                deletionRecords: KeychainDeletionRecords(service: "\(bundleID).deletions"),
+                profilePhoto: { try await photo.load(accountID: $0) })
         } catch {
             // No client in this build: the app stays a guest (nothing signs in, nothing is deleted).
             AUNLog.network.fault("Viewer sign-in could not start: \(error)")
