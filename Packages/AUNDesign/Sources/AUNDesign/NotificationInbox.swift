@@ -216,9 +216,11 @@
                 }
                 .fanousPage()
                 .navigationTitle(l10n("notifications.title"))
-                #if os(iOS) || os(macOS)
-                    .fanousHeaderBar()
+                // A sheet's large title never showed on the dark header; the header draws it, as Search's filters.
+                #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
                 #endif
+                .fanousHeaderBar(title: l10n("notifications.title"))
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(l10n("common.done")) { dismiss() }
