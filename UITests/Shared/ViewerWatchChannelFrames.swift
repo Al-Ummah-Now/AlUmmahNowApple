@@ -141,12 +141,12 @@ import XCTest
         }
 
         #if os(iOS)
-            /// The top of the page's visible part on an iPhone: under the player's controls, which stay put while the
-            /// page scrolls. The page draws above its own frame up to them, so its frame's top is not the edge.
+            /// The top of the page's visible part on an iPhone: the bottom of the player and its controls, which stay
+            /// put while the page scrolls under them (FrameEdges reads the same edge).
             private static func pageTop(_ app: XCUIApplication) -> CGFloat {
-                let controls = app.buttons["skip-back"].firstMatch
-                XCTAssertTrue(controls.exists, app.debugDescription)
-                return controls.frame.maxY + 8
+                let pinned = app.otherElements["watch-pinned-player"].firstMatch
+                XCTAssertTrue(pinned.exists, app.debugDescription)
+                return pinned.frame.maxY
             }
 
             /// Scrolls until `element`'s top is at `y`, within a few points.

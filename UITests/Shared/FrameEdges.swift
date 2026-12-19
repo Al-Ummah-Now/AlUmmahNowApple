@@ -1,9 +1,9 @@
 import XCTest
 
 /// The review rule "every frame ends on whole content", checked on the accessibility tree of the frame just taken.
-/// A frame has a top edge (the bottom of the navigation bar or window toolbar) and a bottom edge (the top of the tab
-/// bar, else the bottom of the screen or window). No text may cross either edge, and the last line above the bottom
-/// edge keeps a clear gap. A video card may run past the bottom of an iPhone or iPad screen or under the tab bar, as a
+/// A frame has a top edge (the bottom of the navigation bar or window toolbar, or of the iPhone watch page's pinned
+/// player) and a bottom edge (the top of the tab bar, else the bottom of the screen or window). No text may cross either
+/// edge, and the last line above the bottom edge keeps a clear gap. A video card may run past the bottom of an iPhone or iPad screen or under the tab bar, as a
 /// scrolling page does, but never through the title on its art or the title and meta under it. On the Mac the window
 /// bottom is a crop, so a video card is in the frame whole or not at all, and a Studio content card whole with its
 /// border and shadow. The daily chart draws its axis labels inside one element, so the whole chart counts as text.
@@ -138,6 +138,10 @@ enum FrameEdges {
                 if node.frame.height > 0, node.frame.minY > window.minY {
                     bottom = min(bottom, node.frame.minY)
                 }
+                return
+            case _ where node.identifier == "watch-pinned-player":
+                // The iPhone watch page's player and controls stay at the top while the page scrolls under them.
+                if node.frame.minY < window.minY + 120, node.frame.height > 0 { top = max(top, node.frame.maxY) }
                 return
             case .tabBar:
                 if node.frame.minY > window.midY { bottom = min(bottom, node.frame.minY) }
