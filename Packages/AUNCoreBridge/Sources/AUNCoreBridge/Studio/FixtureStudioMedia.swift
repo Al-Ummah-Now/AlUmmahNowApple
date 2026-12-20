@@ -5,19 +5,24 @@ actor FixtureMediaStore {
     var drafts: [String: CaptionDraft] = [:]
     var jobs: [CaptionJob] = []
     var kit = BrandKit(name: BrandKit.Name(en: "Al Ummah Now", ar: "الأمة الآن"), logo: "a1b2c3d4e5f60001")
-    var assets: [StudioAsset] = [
-        StudioAsset(
-            id: "a1b2c3d4e5f60001", kind: .image, name: "Channel logo", contentType: "image/png", bytes: 182_400,
-            createdAt: Date(timeIntervalSince1970: 1_794_000_000)),
-        StudioAsset(
-            id: "a1b2c3d4e5f60002", kind: .video, name: "Intro", contentType: "video/mp4", bytes: 8_420_000,
-            createdAt: Date(timeIntervalSince1970: 1_793_900_000)),
-        StudioAsset(
-            id: "a1b2c3d4e5f60003", kind: .audio, name: "Outro sound", contentType: "audio/mpeg", bytes: 640_000,
-            createdAt: Date(timeIntervalSince1970: 1_793_800_000)),
-    ]
+    var assets: [StudioAsset]
 
-    init() {
+    /// The files are named in the app's language, as a creator would name them.
+    init(arabic namedInArabic: Bool = FixtureLibrary.prefersArabic()) {
+        assets = [
+            StudioAsset(
+                id: "a1b2c3d4e5f60001", kind: .image, name: namedInArabic ? "شعار القناة" : "Channel logo",
+                contentType: "image/png", bytes: 182_400,
+                createdAt: Date(timeIntervalSince1970: 1_794_000_000)),
+            StudioAsset(
+                id: "a1b2c3d4e5f60002", kind: .video, name: namedInArabic ? "المقدمة" : "Intro", contentType: "video/mp4",
+                bytes: 8_420_000,
+                createdAt: Date(timeIntervalSince1970: 1_793_900_000)),
+            StudioAsset(
+                id: "a1b2c3d4e5f60003", kind: .audio, name: namedInArabic ? "صوت الخاتمة" : "Outro sound",
+                contentType: "audio/mpeg", bytes: 640_000,
+                createdAt: Date(timeIntervalSince1970: 1_793_800_000)),
+        ]
         let arabic = [
             ("بسم الله، نبدأ اليوم بتفسير سورة الكهف.", 0, 3_200),
             ("وهي سورة مكية، عدد آياتها مئة وعشر آيات.", 3_200, 7_000),
