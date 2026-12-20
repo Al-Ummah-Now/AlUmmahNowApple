@@ -171,9 +171,16 @@ final class StudioNativeSectionsTests: XCTestCase {
                 let save = element(brand, "brand-save")
                 XCTAssertTrue(save.exists)
                 keep(brand, "brand-\(language)-\(theme)")
-                // Save ends the page, below the last field and the preview.
-                reveal(save, in: brand)
+                // Save ends the page: whole and in reach before any scroll, and below the last field and the preview
+                // once the page is scrolled to its end.
+                let window = brand.windows.firstMatch
                 XCTAssertTrue(save.isHittable)
+                XCTAssertTrue(window.frame.contains(save.frame), "\(save.frame) in \(window.frame)")
+                let beforeScroll = save.frame
+                window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).scroll(byDeltaX: 0, deltaY: -2000)
+                Thread.sleep(forTimeInterval: 0.5)
+                XCTAssertEqual(save.frame, beforeScroll)
+                XCTAssertTrue(element(brand, "brand-watermark").isHittable)
                 XCTAssertGreaterThan(save.frame.minY, element(brand, "brand-watermark").frame.maxY)
                 XCTAssertGreaterThan(save.frame.minY, element(brand, "brand-preview").frame.maxY)
                 keep(brand, "brand-end-\(language)-\(theme)")
