@@ -1,0 +1,19 @@
+name: TestFlight
+# Read-only TestFlight diagnostics from the App Store Connect API: beta groups, tester counts by state, latest builds
+# and their TestFlight states, Beta App Review submissions (scripts/asc_testflight.py). The repository is public, so
+# it prints counts and states only, never a tester's name or e-mail. Runs from main only.
+on:
+  workflow_dispatch:
+permissions: {contents: read}
+jobs:
+  diagnose:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 scripts/asc_testflight.py diagnose
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
