@@ -122,10 +122,16 @@ struct IslamicSettingsView: View {
             }
             .accessibilityIdentifier("islamic-asr")
         #else
-            Picker(l10n("islamic.asr"), selection: $preferences.asr) {
-                ForEach(AsrMethod.allCases, id: \.self) { Text(l10n("islamic.asr.\($0.rawValue)")).tag($0) }
+            // Titled above, as the day shift is: in a form a segmented picker shows no label of its own.
+            VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+                Text(l10n("islamic.asr")).foregroundStyle(IslamicRowStyle.primary)
+                Picker(l10n("islamic.asr"), selection: $preferences.asr) {
+                    ForEach(AsrMethod.allCases, id: \.self) { Text(l10n("islamic.asr.\($0.rawValue)")).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
             }
-            .pickerStyle(.segmented)
+            .padding(.vertical, FanousScale.spacingXs)
             .accessibilityIdentifier("islamic-asr")
         #endif
     }

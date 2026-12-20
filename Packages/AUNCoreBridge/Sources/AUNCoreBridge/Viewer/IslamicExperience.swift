@@ -95,7 +95,7 @@ public protocol IslamicServicing: Sendable {
     func season(on date: Date) -> IslamicSeason?
 }
 
-/// Fixture data for UI tests and the design frames: Cairo on Saturday 12 December 2026 (22 Jumada II 1448), with the
+/// Fixture data for UI tests and the design frames: Cairo on Saturday 12 December 2026 (3 Rajab 1448), with the
 /// Egyptian General Authority's times, and a Ramadan season switched on. The clock is held at 2:00 PM, 47 minutes
 /// before Asr.
 public struct FixtureIslamicService: IslamicServicing {
@@ -125,17 +125,18 @@ public struct FixtureIslamicService: IslamicServicing {
         return PrayerDay(date: Self.demoDay, hijri: hijri, minutes: Self.demoMinutes, methodID: "egypt")
     }
 
-    /// A fixture table, as the provider would send it, from Rabi II to Rajab 1448: 1 Rabi II is 23 September 2026,
-    /// Rabi II has 30 days, Jumada I 29 and Jumada II 30. Outside it, as for a month not downloaded, nil.
+    /// A fixture table, as the provider would send it, from Rabi II to Sha’ban 1448: 1 Rabi II is 12 September 2026,
+    /// Rabi II has 30 days, Jumada I 29, Jumada II 30 and Rajab 30, so 12 December 2026 is 3 Rajab. Outside it, as for
+    /// a month not downloaded, nil.
     public func hijri(on date: Date) -> HijriDate? {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
-        guard let start = utc.date(from: DateComponents(year: 2026, month: 9, day: 23)),
+        guard let start = utc.date(from: DateComponents(year: 2026, month: 9, day: 12)),
             let offset = utc.dateComponents([.day], from: utc.startOfDay(for: start), to: utc.startOfDay(for: date)).day,
             offset >= 0
         else { return nil }
         var left = offset
-        for (month, length) in [(4, 30), (5, 29), (6, 30), (7, 30)] {
+        for (month, length) in [(4, 30), (5, 29), (6, 30), (7, 30), (8, 29)] {
             if left < length { return HijriDate(day: left + 1, month: month, year: 1448) }
             left -= length
         }
