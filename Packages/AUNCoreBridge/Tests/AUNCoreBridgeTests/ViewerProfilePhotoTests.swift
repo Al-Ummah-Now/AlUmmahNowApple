@@ -29,6 +29,7 @@ struct ViewerProfilePhotoTests {
         #expect(try await photo(#"{"id":"usr_a534"}"#).load(accountID: account.id) == nil)
         #expect(try await photo(#"{"id":"usr_a534","avatarUrl":""}"#).load(accountID: account.id) == nil)
         #expect(try await photo(#"{"id":"usr_a534","avatarUrl":"/avatar.png"}"#).load(accountID: account.id) == nil)
-        #expect(try await photo(#"{"id":"usr_a534","avatarUrl":"http://images.example/a.jpeg"}"#).load(accountID: account.id) == nil)
+        let insecure = #"{"id":"usr_a534","avatarUrl":"http://images.example/a.jpeg"}"#
+        #expect(try await photo(insecure).load(accountID: account.id) == nil)
     }
 }
