@@ -334,9 +334,11 @@
                 .foregroundStyle(Fanous.textPrimary)
                 .accessibilityIdentifier("quiet-daily-toggle")
 
-                HStack(spacing: FanousScale.spacingMd) {
-                    Picker(
-                        l10n("notifications.quiet.start"),
+                HStack(alignment: .top, spacing: FanousScale.spacingMd) {
+                    QuietTimePicker(
+                        title: l10n("notifications.quiet.start"),
+                        identifier: "quiet-start-picker",
+                        minutes: Self.availableStartMinutes(excluding: quietHours.endMinute, current: quietHours.startMinute),
                         selection: Binding(
                             get: { quietHours.startMinute },
                             set: { value in
@@ -345,16 +347,11 @@
                                 next.startMinute = value
                                 saveQuietHours(next)
                             })
-                    ) {
-                        ForEach(
-                            Self.availableStartMinutes(excluding: quietHours.endMinute, current: quietHours.startMinute),
-                            id: \.self
-                        ) { minute in
-                            Text(DisplayFormat.minuteOfDay(minute, l10n.language)).tag(minute)
-                        }
-                    }
-                    Picker(
-                        l10n("notifications.quiet.end"),
+                    )
+                    QuietTimePicker(
+                        title: l10n("notifications.quiet.end"),
+                        identifier: "quiet-end-picker",
+                        minutes: Self.availableEndMinutes(excluding: quietHours.startMinute, current: quietHours.endMinute),
                         selection: Binding(
                             get: { quietHours.endMinute },
                             set: { value in
@@ -363,14 +360,7 @@
                                 next.endMinute = value
                                 saveQuietHours(next)
                             })
-                    ) {
-                        ForEach(
-                            Self.availableEndMinutes(excluding: quietHours.startMinute, current: quietHours.endMinute),
-                            id: \.self
-                        ) { minute in
-                            Text(DisplayFormat.minuteOfDay(minute, l10n.language)).tag(minute)
-                        }
-                    }
+                    )
                 }
 
                 // Hidden until Epic 21.1 supplies non-empty locally computed prayer windows on this device.
@@ -543,4 +533,46 @@
             }
         }
     #endif
+
+    /// One quiet-hours time picker. A menu-style `Picker` on iOS/iPadOS draws only its value, so the
+    /// "From"/"Until" label is shown above it (as on the web); the Mac keeps the picker's own inline label.
+    private struct QuietTimePicker: View {
+        @Environment(\.l10n) private var l10n
+        let title: String
+        let identifier: String
+        let minutes: [Int]
+        let selection: Binding<Int>
+
+        var body: some View {
+            let picker = Picker(title, selection: selection) {
+                ForEach(minutes, id: \.self) { minute in
+                    Text(DisplayFormat.minuteOfDay(minute, l10n.language)).tag(minute)
+                }
+            }
+            #if os(iOS)
+                let value = DisplayFormat.minuteOfDay(selection.wrappedValue, l10n.language)
+                VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
+                    Text(title)
+                        .fanousFont(.label)
+                        .foregroundStyle(Fanous.textPrimary)
+                        .accessibilityHidden(true)
+                    // A plain menu label, not the menu picker's button, so the time sits flush under its label.
+                    Menu {
+                        picker.pickerStyle(.inline)
+                    } label: {
+                        // The chevron is part of the text, so it sits on the time's baseline.
+                        Text("\(value) \(Image(systemName: "chevron.up.chevron.down"))")
+                            .fanousFont(.body)
+                            .foregroundStyle(Fanous.link)
+                    }
+                    .accessibilityLabel(title)
+                    .accessibilityValue(value)
+                    .accessibilityIdentifier(identifier)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            #else
+                picker.accessibilityIdentifier(identifier)
+            #endif
+        }
+    }
 #endif
