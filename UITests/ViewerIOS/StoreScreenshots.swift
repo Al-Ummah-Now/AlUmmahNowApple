@@ -68,6 +68,15 @@ final class StoreScreenshots: XCTestCase {
         }
     }
 
+    /// The Islamic features design frames (E21), dark with Settings on in light too; review mode only.
+    @MainActor
+    func testIslamicDesignFrames() throws {
+        try XCTSkipUnless(StoreScreenshot.reviewShots)
+        // A frame that misses its marker is still taken, and the next ones run.
+        continueAfterFailure = true
+        for language in StoreScreenshot.languages { IslamicDesignFrames.record(self, language: language) }
+    }
+
     /// The Upcoming events and Short comments sheets, each titled in the dark header (#200).
     @MainActor
     func testSheetTitleFrames() throws {

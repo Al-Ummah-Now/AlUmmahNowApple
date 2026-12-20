@@ -555,13 +555,18 @@ public actor FixtureNotificationsService: NotificationsServicing {
 
 public struct FixtureEventsService: EventsServicing {
     public var eventCalendarEnabled: Bool
+    /// The Islamic experience switches on (`-AUNFixtureIslamic YES`).
+    public var islamicEnabled: Bool
 
-    public init(eventCalendarEnabled: Bool = false) {
+    public init(eventCalendarEnabled: Bool = false, islamicEnabled: Bool = false) {
         self.eventCalendarEnabled = eventCalendarEnabled
+        self.islamicEnabled = islamicEnabled
     }
 
     public func viewerFeatures() async throws -> UserFeatures {
-        eventCalendarEnabled ? UserFeatures(on: [.eventCalendar, .live]) : .none
+        var on: Set<UserFeature> = eventCalendarEnabled ? [.eventCalendar, .live] : []
+        if islamicEnabled { on.formUnion([.prayerTimes, .qibla, .hijriCalendar, .ramadanMode]) }
+        return UserFeatures(on: on)
     }
 
     public func upcomingEvents(kind: String? = nil, eventType: String? = nil) async throws -> [CalendarEvent] {

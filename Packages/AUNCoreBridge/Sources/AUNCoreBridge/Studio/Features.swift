@@ -10,6 +10,8 @@ public enum UserFeature: String, CaseIterable, Sendable {
     case eventCalendar, quietHours
     case duplicates, studioDuplicates
     case playlistSuggestions
+    /// The Islamic experience group (spec E21 §6): admin switches that hide each part for everyone.
+    case prayerTimes, qibla, hijriCalendar, ramadanMode
 }
 
 /// Which features this person sees, from `GET /api/me/features[?channelId=]`. Fails closed: a key that is missing,

@@ -86,6 +86,7 @@
             .task(id: session.generation) {
                 if let loadedFeatures = try? await core.events.viewerFeatures() {
                     features = loadedFeatures
+                    IslamicPreferences.shared.available = loadedFeatures
                 }
                 badge = NotificationBadge()
                 if session.isSignedIn, let loadedBadge = try? await core.notifications.badge() {
@@ -209,6 +210,8 @@
             case .liveList: LiveListView(live: core.live) { path.append(ViewerDestination.live($0.id)) }
             case .library: ViewerLibraryView(actions: actions) { path.append(ViewerDestination.video($0)) }
             case .channel(let id): ViewerChannelScreen(id: id, core: core) { path.append(ViewerDestination.video($0)) }
+            case .islamicSettings: IslamicSettingsView()
+            case .prayerTimes: PrayerTimesView()
             }
         }
     }

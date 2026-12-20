@@ -71,21 +71,40 @@
         var cardWidth: CGFloat = 260
         var openLive: (LiveStream) -> Void = { _ in }
         var seeAllLive: (() -> Void)?
+        /// Opens today's prayer times from the strip; nil hides the strip.
+        var openPrayer: (() -> Void)?
         let open: (Video) -> Void
 
-        /// Where `-AUNScrollTo` can land: the hero and each rail.
-        private var sections: [String] { ["home-hero"] + rails.map { "rail-\($0.id)" } }
+        private var islamic: IslamicPreferences { .shared }
+
+        /// The Ramadan rail's videos while the season is on and the viewer opted in: the season's curated videos, or,
+        /// in fixtures, the first rail's in reverse.
+        private var ramadan: [Video] {
+            guard islamic.showsRamadan, let season = islamic.season else { return [] }
+            let all = rails.flatMap(\.videos)
+            let curated = season.videoIDs.compactMap { id in all.first { $0.id == id } }
+            return curated.isEmpty ? Array((rails.first?.videos ?? []).reversed().prefix(3)) : curated
+        }
+
+        /// Where `-AUNScrollTo` can land: the hero, the Ramadan rail and each rail.
+        private var sections: [String] {
+            ["home-hero"] + (ramadan.isEmpty ? [] : ["rail-ramadan"]) + rails.map { "rail-\($0.id)" }
+        }
 
         var body: some View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: FanousScale.spacingXl) {
+                        if let openPrayer, islamic.showsPrayerTimes, islamic.city != nil {
+                            PrayerStrip(open: openPrayer).padding(.horizontal)
+                        }
                         if let featured = rails.first?.videos.first {
                             HomeHero(video: featured) { open(featured) }.padding(.horizontal)
                                 // The top of home, for a review frame that starts a set distance down it
                                 // (`-AUNScrollTo home-hero+<points>`). Always built, so the lazy stack knows the id.
                                 .scrollSection("home-hero")
                         }
+                        if !ramadan.isEmpty { ramadanRail }
                         if !live.isEmpty {
                             LiveRail(streams: live, cardWidth: cardWidth, open: openLive, seeAll: seeAllLive)
                         }
@@ -122,6 +141,30 @@
                 .scrollsToRequestedSection(proxy, among: sections, ready: !rails.isEmpty)
             }
             .fanousPage()
+        }
+
+        /// Ramadan (spec 21.2): the season's rail under the hero, with today's ifṭar and suhoor times.
+        private var ramadanRail: some View {
+            VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
+                RamadanRailHeader()
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: cardWidth), spacing: FanousScale.spacingLg, alignment: .top)],
+                    alignment: .leading, spacing: FanousScale.spacingLg
+                ) {
+                    ForEach(ramadan) { video in
+                        Button {
+                            open(video)
+                        } label: {
+                            VideoCardContent(video: video)
+                        }
+                        .buttonStyle(VideoCardButtonStyle())
+                        .accessibilityIdentifier("video-card-ramadan-\(video.id)")
+                    }
+                }
+            }
+            .padding(.horizontal)
+            .id("rail-ramadan")
+            .accessibilityIdentifier("rail-ramadan")
         }
     }
 
@@ -190,7 +233,8 @@
                             rails: visibleRails,
                             live: visibleLive,
                             openLive: { open(.live($0.id)) },
-                            seeAllLive: { open(.liveList) }, open: { open(.video($0.id)) }
+                            seeAllLive: { open(.liveList) }, openPrayer: { open(.prayerTimes) },
+                            open: { open(.video($0.id)) }
                         )
                         .refreshable {
                             await model.load(language: l10n.language)

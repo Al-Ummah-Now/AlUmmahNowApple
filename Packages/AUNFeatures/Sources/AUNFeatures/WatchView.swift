@@ -25,6 +25,8 @@
         #endif
         @State private var model: WatchViewModel
         @State private var listenMode = ListenModeManager()
+        /// The Time for salah card over the paused player (spec 21.1).
+        @State private var salah: Prayer? = SalahPause.atLaunch
         private let webBaseURL: URL
         private let siteOrigin: URL
         private let offlineDownloads: (any OfflineDownloadsServicing)?
@@ -215,6 +217,15 @@
                     PlayerSurface(controller: model.player)
                         .aspectRatio(16 / 9, contentMode: .fit)
                         .overlay { if showsPoster { poster(content.video) } }
+                        .overlay {
+                            if let salah {
+                                ZStack {
+                                    Rectangle().fill(.black.opacity(0.55)).accessibilityHidden(true)
+                                    SalahPauseCard(prayer: salah, resumeLater: { self.salah = nil }) { self.salah = nil }
+                                        .padding(FanousScale.spacingSm)
+                                }
+                            }
+                        }
                         .accessibilityIdentifier("player")
                     if model.player.phase == .failed {
                         Text(l10n("player.error")).font(.footnote).foregroundStyle(Fanous.errorText)

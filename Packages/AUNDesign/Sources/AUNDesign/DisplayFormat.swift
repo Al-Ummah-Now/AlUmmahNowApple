@@ -323,6 +323,34 @@ public enum DisplayFormat {
         return self.date(date, style, language)
     }
 
+    /// A full date: "December 12, 2026", «١٢ ديسمبر ٢٠٢٦»; with `weekday`, "Saturday, December 12, 2026",
+    /// «السبت، ١٢ ديسمبر ٢٠٢٦».
+    public static func longDay(_ date: Date, _ language: AppLanguage, weekday: Bool = false) -> String {
+        var style = Date.FormatStyle.dateTime.day().month(.wide).year()
+        if weekday { style = style.weekday(.wide) }
+        return self.date(date, style, language)
+    }
+
+    /// A Hijri date from the provider's numeric parts (E21-D2) and a month name from the app's strings
+    /// (`islamic.hijri.month.<n>`): "22 Jumada II 1448 AH", «٢٢ جمادى الآخرة ١٤٤٨ هـ». The year is never grouped.
+    public static func hijri(day: Int, month: Int, year: Int, _ l10n: L10n) -> String {
+        l10n(
+            "islamic.hijri.date", number(day, l10n.language, grouping: false), l10n("islamic.hijri.month.\(month)"),
+            number(year, l10n.language, grouping: false))
+    }
+
+    /// A day shift with its sign, kept left to right in Arabic: "+1", "−2", "0", «+١».
+    public static func signedDays(_ value: Int, _ language: AppLanguage) -> String {
+        let digits = number(abs(value), language, grouping: false)
+        let text = value > 0 ? "+\(digits)" : value < 0 ? "\u{2212}\(digits)" : digits
+        return "\u{2066}\(text)\u{2069}"
+    }
+
+    /// A compass bearing in whole degrees: "136°", «١٣٦°».
+    public static func degrees(_ value: Int, _ language: AppLanguage) -> String {
+        "\(number(value, language, grouping: false))°"
+    }
+
     /// Text the user typed, with Eastern Arabic (Hindi) ٠–٩ and Persian ۰–۹ digits turned into 0–9, for
     /// numeric fields, codes and anything parsed as a number.
     public static func normalizeDigits(_ input: String) -> String {

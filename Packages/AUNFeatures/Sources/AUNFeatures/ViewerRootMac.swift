@@ -21,6 +21,9 @@
         @State private var actions: ViewerActions
         /// The library's own pages, under its list.
         @State private var libraryPath: [LibraryRoute] = []
+        /// Home's pages (today's prayer times) and More's (Islamic features).
+        @State private var homePath: [ViewerDestination] = []
+        @State private var morePath: [ViewerDestination] = []
         private let core: CoreBridge
         private let session: ViewerSession
 
@@ -28,6 +31,15 @@
             self.core = core
             self.session = session
             _actions = State(initialValue: ViewerActions(core: core, session: session))
+            switch ViewerDestination.launch() {
+            case .islamicSettings?:
+                _selection = State(initialValue: "more")
+                _morePath = State(initialValue: [.islamicSettings])
+            case .prayerTimes?:
+                _selection = State(initialValue: "home")
+                _homePath = State(initialValue: [.prayerTimes])
+            default: break
+            }
         }
 
         public var body: some View {
@@ -111,7 +123,16 @@
             // Again after every sign-in and sign-out.
             .task(id: session.generation) {
                 if !session.isSignedIn, selection == "library" { selection = "home" }
-                if let loaded = try? await core.events.viewerFeatures() { features = loaded }
+                if let loaded = try? await core.events.viewerFeatures() {
+                    features = loaded
+                    IslamicPreferences.shared.available = loaded
+                }
+                // UI automation: a video's own window at launch, once the features are in (`-AUNOpenWatchWindow <id>`).
+                if UserDefaults.standard.bool(forKey: "AUNUseFixtures"),
+                    let id = UserDefaults.standard.string(forKey: "AUNOpenWatchWindow")
+                {
+                    open(.video(id))
+                }
                 badge = NotificationBadge()
                 if session.isSignedIn, let loaded = try? await core.notifications.badge() { badge = loaded }
                 await ViewerOwnershipStore.shared.load(core: core, userID: session.isSignedIn ? session.account?.id : nil)
@@ -132,9 +153,11 @@
 
         @ViewBuilder private var detail: some View {
             if selection == "more" {
-                NavigationStack {
+                NavigationStack(path: $morePath) {
                     ViewerMoreView(
-                        core: core, signedIn: session.isSignedIn, features: features, openLibrary: openLibrary, open: open)
+                        core: core, signedIn: session.isSignedIn, features: features, openLibrary: openLibrary, open: open
+                    )
+                    .navigationDestination(for: ViewerDestination.self) { islamicPage($0) }
                 }
                 .id(session.generation)
             } else if selection == "library", session.isSignedIn {
@@ -153,7 +176,18 @@
             } else if selection == "live" {
                 LiveListView(live: core.live) { open(.live($0.id)) }
             } else {
-                HomeView(core: core, hasLive: $hasLive, open: open)
+                NavigationStack(path: $homePath) {
+                    HomeView(core: core, hasLive: $hasLive, open: open)
+                        .navigationDestination(for: ViewerDestination.self) { islamicPage($0) }
+                }
+            }
+        }
+
+        @ViewBuilder private func islamicPage(_ destination: ViewerDestination) -> some View {
+            switch destination {
+            case .islamicSettings: IslamicSettingsView()
+            case .prayerTimes: PrayerTimesView()
+            default: EmptyView()
             }
         }
 
@@ -161,6 +195,12 @@
             switch destination {
             case .liveList: selection = "live"
             case .library: openLibrary(nil)
+            case .islamicSettings:
+                selection = "more"
+                morePath = [.islamicSettings]
+            case .prayerTimes:
+                selection = "home"
+                homePath = [.prayerTimes]
             case .video, .live, .channel: openWindow(id: Self.watchWindowID, value: destination)
             }
         }
@@ -207,7 +247,7 @@
                             openWindow(id: ViewerRootView.watchWindowID, value: ViewerDestination.video($0))
                         }
                     }
-                case .liveList, .library: EmptyView()
+                case .liveList, .library, .islamicSettings, .prayerTimes: EmptyView()
                 }
             }
             .environment(actions)

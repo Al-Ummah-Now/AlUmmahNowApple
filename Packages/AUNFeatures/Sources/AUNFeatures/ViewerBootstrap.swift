@@ -28,7 +28,8 @@ public enum ViewerBootstrap {
                 eventCalendarEnabled: defaults.bool(forKey: "AUNFixtureEvents"),
                 signedIn: defaults.bool(forKey: "AUNFixtureSignedIn"),
                 duplicateLibraryEnabled: !featuresOff.contains("duplicates"),
-                additionalViewerPlaylist: defaults.bool(forKey: "AUNFixtureAdditionalPlaylist"), auth: auth)
+                additionalViewerPlaylist: defaults.bool(forKey: "AUNFixtureAdditionalPlaylist"),
+                islamic: defaults.bool(forKey: "AUNFixtureIslamic"), auth: auth)
             if let auth { bridge.auth = auth }
             return bridge
         }
@@ -46,12 +47,21 @@ public enum ViewerDestination: Hashable, Codable, Sendable {
     case liveList
     /// The signed-in viewer's history, Watch later, playlists, liked videos and subscriptions.
     case library
+    /// Settings → Islamic features (spec E21 §4).
+    case islamicSettings
+    /// Today's prayer times, the Hijri date and the Qibla.
+    case prayerTimes
     /// A channel's page: its videos and community posts.
     case channel(String)
 
     /// Opened at launch, for UI automation.
     public static func launch(_ defaults: UserDefaults = .standard) -> ViewerDestination? {
         if let id = defaults.string(forKey: "AUNOpenLive") { return .live(id) }
+        switch defaults.string(forKey: "AUNOpenIslamic") {
+        case "settings": return .islamicSettings
+        case "prayer": return .prayerTimes
+        default: break
+        }
         if let id = defaults.string(forKey: "AUNOpenChannel") { return .channel(id) }
         return defaults.string(forKey: "AUNOpenVideo").map { .video($0) }
     }

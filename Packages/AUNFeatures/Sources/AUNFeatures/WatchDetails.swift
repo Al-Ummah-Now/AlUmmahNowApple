@@ -52,6 +52,14 @@
                             .accessibilityIdentifier("watch-title")
                         Text(metadata).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                             .accessibilityIdentifier("watch-meta")
+                        // The full date with the Hijri date beside it, while the viewer shows Hijri dates (spec 21.2).
+                        if let date = content.video.dateCreated,
+                            let hijri = IslamicPreferences.shared.hijriText(for: date, l10n)
+                        {
+                            Text(DisplayFormat.meta([DisplayFormat.longDay(date, l10n.language), hijri], l10n.language))
+                                .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                                .accessibilityIdentifier("watch-date")
+                        }
                     }
                     Spacer(minLength: 0)
                     Menu {

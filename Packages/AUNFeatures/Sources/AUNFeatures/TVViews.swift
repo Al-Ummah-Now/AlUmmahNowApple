@@ -46,6 +46,8 @@
                         TVWatchView(videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL)
                     case .live(let id): TVLiveWatchView(streamID: id, core: core)
                     case .channel(let id): ViewerChannelScreen(id: id, core: core) { path.append(.video($0)) }
+                    case .islamicSettings: IslamicSettingsView()
+                    case .prayerTimes: PrayerTimesView()
                     case .liveList, .library: EmptyView()
                     }
                 }
@@ -54,6 +56,7 @@
             .task {
                 signedIn = (try? await core.auth.currentUserID()) != nil
                 features = (try? await core.events.viewerFeatures()) ?? .none
+                IslamicPreferences.shared.available = features
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { core.telemetry.persist() }
@@ -98,10 +101,16 @@
         private func content(_ rails: [HomeRail]) -> some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 40) {
+                    if islamic.showsPrayerTimes, islamic.city != nil {
+                        PrayerStrip { open(.prayerTimes) }
+                    }
                     if let hero = rails.first?.videos.first {
                         TVHero(video: hero) { open(.video(hero.id)) }
                             .focused($heroFocused)
                             .onAppear { heroFocused = true }
+                    }
+                    if islamic.showsRamadan, let first = rails.first {
+                        ramadanRail(Array(first.videos.reversed().prefix(4)))
                     }
                     if !live.isEmpty { liveRail }
                     ForEach(rails) { rail in
@@ -131,6 +140,32 @@
                 }
                 .padding(.horizontal, 60)
             }
+        }
+
+        private var islamic: IslamicPreferences { .shared }
+
+        /// Ramadan (spec 21.2): the season's rail under the hero, with today's ifṭar and suhoor times.
+        private func ramadanRail(_ videos: [Video]) -> some View {
+            VStack(alignment: .leading, spacing: 20) {
+                RamadanRailHeader()
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: 32) {
+                        ForEach(videos) { video in
+                            Button {
+                                open(.video(video.id))
+                            } label: {
+                                VideoCardContent(video: video).padding(12)
+                                    .containerRelativeFrame(.horizontal, count: 4, spacing: 32)
+                            }
+                            .buttonStyle(.card)
+                            .accessibilityIdentifier("video-card-ramadan-\(video.id)")
+                        }
+                    }
+                    .padding(.vertical, 24)
+                }
+                .scrollClipDisabled()
+            }
+            .accessibilityIdentifier("rail-ramadan")
         }
 
         private var liveRail: some View {
@@ -221,6 +256,7 @@
     struct TVWatchView: View {
         @Environment(\.l10n) private var l10n
         @State private var model: WatchViewModel
+        @State private var salah: Prayer? = SalahPause.atLaunch
         private let webBaseURL: URL
 
         init(videoID: String, catalog: any CatalogServicing, webBaseURL: URL) {
@@ -261,6 +297,15 @@
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay {
+                        if let salah {
+                            ZStack {
+                                Rectangle().fill(.black.opacity(0.6)).ignoresSafeArea().accessibilityHidden(true)
+                                SalahPauseCard(prayer: salah, resumeLater: { self.salah = nil }) { self.salah = nil }
+                                    .frame(maxWidth: 1100)
+                            }
+                        }
+                    }
                     .fullScreenCover(
                         item: Binding(get: { model.reportRequest }, set: { if $0 == nil { model.reportClosed() } })
                     ) { request in
@@ -268,7 +313,7 @@
                     }
                 }
             }
-            .task(id: l10n.language) { await model.load(language: l10n.language) }
+            .task(id: l10n.language) { await model.load(language: l10n.language, autoplay: salah == nil) }
             .onDisappear { model.player.stop() }
         }
     }

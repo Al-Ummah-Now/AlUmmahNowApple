@@ -242,7 +242,7 @@ public struct CoreBridge: Sendable {
     public static func fixtures(
         siteTheme: String = "fawanees", playable: Bool = false, live: Bool = false, language: AppLanguage = .en,
         eventCalendarEnabled: Bool = false, signedIn: Bool = false, duplicateLibraryEnabled: Bool = false,
-        additionalViewerPlaylist: Bool = false, auth: (any AuthSessionProviding)? = nil
+        additionalViewerPlaylist: Bool = false, islamic: Bool = false, auth: (any AuthSessionProviding)? = nil
     ) -> CoreBridge {
         let viewer = FixtureViewerService(additionalPlaylist: additionalViewerPlaylist)
         let comments = FixtureCommentsRegistry(language: language, auth: auth)
@@ -253,7 +253,7 @@ public struct CoreBridge: Sendable {
             live: FixtureLiveService(isOff: !live, playable: playable, language: language), auth: GuestAuthSession(),
             uploads: NativeTUSUploadEngine(session: .shared), siteTheme: FixedSiteThemeService(siteTheme),
             notifications: FixtureNotificationsService(initiallySeen: true),
-            events: FixtureEventsService(eventCalendarEnabled: eventCalendarEnabled),
+            events: FixtureEventsService(eventCalendarEnabled: eventCalendarEnabled, islamicEnabled: islamic),
             appPush: NoopAppPushService(), engagement: viewer, library: viewer,
             videoComments: { comments.service(for: $0) },
             community: FixtureCommunityService(language: language, registry: comments),

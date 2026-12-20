@@ -64,6 +64,15 @@ struct ViewerMoreView: View {
                 }
             }
             Section {
+                // Settings → Islamic features: on this device, beside the account's settings (spec E21).
+                if IslamicPreferences.shared.hasAnyFeature {
+                    NavigationLink {
+                        IslamicSettingsView()
+                    } label: {
+                        row("islamic.title", icon: "moon.stars")
+                    }
+                    .accessibilityIdentifier("viewer-islamic")
+                }
                 destinations(settingsLinks)
                 NavigationLink {
                     List { Section { destinations(informationLinks) } }
