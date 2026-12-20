@@ -73,7 +73,7 @@ struct CoreAppUpdateServiceTests {
         #expect(try await check(Self.body("download"))?.action == .download)
         // This build can't install: the same page
         #expect(try await check(Self.body("install"))?.action == .download)
-        #expect(CoreAppUpdateService.downloadPage.absoluteString == "https://github.com/Al-Ummah-Now/AlUmmahNowApple/releases")
+        #expect(CoreAppUpdateService.downloadPage?.absoluteString == "https://github.com/Al-Ummah-Now/AlUmmahNowApple/releases")
     }
 
     @Test func installNeedsARootKeyADirectBuildAndOurOwnManifestAddress() async throws {

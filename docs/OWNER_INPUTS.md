@@ -34,7 +34,7 @@ with Push Notifications and Time Sensitive Notifications, App Store Connect reco
 ## Native OAuth clients (Epic 9): done
 
 Registered in AlUmmahNowAuth migration `0013_native_clients` (public PKCE clients, not secrets). Studio uses
-`alummahnow-studio://auth/callback`; the client ids per environment and platform are in `Configs/*.xcconfig`.
+`alummahnow-studio://auth/callback`; the client ids per environment and platform are in `brands/default/apple.json`.
 The Admin app's "Admin (iOS)" and "Admin (macOS)" clients (`alummahnow-admin://auth/callback`) are in AlUmmahNowAuth
 migration `0036_admin_native_clients`.
 

@@ -326,7 +326,7 @@ public enum CoreViewerDuplicateBootstrap {
                 throw DuplicateError("authentication_required")
             }
             let configuration = CoreDuplicateService.configuration(
-                environment: environment, userAgent: "AlUmmahNow-Viewer-Apple")
+                environment: environment, userAgent: "\(AppBrand.current.token)-Viewer-Apple")
             return try ApiClient(config: configuration, tokens: CoreViewerDuplicateToken(token: token))
         }
         var connected = bridge

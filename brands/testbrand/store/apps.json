@@ -1,0 +1,11 @@
+{
+  "apps": [
+    {
+      "dir": "viewer-ios",
+      "scheme": "ViewerIOS",
+      "bundle": "example.nimbusvideo.viewer",
+      "platform": "ios",
+      "screenshots": "viewer-ios"
+    }
+  ]
+}

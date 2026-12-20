@@ -5,19 +5,37 @@ import SwiftUI
 /// Looks up strings for an explicit language, so the app can switch language without relaunching.
 public struct L10n: Sendable {
     public let language: AppLanguage
+    /// The brand `{brand}` names: the app's own, or the one open in the Admin app.
+    public let brand: AppBrand
     private let bundle: Bundle
 
-    public init(_ language: AppLanguage) {
+    public init(_ language: AppLanguage, brand: AppBrand = .current) {
         self.language = language
+        self.brand = brand
         bundle = Bundle.module.path(forResource: language.rawValue, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .module
     }
 
     public func callAsFunction(_ key: String) -> String {
-        bundle.localizedString(forKey: key, value: "⟦\(key)⟧", table: nil)
+        brand.filled(raw(key), arabic: language == .ar)
     }
 
     public func callAsFunction(_ key: String, _ arguments: any CVarArg...) -> String {
-        String(format: self(key), locale: language.locale, arguments: arguments)
+        // Filled in after formatting, so a name or an argument can't be read as a format.
+        String(
+            format: raw(key).replacingOccurrences(of: "{brand}", with: Self.slot), locale: language.locale, arguments: arguments
+        ).replacingOccurrences(of: Self.slot, with: brand.name(arabic: language == .ar))
+    }
+
+    /// Stands for the brand while a format is applied: a private-use character, never in a string or a title.
+    private static let slot = "\u{F8FE}"
+
+    /// The string as written. A sentence whose words agree with the brand's name has a second form, `<key>.masculine`.
+    private func raw(_ key: String) -> String {
+        if brand.arabicGender == .masculine {
+            let form = bundle.localizedString(forKey: "\(key).masculine", value: "", table: nil)
+            if !form.isEmpty { return form }
+        }
+        return bundle.localizedString(forKey: key, value: "⟦\(key)⟧", table: nil)
     }
 
     func containsKey(_ key: String) -> Bool { !self(key).hasPrefix("⟦") }

@@ -18,26 +18,29 @@ public final class SiteThemeStore {
     static let cacheKey = "AUNSiteThemeCache"
     static let overrideKey = "AUNSiteTheme"
 
-    public init(service: (any SiteThemeServicing)?, defaults: UserDefaults = .standard) {
+    public init(service: (any SiteThemeServicing)?, defaults: UserDefaults = .standard, brand: AppBrand = .current) {
         self.service = service
         self.defaults = defaults
         if let forced = defaults.string(forKey: Self.overrideKey) {
             id = FanousThemeID(siteValue: forced)
             pinned = true
         } else {
-            id = FanousThemeID(siteValue: defaults.string(forKey: Self.cacheKey))
+            id = FanousThemeID(siteValue: defaults.string(forKey: Self.cacheKey) ?? brand.theme)
             pinned = false
         }
     }
 
     /// The live store: the endpoint of the environment this build points at, or none with `-AUNUseFixtures YES`.
-    public static func live(defaults: UserDefaults = .standard, info: [String: Any]? = Bundle.main.infoDictionary)
-        -> SiteThemeStore
-    {
+    /// `environment`: another brand's, in the Admin app.
+    public static func live(
+        defaults: UserDefaults = .standard, info: [String: Any]? = Bundle.main.infoDictionary,
+        environment: AppEnvironment? = nil
+    ) -> SiteThemeStore {
+        let environment = environment ?? .fromInfoDictionary(info)
         let service: (any SiteThemeServicing)? =
             defaults.bool(forKey: "AUNUseFixtures")
-            ? nil : NativeSiteThemeService(adminAPIBaseURL: AppEnvironment.fromInfoDictionary(info).adminAPIBaseURL)
-        return SiteThemeStore(service: service, defaults: defaults)
+            ? nil : NativeSiteThemeService(adminAPIBaseURL: environment.adminAPIBaseURL)
+        return SiteThemeStore(service: service, defaults: defaults, brand: environment.brand)
     }
 
     /// Reads the endpoint and, on success, shows and caches the theme. Errors leave the current theme in place.

@@ -20,21 +20,25 @@ import tempfile
 import time
 import urllib.request
 
+import brands
+
 # (record name, platform shown in App Store Connect's New App dialog, bundle id)
-RECORDS = [
-    ("Al Ummah Now", "iOS", "net.alummahnow.viewer"),
-    ("Al Ummah Now QA", "iOS", "net.alummahnow.viewer.qa"),
-    ("Al Ummah Now TV", "tvOS", "net.alummahnow.viewer.tv"),
-    ("Al Ummah Now TV QA", "tvOS", "net.alummahnow.viewer.tv.qa"),
-    ("Al Ummah Now for Mac", "macOS", "net.alummahnow.viewer.mac"),
-    ("Al Ummah Now for Mac QA", "macOS", "net.alummahnow.viewer.mac.qa"),
-    ("Al Ummah Now Studio", "iOS", "net.alummahnow.studio"),
-    ("Al Ummah Now Studio QA", "iOS", "net.alummahnow.studio.qa"),
-    ("Al Ummah Now Admin", "iOS", "net.alummahnow.admin"),
-    ("Al Ummah Now Admin QA", "iOS", "net.alummahnow.admin.qa"),
-    ("Al Ummah Now Admin for Mac", "macOS", "net.alummahnow.admin.mac"),
-    ("Al Ummah Now Admin for Mac QA", "macOS", "net.alummahnow.admin.mac.qa"),
-]
+def records(brand_id="default"):
+    """The brand's records, then the Admin app's (one app for every brand)."""
+    _, entry, _ = brands.load(brand_id)
+    shared = brands.platform()
+    platform_name = next(b["name"]["en"] for b in shared["brands"] if b["id"] == "default")
+    name, apps, admin = entry["name"]["en"], entry["apps"]["apple"], shared["sharedApps"]["apple"]
+    listed = [
+        (name, "iOS", apps["viewer"]), (f"{name} TV", "tvOS", apps["viewerTv"]),
+        (f"{name} for Mac", "macOS", apps["viewerMac"]), (f"{name} Studio", "iOS", apps["studio"]),
+        (f"{platform_name} Admin", "iOS", admin["admin"]), (f"{platform_name} Admin for Mac", "macOS", admin["adminMac"]),
+    ]
+    qa = shared["qaAppIdSuffix"]
+    return [r for title, system, bundle in listed for r in ((title, system, bundle), (f"{title} QA", system, bundle + qa))]
+
+
+RECORDS = records(os.environ.get("AUN_BRAND", "default"))
 API = "https://api.appstoreconnect.apple.com"
 
 

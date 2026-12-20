@@ -352,7 +352,7 @@ struct ChannelGate<Content: View>: View {
         @State private var history = StudioNavigationHistory<StudioSection>(StudioSection.initial())
         @State private var showingAccounts = false
         @State private var encodes = EncodeQueue(
-            outputDirectory: URL.moviesDirectory.appending(path: "Al Ummah Now Studio"))
+            outputDirectory: URL.moviesDirectory.appending(path: "\(AppBrand.current.name.en) Studio"))
 
         var body: some View {
             NavigationSplitView {

@@ -1,3 +1,4 @@
+import AUNBrand
 import AVKit
 import CoreMedia
 import Foundation
@@ -52,8 +53,8 @@ public struct ClipVideoLoader: Sendable {
     }
 
     public static func fromMainBundle(_ bundle: Bundle = .main, session: URLSession = .shared) -> ClipVideoLoader {
-        let raw = (bundle.infoDictionary?["AUNAPIBaseURL"] as? String) ?? "https://videos.api.qa.alummahnow.net"
-        let url = URL(string: raw) ?? URL(string: "https://videos.api.qa.alummahnow.net")!
+        let qa = URL(string: "https://\(AppBrand.current.environments.qa.hosts.api)")!
+        let url = (bundle.infoDictionary?["AUNAPIBaseURL"] as? String).flatMap(URL.init(string:)) ?? qa
         return ClipVideoLoader(apiBaseURL: url, session: session)
     }
 
@@ -107,11 +108,9 @@ public struct ClipInvocation: Equatable, Sendable {
     /// Maximum thinned App Clip payload budget enforced in CI (15 MB per Apple App Clip physical/QR limit).
     public static let maxPayloadBytes = 15 * 1024 * 1024
 
-    private static let allowedHosts: Set<String> = [
-        "videos.alummahnow.net", "videos.qa.alummahnow.net",
-        "alummahnow.link", "qa.alummahnow.link",
-    ]
-    private static let shortHosts: Set<String> = ["alummahnow.link", "qa.alummahnow.link"]
+    private static let sites = [AppBrand.current.environments.production, AppBrand.current.environments.qa]
+    private static let shortHosts = Set(sites.map(\.hosts.shortLinks))
+    private static let allowedHosts = shortHosts.union(sites.map(\.hosts.web))
 
     public var videoID: String
     public var startSeconds: Int?
@@ -163,24 +162,28 @@ public struct ClipCopy: Equatable, Sendable {
     public var getFullApp: String
 
     public static func resolve(isArabic: Bool) -> ClipCopy {
+        let brand = AppBrand.current.name(arabic: isArabic)
         if isArabic {
             return ClipCopy(
-                openPrompt: "افتح رابط مرئي مشترك من الأمة الآن للمشاهدة فورًا.",
+                openPrompt: "افتح رابط مرئي مشترك من \(brand) للمشاهدة فورًا.",
                 loadError: "تعذّر تحميل هذا المرئي.",
                 getFullApp: "احصل على التطبيق الكامل"
             )
         }
         return ClipCopy(
-            openPrompt: "Open a shared Al Ummah Now video link to watch instantly.",
+            openPrompt: "Open a shared \(brand) video link to watch instantly.",
             loadError: "Could not load this video.",
             getFullApp: "Get the full app"
         )
     }
 }
 
-/// Lightweight App Clip root view (`net.alummahnow.viewer.clip`, `<= 15 MB` budget).
+/// Lightweight App Clip root view (`<= 15 MB` budget).
 public struct ViewerClipRootView: View {
-    private static let accentEmerald = Color(red: 0.06, green: 0.47, blue: 0.36)
+    private static let accent: Color = {
+        let rgb = Int(AppBrand.current.clipAccent.dropFirst(), radix: 16) ?? 0
+        return Color(red: Double(rgb >> 16 & 0xFF) / 255, green: Double(rgb >> 8 & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255)
+    }()
 
     @Environment(\.locale) private var locale
     private let loader: ClipVideoLoader
@@ -232,7 +235,7 @@ public struct ViewerClipRootView: View {
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(RoundedRectangle(cornerRadius: 12).fill(Self.accentEmerald))
+                        .background(RoundedRectangle(cornerRadius: 12).fill(Self.accent))
                 }
                 .padding(.horizontal)
                 .accessibilityIdentifier("clip-get-full-app")

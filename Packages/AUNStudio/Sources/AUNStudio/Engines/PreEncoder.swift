@@ -101,6 +101,6 @@ public struct PreEncoder: Sendable {
     /// What the server records as the encoder, e.g. "Al Ummah Now Studio 1.2 (macOS VideoToolbox)".
     public static func encoderName(bundle: Bundle = .main) -> String {
         let version = bundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
-        return "Al Ummah Now Studio \(version) (VideoToolbox)"
+        return "\(AppBrand.current.name.en) Studio \(version) (VideoToolbox)"
     }
 }

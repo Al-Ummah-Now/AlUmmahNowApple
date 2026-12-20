@@ -1,6 +1,6 @@
 import Foundation
 
-/// The one fixture channel, «الأمة الآن» / "Al Ummah Now", and its videos. The Viewer (`FixtureCatalogService`) and
+/// The one fixture channel, named as the app's brand, and its videos. The Viewer (`FixtureCatalogService`) and
 /// Studio (`FixtureStudioService`) fixtures both read it, so the two apps show the same channel with the same videos
 /// and the same numbers: the Viewer lists the published public videos, Studio lists them all.
 ///
@@ -35,7 +35,7 @@ public enum FixtureLibrary {
         public var comments: Int { views / 1200 }
     }
 
-    public static let channelName = LocalizedText(en: "Al Ummah Now", ar: "الأمة الآن")
+    public static let channelName = LocalizedText(en: AppBrand.current.name.en, ar: AppBrand.current.name.ar)
     /// Lifetime subscribers; more than any period's new subscribers.
     public static let subscribers = 18_640
 

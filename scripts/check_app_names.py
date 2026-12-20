@@ -2,7 +2,7 @@
 """Fails when a built app's name is not the app's own name.
 
 The Mac menu bar's app menu, the About and Quit items, and window fallbacks use CFBundleName. It must be the name the
-person knows (CFBundleDisplayName, "Ummah Now QA"), never the target name ("ViewerMac"), in Info.plist and in every
+person knows (CFBundleDisplayName, "Studio QA"), never the target name ("ViewerMac"), in Info.plist and in every
 language's InfoPlist.strings.
 
     scripts/check_app_names.py <Products>    every .app one level down (DerivedData/Build/Products, or a test plan's folder)

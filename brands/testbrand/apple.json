@@ -1,0 +1,31 @@
+{
+  "homeScreenName": {
+    "viewer": { "en": "Nimbus", "ar": "نيمبوس" },
+    "studio": { "en": "Nimbus Studio", "ar": "استوديو نيمبوس" }
+  },
+  "arabicGender": "masculine",
+  "token": "NimbusVideo",
+  "identifierPrefix": "example.nimbusvideo",
+  "theme": "zujaj",
+  "clipAccent": "#3D4ED8",
+  "downloadPage": null,
+  "store": "brands/testbrand/store",
+  "clients": {
+    "production": {
+      "viewer": "00000000-0000-4000-8000-000000000001",
+      "viewerMac": "00000000-0000-4000-8000-000000000002",
+      "studio": "00000000-0000-4000-8000-000000000003",
+      "studioMac": "00000000-0000-4000-8000-000000000004",
+      "admin": "00000000-0000-4000-8000-000000000005",
+      "adminMac": "00000000-0000-4000-8000-000000000006"
+    },
+    "qa": {
+      "viewer": "00000000-0000-4000-8000-000000000011",
+      "viewerMac": "00000000-0000-4000-8000-000000000012",
+      "studio": "00000000-0000-4000-8000-000000000013",
+      "studioMac": "00000000-0000-4000-8000-000000000014",
+      "admin": "00000000-0000-4000-8000-000000000015",
+      "adminMac": "00000000-0000-4000-8000-000000000016"
+    }
+  }
+}

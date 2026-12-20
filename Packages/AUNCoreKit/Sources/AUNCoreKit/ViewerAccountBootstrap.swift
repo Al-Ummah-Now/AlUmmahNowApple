@@ -1,10 +1,10 @@
 import AUNCoreBridge
 import Foundation
 
-/// Sign-in for the viewer apps (iPhone, iPad, Mac): the Viewer OAuth client of the build, `alummahnow://auth/callback`.
+/// Sign-in for the viewer apps (iPhone, iPad, Mac): the Viewer OAuth client of the build, on the brand's URL scheme.
 public enum ViewerAccountBootstrap {
     /// The scheme the Viewer clients registered in Auth (`0013_native_clients.sql`).
-    public static let callbackScheme = "alummahnow"
+    public static let callbackScheme = AppBrand.current.urlSchemes.viewer
 
     /// `-AUNUseFixtures YES` signs in without a browser; `-AUNFixtureSignedIn YES` starts signed in and
     /// `-AUNFixtureDeleteMode` says how deleting the account goes.
@@ -17,7 +17,7 @@ public enum ViewerAccountBootstrap {
                 environment: environment, signedIn: defaults.bool(forKey: "AUNFixtureSignedIn"), deletion: mode ?? .succeed,
                 viewer: arabic ? ViewerAccountServices.fixtureViewerArabic : ViewerAccountServices.fixtureViewer)
         }
-        let bundleID = bundle.bundleIdentifier ?? "net.alummahnow.viewer"
+        let bundleID = bundle.bundleIdentifier ?? AppBrand.current.apps.viewer
         do {
             let accounts = try CoreAccountService.live(
                 environment: environment, bundleID: bundleID, callbackScheme: callbackScheme)

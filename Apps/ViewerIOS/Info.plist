@@ -14,7 +14,7 @@
 	<string>$(AUN_OAUTH_CLIENT_ID)</string>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>net.alummahnow.viewer.downloads.revocations</string>
+		<string>$(AUN_VIEWER_BUNDLE_ID).downloads.revocations</string>
 	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>

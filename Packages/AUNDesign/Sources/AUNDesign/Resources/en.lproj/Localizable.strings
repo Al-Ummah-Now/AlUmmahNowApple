@@ -1,5 +1,5 @@
-"app.name" = "Al Ummah Now";
-"studio.name" = "Al Ummah Now Studio";
+"app.name" = "{brand}";
+"studio.name" = "{brand} Studio";
 "common.retry" = "Try again";
 "common.error.load" = "We couldn’t load this right now.";
 "common.sidebar" = "Show or hide the sidebar";
@@ -97,7 +97,7 @@
 "studio.signOut.message" = "This removes the account from this device and ends its session on the server. Your videos stay on your channels. Other accounts stay signed in.";
 "studio.deleteAccount.button" = "Delete account";
 "studio.deleteAccount.title" = "Permanently delete your account?";
-"studio.deleteAccount.body" = "This deletes your Al Ummah Now account and erases your Videos profile, channels, videos, playlists, posts and activity. They can’t be restored.";
+"studio.deleteAccount.body" = "This deletes your {brand} account and erases your Videos profile, channels, videos, playlists, posts and activity. They can’t be restored.";
 "studio.deleteAccount.channels" = "Channels you own are deleted whole, with what their other admins and members added.";
 "studio.deleteAccount.kept" = "Your comments elsewhere are emptied and lose your name. Reports you filed and what you added to someone else’s channel stay without it. Stored copies of video and image files can remain. The sign-in record is purged after %@ days.";
 "studio.deleteAccount.confirmLabel" = "Type %@ to confirm";
@@ -135,10 +135,10 @@
 "studio.deleteAccount.openChannel" = "Your Videos content was erased, except for a channel we could not remove, and your sign-in account still exists. Anything you add before you finish is deleted too.";
 "studio.deleteAccount.openAccount" = "Deletion started, not finished";
 "studio.deleteAccount.openSignedOut" = "A deletion of %@ was started on this device and is not finished. Some of its content may already be gone. Sign in to that account to finish. Anything added before then is deleted too.";
-"studio.deleteAccount.done" = "Your Videos content was erased and your Al Ummah Now account was deleted. You are signed out of all apps.";
-"studio.deleteAccount.doneChannel" = "Your Al Ummah Now account was deleted and your Videos content was erased, except for a channel we could not remove. It stays until our team removes it; they have been told.";
-"studio.deleteAccount.doneOther" = "Your Al Ummah Now account was deleted and your Videos content was erased, except for some records we could not remove automatically.";
-"studio.deleteAccount.doneBoth" = "Your Al Ummah Now account was deleted and your Videos content was erased, except for a channel and some records we could not remove. The channel stays until our team removes it; they have been told about the channel.";
+"studio.deleteAccount.done" = "Your Videos content was erased and your {brand} account was deleted. You are signed out of all apps.";
+"studio.deleteAccount.doneChannel" = "Your {brand} account was deleted and your Videos content was erased, except for a channel we could not remove. It stays until our team removes it; they have been told.";
+"studio.deleteAccount.doneOther" = "Your {brand} account was deleted and your Videos content was erased, except for some records we could not remove automatically.";
+"studio.deleteAccount.doneBoth" = "Your {brand} account was deleted and your Videos content was erased, except for a channel and some records we could not remove. The channel stays until our team removes it; they have been told about the channel.";
 "studio.deleteAccount.donePurge" = "The deleted sign-in record is purged after %@ days. Stored copies of video and image files can remain.";
 "studio.deleteAccount.check" = "Check again";
 "studio.deleteAccount.stoppedNothing" = "Stopped. Nothing was removed by this attempt.";
@@ -410,10 +410,10 @@
 "studio.analytics.table" = "Show as a table";
 
 /* Admin app (wiki AUN-ADMIN-NATIVE) */
-"admin.name" = "Al Ummah Now Admin";
+"admin.name" = "{brand} Admin";
 "admin.account" = "Account";
 "admin.signIn.title" = "Sign in to review";
-"admin.signIn.message" = "For Al Ummah Now staff. Sign in with your staff account. This device needs a passcode.";
+"admin.signIn.message" = "For {brand} staff. Sign in with your staff account. This device needs a passcode.";
 "admin.signIn.button" = "Sign in";
 "admin.signIn.progress" = "Signing in…";
 "admin.signIn.failed" = "Sign-in didn’t finish. Try again.";
@@ -424,9 +424,9 @@
 "admin.signOut.message" = "This device stops getting review alerts and your sign-in is revoked.";
 "admin.lock.title" = "Unlock to continue";
 "admin.lock.button" = "Unlock";
-"admin.lock.reason" = "Unlock Al Ummah Now Admin";
+"admin.lock.reason" = "Unlock {brand} Admin";
 "admin.lock.failed" = "Not unlocked. Try again.";
-"admin.notStaff.title" = "This app is for Al Ummah Now staff";
+"admin.notStaff.title" = "This app is for {brand} staff";
 "admin.notStaff.message" = "Your account has no staff role. Sign out, or ask an admin for access.";
 "admin.unverified.title" = "We couldn’t check your access";
 "admin.unverified.message" = "Check your connection and try again.";
@@ -1091,11 +1091,11 @@
 "notifications.item.channelMovedIn" = "You own a new channel";
 "notifications.item.channelMovedIn.msg" = "You are now the owner of %@.";
 "notifications.item.channelMovedOutByTeam" = "Your channel was moved";
-"notifications.item.channelMovedOutByTeam.msg" = "The Al Ummah Now team moved your channel %@ to another account.";
+"notifications.item.channelMovedOutByTeam.msg" = "The {brand} team moved your channel %@ to another account.";
 "notifications.item.channelMovedOutByTeamWithReason" = "Your channel was moved";
-"notifications.item.channelMovedOutByTeamWithReason.msg" = "The Al Ummah Now team moved your channel %@ to another account. Reason: %@";
+"notifications.item.channelMovedOutByTeamWithReason.msg" = "The {brand} team moved your channel %@ to another account. Reason: %@";
 "notifications.item.channelHandleChangedByTeam" = "Your channel handle changed";
-"notifications.item.channelHandleChangedByTeam.msg" = "The Al Ummah Now team changed the handle of %@ to @%@.";
+"notifications.item.channelHandleChangedByTeam.msg" = "The {brand} team changed the handle of %@ to @%@.";
 "notifications.item.channelMoveOffered" = "A channel was offered to you";
 "notifications.item.channelMoveOffered.msg" = "%@ wants to hand %@ over to you.";
 "notifications.item.channelMoveAccepted" = "Your channel moved";
@@ -1105,11 +1105,11 @@
 "notifications.item.channelMoveCancelled" = "Channel offer withdrawn";
 "notifications.item.channelMoveCancelled.msg" = "The offer to take over %@ is no longer open.";
 "notifications.item.channelMoveStopped" = "Channel move stopped";
-"notifications.item.channelMoveStopped.msg" = "The Al Ummah Now team stopped the move of %@.";
+"notifications.item.channelMoveStopped.msg" = "The {brand} team stopped the move of %@.";
 "notifications.item.newPost" = "New post";
 "notifications.item.newPost.msg" = "%@ posted: %@";
 "notifications.item.channelDesignResetByTeam" = "Your channel design was reset";
-"notifications.item.channelDesignResetByTeam.msg" = "The Al Ummah Now team reset the design of %@ to the site design. Reason: %@. Your draft and history are kept in Studio.";
+"notifications.item.channelDesignResetByTeam.msg" = "The {brand} team reset the design of %@ to the site design. Reason: %@. Your draft and history are kept in Studio.";
 "notifications.quiet.title" = "Quiet hours";
 "notifications.quiet.daily" = "Daily quiet window";
 "notifications.quiet.start" = "From";
@@ -1128,7 +1128,7 @@
 "events.filter.taraweeh" = "Taraweeh";
 "events.filter.conference" = "Conferences";
 "events.filter.halqa" = "Halqas";
-"clip.getFullApp" = "Get the full Al Ummah Now app";
+"clip.getFullApp" = "Get the full {brand} app";
 "clip.openPrompt" = "Open a shared video link to start watching.";
 /* APNs loc-key strings (apns.ts: notification.<key>) */
 "notification.newVideo" = "A channel you follow posted a new video.";
@@ -1153,16 +1153,16 @@
 "notification.tierRequestReceived" = "We received your tier request.";
 "notification.tierChanged" = "Your account tier changed.";
 "notification.channelMovedIn" = "You are now the owner of a new channel.";
-"notification.channelMovedOutByTeam" = "The Al Ummah Now team moved your channel to another account.";
-"notification.channelMovedOutByTeamWithReason" = "The Al Ummah Now team moved your channel to another account.";
-"notification.channelHandleChangedByTeam" = "The Al Ummah Now team changed your channel handle.";
+"notification.channelMovedOutByTeam" = "The {brand} team moved your channel to another account.";
+"notification.channelMovedOutByTeamWithReason" = "The {brand} team moved your channel to another account.";
+"notification.channelHandleChangedByTeam" = "The {brand} team changed your channel handle.";
 "notification.channelMoveOffered" = "A channel was offered to you.";
 "notification.channelMoveAccepted" = "Your channel move was accepted.";
 "notification.channelMoveDeclined" = "Your channel move was declined.";
 "notification.channelMoveCancelled" = "A channel move offer was withdrawn.";
-"notification.channelMoveStopped" = "The Al Ummah Now team stopped a channel move.";
+"notification.channelMoveStopped" = "The {brand} team stopped a channel move.";
 "notification.newPost" = "A channel you follow published a new post.";
-"notification.channelDesignResetByTeam" = "The Al Ummah Now team reset your channel design to the site design.";
+"notification.channelDesignResetByTeam" = "The {brand} team reset your channel design to the site design.";
 
 /* Duplicate review */
 "duplicates.title" = "Duplicates";
@@ -1529,7 +1529,7 @@
 "viewer.report.details" = "Details";
 "viewer.report.detailsPlaceholder" = "Add details (optional)";
 "viewer.report.send" = "Send report";
-"viewer.report.footer" = "The Al Ummah Now team reviews every report. The person you report isn’t told who reported them.";
+"viewer.report.footer" = "The {brand} team reviews every report. The person you report isn’t told who reported them.";
 "viewer.report.sent" = "Thanks. We received your report and will review it.";
 "viewer.report.already" = "You already reported this. We’re reviewing it.";
 "viewer.report.comment" = "Report comment";
@@ -1641,7 +1641,8 @@
 "viewer.terms.accept" = "Agree and continue";
 "viewer.terms.block" = "Block anyone you don’t want to see. Their comments and messages are hidden at once.";
 "viewer.terms.contact" = "Contact us";
-"viewer.terms.intro" = "Before you comment or chat, please agree to keep Al Ummah Now a safe place for everyone.";
+"viewer.terms.intro" = "Before you comment or chat, please agree to keep {brand} a safe place for everyone.";
+"viewer.terms.intro.masculine" = "Before you comment or chat, please agree to keep {brand} a safe place for everyone.";
 "viewer.terms.readGuidelines" = "Read the community guidelines";
 "viewer.terms.report" = "Report anything that breaks the guidelines from its ⋯ menu. Our team reviews every report.";
 "viewer.terms.respect" = "No hateful, sexual, violent or harassing content, and no spam or personal details.";

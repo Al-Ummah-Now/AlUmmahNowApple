@@ -1,0 +1,92 @@
+{
+  "id": "default",
+  "name": {
+    "en": "Al Ummah Now",
+    "ar": "الأمة الآن"
+  },
+  "arabicGender": "feminine",
+  "token": "AlUmmahNow",
+  "identifierPrefix": "net.alummahnow",
+  "supportEmail": "support@alummahnow.net",
+  "theme": "fawanees",
+  "clipAccent": "#0F785C",
+  "downloadPage": "https://github.com/Al-Ummah-Now/AlUmmahNowApple/releases",
+  "apps": {
+    "viewer": "net.alummahnow.viewer",
+    "viewerClip": "net.alummahnow.viewer.clip",
+    "viewerTv": "net.alummahnow.viewer.tv",
+    "viewerMac": "net.alummahnow.viewer.mac",
+    "studio": "net.alummahnow.studio",
+    "studioMac": "net.alummahnow.studio.mac"
+  },
+  "urlSchemes": {
+    "viewer": "alummahnow",
+    "studio": "alummahnow-studio"
+  },
+  "zones": [
+    "alummahnow.net",
+    "alummahnow.link"
+  ],
+  "environments": {
+    "production": {
+      "hosts": {
+        "web": "videos.alummahnow.net",
+        "api": "videos.api.alummahnow.net",
+        "adminApi": "admin.api.alummahnow.net",
+        "auth": "auth.alummahnow.net",
+        "shortLinks": "alummahnow.link"
+      },
+      "linkDomains": [
+        "videos.alummahnow.net",
+        "alummahnow.link"
+      ],
+      "links": {
+        "help": "https://videos.alummahnow.net/{lang}/help",
+        "contact": "https://videos.alummahnow.net/{lang}/contact",
+        "guidelines": "https://videos.alummahnow.net/{lang}/community-guidelines",
+        "privacy": "https://www.alummahnow.net/{lang}/privacy/",
+        "terms": "https://www.alummahnow.net/{lang}/terms/"
+      }
+    },
+    "stage": {
+      "hosts": {
+        "web": "videos.stage.alummahnow.net",
+        "api": "videos.api.stage.alummahnow.net",
+        "adminApi": "admin.api.stage.alummahnow.net",
+        "auth": "auth.stage.alummahnow.net",
+        "shortLinks": "stage.alummahnow.link"
+      },
+      "linkDomains": [
+        "videos.stage.alummahnow.net",
+        "stage.alummahnow.link"
+      ],
+      "links": {
+        "help": "https://videos.stage.alummahnow.net/{lang}/help",
+        "contact": "https://videos.stage.alummahnow.net/{lang}/contact",
+        "guidelines": "https://videos.stage.alummahnow.net/{lang}/community-guidelines",
+        "privacy": "https://www.stage.alummahnow.net/{lang}/privacy/",
+        "terms": "https://www.stage.alummahnow.net/{lang}/terms/"
+      }
+    },
+    "qa": {
+      "hosts": {
+        "web": "videos.qa.alummahnow.net",
+        "api": "videos.api.qa.alummahnow.net",
+        "adminApi": "admin.api.qa.alummahnow.net",
+        "auth": "auth.qa.alummahnow.net",
+        "shortLinks": "qa.alummahnow.link"
+      },
+      "linkDomains": [
+        "videos.qa.alummahnow.net",
+        "qa.alummahnow.link"
+      ],
+      "links": {
+        "help": "https://videos.qa.alummahnow.net/{lang}/help",
+        "contact": "https://videos.qa.alummahnow.net/{lang}/contact",
+        "guidelines": "https://videos.qa.alummahnow.net/{lang}/community-guidelines",
+        "privacy": "https://www.qa.alummahnow.net/{lang}/privacy/",
+        "terms": "https://www.qa.alummahnow.net/{lang}/terms/"
+      }
+    }
+  }
+}

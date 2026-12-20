@@ -1,10 +1,10 @@
 import Foundation
 
-/// A universal link on the videos host or `alummahnow.link` short-link host (Epic 22, `Apple#31` & `E22-D8`):
+/// A universal link on the brand's videos host or short-link host (Epic 22, `Apple#31` & `E22-D8`):
 ///
-/// - videos host (`videos.[qa.|stage.]alummahnow.net`): `/app/auth/callback`, `/{en,ar}/{video,shorts,live,playlist,post,channels}/…`,
+/// - videos host (`hosts.web` in the brand file): `/app/auth/callback`, `/{en,ar}/{video,shorts,live,playlist,post,channels}/…`,
 ///   `/{en,ar}/@handle…`, `/app/studio/…`, `/{en,ar}/studio/…`
-/// - short-link host (`[qa.|stage.]alummahnow.link`): `/v/<id>`, `/s/<id>`, `/e/<id>`, `/@<handle>`, `/c/<id>`, `/p/<id>`, `/l/<id>`
+/// - short-link host (`hosts.shortLinks`): `/v/<id>`, `/s/<id>`, `/e/<id>`, `/@<handle>`, `/c/<id>`, `/p/<id>`, `/l/<id>`
 public enum AppLink: Equatable, Sendable {
     case video(id: String)
     case short(id: String)
@@ -18,14 +18,10 @@ public enum AppLink: Equatable, Sendable {
     case authCallback(URL)
 
     /// The hosts links are accepted from: production, QA and stage videos sites.
-    public static let hosts: Set<String> = [
-        "videos.alummahnow.net", "videos.qa.alummahnow.net", "videos.stage.alummahnow.net",
-    ]
+    public static let hosts = AppBrand.current.webHosts
 
-    /// The short-link hosts (`alummahnow.link`) accepted for Universal Links and App Clips.
-    public static let shortLinkHosts: Set<String> = [
-        "alummahnow.link", "qa.alummahnow.link", "stage.alummahnow.link",
-    ]
+    /// The short-link hosts accepted for Universal Links and App Clips.
+    public static let shortLinkHosts = AppBrand.current.shortLinkHosts
 
     /// The link for a URL the system handed the app, or nil when it is not one of ours.
     public static func parse(

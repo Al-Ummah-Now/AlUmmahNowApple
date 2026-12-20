@@ -62,7 +62,7 @@ Needs a Mac with Xcode (CI uses Xcode 27.1 on the `xcode-27` runner image and th
 
 ```sh
 brew install xcodegen
-make generate            # xcodegen generate → AlUmmahNow.xcodeproj
+make generate            # AlUmmahNow.xcodeproj for Al Ummah Now; BRAND=<id> for another brand (docs/BRANDS.md)
 open AlUmmahNow.xcworkspace
 ```
 
@@ -74,6 +74,7 @@ make lint                 # swiftlint --strict + swift-format lint
 make test-ios             # viewer unit, snapshot and UI tests on iPhone; test-ipad, test-tvos, test-mac for the others
 make build-all            # Studio: StudioIOS on the simulator, StudioMac on macOS
 make test-admin           # Admin on iPhone; test-admin-ipad and test-admin-mac for the others
+make check-brands         # brand files are current; no brand name or domain outside brands/
 make check-store          # store listings, privacy and age-rating answers, release-version script
 python3 -B -m unittest discover -s scripts -p test_scan_live_qa.py
 scripts/sync-fanous.sh --check                       # vendored theme registry matches fanous.lock
@@ -89,9 +90,11 @@ Snapshot references come from CI's toolchain; record new ones under the same Xco
 
 ```
 project.yml                 XcodeGen source of truth: targets, schemes, configs, Info.plist keys
-Configs/                    QA.xcconfig and Prod.xcconfig (API base, auth issuer, client id, bundle suffix)
+brands/                     brands.json (from the monorepo) and, per brand: names, hosts, app IDs, OAuth clients, icons
+Configs/                    QA.xcconfig and Prod.xcconfig: what every brand shares per environment
 Apps/                       thin app targets: ViewerIOS, ViewerTV, ViewerMac, StudioIOS, StudioMac, AdminIOS, AdminMac
 Packages/
+  AUNBrand/                 the brand the app was built for (Brand.json)
   AUNCoreBridge/            models, service protocols, fixtures, links, updates, telemetry contracts
   AUNCoreKit/               the aun-core adapters: accounts (Keychain), search, media engines, telemetry, the update check
   AUNDesign/                Fanous tokens, L10n (en, ar), settings, shared components

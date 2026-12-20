@@ -6,10 +6,10 @@ let package = Package(
     defaultLocalization: "en",
     platforms: [.iOS(.v17), .tvOS(.v17), .macOS(.v14)],
     products: [.library(name: "AUNCoreBridge", targets: ["AUNCoreBridge"])],
-    dependencies: [],
+    dependencies: [.package(path: "../AUNBrand")],
     targets: [
         .target(
-            name: "AUNCoreBridge", dependencies: [],
+            name: "AUNCoreBridge", dependencies: ["AUNBrand"],
             resources: [
                 .copy("Resources/fixture-video.mp4"), .copy("Resources/thumbs"), .copy("Resources/shorts"),
                 .copy("Resources/channels"),

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Checks the App Store files under store/apple (CI job "store"): scripts/check-store-metadata.py
+"""Checks the App Store files (CI job "store"): scripts/check-store-metadata.py
+
+The default brand's are under store/apple; another's under the `store` folder its brands/<id>/apple.json names. Apple may
+refuse near-identical apps, so each brand's listing has its own text and never names another brand.
 
 - every app in store/apple/apps.json has en-US and ar-SA listings with the same files, none empty;
 - App Store limits: name and subtitle 30 characters, keywords 100 bytes, promotional text 170, description and
@@ -17,6 +20,8 @@ import pathlib
 import plistlib
 import re
 import sys
+
+import brands
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STORE = ROOT / "store" / "apple"
@@ -61,10 +66,10 @@ TYPE_PREFIX = "NSPrivacyCollectedDataType"
 PURPOSE_PREFIX = "NSPrivacyCollectedDataTypePurpose"
 
 
-def check_listing(app: str, errors: list[str]) -> None:
+def check_listing(app: str, errors: list[str], store: pathlib.Path = STORE) -> None:
     files = {}
     for locale in LOCALES:
-        folder = STORE / app / "metadata" / locale
+        folder = store / app / "metadata" / locale
         if not folder.is_dir():
             errors.append(f"{app}: no {locale} listing ({folder.relative_to(ROOT)})")
             continue
@@ -236,6 +241,31 @@ def check_privacy_manifests(errors: list[str], manifests: dict | None = None) ->
                 errors.append(f"{where}: {name} purposes {purposes} differ from app-privacy.json/{store_dir} {want_purposes}")
 
 
+def check_other_brands(errors: list[str]) -> int:
+    """The listings of the brands besides the default one: the same rules, their own app IDs, texts and domains."""
+    count = 0
+    for brand_id in brands.brand_ids():
+        _, entry, apple = brands.load(brand_id)
+        store = ROOT / apple["store"]
+        if store == STORE:
+            continue
+        others = brands.brand_words([b for b in brands.brand_ids() if b != brand_id])
+        for app in json.loads((store / "apps.json").read_text(encoding="utf-8"))["apps"]:
+            count += 1
+            if app["bundle"] not in entry["apps"]["apple"].values():
+                errors.append(f"{brand_id}/{app['dir']}: {app['bundle']} is not one of the brand's app IDs")
+            check_listing(app["dir"], errors, store)
+            for path in sorted((store / app["dir"]).rglob("*.txt")):
+                text = path.read_text(encoding="utf-8")
+                if others.search(text):
+                    errors.append(f"{path.relative_to(ROOT)}: names another brand ({others.search(text)[0]})")
+                if path.stem in ("description", "subtitle", "promotional_text"):
+                    ours = STORE / path.relative_to(store)
+                    if ours.is_file() and ours.read_text(encoding="utf-8") == text:
+                        errors.append(f"{path.relative_to(ROOT)}: the same text as the default brand's")
+    return count
+
+
 def main() -> int:
     errors: list[str] = []
     apps = json.loads((STORE / "apps.json").read_text())["apps"]
@@ -244,10 +274,11 @@ def main() -> int:
     check_privacy(errors)
     check_age_rating(errors)
     check_privacy_manifests(errors)
+    others = check_other_brands(errors)
     for error in errors:
         print(f"::error::{error}")
     if not errors:
-        print(f"store listings OK: {len(apps)} apps × {len(LOCALES)} languages, App Privacy and age rating answers cite existing files, privacy manifests match")
+        print(f"store listings OK: {len(apps)} apps × {len(LOCALES)} languages, App Privacy and age rating answers cite existing files, privacy manifests match; {others} listing(s) of other brands")
     return 1 if errors else 0
 
 

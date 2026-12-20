@@ -423,7 +423,8 @@ public actor FixturePasskeyService: PasskeyServicing {
     {
         if outcome == .rateLimited { throw PasskeyError.rateLimited(retryAfter: 30) }
         return PasskeyRequestOptions(
-            challengeID: "fixture-challenge", challenge: Data("fixture".utf8), rpID: "qa.alummahnow.net")
+            challengeID: "fixture-challenge", challenge: Data("fixture".utf8),
+            rpID: AppBrand.current.environments.qa.hosts.passkeyDomain)
     }
 
     public func verifySignIn(issuer: URL, challengeID: String, clientID: String, assertion: PasskeyAssertion)
@@ -441,7 +442,8 @@ public actor FixturePasskeyService: PasskeyServicing {
             throw PasskeyError.stepUpRequired
         }
         return PasskeyCreationOptions(
-            challengeID: "fixture-challenge", challenge: Data("fixture".utf8), rpID: "qa.alummahnow.net",
+            challengeID: "fixture-challenge", challenge: Data("fixture".utf8),
+            rpID: AppBrand.current.environments.qa.hosts.passkeyDomain,
             userID: Data("fixture-creator".utf8), userName: "creator@example.org")
     }
 

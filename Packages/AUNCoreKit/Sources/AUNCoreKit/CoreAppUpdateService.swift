@@ -15,9 +15,10 @@ public enum AppUpdateKeys {
 /// Update checks for Studio for Mac, the only Apple app that isn't from a store: aun-core's `UpdateChecker` holds the key
 /// list, the signature rules and what the app remembers. Nothing is installed here.
 public actor CoreAppUpdateService: AppUpdateChecking {
+    /// The repository whose key list and releases the checker trusts: one for every brand's apps.
     public static let repo = "AlUmmahNowApple"
-    /// The one page Download opens: fixed here, never taken from an answer or the network (§4.1.1).
-    public static let downloadPage = URL(string: "https://github.com/Al-Ummah-Now/AlUmmahNowApple/releases")!
+    /// The one page Download opens (none for a brand without one): the brand file's, never taken from an answer or the network (§4.1.1).
+    public static let downloadPage = AppBrand.current.downloadPage
     private static let stateKey = "AUNCoreAppUpdateState"
 
     private let checker: UpdateChecker

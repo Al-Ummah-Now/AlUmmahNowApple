@@ -1,4 +1,6 @@
 # Source of truth for AlUmmahNow.xcodeproj. Run `make generate` after changing it.
+# The Viewer and Studio apps are built per brand (docs/BRANDS.md): scripts/generate.sh sets AUN_BRAND, `default` unless
+# `make generate BRAND=<id>` asks for another, and the brand's values come from brands/<id>/*.xcconfig as AUN_ settings.
 name: AlUmmahNow
 options:
   bundleIdPrefix: net.alummahnow
@@ -13,9 +15,9 @@ configs:
   QA: release
   Release: release
 configFiles:
-  Debug: Configs/QA.xcconfig
-  QA: Configs/QA.xcconfig
-  Release: Configs/Prod.xcconfig
+  Debug: brands/${AUN_BRAND}/QA.xcconfig
+  QA: brands/${AUN_BRAND}/QA.xcconfig
+  Release: brands/${AUN_BRAND}/Prod.xcconfig
 settings:
   base:
     GENERATE_INFOPLIST_FILE: YES
@@ -23,9 +25,11 @@ settings:
     ENABLE_PREVIEWS: YES
     INFOPLIST_KEY_CFBundleDisplayName: "$(AUN_APP_NAME)$(AUN_DISPLAY_SUFFIX)"
     INFOPLIST_KEY_UILaunchScreen_Generation: YES
-    # Apps/*/Assets.xcassets: crops of the owner's art (scripts/make-app-icons.swift).
+    # brands/<id>/assets and Apps/Admin*/Assets.xcassets: Al Ummah Now's are crops of the owner's art
+    # (scripts/make-app-icons.swift).
     ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 packages:
+  AUNBrand: {path: Packages/AUNBrand}
   AUNCoreBridge: {path: Packages/AUNCoreBridge}
   AUNDesign: {path: Packages/AUNDesign}
   AUNPlayer: {path: Packages/AUNPlayer}
@@ -86,21 +90,40 @@ targetTemplates:
               for lang in en ar; do
                 ldir="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/${lang}.lproj"
                 mkdir -p "$ldir"
-                cp "$SRCROOT/Packages/AUNDesign/Sources/AUNDesign/Resources/${lang}.lproj/Localizable.strings" "$ldir/Localizable.strings"
+                # The system reads these for push alerts (loc-key), so the brand's name is filled in here, as L10n does.
+                if [ "$lang" = ar ]; then brand="$AUN_BRAND_NAME_AR"; else brand="$AUN_BRAND_NAME"; fi
+                brand=$(printf '%s' "$brand" | LC_ALL=C sed 's/[&|]/\\&/g')
+                LC_ALL=C sed "s|{brand}|$brand|g" \
+                  "$SRCROOT/Packages/AUNDesign/Sources/AUNDesign/Resources/${lang}.lproj/Localizable.strings" > "$ldir/Localizable.strings"
               done
               ;;
           esac
+  # A Viewer or Studio app: one build per brand, with the brand's icon and the one Brand.json it knows (AppBrand).
+  Branded:
+    sources:
+      - path: brands/${AUN_BRAND}/assets/${target_name}.xcassets
+      - path: brands/${AUN_BRAND}/Brand.json
+  # The Admin apps: one app for all brands, under the platform's own app IDs, and always on Al Ummah Now's settings to
+  # start with (the open brand is AdminWorkspace's), whatever brand the project was generated for.
+  Admin:
+    configFiles:
+      Debug: brands/default/QA.xcconfig
+      QA: brands/default/QA.xcconfig
+      Release: brands/default/Prod.xcconfig
+    sources:
+      - path: brands/default/Brand.json
+      - path: brands/AdminBrands.json
 
 targets:
   ViewerIOS:
-    templates: [App]
+    templates: [App, Branded]
     platform: iOS
     supportedDestinations: [iOS]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: net.alummahnow.viewer$(AUN_BUNDLE_SUFFIX)
-        AUN_APP_NAME: Ummah Now
-        AUN_APP_NAME_AR: الأمة الآن
+        PRODUCT_BUNDLE_IDENTIFIER: $(AUN_VIEWER_BUNDLE_ID)$(AUN_BUNDLE_SUFFIX)
+        AUN_APP_NAME: $(AUN_VIEWER_NAME)
+        AUN_APP_NAME_AR: $(AUN_VIEWER_NAME_AR)
         AUN_OAUTH_CLIENT_ID: $(AUN_VIEWER_CLIENT_ID_IOS)
         TARGETED_DEVICE_FAMILY: "1,2"
         # Universal links only in the signed QA and Release builds; Debug (CI, simulator) carries no entitlements.
@@ -125,7 +148,7 @@ targets:
         UIStatusBarStyle: UIStatusBarStyleLightContent
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes: [audio, fetch]
-        BGTaskSchedulerPermittedIdentifiers: [net.alummahnow.viewer.downloads.revocations]
+        BGTaskSchedulerPermittedIdentifiers: ["$(AUN_VIEWER_BUNDLE_ID).downloads.revocations"]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     dependencies:
@@ -137,6 +160,7 @@ targets:
     scheme:
       testTargets:
         - ViewerIOSUITests
+        - package: AUNBrand/AUNBrandTests
         - package: AUNCoreBridge/AUNCoreBridgeTests
         - package: AUNDesign/AUNDesignTests
         - package: AUNPlayer/AUNPlayerTests
@@ -146,15 +170,15 @@ targets:
         - package: AUNViewerClip/AUNViewerClipTests
 
   ViewerClip:
-    templates: [App]
+    templates: [App, Branded]
     type: application.on-demand-install-capable
     platform: iOS
     supportedDestinations: [iOS]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: net.alummahnow.viewer.clip$(AUN_BUNDLE_SUFFIX)
-        AUN_APP_NAME: Ummah Now
-        AUN_APP_NAME_AR: الأمة الآن
+        PRODUCT_BUNDLE_IDENTIFIER: $(AUN_VIEWER_CLIP_BUNDLE_ID)$(AUN_BUNDLE_SUFFIX)
+        AUN_APP_NAME: $(AUN_VIEWER_NAME)
+        AUN_APP_NAME_AR: $(AUN_VIEWER_NAME_AR)
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_ENTITLEMENTS: Apps/ViewerClip/ViewerClip.entitlements
       configs:
@@ -175,13 +199,13 @@ targets:
       - package: AUNViewerClip
 
   ViewerTV:
-    templates: [App]
+    templates: [App, Branded]
     platform: tvOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: net.alummahnow.viewer.tv$(AUN_BUNDLE_SUFFIX)
-        AUN_APP_NAME: Ummah Now
-        AUN_APP_NAME_AR: الأمة الآن
+        PRODUCT_BUNDLE_IDENTIFIER: $(AUN_VIEWER_TV_BUNDLE_ID)$(AUN_BUNDLE_SUFFIX)
+        AUN_APP_NAME: $(AUN_VIEWER_NAME)
+        AUN_APP_NAME_AR: $(AUN_VIEWER_NAME_AR)
         TARGETED_DEVICE_FAMILY: "3"
         ASSETCATALOG_COMPILER_APPICON_NAME: App Icon & Top Shelf Image
     info:
@@ -203,13 +227,13 @@ targets:
         - package: AUNPlayer/AUNPlayerTests
 
   ViewerMac:
-    templates: [App]
+    templates: [App, Branded]
     platform: macOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: net.alummahnow.viewer.mac$(AUN_BUNDLE_SUFFIX)
-        AUN_APP_NAME: Ummah Now
-        AUN_APP_NAME_AR: الأمة الآن
+        PRODUCT_BUNDLE_IDENTIFIER: $(AUN_VIEWER_MAC_BUNDLE_ID)$(AUN_BUNDLE_SUFFIX)
+        AUN_APP_NAME: $(AUN_VIEWER_NAME)
+        AUN_APP_NAME_AR: $(AUN_VIEWER_NAME_AR)
         AUN_OAUTH_CLIENT_ID: $(AUN_VIEWER_CLIENT_ID_MAC)
         # Sandbox everywhere; universal links only in the signed QA and Release builds (ad hoc Debug cannot carry them).
         # `.debug` (sandbox only) for Debug; scripts/release.sh also picks it for ad hoc and certificate-only builds.
@@ -238,13 +262,13 @@ targets:
         - package: AUNFeatures/AUNFeaturesTests
 
   StudioIOS:
-    templates: [App]
+    templates: [App, Branded]
     platform: iOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: net.alummahnow.studio$(AUN_BUNDLE_SUFFIX)
-        AUN_APP_NAME: Studio
-        AUN_APP_NAME_AR: الاستوديو
+        PRODUCT_BUNDLE_IDENTIFIER: $(AUN_STUDIO_BUNDLE_ID)$(AUN_BUNDLE_SUFFIX)
+        AUN_APP_NAME: $(AUN_STUDIO_NAME)
+        AUN_APP_NAME_AR: $(AUN_STUDIO_NAME_AR)
         AUN_OAUTH_CLIENT_ID: $(AUN_STUDIO_CLIENT_ID_IOS)
         TARGETED_DEVICE_FAMILY: "1,2"
         # Universal links, native passkeys (webcredentials:) and App Attest only in the signed QA and Release builds;
@@ -284,13 +308,13 @@ targets:
         - package: AUNCoreKit/AUNCoreKitTests
 
   StudioMac:
-    templates: [App]
+    templates: [App, Branded]
     platform: macOS
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: net.alummahnow.studio.mac$(AUN_BUNDLE_SUFFIX)
-        AUN_APP_NAME: Studio
-        AUN_APP_NAME_AR: الاستوديو
+        PRODUCT_BUNDLE_IDENTIFIER: $(AUN_STUDIO_MAC_BUNDLE_ID)$(AUN_BUNDLE_SUFFIX)
+        AUN_APP_NAME: $(AUN_STUDIO_NAME)
+        AUN_APP_NAME_AR: $(AUN_STUDIO_NAME_AR)
         AUN_OAUTH_CLIENT_ID: $(AUN_STUDIO_CLIENT_ID_MAC)
         # Universal links and native passkeys (webcredentials:) only in the signed QA and Release builds
         # (ad hoc Debug and unsigned releases cannot carry them). `.debug` (sandbox only) for Debug;
@@ -318,7 +342,7 @@ targets:
   # Debug builds (simulator, CI, ad hoc Mac UI tests) carry no push entitlements; QA and Release add APNs and Time
   # Sensitive, which need the owner's provisioning (docs/RELEASING.md, Admin).
   AdminIOS:
-    templates: [App]
+    templates: [App, Admin]
     platform: iOS
     supportedDestinations: [iOS]
     settings:
@@ -369,7 +393,7 @@ targets:
         - package: AUNCoreKit/AUNCoreKitTests
 
   AdminMac:
-    templates: [App]
+    templates: [App, Admin]
     platform: macOS
     settings:
       base:

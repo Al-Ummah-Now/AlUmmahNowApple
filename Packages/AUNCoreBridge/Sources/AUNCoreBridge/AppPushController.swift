@@ -15,7 +15,7 @@ import Foundation
         private let account: String
         private let lock = NSLock()
 
-        public init(appRole: String, service: String = "net.alummahnow.push.pendingUnregister") {
+        public init(appRole: String, service: String = "\(AppBrand.current.identifierPrefix).push.pendingUnregister") {
             self.service = service
             self.account = appRole
         }
@@ -110,7 +110,7 @@ import Foundation
                         await self?.flushPendingUnregisters()
                     }
                 }
-                monitor.start(queue: DispatchQueue(label: "net.alummahnow.push.\(appRole).network"))
+                monitor.start(queue: DispatchQueue(label: "\(AppBrand.current.identifierPrefix).push.\(appRole).network"))
                 self.pathMonitor = monitor
             }
         }

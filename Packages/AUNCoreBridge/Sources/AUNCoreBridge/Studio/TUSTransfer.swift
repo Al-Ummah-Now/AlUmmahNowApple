@@ -53,7 +53,7 @@ public final class FixtureTUSTransfer: TUSTransferring, @unchecked Sendable {
 /// URLSession can carry it while the app is suspended; create and HEAD go over a normal session.
 public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegate, @unchecked Sendable {
     /// The identifier of the iOS background session for uploads.
-    public static let backgroundIdentifier = "net.alummahnow.studio.uploads"
+    public static let backgroundIdentifier = "\(AppBrand.current.identifierPrefix).studio.uploads"
 
     private let control: URLSession
     private var chunks: URLSession!

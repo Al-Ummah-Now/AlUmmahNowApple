@@ -4,7 +4,7 @@ import Foundation
 actor FixtureMediaStore {
     var drafts: [String: CaptionDraft] = [:]
     var jobs: [CaptionJob] = []
-    var kit = BrandKit(name: BrandKit.Name(en: "Al Ummah Now", ar: "الأمة الآن"), logo: "a1b2c3d4e5f60001")
+    var kit = BrandKit(name: BrandKit.Name(en: AppBrand.current.name.en, ar: AppBrand.current.name.ar), logo: "a1b2c3d4e5f60001")
     var assets: [StudioAsset]
 
     /// The files are named in the app's language, as a creator would name them.

@@ -1,5 +1,5 @@
-"app.name" = "الأمة الآن";
-"studio.name" = "استوديو الأمة الآن";
+"app.name" = "{brand}";
+"studio.name" = "استوديو {brand}";
 "common.retry" = "إعادة المحاولة";
 "common.error.load" = "تعذّر تحميل المحتوى الآن.";
 "common.sidebar" = "إظهار الشريط الجانبي أو إخفاؤه";
@@ -97,7 +97,7 @@
 "studio.signOut.message" = "سيُزال الحساب من هذا الجهاز وتنتهي جلسته على الخادم. تبقى مرئياتك في قنواتك، وتبقى الحسابات الأخرى مسجّلة الدخول.";
 "studio.deleteAccount.button" = "حذف الحساب";
 "studio.deleteAccount.title" = "حذف حسابك نهائيًا؟";
-"studio.deleteAccount.body" = "يحذف هذا حسابك في الأمة الآن ويمحو ملفك الشخصي في المرئيات وقنواتك ومرئياتك وقوائم تشغيلك ومنشوراتك ونشاطك، ولا يمكن استعادتها.";
+"studio.deleteAccount.body" = "يحذف هذا حسابك في {brand} ويمحو ملفك الشخصي في المرئيات وقنواتك ومرئياتك وقوائم تشغيلك ومنشوراتك ونشاطك، ولا يمكن استعادتها.";
 "studio.deleteAccount.channels" = "القنوات التي تملكها تُحذف كاملةً بما أضافه مشرفوها وأعضاؤها الآخرون.";
 "studio.deleteAccount.kept" = "تعليقاتك في الأماكن الأخرى يُمحى نصها واسمك منها، والبلاغات التي قدّمتها وما أضفته إلى قناة شخص آخر تبقى دون اسمك. وقد تبقى نسخ مخزّنة من ملفات المرئيات والصور. ويُزال سجل تسجيل الدخول نهائيًا بعد %@ يومًا.";
 "studio.deleteAccount.confirmLabel" = "اكتب %@ للتأكيد";
@@ -135,10 +135,10 @@
 "studio.deleteAccount.openChannel" = "مُحي محتواك في المرئيات، ما عدا قناة لم نتمكن من إزالتها، وحساب تسجيل الدخول ما زال موجودًا. كل ما تضيفه قبل الإكمال يُحذف أيضًا.";
 "studio.deleteAccount.openAccount" = "بدأ الحذف ولم يكتمل";
 "studio.deleteAccount.openSignedOut" = "بدأ حذف %@ على هذا الجهاز ولم يكتمل، وربما أُزيل بعض محتواه. سجّل الدخول إلى ذلك الحساب للإكمال. كل ما يُضاف قبل ذلك يُحذف أيضًا.";
-"studio.deleteAccount.done" = "مُحي محتواك في المرئيات وحُذف حسابك في الأمة الآن، وسُجّل خروجك من جميع التطبيقات.";
-"studio.deleteAccount.doneChannel" = "حُذف حسابك في الأمة الآن ومُحي محتواك في المرئيات، ما عدا قناة لم نتمكن من إزالتها، وتبقى حتى يزيلها فريقنا، وقد أُبلغ بها.";
-"studio.deleteAccount.doneOther" = "حُذف حسابك في الأمة الآن ومُحي محتواك في المرئيات، ما عدا بعض السجلات التي لم نتمكن من إزالتها تلقائيًا.";
-"studio.deleteAccount.doneBoth" = "حُذف حسابك في الأمة الآن ومُحي محتواك في المرئيات، ما عدا قناة وبعض السجلات التي لم نتمكن من إزالتها. تبقى القناة حتى يزيلها فريقنا، وقد أُبلغ بها.";
+"studio.deleteAccount.done" = "مُحي محتواك في المرئيات وحُذف حسابك في {brand}، وسُجّل خروجك من جميع التطبيقات.";
+"studio.deleteAccount.doneChannel" = "حُذف حسابك في {brand} ومُحي محتواك في المرئيات، ما عدا قناة لم نتمكن من إزالتها، وتبقى حتى يزيلها فريقنا، وقد أُبلغ بها.";
+"studio.deleteAccount.doneOther" = "حُذف حسابك في {brand} ومُحي محتواك في المرئيات، ما عدا بعض السجلات التي لم نتمكن من إزالتها تلقائيًا.";
+"studio.deleteAccount.doneBoth" = "حُذف حسابك في {brand} ومُحي محتواك في المرئيات، ما عدا قناة وبعض السجلات التي لم نتمكن من إزالتها. تبقى القناة حتى يزيلها فريقنا، وقد أُبلغ بها.";
 "studio.deleteAccount.donePurge" = "يُزال سجل تسجيل الدخول المحذوف نهائيًا بعد %@ يومًا، وقد تبقى نسخ مخزّنة من ملفات المرئيات والصور.";
 "studio.deleteAccount.check" = "تحقق مرة أخرى";
 "studio.deleteAccount.stoppedNothing" = "توقف الحذف، ولم تُزِل هذه المحاولة شيئًا.";
@@ -410,10 +410,10 @@
 "studio.analytics.table" = "عرض كجدول";
 
 /* Admin app (wiki AUN-ADMIN-NATIVE) */
-"admin.name" = "إدارة الأمة الآن";
+"admin.name" = "إدارة {brand}";
 "admin.account" = "الحساب";
 "admin.signIn.title" = "سجّل الدخول للمراجعة";
-"admin.signIn.message" = "لفريق عمل الأمة الآن. سجّل الدخول بحساب الفريق. يحتاج هذا الجهاز إلى رمز قفل.";
+"admin.signIn.message" = "لفريق عمل {brand}. سجّل الدخول بحساب الفريق. يحتاج هذا الجهاز إلى رمز قفل.";
 "admin.signIn.button" = "تسجيل الدخول";
 "admin.signIn.progress" = "جارٍ تسجيل الدخول…";
 "admin.signIn.failed" = "لم يكتمل تسجيل الدخول. حاول مرة أخرى.";
@@ -424,9 +424,9 @@
 "admin.signOut.message" = "سيتوقف هذا الجهاز عن تلقي تنبيهات المراجعة وسيُلغى تسجيل دخولك.";
 "admin.lock.title" = "افتح القفل للمتابعة";
 "admin.lock.button" = "فتح القفل";
-"admin.lock.reason" = "افتح قفل إدارة الأمة الآن";
+"admin.lock.reason" = "افتح قفل إدارة {brand}";
 "admin.lock.failed" = "لم يُفتح القفل. حاول مرة أخرى.";
-"admin.notStaff.title" = "هذا التطبيق لفريق عمل الأمة الآن";
+"admin.notStaff.title" = "هذا التطبيق لفريق عمل {brand}";
 "admin.notStaff.message" = "ليس لحسابك دور في الفريق. سجّل الخروج أو اطلب الوصول من أحد المشرفين.";
 "admin.unverified.title" = "تعذّر التحقق من صلاحيتك";
 "admin.unverified.message" = "تحقّق من اتصالك وحاول مرة أخرى.";
@@ -1091,11 +1091,11 @@
 "notifications.item.channelMovedIn" = "أصبحت مالك قناة";
 "notifications.item.channelMovedIn.msg" = "أصبحت الآن مالك القناة %@.";
 "notifications.item.channelMovedOutByTeam" = "نُقلت قناتك";
-"notifications.item.channelMovedOutByTeam.msg" = "نقل فريق الأمة الآن قناتك %@ إلى حساب آخر.";
+"notifications.item.channelMovedOutByTeam.msg" = "نقل فريق {brand} قناتك %@ إلى حساب آخر.";
 "notifications.item.channelMovedOutByTeamWithReason" = "نُقلت قناتك";
-"notifications.item.channelMovedOutByTeamWithReason.msg" = "نقل فريق الأمة الآن قناتك %@ إلى حساب آخر. السبب: %@";
+"notifications.item.channelMovedOutByTeamWithReason.msg" = "نقل فريق {brand} قناتك %@ إلى حساب آخر. السبب: %@";
 "notifications.item.channelHandleChangedByTeam" = "تغيّر معرّف قناتك";
-"notifications.item.channelHandleChangedByTeam.msg" = "غيّر فريق الأمة الآن معرّف القناة %@ إلى @%@.";
+"notifications.item.channelHandleChangedByTeam.msg" = "غيّر فريق {brand} معرّف القناة %@ إلى @%@.";
 "notifications.item.channelMoveOffered" = "عُرضت عليك قناة";
 "notifications.item.channelMoveOffered.msg" = "وصلك عرض من %@ لنقل القناة %@ إليك.";
 "notifications.item.channelMoveAccepted" = "نُقلت قناتك";
@@ -1105,11 +1105,11 @@
 "notifications.item.channelMoveCancelled" = "سُحب عرض القناة";
 "notifications.item.channelMoveCancelled.msg" = "سُحب عرض نقل القناة %@ إليك.";
 "notifications.item.channelMoveStopped" = "أُوقف نقل القناة";
-"notifications.item.channelMoveStopped.msg" = "أوقف فريق الأمة الآن نقل القناة %@.";
+"notifications.item.channelMoveStopped.msg" = "أوقف فريق {brand} نقل القناة %@.";
 "notifications.item.newPost" = "منشور جديد";
 "notifications.item.newPost.msg" = "نشرت %@: %@";
 "notifications.item.channelDesignResetByTeam" = "أُعيد تصميم قناتك إلى تصميم الموقع";
-"notifications.item.channelDesignResetByTeam.msg" = "أعاد فريق الأمة الآن تصميم القناة %@ إلى تصميم الموقع. السبب: %@. مسودتك وسجلّك محفوظان في الاستوديو.";
+"notifications.item.channelDesignResetByTeam.msg" = "أعاد فريق {brand} تصميم القناة %@ إلى تصميم الموقع. السبب: %@. مسودتك وسجلّك محفوظان في الاستوديو.";
 "notifications.quiet.title" = "ساعات الهدوء";
 "notifications.quiet.daily" = "فترة هدوء يومية";
 "notifications.quiet.start" = "من";
@@ -1128,7 +1128,7 @@
 "events.filter.taraweeh" = "التراويح";
 "events.filter.conference" = "المؤتمرات";
 "events.filter.halqa" = "الحلقات";
-"clip.getFullApp" = "احصل على تطبيق الأمة الآن الكامل";
+"clip.getFullApp" = "احصل على تطبيق {brand} الكامل";
 "clip.openPrompt" = "افتح رابط مرئي مشترك لبدء المشاهدة.";
 /* نصوص إشعارات APNs (apns.ts: notification.<key>) */
 "notification.newVideo" = "نشرت قناة تتابعها مرئيًا جديدًا.";
@@ -1153,16 +1153,16 @@
 "notification.tierRequestReceived" = "وصلنا طلبك للحصول على الفئة.";
 "notification.tierChanged" = "تغيّرت فئة حسابك.";
 "notification.channelMovedIn" = "أصبحت الآن مالك قناة جديدة.";
-"notification.channelMovedOutByTeam" = "نقل فريق الأمة الآن قناتك إلى حساب آخر.";
-"notification.channelMovedOutByTeamWithReason" = "نقل فريق الأمة الآن قناتك إلى حساب آخر.";
-"notification.channelHandleChangedByTeam" = "غيّر فريق الأمة الآن معرّف قناتك.";
+"notification.channelMovedOutByTeam" = "نقل فريق {brand} قناتك إلى حساب آخر.";
+"notification.channelMovedOutByTeamWithReason" = "نقل فريق {brand} قناتك إلى حساب آخر.";
+"notification.channelHandleChangedByTeam" = "غيّر فريق {brand} معرّف قناتك.";
 "notification.channelMoveOffered" = "عُرضت عليك ملكية قناة.";
 "notification.channelMoveAccepted" = "قُبل عرض نقل قناتك.";
 "notification.channelMoveDeclined" = "رُفض عرض نقل قناتك.";
 "notification.channelMoveCancelled" = "سُحب عرض نقل القناة.";
-"notification.channelMoveStopped" = "أوقف فريق الأمة الآن نقل القناة.";
+"notification.channelMoveStopped" = "أوقف فريق {brand} نقل القناة.";
 "notification.newPost" = "نشرت قناة تتابعها منشورًا جديدًا.";
-"notification.channelDesignResetByTeam" = "أعاد فريق الأمة الآن تصميم قناتك إلى تصميم الموقع.";
+"notification.channelDesignResetByTeam" = "أعاد فريق {brand} تصميم قناتك إلى تصميم الموقع.";
 
 /* Duplicate review */
 "duplicates.title" = "المرئيات المكرّرة";
@@ -1529,7 +1529,7 @@
 "viewer.report.details" = "التفاصيل";
 "viewer.report.detailsPlaceholder" = "أضف تفاصيل، إن شئت";
 "viewer.report.send" = "إرسال البلاغ";
-"viewer.report.footer" = "يراجع فريق الأمة الآن كل بلاغ، ولا يُخبَر صاحب المحتوى بمن أبلغ عنه.";
+"viewer.report.footer" = "يراجع فريق {brand} كل بلاغ، ولا يُخبَر صاحب المحتوى بمن أبلغ عنه.";
 "viewer.report.sent" = "شكرًا لك، وصلنا بلاغك وسنراجعه.";
 "viewer.report.already" = "أبلغت عن هذا من قبل، ونحن نراجعه.";
 "viewer.report.comment" = "الإبلاغ عن التعليق";
@@ -1641,7 +1641,8 @@
 "viewer.terms.accept" = "موافق، متابعة";
 "viewer.terms.block" = "احظر من لا تريد أن ترى ما يكتب، فتختفي تعليقاته ورسائله فورًا.";
 "viewer.terms.contact" = "تواصل معنا";
-"viewer.terms.intro" = "قبل أن تعلّق أو تشارك في المحادثة، نرجو أن توافق على أن تبقى الأمة الآن مكانًا آمنًا للجميع.";
+"viewer.terms.intro" = "قبل أن تعلّق أو تشارك في المحادثة، نرجو أن توافق على أن تبقى {brand} مكانًا آمنًا للجميع.";
+"viewer.terms.intro.masculine" = "قبل أن تعلّق أو تشارك في المحادثة، نرجو أن توافق على أن يبقى {brand} مكانًا آمنًا للجميع.";
 "viewer.terms.readGuidelines" = "قراءة إرشادات المجتمع";
 "viewer.terms.report" = "أبلغ عن أي شيء يخالف الإرشادات من قائمة ⋯ بجانبه، ويراجع فريقنا كل بلاغ.";
 "viewer.terms.respect" = "لا محتوى يحضّ على الكراهية أو جنسيًا أو عنيفًا أو مسيئًا، ولا رسائل مزعجة أو بيانات شخصية.";
