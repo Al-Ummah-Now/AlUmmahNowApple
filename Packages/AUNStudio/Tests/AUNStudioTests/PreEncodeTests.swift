@@ -116,6 +116,7 @@ private final class StatusLog: @unchecked Sendable {
     var values: [PreEncoder.Status] { lock.withLock { stored } }
 }
 
+@Suite(.timeLimit(.minutes(2)))
 struct PreEncoderTests {
     @Test func encodesEveryRungThenSendsTheFiles() async {
         let log = CallLog()
@@ -170,6 +171,7 @@ struct PreEncoderTests {
 }
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct PreEncodeQueueTests {
     private func job(preEncode: Bool) throws -> UploadJob {
         let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
@@ -246,6 +248,7 @@ struct PreEncodeQueueTests {
     }
 }
 
+@Suite(.timeLimit(.minutes(2)))
 struct RungEncoderTests {
     /// A 60 fps 160×90 movie with mono 44.1 kHz AAC sound, so the rung encoder has to cap the frame rate and
     /// resample and upmix the audio.
@@ -439,6 +442,7 @@ private final class Gate: @unchecked Sendable {
 
 /// "Pause new uploads" and "Pause everything now" (the same controls as web and desktop Studio).
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct UploadPauseTests {
     private func job(_ title: String, account: String = "a1") throws -> UploadJob {
         let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)/\(title).mp4")

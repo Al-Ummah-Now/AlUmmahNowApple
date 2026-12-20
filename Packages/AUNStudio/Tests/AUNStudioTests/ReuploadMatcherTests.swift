@@ -21,6 +21,7 @@ private func names(_ hits: [ReuploadFileHit]) -> [String] { hits.map(\.url.lastP
 
 /// The re-upload matcher, on the same cases as Desktop's ReuploadFileSearchTests (AlUmmahNowDesktop#200) and Android's
 /// ReuploadMatcherTest, so a file is judged the same on every platform; then the after-pick check mobile adds.
+@Suite(.timeLimit(.minutes(2)))
 struct ReuploadMatcherTests {
     @Test func looksForTheOriginalFileNameElseTheTitle() {
         let named = ReuploadMatcher.lookFor(reuploadVideo("Seerah 11", original: " seerah-ep11 final.MP4 "), language: .en)

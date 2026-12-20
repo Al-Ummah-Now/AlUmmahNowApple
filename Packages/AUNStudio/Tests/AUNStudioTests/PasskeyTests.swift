@@ -93,6 +93,7 @@ private struct ThrowingPasskeyAuthenticator: PasskeyAuthenticating {
 }
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct PasskeyFlowTests {
     private func session(
         signedIn: Bool = false, service: any PasskeyServicing = FixturePasskeyService(),
@@ -247,6 +248,7 @@ struct PasskeyFlowTests {
     }
 }
 
+@Suite(.timeLimit(.minutes(2)))
 struct PasskeyDialogTests {
     @Test func signInFailures() {
         #expect(PasskeyDialog.signInFailure(PasskeyError.cancelled) == nil)
@@ -290,6 +292,7 @@ private final class RecordingPresenter: PasskeyControllerPresenting {
 }
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct SystemPasskeyAuthenticatorTests {
     private let options = PasskeyRequestOptions(
         challengeID: "k1", challenge: Data("challenge".utf8), rpID: "alummahnow.net",

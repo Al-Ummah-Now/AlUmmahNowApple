@@ -5,6 +5,7 @@ import Testing
 @testable import AUNStudio
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct DeleteAccountTests {
     private struct CancellingAuthenticator: WebAuthenticating {
         func authenticate(_ request: SignInRequest) async throws -> URL { throw CoreError.cancelled }

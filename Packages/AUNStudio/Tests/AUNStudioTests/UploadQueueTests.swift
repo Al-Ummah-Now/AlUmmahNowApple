@@ -160,6 +160,7 @@ private actor RecordingStudio: StudioServicing {
 }
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct UploadQueueTests {
     private func file(bytes: Int) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
@@ -484,6 +485,7 @@ struct UploadQueueTests {
 }
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct UploadComposerTests {
     @Test func pickerAllowsMoviesAndMatroska() throws {
         let mkv = try #require(UTType(filenameExtension: "mkv"))
