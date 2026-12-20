@@ -1704,3 +1704,7 @@
 "studio.reupload.close" = "إغلاق";
 "studio.reupload.unreadable" = "تعذّرت قراءة هذا الملف. اختر ملفًا آخر.";
 "studio.reupload.editBanner" = "لم يكتمل رفع ملف هذا المرئي. ارفعه مرة أخرى لنشره.";
+
+/* Studio upload: no room on the device for the copy of a picked video */
+"studio.upload.noRoom.title" = "لا توجد مساحة كافية على هذا الجهاز";
+"studio.upload.noRoom.body" = "لإضافة «%1$@» يحتاج الاستوديو إلى %2$@ من المساحة الفارغة، والمتاح في هذا الجهاز %3$@ فقط. أفرغ بعض المساحة ثم حاول مرة أخرى.";

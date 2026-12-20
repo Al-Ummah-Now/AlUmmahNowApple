@@ -1704,3 +1704,7 @@
 "studio.reupload.close" = "Close";
 "studio.reupload.unreadable" = "Couldn't read that file. Choose another.";
 "studio.reupload.editBanner" = "This video's file didn't finish uploading. Upload it again to publish it.";
+
+/* Studio upload: no room on the device for the copy of a picked video */
+"studio.upload.noRoom.title" = "Not enough space on this device";
+"studio.upload.noRoom.body" = "To add “%1$@”, Studio needs %2$@ of free space, and this device has %3$@ free. Free up space, then try again.";
