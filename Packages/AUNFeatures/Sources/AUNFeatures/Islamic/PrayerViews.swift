@@ -383,7 +383,8 @@ struct SalahPauseCard: View {
                     .foregroundStyle(Fanous.textSecondary)
             }
             .multilineTextAlignment(.center)
-            HStack(spacing: FanousScale.spacingMd) {
+            // Wider on Apple TV, so the focus ring stays clear of the other button
+            HStack(spacing: isTV ? FanousScale.spacingXxl : FanousScale.spacingMd) {
                 Button(l10n("islamic.salah.resumeLater"), action: resumeLater)
                     .buttonStyle(FanousButtonStyle(.primary, size: isTV ? .tenFoot : .regular))
                     .focused($primaryFocused)
