@@ -83,6 +83,27 @@ final class StudioNativeSectionsTests: XCTestCase {
         }
     }
 
+    /// A job waiting for the site's caption budget says only "Waiting to start": people are never told about site limits.
+    @MainActor
+    func testACaptionJobWaitingForTheSiteOnlyWaitsToStart() {
+        for (language, waiting) in [("en", "Waiting to start"), ("ar", "في انتظار البدء")] {
+            let app = launch("captions", language, "dark", extra: ["-AUNFixtureCaptionsWaiting", "YES"])
+            let start = element(app, "captions-transcribe-server")
+            XCTAssertTrue(start.waitForExistence(timeout: 30))
+            reveal(start, in: app)
+            start.click()
+            let cancel = element(app, "job-cancel-fixture-job-1")
+            XCTAssertTrue(cancel.waitForExistence(timeout: 10))
+            let step = app.staticTexts.matching(
+                NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", waiting, waiting)
+            ).firstMatch
+            XCTAssertTrue(step.waitForExistence(timeout: 10))
+            reveal(cancel, in: app)
+            keep(app, "captions-waiting-\(language)-dark")
+            app.terminate()
+        }
+    }
+
     @MainActor
     func testCaptionEditorInArabic() {
         for theme in ["dark", "light"] {
