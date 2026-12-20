@@ -59,6 +59,8 @@ struct UploadView: View {
     private var composer: UploadComposer { session.composer }
     @State private var filePick: UUID?
     @State private var importing = false
+    /// A picked video that did not fit on the device.
+    @State private var noRoom: NotEnoughSpace?
     #if os(iOS)
         @State private var photoPick: UUID?
         @State private var showingPhotos = false
@@ -117,11 +119,20 @@ struct UploadView: View {
         .fileImporter(
             isPresented: $importing, allowedContentTypes: StudioVideoFileTypes.allowed, allowsMultipleSelection: true
         ) { result in
-            if case .success(let urls) = result { composer.add(urls.compactMap(Self.importFile), from: filePick) }
+            if case .success(let urls) = result { addFiles(urls, from: filePick) }
+        }
+        .alert(
+            l10n("studio.upload.noRoom.title"),
+            isPresented: Binding(get: { noRoom != nil }, set: { if !$0 { noRoom = nil } }),
+            presenting: noRoom
+        ) { _ in
+            Button(l10n("common.done")) {}
+        } message: { noRoom in
+            Text(noRoom.message(l10n))
         }
         #if os(macOS)
             .dropDestination(for: URL.self) { urls, _ in
-                let picked = urls.compactMap(Self.importFile)
+                let picked = urls.compactMap { try? Self.importFile($0) }
                 composer.add(picked, from: composer.pickGeneration)
                 return !picked.isEmpty
             }
@@ -279,6 +290,18 @@ struct UploadView: View {
         }
     }
 
+    /// Keeps the files picked that fit on the device, and says which one did not.
+    private func addFiles(_ urls: [URL], from generation: UUID?) {
+        var picked: [PickedVideo] = []
+        for url in urls {
+            switch ImportOutcome({ try Self.importFile(url) }) {
+            case .file(let file): if let file { picked.append(file) }
+            case .noRoom(let shortfall): noRoom = noRoom ?? shortfall
+            }
+        }
+        composer.add(picked, from: generation)
+    }
+
     #if os(iOS)
         private func loadPhotos(_ items: [PhotosPickerItem], from generation: UUID?) async {
             guard !items.isEmpty else { return }
@@ -289,8 +312,18 @@ struct UploadView: View {
             }
             for item in items {
                 guard let movie = try? await item.loadTransferable(type: PickedMovie.self) else { continue }
-                let moved = try? Self.copyIntoContainer(movie.url)
-                try? FileManager.default.removeItem(at: movie.url)
+                guard let url = movie.url else {
+                    // No room for this one: a smaller one picked with it may still fit.
+                    noRoom = noRoom ?? movie.noRoom
+                    continue
+                }
+                let staged = await Task.detached { Self.stage(url) }.value
+                try? FileManager.default.removeItem(at: url)
+                if case .failure(let shortfall)? = staged {
+                    noRoom = noRoom ?? shortfall
+                    continue
+                }
+                let moved = try? staged?.get()
                 // Copying took a while: the account it was picked under may be gone.
                 if let moved, let picked = PickedVideo.make(file: moved, ownsFile: true) {
                     composer.add([picked], from: generation)

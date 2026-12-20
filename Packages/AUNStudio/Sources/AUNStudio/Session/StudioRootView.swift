@@ -403,7 +403,8 @@ struct ChannelGate<Content: View>: View {
                         case .editor:
                             let generation = session.composer.pickGeneration
                             EditorView(services: session.services, channelID: session.channel?.id) { exported in
-                                guard generation == session.composer.pickGeneration, let file = UploadView.importFile(exported)
+                                guard generation == session.composer.pickGeneration,
+                                    let file = try? UploadView.importFile(exported)
                                 else { return }
                                 session.composer.add([file], from: generation)
                                 navigate(to: .upload)

@@ -345,7 +345,7 @@ struct ReuploadFlowTests {
             importFile: { url in
                 #expect(scoped.withLock { $0 })
                 #expect(!Thread.isMainThread)
-                return UploadView.importFile(url)
+                return try UploadView.importFile(url)
             })
         #expect(!scoped.withLock { $0 })
         let picked = try #require(model.picked)

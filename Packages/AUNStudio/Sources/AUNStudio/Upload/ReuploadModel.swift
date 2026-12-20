@@ -18,6 +18,8 @@ public final class ReuploadModel {
     public private(set) var check: ReuploadCheck?
     /// L10n key of what went wrong with the last pick.
     public var error: String?
+    /// The last pick did not fit on the device: shown instead of [error].
+    private(set) var noRoom: NotEnoughSpace?
     /// The job queued from here.
     public private(set) var jobID: UUID?
 
@@ -56,6 +58,7 @@ public final class ReuploadModel {
 
     /// The picker's answer; nil when nothing could be read from it.
     public func picked(_ file: PickedVideo?) {
+        noRoom = nil
         guard let file else {
             error = "studio.reupload.unreadable"
             return
@@ -65,6 +68,13 @@ public final class ReuploadModel {
         check = ReuploadMatcher.check(video, name: file.fileName, size: file.fileSize)
         error = nil
         AUNLog.studio.info("Re-upload file picked (warn: \(self.check?.warn ?? false))")
+    }
+
+    /// The picked file is too big for the space left on the device: nothing was kept.
+    func picked(noRoom: NotEnoughSpace) {
+        error = nil
+        self.noRoom = noRoom
+        AUNLog.studio.info("Re-upload file does not fit on the device")
     }
 
     /// Back to choosing a file.
@@ -121,14 +131,14 @@ public final class ReuploadModel {
         folderFiles = files
     }
 
-    private var importTask: Task<PickedVideo?, Never>?
+    private var importTask: Task<UploadView.ImportOutcome, Never>?
     var importingHit: Bool { importTask != nil }
 
     func pickFolderHit(
         _ url: URL,
         startAccess: (URL) -> Bool = { $0.startAccessingSecurityScopedResource() },
         stopAccess: (URL) -> Void = { $0.stopAccessingSecurityScopedResource() },
-        importFile: @Sendable @escaping (URL) -> PickedVideo? = UploadView.importFile
+        importFile: @Sendable @escaping (URL) throws -> PickedVideo? = UploadView.importFile
     ) async {
         guard !Task.isCancelled, let folder else { return }
         let scoped = startAccess(folder)
@@ -136,21 +146,24 @@ public final class ReuploadModel {
         await pickFile(url, importFile: importFile)
     }
 
-    func pickFile(_ url: URL, importFile: @Sendable @escaping (URL) -> PickedVideo? = UploadView.importFile) async {
+    func pickFile(_ url: URL, importFile: @Sendable @escaping (URL) throws -> PickedVideo? = UploadView.importFile) async {
         guard !Task.isCancelled else { return }
         importTask?.cancel()
-        let task = Task.detached { Task.isCancelled ? nil : importFile(url) }
+        let task = Task.detached { Task.isCancelled ? .file(nil) : UploadView.ImportOutcome { try importFile(url) } }
         importTask = task
-        let file = await withTaskCancellationHandler {
+        let outcome = await withTaskCancellationHandler {
             await task.value
         } onCancel: {
             task.cancel()
         }
         if importTask == task { importTask = nil }
         if Task.isCancelled || task.isCancelled {
-            if let file, file.ownsFile { try? FileManager.default.removeItem(at: file.file) }
+            if case .file(let file?) = outcome, file.ownsFile { try? FileManager.default.removeItem(at: file.file) }
         } else {
-            picked(file)
+            switch outcome {
+            case .file(let file): picked(file)
+            case .noRoom(let noRoom): picked(noRoom: noRoom)
+            }
         }
     }
 

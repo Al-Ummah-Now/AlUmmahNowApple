@@ -50,7 +50,10 @@ struct ReuploadView: View {
                         if folderSearch { folderSection }
                     }
                     if let blocked { Text(l10n(blocked)).fanousFont(.body).foregroundStyle(Fanous.textSecondary) }
-                    if let error = model.error {
+                    if let noRoom = model.noRoom {
+                        Text(noRoom.message(l10n)).fanousFont(.body).foregroundStyle(Fanous.errorText)
+                            .accessibilityIdentifier("reupload-no-room")
+                    } else if let error = model.error {
                         Text(l10n(error)).fanousFont(.body).foregroundStyle(Fanous.errorText)
                             .accessibilityIdentifier("reupload-error")
                     }
@@ -349,19 +352,27 @@ struct ReuploadView: View {
                 if !Task.isCancelled { model.picked(nil) }
                 return
             }
-            defer { try? FileManager.default.removeItem(at: movie.url) }
+            guard let url = movie.url else {
+                if !Task.isCancelled, let noRoom = movie.noRoom { model.picked(noRoom: noRoom) }
+                return
+            }
+            defer { try? FileManager.default.removeItem(at: url) }
             guard !Task.isCancelled else { return }
-            let copy = Task.detached { try? UploadView.copyIntoContainer(movie.url) }
-            let moved = await withTaskCancellationHandler {
+            let copy = Task.detached { UploadView.stage(url) }
+            let staged = await withTaskCancellationHandler {
                 await copy.value
             } onCancel: {
                 copy.cancel()
             }
             guard !Task.isCancelled else {
-                if let moved { try? FileManager.default.removeItem(at: moved) }
+                if case .success(let moved)? = staged { try? FileManager.default.removeItem(at: moved) }
                 return
             }
-            model.pickedCopy(moved)
+            switch staged {
+            case .success(let moved): model.pickedCopy(moved)
+            case .failure(let noRoom): model.picked(noRoom: noRoom)
+            case nil: model.pickedCopy(nil)
+            }
         }
     #endif
 

@@ -6,18 +6,41 @@
     import SwiftUI
     import UniformTypeIdentifiers
 
+    /// A video from Photos, copied out of the file the system hands over (which it deletes afterwards). [url] is nil
+    /// and [noRoom] says why when the copy does not fit on the device: the import doesn't throw it, because the
+    /// picker would not pass the error on as it is.
     struct PickedMovie: Transferable {
-        let url: URL
+        let url: URL?
+        var noRoom: NotEnoughSpace?
 
         static var transferRepresentation: some TransferRepresentation {
-            FileRepresentation(contentType: .movie) {
-                SentTransferredFile($0.url)
-            } importing: { received in
-                let copy = FileManager.default.temporaryDirectory.appending(
-                    path: "\(UUID().uuidString)-\(received.file.lastPathComponent)")
-                try FileManager.default.copyItem(at: received.file, to: copy)
-                return PickedMovie(url: copy)
+            FileRepresentation(importedContentType: .movie) { received in
+                try copy(received.file)
             }
+        }
+
+        /// Copies [file] into the temporary folder, after checking that it fits with [StagingSpace.margin] to spare.
+        static func copy(_ file: URL, freeBytes: (URL) -> Int64? = StagingSpace.freeBytes) throws -> PickedMovie {
+            let folder = FileManager.default.temporaryDirectory
+            let name = file.lastPathComponent
+            let size = StagingSpace.fileSize(at: file)
+            if let size, let free = freeBytes(folder),
+                let shortfall = StagingSpace.shortfall(fileName: name, size: size, free: free)
+            {
+                return PickedMovie(url: nil, noRoom: shortfall)
+            }
+            let copy = folder.appending(path: "\(UUID().uuidString)-\(name)")
+            do {
+                try FileManager.default.copyItem(at: file, to: copy)
+            } catch {
+                try? FileManager.default.removeItem(at: copy)
+                guard StagingSpace.isOutOfSpace(error) else { throw error }
+                let free = freeBytes(folder) ?? 0
+                return PickedMovie(
+                    url: nil,
+                    noRoom: NotEnoughSpace(fileName: name, needed: (size ?? 0) + StagingSpace.margin, free: free))
+            }
+            return PickedMovie(url: copy)
         }
     }
 
@@ -77,10 +100,10 @@
 
         private func load(_ items: [PhotosPickerItem]) async {
             for item in items {
-                guard let movie = try? await item.loadTransferable(type: PickedMovie.self),
-                    let duration = try? await AVURLAsset(url: movie.url).load(.duration).seconds
+                guard let movie = try? await item.loadTransferable(type: PickedMovie.self), let url = movie.url,
+                    let duration = try? await AVURLAsset(url: url).load(.duration).seconds
                 else { continue }
-                list.append(EditClip(source: movie.url, duration: duration))
+                list.append(EditClip(source: url, duration: duration))
             }
             picks = []
         }
