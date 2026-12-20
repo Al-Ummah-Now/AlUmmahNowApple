@@ -458,6 +458,6 @@ targets:
   AdminMacUITests:
     type: bundle.ui-testing
     platform: macOS
-    sources: [UITests/AdminMac]
+    sources: [UITests/AdminMac, UITests/Shared/ClickCheckTests.swift]
     settings: {base: {GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: AdminMac}}
     dependencies: [{target: AdminMac}]
