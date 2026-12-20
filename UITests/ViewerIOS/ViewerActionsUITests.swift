@@ -146,6 +146,14 @@ final class ViewerActionsUITests: XCTestCase {
         XCTAssertTrue(playlist.waitForExistence(timeout: 10))
         playlist.tap()
         XCTAssertTrue(element(app, "playlist-video-fixture-1").waitForExistence(timeout: 10))
+        // Editing: Save ends the page, below the videos, and closes the form.
+        element(app, "playlist-actions").tap()
+        app.buttons["playlist-edit"].tap()
+        let save = app.buttons["playlist-edit-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(save.frame.minY, element(app, "playlist-video-fixture-1").frame.maxY)
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 10))
         element(app, "playlist-actions").tap()
         app.buttons["playlist-delete"].tap()
         let delete = app.buttons["confirm-action"].firstMatch

@@ -41,10 +41,11 @@ struct BrandKitView: View {
         .fanousPage()
         .navigationTitle(l10n("studio.brand.title"))
         .task { await model.refresh() }
-        .overlay(alignment: .bottom) { MessageBanner(message: $model.message) }
+        // At the top: Save ends the page, and a message that stays (an error) must not cover it.
+        .overlay(alignment: .top) { MessageBanner(message: $model.message) }
     }
 
-    /// Save and discard sit on the page, next to what they change.
+    /// Save ends the page: nothing goes below it.
     private var actions: some View {
         HStack(spacing: FanousScale.spacingMd) {
             Text(l10n(model.hasChanges ? "studio.brand.unsaved" : "studio.brand.upToDate"))
@@ -73,12 +74,12 @@ struct BrandKitView: View {
                         .fanousMaterial(.card) { .rounded($0.md) }
                         .accessibilityIdentifier("brand-read-only")
                 }
-                if model.canEdit { actions }
                 // The Mac window's minimum width always leaves room for both columns.
                 HStack(alignment: .top, spacing: FanousScale.spacingLg) {
                     BrandKitFields(model: model).frame(minWidth: 340, idealWidth: 380, maxWidth: 480)
                     BrandPreview(model: model).frame(minWidth: 300, idealWidth: 360)
                 }
+                if model.canEdit { actions }
             }
             .padding(FanousScale.spacingLg)
             .frame(maxWidth: 1100, alignment: .leading)

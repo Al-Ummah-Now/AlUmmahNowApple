@@ -372,9 +372,11 @@
         @State private var confirmDelete = false
         @State private var title = ""
         @State private var visibility = PlaylistVisibility.private
+        let actions: ViewerActions
         let openVideo: (String) -> Void
 
         init(playlist: ViewerPlaylist, actions: ViewerActions, openVideo: @escaping (String) -> Void) {
+            self.actions = actions
             _model = State(initialValue: PlaylistModel(playlist: playlist, actions: actions))
             self.openVideo = openVideo
         }
@@ -384,14 +386,6 @@
                 if editing {
                     Section {
                         PlaylistForm(title: $title, visibility: $visibility, idPrefix: "playlist-edit")
-                        Button {
-                            Task { if await model.update(title: title, visibility: visibility) { editing = false } }
-                        } label: {
-                            Text(l10n("viewer.playlist.saveChanges")).frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(FanousButtonStyle(.primary))
-                        .disabled(ViewerText.trimmed(title).isEmpty)
-                        .accessibilityIdentifier("playlist-edit-save")
                     }
                     .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
                 }
@@ -436,6 +430,9 @@
             #if os(iOS)
                 .environment(\.editMode, $editMode)
             #endif
+            // Inside the bar's inset, so a failed save's notice sits above Save instead of covering it.
+            .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if editing { saveBar } }
             .navigationTitle(model.playlist.displayTitle(l10n.language))
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -479,6 +476,21 @@
             }
             .onChange(of: model.isDeleted) { _, deleted in if deleted { dismiss() } }
             .task { await model.load() }
+        }
+
+        /// Save ends the page, below the videos, and stays in reach however long the list is.
+        private var saveBar: some View {
+            Button {
+                Task { if await model.update(title: title, visibility: visibility) { editing = false } }
+            } label: {
+                Text(l10n("viewer.playlist.saveChanges")).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(FanousButtonStyle(.primary))
+            .disabled(ViewerText.trimmed(title).isEmpty)
+            .accessibilityIdentifier("playlist-edit-save")
+            .padding(.horizontal, FanousScale.spacingLg)
+            .padding(.vertical, FanousScale.spacingSm)
+            .background(Fanous.surfaceRaised)
         }
 
         private func removeButton(_ video: Video) -> some View {
