@@ -32,8 +32,9 @@ public struct L10n: Sendable {
     /// The string as written. A sentence whose words agree with the brand's name has a second form, `<key>.masculine`.
     private func raw(_ key: String) -> String {
         if brand.arabicGender == .masculine {
-            let form = bundle.localizedString(forKey: "\(key).masculine", value: "", table: nil)
-            if !form.isEmpty { return form }
+            // With an empty fallback Foundation returns the key itself, so look for a value no string has.
+            let form = bundle.localizedString(forKey: "\(key).masculine", value: Self.slot, table: nil)
+            if form != Self.slot { return form }
         }
         return bundle.localizedString(forKey: key, value: "⟦\(key)⟧", table: nil)
     }
