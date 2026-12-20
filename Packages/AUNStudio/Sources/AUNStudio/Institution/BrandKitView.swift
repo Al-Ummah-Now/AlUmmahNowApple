@@ -45,7 +45,9 @@ struct BrandKitView: View {
         .overlay(alignment: .top) { MessageBanner(message: $model.message) }
     }
 
-    /// Save ends the page: nothing goes below it.
+    /// Save ends the page: nothing goes below it. It is a bar outside the scroll view, so it is always in reach and
+    /// VoiceOver finds it where it is drawn: with scroll bars always shown, macOS reports controls inside a
+    /// right-to-left scroll view up to two scroll bar widths left of where they are.
     private var actions: some View {
         HStack(spacing: FanousScale.spacingMd) {
             Text(l10n(model.hasChanges ? "studio.brand.unsaved" : "studio.brand.upToDate"))
@@ -61,6 +63,11 @@ struct BrandKitView: View {
                 .disabled(!model.canSave)
                 .accessibilityIdentifier("brand-save")
         }
+        .padding(.horizontal, FanousScale.spacingLg)
+        .padding(.vertical, FanousScale.spacingSm)
+        .frame(maxWidth: 1100, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Fanous.surfaceRaised)
     }
 
     private var editor: some View {
@@ -79,12 +86,12 @@ struct BrandKitView: View {
                     BrandKitFields(model: model).frame(minWidth: 340, idealWidth: 380, maxWidth: 480)
                     BrandPreview(model: model).frame(minWidth: 300, idealWidth: 360)
                 }
-                if model.canEdit { actions }
             }
             .padding(FanousScale.spacingLg)
             .frame(maxWidth: 1100, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if model.canEdit { actions } }
     }
 }
 
