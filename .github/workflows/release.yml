@@ -204,6 +204,10 @@ jobs:
         timeout-minutes: 95
       - if: steps.gate.outputs.run == 'true'
         name: fastlane deliver (metadata + screenshots, no binary, no review)
+        # From the app's store folder: `fastlane deliver` treats a directory without a Deliverfile or ./metadata as
+        # new and asks whether to set deliver up, which fails non-interactively before anything is uploaded (v0.1.12,
+        # run 50564419946). store/apple/<app>/metadata is that ./metadata; every path below is absolute.
+        working-directory: store/apple/${{ matrix.dir }}
         env:
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
@@ -212,7 +216,7 @@ jobs:
           trap 'rm -f "$KEY"' EXIT
           python3 -c 'import json, os; json.dump({"key_id": os.environ["ASC_KEY_ID"], "issuer_id": os.environ["ASC_ISSUER_ID"], "key": os.environ["ASC_KEY_P8"], "in_house": False}, open(os.environ["KEY"], "w"))'
           fastlane deliver --api_key_path "$KEY" --app_identifier "${{ matrix.bundle }}" --platform "${{ matrix.platform }}" \
-            --app_version "$VERSION" --metadata_path "store/apple/${{ matrix.dir }}/metadata" \
-            --screenshots_path "build/screenshots/${{ matrix.screenshots }}" --overwrite_screenshots true \
+            --app_version "$VERSION" --metadata_path "$PWD/metadata" \
+            --screenshots_path "$GITHUB_WORKSPACE/build/screenshots/${{ matrix.screenshots }}" --overwrite_screenshots true \
             --skip_binary_upload true --submit_for_review false --automatic_release false \
             --run_precheck_before_submit false --force true
