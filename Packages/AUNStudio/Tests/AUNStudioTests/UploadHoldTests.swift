@@ -6,6 +6,7 @@ import Testing
 
 /// Uploads that stand still, or are removed, with their account.
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct UploadHoldTests {
     private func store() -> UploadStore {
         UploadStore(url: FileManager.default.temporaryDirectory.appending(path: "q-\(UUID().uuidString).json"))

@@ -5,6 +5,7 @@ import Testing
 @testable import AUNStudio
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct ContentModelTests {
     private func settle(_ model: ContentModel) async throws {
         for _ in 0..<100 {

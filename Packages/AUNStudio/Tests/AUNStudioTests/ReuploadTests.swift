@@ -7,6 +7,7 @@ import os
 @testable import AUNStudio
 
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct ReuploadFlowTests {
     private func file(_ name: String = "khutbah.mp4", bytes: Int = 1000) throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

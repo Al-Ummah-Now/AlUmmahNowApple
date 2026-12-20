@@ -6,6 +6,7 @@ import Testing
 
 /// Uploads while their account is being deleted.
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct DeleteAccountUploadTests {
     /// Counts the chunks and tokens asked for while a deletion runs.
     private final class SlowTransfer: TUSTransferring, @unchecked Sendable {

@@ -3,6 +3,7 @@ import Testing
 
 @testable import AUNStudio
 
+@Suite(.timeLimit(.minutes(2)))
 struct UploadFileCopyTests {
     @Test func stagesALargeVideoThroughItsLastChunk() throws {
         let source = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)

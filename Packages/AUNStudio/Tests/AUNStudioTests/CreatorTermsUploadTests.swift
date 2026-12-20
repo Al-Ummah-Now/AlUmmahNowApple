@@ -6,6 +6,7 @@ import Testing
 
 /// Uploads and the Creator Terms: a refused one waits under the gate and goes on when it closes.
 @MainActor
+@Suite(.timeLimit(.minutes(2)))
 struct CreatorTermsUploadTests {
     private func state(_ session: StudioSession, _ job: UploadJob) -> UploadJob.State? {
         session.uploads.jobs.first { $0.id == job.id }?.state
