@@ -2,7 +2,8 @@ name: Release
 # A tag vX.Y.Z[-N] on main builds every shipping app, production (Release) and QA (docs/RELEASING.md):
 #   Studio for Mac      → Developer ID .dmg/.zip, attached to the GitHub release
 #   Studio for iPhone and iPad, Al Ummah Now for iPhone and iPad, Apple TV and Mac → App Store Connect (TestFlight)
-#   store listings      → App Store Connect (metadata + screenshots, never submitted), for the apps in APPLE_LISTINGS
+#   store listings      → App Store Connect (metadata + screenshots, never submitted), for the apps in APPLE_LISTINGS;
+#                         categories and age rating for every record (store/apple/age-rating.json)
 # Version and build number come from the tag (scripts/release-version.sh). Without the Apple secrets every step builds
 # unsigned and says which secret is missing; the run stays green. workflow_dispatch builds the same matrix from any
 # branch, keeps the files as workflow artifacts and never uploads or releases anything; with signed_dry_run it also
@@ -151,8 +152,21 @@ jobs:
           if compgen -G "dist/*unsigned*" >/dev/null; then NOTES="$NOTES Unsigned build: on a Mac, right-click the app and choose Open the first time."; fi
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes "$NOTES"
 
+  # The listing's App Information half: categories and age rating answers from store/apple/age-rating.json for every
+  # record that exists (scripts/asc_store_info.py), read back and printed. Same as the Category and age rating workflow.
+  listings-info:
+    needs: verify
+    if: needs.verify.outputs.release == 'true'
+    name: listing category and age rating
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 scripts/asc_store_info.py
+
   # Store listing texts (store/apple/<app>/metadata) and freshly generated screenshots into App Store Connect, for the
-  # version being released. Never submits for review. App Privacy answers are entered by hand (store/apple/app-privacy.md).
+  # version being released. Never submits for review. App Privacy answers are entered by hand (store/apple/app-privacy.md); categories and age
+  # rating are set by listings-info.
   listings:
     needs: [verify, build]
     # Texts and screenshots only, no binary: they do not wait for every build to pass.
