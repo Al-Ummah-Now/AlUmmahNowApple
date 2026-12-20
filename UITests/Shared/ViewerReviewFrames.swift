@@ -102,6 +102,10 @@
             shot.press("playlist-fixture-playlist-friday")
             shot.waitFor("playlist-video-fixture-7")
             shot.save(7, "playlist")
+            shot.press("playlist-actions")
+            shot.press("playlist-edit")
+            shot.waitFor("playlist-edit-save")
+            shot.save(10, "playlist-edit")
         }
     }
 

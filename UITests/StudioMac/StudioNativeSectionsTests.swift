@@ -143,8 +143,15 @@ final class StudioNativeSectionsTests: XCTestCase {
 
                 let brand = launch("brand", language, theme)
                 XCTAssertTrue(element(brand, "brand-preview").waitForExistence(timeout: 30))
-                XCTAssertTrue(element(brand, "brand-save").exists)
+                let save = element(brand, "brand-save")
+                XCTAssertTrue(save.exists)
                 keep(brand, "brand-\(language)-\(theme)")
+                // Save ends the page, below the last field and the preview.
+                reveal(save, in: brand)
+                XCTAssertTrue(save.isHittable)
+                XCTAssertGreaterThan(save.frame.minY, element(brand, "brand-watermark").frame.maxY)
+                XCTAssertGreaterThan(save.frame.minY, element(brand, "brand-preview").frame.maxY)
+                keep(brand, "brand-end-\(language)-\(theme)")
                 brand.terminate()
 
                 let assets = launch("assets", language, theme)

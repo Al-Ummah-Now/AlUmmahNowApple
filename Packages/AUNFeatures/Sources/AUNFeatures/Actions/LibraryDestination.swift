@@ -15,6 +15,11 @@ enum LibraryRoute: Hashable {
         case .subscriptions: .subscribe
         }
     }
+
+    /// A playlist places the notice itself, above its Save bar.
+    var showsOwnNotice: Bool {
+        if case .playlist = self { true } else { false }
+    }
 }
 
 #if os(iOS) || os(macOS)
@@ -48,7 +53,7 @@ enum LibraryRoute: Hashable {
                 }
                 .scrollContentBackground(.hidden)
                 .fanousPage()
-                .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
+                .overlay(alignment: .bottom) { if !route.showsOwnNotice { ViewerActionToast(actions: actions) } }
             }
         }
 

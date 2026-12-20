@@ -8,7 +8,8 @@ import sys
 from pathlib import Path
 
 PATTERN = re.compile(r"store_(en|ar)_(dark|light)_(\d\d)_([a-z-]+)")
-SCREENS = ("watch", "bell", "save", "report", "library", "history", "playlist", "clear-history", "guest")
+SCREENS = ("watch", "bell", "save", "report", "library", "history", "playlist", "clear-history", "guest",
+           "playlist-edit")
 
 
 def attachments(value):
