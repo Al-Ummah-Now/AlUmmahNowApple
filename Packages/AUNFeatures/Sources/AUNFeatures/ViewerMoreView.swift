@@ -100,10 +100,20 @@ struct ViewerMoreView: View {
     private func row(_ key: String, icon: String, external: Bool = false) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
-                .foregroundStyle(Fanous.textSecondary)
+                #if os(tvOS)
+                    .foregroundStyle(.secondary)
+                #else
+                    .foregroundStyle(Fanous.textSecondary)
+                #endif
                 .frame(width: 25)
                 .accessibilityHidden(true)
-            Text(l10n(key)).foregroundStyle(Fanous.textPrimary)
+            Text(l10n(key))
+                #if os(tvOS)
+                    // The system's colour turns dark on the white focused row; the theme's light text vanished on it.
+                    .foregroundStyle(.primary)
+                #else
+                    .foregroundStyle(Fanous.textPrimary)
+                #endif
             Spacer()
             if external {
                 Image(systemName: "arrow.up.forward")

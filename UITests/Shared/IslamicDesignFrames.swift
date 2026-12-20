@@ -90,7 +90,7 @@ enum IslamicDesignFrames {
 
     private static func salahCard(_ test: XCTestCase, _ language: String) {
         let app = StoreScreenshot.launch(language, "dark", extra: on + openVideo + ["-AUNIslamicSalah", "maghrib"])
-        wait(app, "salah-card")
+        wait(app, "salah-resume-later")
         StoreScreenshot.capture(app, test, .init(language: language, theme: "dark", index: 86, name: "salah-card"))
         app.terminate()
     }
@@ -105,13 +105,13 @@ enum IslamicDesignFrames {
     private static func ramadanRail(_ test: XCTestCase, _ language: String) {
         #if os(tvOS)
             let app = StoreScreenshot.launch(language, "dark", extra: on + ["-AUNReviewDestination", "home"])
-            wait(app, "rail-ramadan")
             let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "video-card-ramadan-")).firstMatch
             focus(card, in: app)
         #else
             let app = StoreScreenshot.launch(
                 language, "dark", extra: on + ["-AUNReviewDestination", "home", "-AUNScrollTo", "rail-ramadan"])
-            wait(app, "ramadan-header")
+            let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "video-card-ramadan-")).firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 30), app.debugDescription)
         #endif
         StoreScreenshot.capture(app, test, .init(language: language, theme: "dark", index: 88, name: "ramadan-rail"))
         app.terminate()

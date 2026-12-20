@@ -1662,7 +1662,7 @@
 "islamic.prayer.asr" = "العصر";
 "islamic.prayer.maghrib" = "المغرب";
 "islamic.prayer.isha" = "العشاء";
-"islamic.next" = "%1$@ %2$@";
+"islamic.next" = "‏%1$@ %2$@";
 "islamic.next.label" = "التالية";
 "islamic.countdown.zero" = "الآن";
 "islamic.countdown.one" = "بعد دقيقة";

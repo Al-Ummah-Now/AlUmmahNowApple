@@ -346,6 +346,9 @@ public enum DisplayFormat {
         return "\u{2066}\(text)\u{2069}"
     }
 
+    /// Text that wraps only around it, never inside it: a date keeps its day, month and year on one line.
+    public static func unbroken(_ text: String) -> String { text.replacingOccurrences(of: " ", with: "\u{00A0}") }
+
     /// A compass bearing in whole degrees: "136°", «١٣٦°».
     public static func degrees(_ value: Int, _ language: AppLanguage) -> String {
         "\(number(value, language, grouping: false))°"

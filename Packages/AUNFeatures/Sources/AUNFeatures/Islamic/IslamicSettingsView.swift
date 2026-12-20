@@ -27,6 +27,9 @@ struct IslamicSettingsView: View {
             .formStyle(.grouped)
             #if os(macOS)
                 .toggleStyle(.switch)
+            #elseif os(tvOS)
+                // The app's gold tint marks links; a TV row's label stays in the system's focus colours.
+                .tint(Color.primary)
             #endif
             .navigationTitle(l10n("islamic.title"))
             .accessibilityIdentifier("islamic-settings")
@@ -41,9 +44,15 @@ struct IslamicSettingsView: View {
 
     private func titled(_ title: String, detail: String?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).foregroundStyle(Fanous.textPrimary)
+            Text(title).foregroundStyle(IslamicRowStyle.primary)
             if let detail {
-                Text(detail).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                Text(detail)
+                    #if os(tvOS)
+                        .font(.callout)
+                    #else
+                        .fanousFont(.caption)
+                    #endif
+                    .foregroundStyle(IslamicRowStyle.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -54,7 +63,7 @@ struct IslamicSettingsView: View {
     }
 
     private func footer(_ text: String) -> some View {
-        Text(text).foregroundStyle(Fanous.textSecondary)
+        Text(text).foregroundStyle(IslamicRowStyle.secondary)
     }
 
     @ViewBuilder private var prayerSections: some View {
@@ -86,9 +95,9 @@ struct IslamicSettingsView: View {
                 PrayerRemindersView()
             } label: {
                 HStack {
-                    Text(l10n("islamic.reminders")).foregroundStyle(Fanous.textPrimary)
+                    Text(l10n("islamic.reminders")).foregroundStyle(IslamicRowStyle.primary)
                     Spacer(minLength: FanousScale.spacingSm)
-                    Text(reminderSummary).foregroundStyle(Fanous.textSecondary).lineLimit(1)
+                    Text(reminderSummary).foregroundStyle(IslamicRowStyle.secondary).lineLimit(1)
                 }
             }
             .accessibilityIdentifier("islamic-reminders")
@@ -108,7 +117,7 @@ struct IslamicSettingsView: View {
                 HStack {
                     Text(l10n("islamic.asr"))
                     Spacer(minLength: FanousScale.spacingSm)
-                    Text(l10n("islamic.asr.\(preferences.asr.rawValue)")).foregroundStyle(Fanous.textSecondary)
+                    Text(l10n("islamic.asr.\(preferences.asr.rawValue)")).foregroundStyle(IslamicRowStyle.secondary)
                 }
             }
             .accessibilityIdentifier("islamic-asr")
@@ -165,13 +174,14 @@ struct IslamicSettingsView: View {
                 HStack {
                     Text(l10n("islamic.hijri.shift"))
                     Spacer(minLength: FanousScale.spacingSm)
-                    Text(DisplayFormat.signedDays(preferences.hijriShift, l10n.language)).foregroundStyle(Fanous.textSecondary)
+                    Text(DisplayFormat.signedDays(preferences.hijriShift, l10n.language)).foregroundStyle(
+                        IslamicRowStyle.secondary)
                 }
             }
             .accessibilityIdentifier("islamic-hijri-shift")
         #else
             VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-                Text(l10n("islamic.hijri.shift")).foregroundStyle(Fanous.textPrimary)
+                Text(l10n("islamic.hijri.shift")).foregroundStyle(IslamicRowStyle.primary)
                 Picker(l10n("islamic.hijri.shift"), selection: $preferences.hijriShift) {
                     ForEach(-2...2, id: \.self) { Text(DisplayFormat.signedDays($0, l10n.language)).tag($0) }
                 }
@@ -210,7 +220,7 @@ private struct IslamicMethodList: View {
                     } label: {
                         HStack {
                             Text(id == "auto" ? IslamicPreferences.shared.methodName(l10n) : l10n("islamic.method.\(id)"))
-                                .foregroundStyle(Fanous.textPrimary)
+                                .foregroundStyle(IslamicRowStyle.primary)
                             Spacer(minLength: FanousScale.spacingSm)
                             if selected == id { Image(systemName: "checkmark").foregroundStyle(Fanous.link) }
                         }
@@ -251,4 +261,16 @@ private struct PrayerRemindersView: View {
         #endif
         .navigationTitle(l10n("islamic.reminders"))
     }
+}
+
+/// Row colours: the theme's on iPhone, iPad and Mac. On Apple TV the system's, which turn dark on the white focused
+/// row; the theme's light text would vanish on it.
+enum IslamicRowStyle {
+    #if os(tvOS)
+        static let primary = AnyShapeStyle(HierarchicalShapeStyle.primary)
+        static let secondary = AnyShapeStyle(HierarchicalShapeStyle.secondary)
+    #else
+        static let primary = AnyShapeStyle(Fanous.textPrimary)
+        static let secondary = AnyShapeStyle(Fanous.textSecondary)
+    #endif
 }

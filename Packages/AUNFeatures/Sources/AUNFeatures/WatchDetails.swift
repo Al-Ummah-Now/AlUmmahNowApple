@@ -56,9 +56,13 @@
                         if let date = content.video.dateCreated,
                             let hijri = IslamicPreferences.shared.hijriText(for: date, l10n)
                         {
-                            Text(DisplayFormat.meta([DisplayFormat.longDay(date, l10n.language), hijri], l10n.language))
-                                .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                                .accessibilityIdentifier("watch-date")
+                            Text(
+                                DisplayFormat.meta(
+                                    [DisplayFormat.longDay(date, l10n.language), hijri].map(DisplayFormat.unbroken),
+                                    l10n.language)
+                            )
+                            .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                            .accessibilityIdentifier("watch-date")
                         }
                     }
                     Spacer(minLength: 0)
