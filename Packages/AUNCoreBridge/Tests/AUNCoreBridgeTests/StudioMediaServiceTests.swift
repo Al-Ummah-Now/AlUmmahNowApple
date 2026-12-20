@@ -294,6 +294,14 @@ struct StudioMediaServiceTests {
         #expect(timeline.tracks.first?.clips.first?.timelineDurationMs == 1000)
         #expect(throws: CoreError.decoding) { try FlattenedTimeline.decode("{}") }
     }
+
+    /// The demo library's menus and cards never show an English name in the Arabic app.
+    @Test func demoAssetsAreNamedInTheAppLanguage() async {
+        let arabic = await FixtureMediaStore(arabic: true).assets.map(\.name)
+        let english = await FixtureMediaStore(arabic: false).assets.map(\.name)
+        #expect(arabic == ["شعار القناة", "المقدمة", "صوت الخاتمة"])
+        #expect(english == ["Channel logo", "Intro", "Outro sound"])
+    }
 }
 
 /// A value tests set from a `@Sendable` handler.
