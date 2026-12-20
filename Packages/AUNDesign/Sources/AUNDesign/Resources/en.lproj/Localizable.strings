@@ -1628,7 +1628,6 @@
 "viewer.identity.as" = "Acting as %@";
 "viewer.identity.open" = "Shows your channels and your personal profile.";
 "viewer.identity.close" = "Hides the list.";
-||||||| parent of 2a05a911 (feat(studio): Upload again for failed videos)
 
 /* Upload again: a failed video's file sent again into the same video */
 "studio.reupload.action" = "Upload again";

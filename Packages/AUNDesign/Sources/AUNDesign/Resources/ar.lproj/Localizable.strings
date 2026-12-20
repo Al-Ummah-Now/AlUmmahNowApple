@@ -1628,7 +1628,6 @@
 "viewer.identity.as" = "تتفاعل باسم %@";
 "viewer.identity.open" = "يعرض قنواتك وملفك الشخصي.";
 "viewer.identity.close" = "يُخفي القائمة.";
-||||||| parent of 2a05a911 (feat(studio): Upload again for failed videos)
 
 /* الرفع مرة أخرى */
 "studio.reupload.action" = "الرفع مرة أخرى";
