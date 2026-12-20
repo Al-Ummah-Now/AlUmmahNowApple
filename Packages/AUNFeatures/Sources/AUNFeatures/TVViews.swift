@@ -280,6 +280,7 @@
                     Group {
                         if content.video.isPlayable {
                             PlayerSurface(controller: model.player) { report(content.video.id) }
+                                .disabled(salah != .none)
                                 .ignoresSafeArea()
                                 .accessibilityIdentifier("player")
                         } else {

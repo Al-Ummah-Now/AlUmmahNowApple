@@ -216,7 +216,7 @@
                 if content.video.isPlayable {
                     PlayerSurface(controller: model.player)
                         .aspectRatio(16 / 9, contentMode: .fit)
-                        .overlay { if showsPoster { poster(content.video) } }
+                        .overlay { if showsPoster { poster(content.video).accessibilityHidden(salah != .none) } }
                         .overlay { SalahPauseOverlay(pause: $salah, player: model.player) }
                         .accessibilityIdentifier("player")
                     if model.player.phase == .failed {

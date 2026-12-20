@@ -91,6 +91,8 @@ import SwiftUI
                 overlay.rootView.hostedTheme = theme
             }
             #if os(tvOS)
+                // Disabled under a card: AVKit's view would otherwise hold the focus, and the remote could not reach it
+                view.view.isUserInteractionEnabled = context.environment.isEnabled
                 view.transportBarCustomMenuItems = TransportMenus.items(
                     controller: controller, l10n: l10n, reportTitle: reportTitle,
                     reportIdentifier: reportIdentifier, onReport: onReport)

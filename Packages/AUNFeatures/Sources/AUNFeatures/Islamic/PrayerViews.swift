@@ -306,6 +306,7 @@ private struct PrayerRow: View {
 struct SalahPauseOverlay: View {
     @Environment(\.l10n) private var l10n
     @Binding var pause: SalahPause
+    @FocusState private var resumeFocused: Bool
     let player: PlayerController
     var shade = 0.55
 
@@ -330,7 +331,12 @@ struct SalahPauseOverlay: View {
                     Label(l10n("islamic.salah.resume"), systemImage: "play.fill")
                 }
                 .buttonStyle(FanousButtonStyle(.primary, size: buttonSize))
+                .focused($resumeFocused)
+                .onAppear { resumeFocused = true }
                 .accessibilityIdentifier("salah-resume")
+                // Its own container, so the player's identifier doesn't replace the button's
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityElement(children: .contain)
             }
         }
         // Started from the player's own controls instead
@@ -360,6 +366,7 @@ struct SalahPauseCard: View {
     let prayer: Prayer
     let resumeLater: () -> Void
     let keepWatching: () -> Void
+    @FocusState private var primaryFocused: Bool
 
     var body: some View {
         VStack(spacing: isTV ? FanousScale.spacingXl : FanousScale.spacingMd) {
@@ -379,6 +386,7 @@ struct SalahPauseCard: View {
             HStack(spacing: FanousScale.spacingMd) {
                 Button(l10n("islamic.salah.resumeLater"), action: resumeLater)
                     .buttonStyle(FanousButtonStyle(.primary, size: isTV ? .tenFoot : .regular))
+                    .focused($primaryFocused)
                     .accessibilityIdentifier("salah-resume-later")
                 Button(l10n("islamic.salah.keepWatching"), action: keepWatching)
                     .buttonStyle(FanousButtonStyle(.secondary, size: isTV ? .tenFoot : .regular))
@@ -389,6 +397,7 @@ struct SalahPauseCard: View {
         .fanousMaterial(.raised) { .rounded($0.xl) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("salah-card")
+        .onAppear { primaryFocused = true }
     }
 
     private var isTV: Bool {
