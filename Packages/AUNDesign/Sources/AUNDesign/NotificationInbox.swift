@@ -560,10 +560,14 @@
                     Menu {
                         picker.pickerStyle(.inline)
                     } label: {
-                        // The chevron is part of the text, so it sits on the time's baseline.
-                        Text("\(value) \(Image(systemName: "chevron.up.chevron.down"))")
-                            .fanousFont(.body)
-                            .foregroundStyle(Fanous.link)
+                        // Baseline-aligned, not centred: the time's line box is taller than its glyphs, so
+                        // centring dropped the chevron below the text.
+                        HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingXs) {
+                            Text(value).fanousFont(.body)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.footnote.weight(.semibold))
+                        }
+                        .foregroundStyle(Fanous.link)
                     }
                     .accessibilityLabel(title)
                     .accessibilityValue(value)
