@@ -18,7 +18,7 @@ final class MemoryStorage: SecureStorage, @unchecked Sendable {
 struct CoreAccountServiceTests {
     private func service() throws -> CoreAccountService {
         try CoreAccountService(
-            issuer: URL(string: "https://auth.qa.alummahnow.net/")!, clientID: "studio-client", storage: MemoryStorage())
+            environment: .qa, clientID: "studio-client", storage: MemoryStorage())
     }
 
     private func query(_ url: URL) -> [String: String] {
@@ -42,7 +42,7 @@ struct CoreAccountServiceTests {
 
     @Test func theAdminAppUsesItsOwnSchemeAndStepUpAsksForARecentSignIn() async throws {
         let admin = try CoreAccountService(
-            issuer: URL(string: "https://auth.qa.alummahnow.net")!, clientID: "admin-client", storage: MemoryStorage(),
+            environment: .qa, clientID: "admin-client", storage: MemoryStorage(),
             callbackScheme: "alummahnow-admin")
         let standard = try await admin.beginSignIn(.standard)
         #expect(standard.callbackScheme == "alummahnow-admin")
@@ -92,7 +92,7 @@ struct CoreAccountServiceTests {
     @Test func scopedTokensUseTheStoredAccountKey() async throws {
         let storage = MemoryStorage()
         let service: any AccountServicing = try CoreAccountService(
-            issuer: URL(string: "https://auth.qa.alummahnow.net")!, clientID: "studio-client", storage: storage)
+            environment: .qa, clientID: "studio-client", storage: storage)
         // Old accounts use the OpenAuth properties ID. OIDC sign-ins can use the ID token's subject.
         for key in ["old-account", "user:subject"] {
             let record = """
@@ -107,6 +107,21 @@ struct CoreAccountServiceTests {
         await #expect(throws: CoreError.cancelled) { _ = try await service.accessToken(for: "user:subject") }
         _ = try await service.switchAccount(to: "user:subject")
         #expect(try await service.accessToken(for: "user:subject") == "fixture-token-for-user:subject")
+    }
+
+    /// Two brands in one Keychain service: neither sees the other's account.
+    @Test func anotherBrandHasItsOwnAccounts() async throws {
+        let storage = MemoryStorage()
+        try storage.set(
+            key: "aun/auth/account/u1",
+            value: Data(
+                #"{"info":{"user_id":"u1","added_at_ms":0,"last_used_at_ms":0},"tokens":{"access_token":"t"}}"#.utf8))
+        var other = AppEnvironment.qa
+        other.brand.id = "other"
+        let mine = try CoreAccountService(environment: .qa, clientID: "c", storage: storage)
+        let theirs = try CoreAccountService(environment: other, clientID: "c", storage: storage)
+        #expect(try await mine.accounts().map(\.id) == ["u1"])
+        #expect(try await theirs.accounts().isEmpty)
     }
 
     @Test func errorsMapOntoTheBridge() {

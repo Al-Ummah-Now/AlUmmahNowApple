@@ -12,18 +12,22 @@ public final class CoreOfflineDownloadStore: @unchecked Sendable {
     private let fileRemover: @Sendable (String) throws -> Void
 
     public init(
-        rootURL: URL,
+        rootURL: URL, environment: AppEnvironment = .fromInfoDictionary(Bundle.main.infoDictionary),
         fileRemover: @escaping @Sendable (String) throws -> Void = { try FileManager.default.removeItem(atPath: $0) }
     ) throws {
+        // Another brand's manifest, and the videos beside it, are in its own folder under `rootURL`.
+        let tenant = try Tenant(environment: environment)
+        let manifestURL = URL(fileURLWithPath: try tenant.path(path: rootURL.appendingPathComponent("manifest.json").path))
+        let rootURL = manifestURL.deletingLastPathComponent()
         self.rootURL = rootURL
-        self.manifestURL = rootURL.appendingPathComponent("manifest.json")
+        self.manifestURL = manifestURL
         self.fileRemover = fileRemover
         try FileManager.default.createDirectory(at: rootURL, withIntermediateDirectories: true)
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         var mutableRoot = rootURL
         try? mutableRoot.setResourceValues(values)
-        self.core = try AunCore.OfflineDownloadStore.open(path: manifestURL.path)
+        self.core = try AunCore.OfflineDownloadStore.openForTenant(tenant: tenant, path: manifestURL.path)
         _ = try reconcileOrphanedFilesIfNeeded()
     }
 

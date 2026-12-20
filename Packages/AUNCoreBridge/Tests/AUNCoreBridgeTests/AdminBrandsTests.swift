@@ -17,9 +17,7 @@ import Testing
 
     @Test func theDefaultBrandKeepsItsPlacesAndItsBuildSettings() {
         let brand = AdminBrand(brand: .current)
-        #expect(brand.storage.keychainService(bundleID: "net.alummahnow.admin") == "net.alummahnow.admin.accounts")
         #expect(brand.storage.defaults(bundleID: "net.alummahnow.admin") === UserDefaults.standard)
-        #expect(brand.storage.filename("admin-telemetry-buffer.json") == "admin-telemetry-buffer.json")
         let build = AppEnvironment(
             name: "qa", apiBaseURL: URL(string: "https://videos.api.qa.alummahnow.net")!, oauthClientID: "c")
         #expect(brand.environment(build: build) == build)
@@ -35,9 +33,7 @@ import Testing
             #expect(environment.oauthClientID == "ios-qa")
         #endif
         let storage = Self.other.storage
-        #expect(storage.keychainService(bundleID: "a.b") == "a.b.tenant.other.accounts")
         #expect(storage.defaults(bundleID: "a.b") !== UserDefaults.standard)
-        #expect(storage.filename("x.json") == "tenant-other-x.json")
     }
 
     /// No client on the list: sign-in can't start, rather than using another brand's.

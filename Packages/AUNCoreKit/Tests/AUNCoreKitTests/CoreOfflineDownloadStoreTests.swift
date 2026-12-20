@@ -149,6 +149,19 @@ struct CoreOfflineDownloadStoreTests {
         #expect(try reloaded.revocationsCursor() == 12)
     }
 
+    /// Al Ummah Now's downloads stay where they were; another brand's go in a folder of its own.
+    @Test func eachBrandHasItsOwnFolder() throws {
+        let dir = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        var other = AppEnvironment.qa
+        other.brand.id = "other"
+        let mine = try CoreOfflineDownloadStore(rootURL: dir, environment: .qa)
+        let theirs = try CoreOfflineDownloadStore(rootURL: dir, environment: other)
+        #expect(mine.manifestURL.path == dir.appendingPathComponent("manifest.json").path)
+        #expect(theirs.rootURL.path == dir.appendingPathComponent("aun-tenants/other").path)
+    }
+
     @Test func listForUserAndVideoIDsStrictlyIsolateAccounts() throws {
         let dir = try makeTempDir()
         defer { try? FileManager.default.removeItem(at: dir) }

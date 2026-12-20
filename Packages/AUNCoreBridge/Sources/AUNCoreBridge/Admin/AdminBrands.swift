@@ -59,18 +59,14 @@ public struct AdminBrand: Codable, Hashable, Sendable, Identifiable {
         return AppEnvironment(brand: brand, name: build.name, oauthClientID: clientID)
     }
 
-    /// Where this brand's sign-in, settings and diagnostics live on the device. The default brand's places have no tenant
-    /// in them, so an update keeps every sign-in and setting.
+    /// Where this brand's settings live on the device; Core keeps sign-ins and diagnostics apart. The default brand's
+    /// have no tenant in them, so an update keeps every setting.
     public var storage: AdminBrandStorage { AdminBrandStorage(id: id) }
 }
 
 public struct AdminBrandStorage: Sendable {
     let id: String
     private var isDefault: Bool { id == AdminBrand.defaultID }
-
-    public func keychainService(bundleID: String) -> String {
-        isDefault ? "\(bundleID).accounts" : "\(bundleID).tenant.\(id).accounts"
-    }
 
     public func defaults(bundleID: String, standard: UserDefaults = .standard) -> UserDefaults {
         if isDefault { return standard }
@@ -80,6 +76,4 @@ public struct AdminBrandStorage: Sendable {
         }
         return own
     }
-
-    public func filename(_ name: String) -> String { isDefault ? name : "tenant-\(id)-\(name)" }
 }
