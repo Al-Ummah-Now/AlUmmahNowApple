@@ -6,8 +6,9 @@ let package = Package(
     defaultLocalization: "en",
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [.library(name: "AUNViewerClip", targets: ["AUNViewerClip"])],
+    dependencies: [.package(path: "../AUNBrand")],
     targets: [
-        .target(name: "AUNViewerClip"),
+        .target(name: "AUNViewerClip", dependencies: ["AUNBrand"]),
         .testTarget(name: "AUNViewerClipTests", dependencies: ["AUNViewerClip"]),
     ]
 )

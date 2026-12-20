@@ -24,7 +24,7 @@ public final class CoreTelemetryService: TelemetryServicing, @unchecked Sendable
     ) -> any TelemetryServicing {
         if fixtures { return NullTelemetryService.shared }
         let version = (bundle.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0"
-        let bundleID = bundle.bundleIdentifier ?? "net.alummahnow.apple"
+        let bundleID = bundle.bundleIdentifier ?? "\(AppBrand.current.identifierPrefix).apple"
         let locale = defaults.string(forKey: "AUNLanguage") ?? Locale.preferredLanguages.first ?? "en"
         let bufferURL = defaultBufferURL(bundleID: bundleID, filename: bufferFilename)
         if let folder = bufferURL?.deletingLastPathComponent() {

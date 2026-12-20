@@ -4,8 +4,8 @@ import Foundation
 
 /// `AccountServicing` on aun-auth: PKCE sign-in, several accounts per device, tokens in the Keychain.
 public final class CoreAccountService: AccountServicing, @unchecked Sendable {
-    /// Studio's scheme; the Admin app passes `alummahnow-admin`.
-    public static let callbackScheme = "alummahnow-studio"
+    /// Studio's scheme; the Viewer and the Admin app pass their own.
+    public static let callbackScheme = AppBrand.current.urlSchemes.studio
     public static let redirectURI = "\(callbackScheme)://auth/callback"
     static let scopes = ["openid", "profile", "email", "offline_access"]
 
@@ -25,13 +25,16 @@ public final class CoreAccountService: AccountServicing, @unchecked Sendable {
             storage: storage)
     }
 
-    /// The service for an app build: its issuer and client from Info.plist, its Keychain service from the bundle id.
+    /// The service for an app build: its issuer and client from Info.plist, its Keychain service from the bundle id
+    /// (`keychainService`: another one, for a second brand in the Admin app).
     public static func live(
-        environment: AppEnvironment, bundleID: String, callbackScheme: String = CoreAccountService.callbackScheme
+        environment: AppEnvironment, bundleID: String, callbackScheme: String = CoreAccountService.callbackScheme,
+        keychainService: String? = nil
     ) throws -> CoreAccountService {
         guard let client = environment.oauthClientID else { throw CoreError.signInRequired }
         return try CoreAccountService(
-            issuer: environment.authIssuer, clientID: client, storage: KeychainStorage(service: "\(bundleID).accounts"),
+            issuer: environment.authIssuer, clientID: client,
+            storage: KeychainStorage(service: keychainService ?? "\(bundleID).accounts"),
             callbackScheme: callbackScheme)
     }
 

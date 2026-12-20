@@ -64,7 +64,7 @@ Snapshot references come from CI's toolchain (Xcode 27.1, iPhone 17 on the iOS 2
 | Debug, QA | QA | `https://videos.api.qa.alummahnow.net` | `.qa` |
 | Release | Production | `https://videos.api.alummahnow.net` | none |
 
-Values come from `Configs/*.xcconfig` through `Info.plist` into `AppEnvironment`.
+Values come from `brands/<id>/*.xcconfig` (docs/BRANDS.md) through `Info.plist` into `AppEnvironment`.
 
 ## 5. Release (not active until the owner provides an Apple Developer team)
 

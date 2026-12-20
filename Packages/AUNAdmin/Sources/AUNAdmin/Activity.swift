@@ -18,7 +18,7 @@ public final class NetworkMonitor {
             let online = path.status == .satisfied
             Task { @MainActor in self?.isOnline = online }
         }
-        monitor.start(queue: DispatchQueue(label: "net.alummahnow.admin.network"))
+        monitor.start(queue: DispatchQueue(label: "\(AppBrand.current.identifierPrefix).admin.network"))
     }
 
     deinit { monitor.cancel() }

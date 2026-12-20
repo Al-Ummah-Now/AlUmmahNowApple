@@ -510,7 +510,7 @@ public actor FixtureNotificationsService: NotificationsServicing {
                 id: "fixture-live", category: "live", notificationType: "stream", notificationKey: "liveStarted",
                 title: "",
                 params: [
-                    "channelName": "Al Ummah Now", "channelName_ar": "الأمة الآن",
+                    "channelName": AppBrand.current.name.en, "channelName_ar": AppBrand.current.name.ar,
                     "streamTitle": "Friday khutbah: patience", "streamTitle_ar": "خطبة الجمعة: الصبر",
                 ],
                 actionUrl: "/live/fixture-live", readAt: now, createdAt: now.addingTimeInterval(-7200)),

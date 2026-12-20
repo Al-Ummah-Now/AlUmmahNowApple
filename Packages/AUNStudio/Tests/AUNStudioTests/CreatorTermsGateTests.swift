@@ -92,7 +92,6 @@ struct CreatorTermsGateTests {
     @Test func supportLinksUseEnvironmentHostsAcrossQAStageAndProd() {
         let qa = AppEnvironment.qa
         #expect(qa.webBaseURL.absoluteString == "https://videos.qa.alummahnow.net")
-        #expect(qa.wwwBaseURL.absoluteString == "https://www.qa.alummahnow.net")
         #expect(
             AUNSupportLinks.help(language: "en", environment: qa).absoluteString == "https://videos.qa.alummahnow.net/en/help")
         #expect(
@@ -105,7 +104,6 @@ struct CreatorTermsGateTests {
             adminAPIBaseURL: URL(string: "https://admin.api.stage.alummahnow.net")!,
             authIssuer: URL(string: "https://auth.stage.alummahnow.net")!)
         #expect(stage.webBaseURL.absoluteString == "https://videos.stage.alummahnow.net")
-        #expect(stage.wwwBaseURL.absoluteString == "https://www.stage.alummahnow.net")
 
         let prod = AppEnvironment(
             name: "prod",
@@ -113,7 +111,6 @@ struct CreatorTermsGateTests {
             adminAPIBaseURL: URL(string: "https://admin.api.alummahnow.net")!,
             authIssuer: URL(string: "https://auth.alummahnow.net")!)
         #expect(prod.webBaseURL.absoluteString == "https://videos.alummahnow.net")
-        #expect(prod.wwwBaseURL.absoluteString == "https://www.alummahnow.net")
         #expect(AUNSupportLinks.terms(language: "en", environment: prod).absoluteString == "https://www.alummahnow.net/en/terms/")
     }
 }

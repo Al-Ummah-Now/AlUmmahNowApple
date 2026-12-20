@@ -341,8 +341,8 @@ public struct FixtureStudioService: StudioServicing {
 
     public static let channels: [StudioChannel] = [
         StudioChannel(
-            id: "fixture-channel", name: "Al Ummah Now", nameLocalized: LocalizedText(en: "Al Ummah Now", ar: "الأمة الآن"),
-            handle: "alummahnow", isMain: true, role: .owner),
+            id: "fixture-channel", name: AppBrand.current.name.en, nameLocalized: FixtureLibrary.channelName,
+            handle: AppBrand.current.urlSchemes.viewer, isMain: true, role: .owner),
         StudioChannel(
             id: "fixture-channel-2", name: "Tafsir Circle", nameLocalized: LocalizedText(en: "Tafsir Circle", ar: "حلقة التفسير"),
             handle: "tafsir", role: .editor, capabilities: ["video.upload", "video.edit"]),

@@ -55,6 +55,17 @@ jobs:
       - uses: actions/checkout@v5
       - name: Vendored theme registry matches the pinned monorepo commit
         run: scripts/sync-fanous.sh --check
+  brands:
+    if: ${{ !inputs.record_diagnostics && !inputs.review_frames }}
+    name: brand values
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: brands.json is the copy at the pinned monorepo commit
+        run: python3 scripts/brands.py sync --check
+      - name: Generated brand files are current, and no brand's name, domain or app ID is written elsewhere
+        run: python3 scripts/brands.py generate --check && python3 scripts/brands.py check
   store:
     if: ${{ !inputs.record_diagnostics && !inputs.review_frames }}
     name: store listings and release tools
@@ -97,7 +108,7 @@ jobs:
         if: inputs.record_diagnostics
         run: |
           scripts/ci.sh boot ios
-          xcodegen generate
+          scripts/generate.sh
           scripts/ci.sh diagnostics-record
       - uses: actions/upload-artifact@v4
         if: always() && inputs.record_diagnostics
@@ -123,7 +134,7 @@ jobs:
       - run: echo "XCODE_VERSION=$IOS_TEST_XCODE_VERSION" >> "$GITHUB_ENV"
       - run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app"
       - run: bash scripts/install-xcodegen.sh
-      - run: xcodegen generate
+      - run: scripts/generate.sh
       - id: spmkey
         run: echo "key=$(shasum Packages/*/Package.swift AlUmmahNow.xcworkspace/xcshareddata/swiftpm/Package.resolved | shasum | cut -c1-40)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
@@ -141,6 +152,25 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+  # The made-up second brand, compiled as a release build does (unsigned), then searched for Al Ummah Now's values.
+  brand-build:
+    if: ${{ !inputs.record_diagnostics && !inputs.review_frames }}
+    name: Build the test brand
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app"
+      - run: bash scripts/install-xcodegen.sh
+      - id: spmkey
+        run: echo "key=$(shasum Packages/*/Package.swift AlUmmahNow.xcworkspace/xcshareddata/swiftpm/Package.resolved | shasum | cut -c1-40)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        timeout-minutes: 8
+        continue-on-error: true
+        with:
+          path: build/DerivedData/SourcePackages
+          key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
+      - run: scripts/ci.sh brand testbrand
   test:
     needs: ios-build
     if: ${{ always() && !cancelled() && !inputs.record_diagnostics && !inputs.review_frames }}
@@ -184,7 +214,7 @@ jobs:
       - if: ${{ !matrix.scheme }}
         run: bash scripts/install-xcodegen.sh
       - if: ${{ !matrix.scheme }}
-        run: xcodegen generate
+        run: scripts/generate.sh
       - id: spmkey
         if: ${{ !matrix.scheme }}
         # hashFiles walks the whole workspace (DerivedData included) and timed out at 120 s on 2026-11-28
@@ -323,7 +353,7 @@ jobs:
       - name: Xcode ${{ env.XCODE_VERSION }}
         run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app" && xcodebuild -version && xcrun swift --version
       - run: bash scripts/install-xcodegen.sh
-      - run: xcodegen generate
+      - run: scripts/generate.sh
       - id: spmkey
         run: echo "key=$(shasum Packages/*/Package.swift AlUmmahNow.xcworkspace/xcshareddata/swiftpm/Package.resolved | shasum | cut -c1-40)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
@@ -382,7 +412,7 @@ jobs:
       - if: steps.gate.outputs.run == 'true'
         run: bash scripts/install-xcodegen.sh
       - if: steps.gate.outputs.run == 'true'
-        run: xcodegen generate
+        run: scripts/generate.sh
       - if: steps.gate.outputs.run == 'true'
         id: spmkey
         # hashFiles walks the whole workspace (DerivedData included) and timed out at 120 s on 2026-11-28

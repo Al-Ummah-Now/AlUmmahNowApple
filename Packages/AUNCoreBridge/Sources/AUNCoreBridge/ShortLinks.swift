@@ -21,24 +21,24 @@ public enum ShortLinks {
         }
     }
 
-    public static func shortLinkOriginFor(_ siteHostOrOrigin: String) -> URL? {
+    /// The short-link origin for one of the brand's sites, or nil for another brand's host and for a preview site.
+    public static func shortLinkOriginFor(_ siteHostOrOrigin: String, brand: AppBrand = .current) -> URL? {
         let origin = siteHostOrOrigin.contains("://") ? siteHostOrOrigin : "https://\(siteHostOrOrigin)"
         guard let components = URLComponents(string: origin),
             components.user == nil, components.password == nil,
             let host = components.host?.lowercased(),
             SafeInput.isSafeHostname(host)
         else { return nil }
-        if host == "alummahnow.link" || host.hasSuffix(".alummahnow.link") {
-            return URL(string: "https://\(host)")
-        }
-        guard host == "alummahnow.net" || host.hasSuffix(".alummahnow.net") else { return nil }
+        let production = brand.environments.production.hosts.shortLinks
+        if host == production || host.hasSuffix(".\(production)") { return URL(string: "https://\(host)") }
+        guard brand.owns(host: host) else { return nil }
         let labels = host.split(separator: ".")
-        if labels.contains("qa") { return URL(string: "https://qa.alummahnow.link") }
-        if labels.contains("stage") { return URL(string: "https://stage.alummahnow.link") }
+        if labels.contains("qa") { return URL(string: "https://\(brand.environments.qa.hosts.shortLinks)") }
+        if labels.contains("stage") { return URL(string: "https://\(brand.environments.stage.hosts.shortLinks)") }
         if labels.contains(where: { $0 == "dev" || $0 == "preview" || matches(String($0), #"\Apr-?[0-9]+\z"#) }) {
             return nil
         }
-        return URL(string: "https://alummahnow.link")
+        return URL(string: "https://\(production)")
     }
 
     /// The caller supplies the canonical page URL to use when the Worker cannot represent the target.

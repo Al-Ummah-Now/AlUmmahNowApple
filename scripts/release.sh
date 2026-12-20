@@ -29,12 +29,14 @@ SCHEME="${1:?StudioMac|StudioIOS|ViewerIOS|ViewerTV|ViewerMac}"
 CONFIG="${2:?Release|QA}"
 OUT="${3:?out dir}"
 case "$CONFIG" in Release | QA) ;; *) echo "config must be Release or QA" >&2; exit 2 ;; esac
+BRAND="${AUN_BRAND:-default}"  # the brand scripts/generate.sh made the project for
+eval "$(python3 scripts/brands.py shell "$BRAND")"
 case "$SCHEME" in
-  StudioMac) KIND=developer-id; DEST="generic/platform=macOS"; FILE=AlUmmahNowStudio; TITLE="Al Ummah Now Studio" ;;
-  StudioIOS) KIND=store; DEST="generic/platform=iOS"; FILE=AlUmmahNowStudio; TITLE="Al Ummah Now Studio"; OS=iOS ;;
-  ViewerIOS) KIND=store; DEST="generic/platform=iOS"; FILE=AlUmmahNow; TITLE="Al Ummah Now"; OS=iOS ;;
-  ViewerTV) KIND=store; DEST="generic/platform=tvOS"; FILE=AlUmmahNow; TITLE="Al Ummah Now"; OS=tvOS ;;
-  ViewerMac) KIND=store-mac; DEST="generic/platform=macOS"; FILE=AlUmmahNow; TITLE="Al Ummah Now"; OS=macOS ;;
+  StudioMac) KIND=developer-id; DEST="generic/platform=macOS"; FILE="${BRAND_TOKEN}Studio"; TITLE="$BRAND_NAME Studio" ;;
+  StudioIOS) KIND=store; DEST="generic/platform=iOS"; FILE="${BRAND_TOKEN}Studio"; TITLE="$BRAND_NAME Studio"; OS=iOS ;;
+  ViewerIOS) KIND=store; DEST="generic/platform=iOS"; FILE="$BRAND_TOKEN"; TITLE="$BRAND_NAME"; OS=iOS ;;
+  ViewerTV) KIND=store; DEST="generic/platform=tvOS"; FILE="$BRAND_TOKEN"; TITLE="$BRAND_NAME"; OS=tvOS ;;
+  ViewerMac) KIND=store-mac; DEST="generic/platform=macOS"; FILE="$BRAND_TOKEN"; TITLE="$BRAND_NAME"; OS=macOS ;;
   *) echo "usage: $0 StudioMac|StudioIOS|ViewerIOS|ViewerTV|ViewerMac Release|QA <out-dir>" >&2; exit 2 ;;
 esac
 mkdir -p "$OUT"
@@ -262,8 +264,15 @@ case "$KIND" in
     fi
     ;;
 esac
-# The archive must carry the version and build number from the tag.
+# The archive must be the brand this release is for, whatever brand the project was last generated for.
 PLIST=$(app_plist)
+APP_BRAND=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["id"])' \
+  "$(find "$(archived_app)" -name Brand.json -not -path "*/PlugIns/*" | head -1)")
+if [[ "$APP_BRAND" != "$BRAND" ]]; then
+  echo "::error::$SCHEME archived as brand '$APP_BRAND', expected '$BRAND' (scripts/generate.sh)"
+  exit 1
+fi
+# The archive must carry the version and build number from the tag.
 GOT_VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST")
 GOT_BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$PLIST")
 if [[ "$GOT_VERSION" != "$VERSION" || "$GOT_BUILD" != "$BUILD" ]]; then

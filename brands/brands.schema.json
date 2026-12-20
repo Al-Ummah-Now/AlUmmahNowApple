@@ -1,0 +1,374 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "brands.json",
+  "description": "The brands of the platform, public values only. Generated from packages/tenancy in AlUmmahNow; app repositories keep a checked copy.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "version",
+    "qaAppIdSuffix",
+    "sharedApps",
+    "brands"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "version": {
+      "const": 1,
+      "description": "The shape of this file. It changes when a field is removed, renamed or means something else."
+    },
+    "qaAppIdSuffix": {
+      "type": "string",
+      "pattern": "^\\.[a-z]+$",
+      "description": "Added to every Apple and Android ID in QA builds."
+    },
+    "sharedApps": {
+      "type": "object",
+      "description": "Apps that serve every brand (Admin, Admin Tools).",
+      "additionalProperties": false,
+      "required": [
+        "apple",
+        "android",
+        "windows",
+        "linux",
+        "urlSchemes"
+      ],
+      "properties": {
+        "apple": {
+          "type": "object",
+          "description": "Bundle IDs.",
+          "additionalProperties": false,
+          "properties": {
+            "admin": {
+              "$ref": "#/$defs/appId"
+            },
+            "adminMac": {
+              "$ref": "#/$defs/appId"
+            }
+          }
+        },
+        "android": {
+          "type": "object",
+          "description": "Application IDs.",
+          "additionalProperties": false,
+          "properties": {
+            "admin": {
+              "$ref": "#/$defs/appId"
+            }
+          }
+        },
+        "windows": {
+          "type": "object",
+          "description": "Velopack package IDs.",
+          "additionalProperties": false,
+          "properties": {
+            "admin": {
+              "$ref": "#/$defs/appId"
+            },
+            "tools": {
+              "$ref": "#/$defs/appId"
+            }
+          }
+        },
+        "linux": {
+          "type": "object",
+          "description": "Desktop-entry IDs.",
+          "additionalProperties": false,
+          "properties": {
+            "tools": {
+              "$ref": "#/$defs/appId"
+            }
+          }
+        },
+        "urlSchemes": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "admin": {
+              "$ref": "#/$defs/scheme"
+            }
+          }
+        }
+      }
+    },
+    "brands": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/brand"
+      }
+    }
+  },
+  "$defs": {
+    "appId": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z][A-Za-z0-9-]*)+$"
+    },
+    "scheme": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9+.-]*$"
+    },
+    "host": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+    },
+    "link": {
+      "type": "string",
+      "pattern": "^https://[a-z0-9.-]+/\\{lang\\}/",
+      "description": "Put `en` or `ar` for `{lang}`."
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hosts",
+        "linkDomains",
+        "links"
+      ],
+      "properties": {
+        "hosts": {
+          "type": "object",
+          "description": "Host names without a scheme. A brand leaves out what it does not have.",
+          "additionalProperties": false,
+          "properties": {
+            "web": {
+              "$ref": "#/$defs/host"
+            },
+            "api": {
+              "$ref": "#/$defs/host"
+            },
+            "admin": {
+              "$ref": "#/$defs/host"
+            },
+            "adminApi": {
+              "$ref": "#/$defs/host"
+            },
+            "realtime": {
+              "$ref": "#/$defs/host"
+            },
+            "media": {
+              "$ref": "#/$defs/host"
+            },
+            "live": {
+              "$ref": "#/$defs/host"
+            },
+            "images": {
+              "$ref": "#/$defs/host"
+            },
+            "shortLinks": {
+              "$ref": "#/$defs/host"
+            },
+            "status": {
+              "$ref": "#/$defs/host"
+            },
+            "mcp": {
+              "$ref": "#/$defs/host"
+            },
+            "auth": {
+              "$ref": "#/$defs/host"
+            },
+            "profile": {
+              "$ref": "#/$defs/host"
+            },
+            "authAdmin": {
+              "$ref": "#/$defs/host"
+            },
+            "www": {
+              "$ref": "#/$defs/host"
+            },
+            "cms": {
+              "$ref": "#/$defs/host"
+            }
+          }
+        },
+        "linkDomains": {
+          "type": "array",
+          "description": "Hosts whose https links open the apps: the videos site, then the short links.",
+          "items": {
+            "$ref": "#/$defs/host"
+          }
+        },
+        "links": {
+          "type": "object",
+          "description": "Support and legal pages.",
+          "additionalProperties": false,
+          "properties": {
+            "help": {
+              "$ref": "#/$defs/link"
+            },
+            "contact": {
+              "$ref": "#/$defs/link"
+            },
+            "guidelines": {
+              "$ref": "#/$defs/link"
+            },
+            "privacy": {
+              "$ref": "#/$defs/link"
+            },
+            "terms": {
+              "$ref": "#/$defs/link"
+            }
+          }
+        }
+      }
+    },
+    "brand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "supportEmail",
+        "environments",
+        "apps"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,30}$",
+          "description": "The tenant ID. `default` is Al Ummah Now."
+        },
+        "name": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "en",
+            "ar"
+          ],
+          "properties": {
+            "en": {
+              "type": "string",
+              "minLength": 1
+            },
+            "ar": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "supportEmail": {
+          "type": "string",
+          "pattern": "^[^@\\s]+@[^@\\s]+$"
+        },
+        "environments": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "production",
+            "stage",
+            "qa"
+          ],
+          "properties": {
+            "production": {
+              "$ref": "#/$defs/environment"
+            },
+            "stage": {
+              "$ref": "#/$defs/environment"
+            },
+            "qa": {
+              "$ref": "#/$defs/environment"
+            }
+          }
+        },
+        "apps": {
+          "type": "object",
+          "description": "IDs of the apps built for this brand.",
+          "additionalProperties": false,
+          "properties": {
+            "apple": {
+              "type": "object",
+              "description": "Bundle IDs. One covers iPhone and iPad.",
+              "additionalProperties": false,
+              "properties": {
+                "viewer": {
+                  "$ref": "#/$defs/appId"
+                },
+                "viewerClip": {
+                  "$ref": "#/$defs/appId"
+                },
+                "viewerTv": {
+                  "$ref": "#/$defs/appId"
+                },
+                "viewerMac": {
+                  "$ref": "#/$defs/appId"
+                },
+                "studio": {
+                  "$ref": "#/$defs/appId"
+                },
+                "studioMac": {
+                  "$ref": "#/$defs/appId"
+                }
+              }
+            },
+            "android": {
+              "type": "object",
+              "description": "Application IDs.",
+              "additionalProperties": false,
+              "properties": {
+                "viewer": {
+                  "$ref": "#/$defs/appId"
+                },
+                "tv": {
+                  "$ref": "#/$defs/appId"
+                },
+                "studio": {
+                  "$ref": "#/$defs/appId"
+                }
+              }
+            },
+            "windows": {
+              "type": "object",
+              "description": "Velopack package IDs.",
+              "additionalProperties": false,
+              "properties": {
+                "viewer": {
+                  "$ref": "#/$defs/appId"
+                },
+                "studio": {
+                  "$ref": "#/$defs/appId"
+                }
+              }
+            },
+            "linux": {
+              "type": "object",
+              "description": "Flatpak and desktop-entry IDs.",
+              "additionalProperties": false,
+              "properties": {
+                "viewer": {
+                  "$ref": "#/$defs/appId"
+                },
+                "studio": {
+                  "$ref": "#/$defs/appId"
+                }
+              }
+            },
+            "samsungTv": {
+              "type": "object",
+              "description": "Tizen package ID.",
+              "additionalProperties": false,
+              "properties": {
+                "viewer": {
+                  "$ref": "#/$defs/appId"
+                }
+              }
+            },
+            "urlSchemes": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "viewer": {
+                  "$ref": "#/$defs/scheme"
+                },
+                "studio": {
+                  "$ref": "#/$defs/scheme"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

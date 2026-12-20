@@ -1,0 +1,92 @@
+{
+  "id": "testbrand",
+  "name": {
+    "en": "Nimbus Video",
+    "ar": "نيمبوس للمرئيات"
+  },
+  "arabicGender": "masculine",
+  "token": "NimbusVideo",
+  "identifierPrefix": "example.nimbusvideo",
+  "supportEmail": "support@nimbus-video.example",
+  "theme": "zujaj",
+  "clipAccent": "#3D4ED8",
+  "downloadPage": null,
+  "apps": {
+    "viewer": "example.nimbusvideo.viewer",
+    "viewerClip": "example.nimbusvideo.viewer.clip",
+    "viewerTv": "example.nimbusvideo.viewer.tv",
+    "viewerMac": "example.nimbusvideo.viewer.mac",
+    "studio": "example.nimbusvideo.studio",
+    "studioMac": "example.nimbusvideo.studio.mac"
+  },
+  "urlSchemes": {
+    "viewer": "nimbusvideo",
+    "studio": "nimbusvideo-studio"
+  },
+  "zones": [
+    "nimbus-video.example",
+    "nimbus-link.example"
+  ],
+  "environments": {
+    "production": {
+      "hosts": {
+        "web": "videos.nimbus-video.example",
+        "api": "videos.api.nimbus-video.example",
+        "adminApi": "admin.api.nimbus-video.example",
+        "auth": "auth.nimbus-video.example",
+        "shortLinks": "nimbus-link.example"
+      },
+      "linkDomains": [
+        "videos.nimbus-video.example",
+        "nimbus-link.example"
+      ],
+      "links": {
+        "help": "https://videos.nimbus-video.example/{lang}/help",
+        "contact": "https://videos.nimbus-video.example/{lang}/contact",
+        "guidelines": "https://videos.nimbus-video.example/{lang}/community-guidelines",
+        "privacy": "https://www.nimbus-video.example/{lang}/privacy/",
+        "terms": "https://www.nimbus-video.example/{lang}/terms/"
+      }
+    },
+    "stage": {
+      "hosts": {
+        "web": "videos.stage.nimbus-video.example",
+        "api": "videos.api.stage.nimbus-video.example",
+        "adminApi": "admin.api.stage.nimbus-video.example",
+        "auth": "auth.stage.nimbus-video.example",
+        "shortLinks": "stage.nimbus-link.example"
+      },
+      "linkDomains": [
+        "videos.stage.nimbus-video.example",
+        "stage.nimbus-link.example"
+      ],
+      "links": {
+        "help": "https://videos.stage.nimbus-video.example/{lang}/help",
+        "contact": "https://videos.stage.nimbus-video.example/{lang}/contact",
+        "guidelines": "https://videos.stage.nimbus-video.example/{lang}/community-guidelines",
+        "privacy": "https://www.stage.nimbus-video.example/{lang}/privacy/",
+        "terms": "https://www.stage.nimbus-video.example/{lang}/terms/"
+      }
+    },
+    "qa": {
+      "hosts": {
+        "web": "videos.qa.nimbus-video.example",
+        "api": "videos.api.qa.nimbus-video.example",
+        "adminApi": "admin.api.qa.nimbus-video.example",
+        "auth": "auth.qa.nimbus-video.example",
+        "shortLinks": "qa.nimbus-link.example"
+      },
+      "linkDomains": [
+        "videos.qa.nimbus-video.example",
+        "qa.nimbus-link.example"
+      ],
+      "links": {
+        "help": "https://videos.qa.nimbus-video.example/{lang}/help",
+        "contact": "https://videos.qa.nimbus-video.example/{lang}/contact",
+        "guidelines": "https://videos.qa.nimbus-video.example/{lang}/community-guidelines",
+        "privacy": "https://www.qa.nimbus-video.example/{lang}/privacy/",
+        "terms": "https://www.qa.nimbus-video.example/{lang}/terms/"
+      }
+    }
+  }
+}

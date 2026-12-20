@@ -1,12 +1,14 @@
+@_exported import AUNBrand
 import Foundation
 import os
 
 public enum AUNLog {
-    public static let network = Logger(subsystem: "net.alummahnow", category: "network")
-    public static let player = Logger(subsystem: "net.alummahnow", category: "player")
-    public static let studio = Logger(subsystem: "net.alummahnow", category: "studio")
+    private static let subsystem = AppBrand.current.identifierPrefix
+    public static let network = Logger(subsystem: subsystem, category: "network")
+    public static let player = Logger(subsystem: subsystem, category: "player")
+    public static let studio = Logger(subsystem: subsystem, category: "studio")
     /// The Admin app. Never log a URL, a token or a review's content here.
-    public static let admin = Logger(subsystem: "net.alummahnow", category: "admin")
+    public static let admin = Logger(subsystem: subsystem, category: "admin")
 }
 
 public struct AppEnvironment: Hashable, Sendable {
@@ -18,50 +20,49 @@ public struct AppEnvironment: Hashable, Sendable {
     public var authIssuer: URL
     /// This app's public OAuth client on that issuer; nil for apps without sign-in.
     public var oauthClientID: String?
+    /// The brand whose sites these are: the app's own, or the one open in the Admin app.
+    public var brand: AppBrand
 
     public init(
         name: String, apiBaseURL: URL, adminAPIBaseURL: URL = AppEnvironment.qaAdminAPI,
-        authIssuer: URL = AppEnvironment.qaAuthIssuer, oauthClientID: String? = nil
+        authIssuer: URL = AppEnvironment.qaAuthIssuer, oauthClientID: String? = nil,
+        brand: AppBrand = .current
     ) {
         self.name = name
         self.apiBaseURL = apiBaseURL
         self.adminAPIBaseURL = adminAPIBaseURL
         self.authIssuer = authIssuer
         self.oauthClientID = oauthClientID
+        self.brand = brand
     }
 
-    public static let qaAdminAPI = URL(string: "https://admin.api.qa.alummahnow.net")!
-    public static let qaAuthIssuer = URL(string: "https://auth.qa.alummahnow.net")!
-    public static let qaWebBase = URL(string: "https://videos.qa.alummahnow.net")!
-    public static let qaWwwBase = URL(string: "https://www.qa.alummahnow.net")!
-    public static let qa = AppEnvironment(name: "qa", apiBaseURL: URL(string: "https://videos.api.qa.alummahnow.net")!)
+    /// The app's own QA sites: what a build without usable settings falls back to, never production.
+    public static let qaAdminAPI = url(AppBrand.current.environments.qa.hosts.adminApi)
+    public static let qaAuthIssuer = url(AppBrand.current.environments.qa.hosts.auth)
+    public static let qa = AppEnvironment(name: "qa", apiBaseURL: url(AppBrand.current.environments.qa.hosts.api))
 
-    /// Public videos web origin derived from `apiBaseURL`. Falls back to QA, never to production.
+    /// A brand's environment, with the app's public OAuth client there.
+    public init(brand: AppBrand, name: String, oauthClientID: String?) {
+        let hosts = brand.site(named: name).hosts
+        self.init(
+            name: name, apiBaseURL: Self.url(hosts.api), adminAPIBaseURL: Self.url(hosts.adminApi),
+            authIssuer: Self.url(hosts.auth), oauthClientID: oauthClientID, brand: brand)
+    }
+
+    private static func url(_ host: String) -> URL { URL(string: "https://\(host)")! }
+
+    /// The brand's sites this API belongs to. Falls back to QA, never to production.
+    public var site: AppBrand.Site {
+        apiBaseURL.host().flatMap { brand.site(host: $0.lowercased()) } ?? brand.environments.qa
+    }
+
+    /// Public videos web origin of `apiBaseURL`'s environment. Falls back to QA, never to production.
     public var webBaseURL: URL {
-        guard let host = apiBaseURL.host?.lowercased() else { return Self.qaWebBase }
-        if host == "videos.api.alummahnow.net" || host == "videos.alummahnow.net" {
-            return URL(string: "https://videos.alummahnow.net")!
-        }
-        if host.contains(".api.") {
+        if let host = apiBaseURL.host()?.lowercased(), brand.site(host: host) == nil, host.contains(".api.") {
             let webHost = host.replacingOccurrences(of: ".api.", with: ".")
             if SafeInput.isSafeHostname(webHost), let url = URL(string: "https://\(webHost)") { return url }
         }
-        return Self.qaWebBase
-    }
-
-    /// Public corporate/legal website origin (`www`) derived from `apiBaseURL`. Falls back to QA, never to production.
-    public var wwwBaseURL: URL {
-        guard let host = apiBaseURL.host?.lowercased() else { return Self.qaWwwBase }
-        if host == "videos.api.alummahnow.net" || host == "videos.alummahnow.net" {
-            return URL(string: "https://www.alummahnow.net")!
-        }
-        if host.hasSuffix(".staging.alummahnow.net") {
-            return URL(string: "https://www.staging.alummahnow.net")!
-        }
-        if host.hasSuffix(".stage.alummahnow.net") {
-            return URL(string: "https://www.stage.alummahnow.net")!
-        }
-        return Self.qaWwwBase
+        return Self.url(site.hosts.web)
     }
 
     /// Reads the values the build configuration wrote to Info.plist. Falls back to QA, never to production.

@@ -23,6 +23,8 @@ Product spec: `docs/native-apps/EPICS.md` in https://github.com/Al-Ummah-Now/AlU
   `Packages/AUNDesign/Sources/AUNDesign/Resources`. A test fails on missing keys.
 - **Bilingual and RTL in every UI story**: leading/trailing only, snapshot en and ar, UI test in ar.
   Server content uses `*Localized` fields with fallback to the plain field.
+- **No brand name, domain or app ID outside `brands/`** (`make check-brands`, CI). Copy says `{brand}`; code reads
+  `AppBrand.current`. In Arabic keep `{brand}` a separate word: no joined «لـ», «بـ» or «و». See `docs/BRANDS.md`.
 - **Fanous tokens only** for colors (`Fanous.*`), no literals in views.
 - **Autoplay of the next item stays off by default** (spec 21.6). No engagement dark patterns.
 - **Every core call goes through a protocol in `AUNCoreBridge`**, so the Rust XCFramework can replace the temporary
@@ -38,6 +40,6 @@ Product spec: `docs/native-apps/EPICS.md` in https://github.com/Al-Ummah-Now/AlU
   their names. Arabic "video" is «مرئي / مرئيات». Full guide: wiki page "Copy Tone Guide".
 
 ## Layout
-`Packages/AUNCoreBridge` models, protocols, temporary native services · `AUNDesign` Fanous tokens, L10n, components ·
+`brands/` one folder per brand · `Packages/AUNBrand` the built brand · `AUNCoreBridge` models, protocols, temporary native services · `AUNDesign` Fanous tokens, L10n, components ·
 `AUNPlayer` AVKit wrapper · `AUNFeatures` viewer screens · `AUNStudio` Studio engines and screens ·
 `Apps/*` thin app targets · `UITests/*` XCUITest.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One entry point shared by CI and local runs:
-# scripts/ci.sh lint|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-remaining|studio-mac|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa-build|live-qa [studio|viewer|all]|boot <job>
+# scripts/ci.sh lint|brand <id>|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-remaining|studio-mac|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa-build|live-qa [studio|viewer|all]|boot <job>
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -248,6 +248,22 @@ case "${1:-}" in
     ;;
   mac)
     xcodebuild test "${COMMON[@]}" -scheme ViewerMac -destination "platform=macOS" "${ADHOC[@]}"
+    check_names
+    ;;
+  brand)
+    # Compiles one brand's Viewer and Studio apps as a release build does (QA configuration, unsigned) and checks that
+    # they carry that brand only: scripts/ci.sh brand <id>. Leaves the project generated for that brand.
+    BRAND="${2:?a brand: a folder in brands/}"
+    AUN_BRAND="$BRAND" scripts/generate.sh --quiet
+    rm -rf "$DERIVED/Build/Products/QA" "$DERIVED"/Build/Products/QA-*
+    RELEASE=("${COMMON[@]/#Debug/QA}")
+    for target in "ViewerIOS iOS" "ViewerTV tvOS" "ViewerMac macOS" "StudioIOS iOS" "StudioMac macOS" "ViewerClip iOS"; do
+      read -r scheme system <<< "$target"
+      echo "== $BRAND: $scheme"
+      xcodebuild build "${RELEASE[@]}" -scheme "$scheme" -destination "generic/platform=$system" \
+        "${UNSIGNED[@]}" -quiet
+    done
+    python3 scripts/brands.py check-app "$BRAND" "$DERIVED/Build/Products" QA
     check_names
     ;;
   studio)

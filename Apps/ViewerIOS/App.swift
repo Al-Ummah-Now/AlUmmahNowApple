@@ -38,7 +38,7 @@ final class ViewerAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
 
 @main
 struct ViewerIOSApp: App {
-    static let revocationsRefreshTaskID = "net.alummahnow.viewer.downloads.revocations"
+    static let revocationsRefreshTaskID = "\(AppBrand.current.apps.viewer).downloads.revocations"
 
     @UIApplicationDelegateAdaptor(ViewerAppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var scenePhase
@@ -54,7 +54,7 @@ struct ViewerIOSApp: App {
         let fixtures = UserDefaults.standard.bool(forKey: "AUNUseFixtures")
         let environment = AppEnvironment.fromInfoDictionary(Bundle.main.infoDictionary)
         let telemetry = CoreTelemetryService.live(
-            environment: environment, userAgentPrefix: "AlUmmahNow-Viewer-iOS",
+            environment: environment, userAgentPrefix: "\(AppBrand.current.token)-Viewer-iOS",
             bufferFilename: "viewer-telemetry-buffer.json", fixtures: fixtures)
         if !fixtures { CrashTelemetryHook.install(service: telemetry) }
         let session = MainActor.assumeIsolated {

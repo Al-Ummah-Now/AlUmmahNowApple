@@ -140,19 +140,24 @@ func cropMasters(_ candidates: String) {
 
 let xcode = ["author": "xcode", "version": 1] as [String: Any]
 
+/// The Admin apps serve every brand and keep their own icon; a Viewer or Studio icon belongs to its brand.
+func catalog(_ target: String) -> String {
+    target.hasPrefix("Admin") ? "Apps/\(target)/Assets.xcassets" : "brands/default/assets/\(target).xcassets"
+}
+
 func appleIOS(_ target: String, _ frame: Frame) {
-    let set = "Apps/\(target)/Assets.xcassets/AppIcon.appiconset"
+    let set = "\(catalog(target))/AppIcon.appiconset"
     write(icon(frame, 1024, 1024), "\(set)/AppIcon-1024.png")
     json(
         [
             "images": [["filename": "AppIcon-1024.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"]],
             "info": xcode,
         ], "\(set)/Contents.json")
-    json(["info": xcode], "Apps/\(target)/Assets.xcassets/Contents.json")
+    json(["info": xcode], "\(catalog(target))/Contents.json")
 }
 
 func appleMac(_ target: String, _ frame: Frame) {
-    let set = "Apps/\(target)/Assets.xcassets/AppIcon.appiconset"
+    let set = "\(catalog(target))/AppIcon.appiconset"
     var images: [[String: String]] = []
     for size in [16, 32, 128, 256, 512] {
         for scale in [1, 2] {
@@ -162,7 +167,7 @@ func appleMac(_ target: String, _ frame: Frame) {
         }
     }
     json(["images": images, "info": xcode], "\(set)/Contents.json")
-    json(["info": xcode], "Apps/\(target)/Assets.xcassets/Contents.json")
+    json(["info": xcode], "\(catalog(target))/Contents.json")
 }
 
 /// tvOS layered icon: the art is the back layer; the front layer is empty (the art is one flat render).
@@ -204,7 +209,7 @@ func appleTopShelf(_ path: String, _ width: Int, _ height: Int) {
 }
 
 func appleTV(_ target: String) {
-    let brand = "Apps/\(target)/Assets.xcassets/App Icon & Top Shelf Image.brandassets"
+    let brand = "\(catalog(target))/App Icon & Top Shelf Image.brandassets"
     appleImageStack("\(brand)/App Icon.imagestack", 400, 240, scales: [1, 2])
     appleImageStack("\(brand)/App Icon - App Store.imagestack", 1280, 768, scales: [1])
     appleTopShelf("\(brand)/Top Shelf Image.imageset", 1920, 720)
@@ -218,7 +223,7 @@ func appleTV(_ target: String) {
                 ["filename": "Top Shelf Image.imageset", "idiom": "tv", "role": "top-shelf-image", "size": "1920x720"],
             ], "info": xcode,
         ], "\(brand)/Contents.json")
-    json(["info": xcode], "Apps/\(target)/Assets.xcassets/Contents.json")
+    json(["info": xcode], "\(catalog(target))/Contents.json")
 }
 
 // MARK: - Android

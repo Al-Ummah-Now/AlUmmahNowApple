@@ -215,7 +215,8 @@ struct AdminShell: View {
                 Task { try? await review.recordCapture(event, reviewID: id, installID: install) }
             }
         }
-        .onChange(of: push.pendingReviewID) { _, id in
+        // Also when the shell appears: an alert for another brand is tapped before that brand's shell is there.
+        .onChange(of: push.pendingReviewID, initial: true) { _, id in
             if let id {
                 selection = id
                 push.pendingReviewID = nil
@@ -255,14 +256,15 @@ struct AdminShell: View {
         }
     }
 
-    /// `alummahnow-admin://review/<id>` opens an item; `alummahnow-admin://queue?tab=history&q=…` sets the filters.
+    /// `<scheme>://review/<id>` opens an item, in the brand `?tenant=<id>` names; `<scheme>://queue?tab=history&q=…` sets
+    /// the filters.
     private func open(_ url: URL) {
-        guard url.scheme == "alummahnow-admin", url.host != "auth" else { return }
+        guard url.scheme == AdminApp.urlScheme, url.host != "auth" else { return }
         let parts = url.pathComponents.filter { $0 != "/" }
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         if url.host == "review", let id = parts.first, ReviewID.isValid(id) {
-            selection = id
+            push.open(reviewID: id, tenant: items.first(where: { $0.name == "tenant" })?.value ?? push.brandID)
         } else if url.host == "queue" {
-            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
             if let tab = items.first(where: { $0.name == "tab" })?.value.flatMap(ReviewTab.init(rawValue:)) { queue.tab = tab }
             if let q = items.first(where: { $0.name == "q" })?.value { queue.search(q) }
         }

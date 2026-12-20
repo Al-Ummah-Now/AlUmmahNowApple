@@ -320,7 +320,7 @@ public final class EditorModel {
     public static func defaultExportURL(now: Date = Date()) -> URL {
         let stamp = now.ISO8601Format(.iso8601.year().month().day().time(includingFractionalSeconds: false))
             .replacingOccurrences(of: ":", with: "-")
-        return URL.moviesDirectory.appending(path: "Al Ummah Now Studio/Edit \(stamp).mp4")
+        return URL.moviesDirectory.appending(path: "\(AppBrand.current.name.en) Studio/Edit \(stamp).mp4")
     }
 
     // MARK: Internals

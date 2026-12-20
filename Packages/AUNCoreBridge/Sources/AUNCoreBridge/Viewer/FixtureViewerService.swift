@@ -2,7 +2,7 @@ import Foundation
 
 /// The signed-in viewer's likes, subscriptions, reports and library in memory, for UI tests, snapshots and previews.
 /// One store answers both protocols, so a like on the watch page is in Liked videos and a subscription is in
-/// Subscriptions, as on the site. The channel is the fixture channel («الأمة الآن»).
+/// Subscriptions, as on the site. The channel is the fixture channel.
 public actor FixtureViewerService: EngagementServicing, LibraryServicing {
     public struct Report: Hashable, Sendable {
         public var target: ReportTarget
@@ -70,7 +70,7 @@ public actor FixtureViewerService: EngagementServicing, LibraryServicing {
     public func channel(id: String) -> ChannelSummary {
         ChannelSummary(
             id: id, name: FixtureLibrary.channelName.en ?? "", nameLocalized: FixtureLibrary.channelName,
-            handle: "alummahnow", subscribersCount: subscription(channelID: id).subscriberCount)
+            handle: AppBrand.current.urlSchemes.viewer, subscribersCount: subscription(channelID: id).subscriberCount)
     }
 
     public func engagement(videoID: String) -> VideoEngagement {

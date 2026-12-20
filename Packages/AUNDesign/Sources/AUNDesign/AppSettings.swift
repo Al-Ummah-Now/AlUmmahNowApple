@@ -147,9 +147,10 @@ private struct ColorSchemeChoice: ViewModifier {
 
 extension View {
     /// Applies language, direction, the site theme and the light or dark mode for a whole window.
-    public func fanousRoot(_ settings: AppSettings, siteTheme: SiteThemeStore) -> some View {
+    /// `brand`: the one strings name, the app's own unless it is the Admin app.
+    public func fanousRoot(_ settings: AppSettings, siteTheme: SiteThemeStore, brand: AppBrand = .current) -> some View {
         modifier(FanousThemeRoot(siteTheme: siteTheme, settings: settings))
-            .environment(\.l10n, L10n(settings.language))
+            .environment(\.l10n, L10n(settings.language, brand: brand))
             .environment(\.locale, settings.language.locale)
             .environment(\.layoutDirection, settings.language.isRTL ? .rightToLeft : .leftToRight)
             .modifier(ColorSchemeChoice(scheme: settings.themeChosen ? settings.theme.colorScheme : nil))

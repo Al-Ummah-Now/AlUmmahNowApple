@@ -128,7 +128,7 @@ centred). Status bar 9:41, full battery. Actions → **Store screenshots** → R
 
 The signed QA and Release builds of the viewer (iPhone, iPad, Mac) and Studio (iPhone, iPad, Mac) carry
 `com.apple.developer.associated-domains` = `applinks:$(AUN_LINK_HOST)`: `videos.qa.alummahnow.net` for QA builds,
-`videos.alummahnow.net` for Release (`Configs/*.xcconfig`). Debug builds (CI tests, simulator, ad hoc Mac) and unsigned
+`videos.alummahnow.net` for Release (`brands/default/*.xcconfig`). Debug builds (CI tests, simulator, ad hoc Mac) and unsigned
 or certificate-only (`DEVELOPER_ID_P12`) Mac builds use entitlements without them, because a restricted entitlement
 without a provisioning profile stops the app from launching. The videos site serves
 `/.well-known/apple-app-site-association` from **videos admin → Mobile apps** (404 until the Team ID is entered).
@@ -260,7 +260,7 @@ sizes are sharp. Send renders of the videos and octagon art at 2048 px or more (
 
 "Sign in with a passkey" calls the platform passkey API, which only runs for an app the relying party lists. Each
 app claims `webcredentials:$(AUN_PASSKEY_RP_DOMAIN)` (`qa.alummahnow.net` in Debug and QA, `alummahnow.net` in
-Release; set in `Configs/*.xcconfig`), and the RP domain serves `/.well-known/apple-app-site-association` with
+Release; set in `brands/default/*.xcconfig`), and the RP domain serves `/.well-known/apple-app-site-association` with
 `<APPLE_TEAM_ID>.<bundle id>` under `webcredentials.apps`.
 
 - The App IDs `net.alummahnow.studio(.qa)`, `net.alummahnow.studio.mac(.qa)`, `net.alummahnow.admin(.qa)` and

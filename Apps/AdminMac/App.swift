@@ -47,41 +47,52 @@ final class AdminMacDelegate: NSObject, NSApplicationDelegate, UNUserNotificatio
 @main
 struct AdminMacApp: App {
     @NSApplicationDelegateAdaptor(AdminMacDelegate.self) private var delegate
-    @State private var settings = AppSettings()
-    @State private var siteTheme = SiteThemeStore.live()
     @State private var capture = CaptureMonitor()
     @State private var push: AdminPush
-    @State private var session: AdminSession
+    @State private var workspace: AdminWorkspace
+    private var desk: AdminWorkspace.Desk { workspace.desk }
 
     init() {
-        AppKitLayoutDirection.match(AppSettings().language)
         MainActor.assumeIsolated { LaunchClock.appStarted() }
         let fixtures = AdminBootstrap.usesFixtures()
-        let defaults = UserDefaults.standard
         let push = AdminPush(center: fixtures ? nil : .current())
         _push = State(initialValue: push)
-        _session = State(
-            initialValue: AdminSession(
-                services: AdminBootstrap.services(),
-                authenticator: fixtures ? FixtureWebAuthenticator() as any WebAuthenticating : SystemWebAuthenticator(),
-                passkeyAuthenticator: fixtures
-                    ? FixturePasskeyAuthenticator.fromLaunchArguments() as any PasskeyAuthenticating
-                    : SystemPasskeyAuthenticator(),
-                lock: fixtures
-                    ? FixtureDeviceUnlock(passcode: !defaults.bool(forKey: "AUNFixtureNoPasscode")) : SystemDeviceUnlock(),
-                installID: AdminBootstrap.installID(),
-                network: NetworkMonitor(forcedOffline: defaults.bool(forKey: "AUNFixtureOffline"))))
+        let workspace = MainActor.assumeIsolated {
+            AdminWorkspace(brands: AdminBrand.all(), push: push) { brand in
+                let defaults = AdminBootstrap.defaults(for: brand)
+                return AdminWorkspace.Desk(
+                    brand: brand,
+                    session: AdminSession(
+                        services: AdminBootstrap.services(for: brand, defaults: defaults),
+                        authenticator: fixtures
+                            ? FixtureWebAuthenticator() as any WebAuthenticating : SystemWebAuthenticator(),
+                        passkeyAuthenticator: fixtures
+                            ? FixturePasskeyAuthenticator.fromLaunchArguments() as any PasskeyAuthenticating
+                            : SystemPasskeyAuthenticator(),
+                        lock: fixtures
+                            ? FixtureDeviceUnlock(passcode: !defaults.bool(forKey: "AUNFixtureNoPasscode"))
+                            : SystemDeviceUnlock(),
+                        installID: AdminBootstrap.installID(defaults: defaults),
+                        network: NetworkMonitor(forcedOffline: defaults.bool(forKey: "AUNFixtureOffline"))),
+                    settings: AppSettings(defaults: defaults),
+                    siteTheme: .live(defaults: defaults, environment: AdminBootstrap.environment(for: brand)))
+            }
+        }
+        MainActor.assumeIsolated { AppKitLayoutDirection.match(workspace.desk.settings.language) }
+        _workspace = State(initialValue: workspace)
         MainActor.assumeIsolated { AdminMacDelegate.push = push }
     }
 
     var body: some Scene {
         WindowGroup {
-            AdminRootView(session: session, capture: capture, push: push)
-                .fanousRoot(settings, siteTheme: siteTheme)
-                .environment(settings)
-                .task(id: session.phase == .ready) {
-                    guard session.phase == .ready, !AdminBootstrap.usesFixtures() else { return }
-                    if await push.requestAuthorization(l10n: { L10n(settings.language)($0) }) {
+            AdminRootView(session: desk.session, capture: capture, push: push)
+                .fanousRoot(desk.settings, siteTheme: desk.siteTheme, brand: desk.brand.brand)
+                .environment(desk.settings)
+                // Another brand is another sign-in: nothing on screen carries over.
+                .id(desk.brand.id)
+                .task(id: desk.session.phase == .ready) {
+                    guard desk.session.phase == .ready, !AdminBootstrap.usesFixtures() else { return }
+                    if await push.requestAuthorization(l10n: { L10n(desk.settings.language, brand: desk.brand.brand)($0) }) {
                         NSApplication.shared.registerForRemoteNotifications()
                     }
                 }

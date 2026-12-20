@@ -20,7 +20,7 @@ struct ViewerMacApp: App {
         let fixtures = UserDefaults.standard.bool(forKey: "AUNUseFixtures")
         let environment = AppEnvironment.fromInfoDictionary(Bundle.main.infoDictionary)
         let telemetry = CoreTelemetryService.live(
-            environment: environment, userAgentPrefix: "AlUmmahNow-Viewer-Mac",
+            environment: environment, userAgentPrefix: "\(AppBrand.current.token)-Viewer-Mac",
             bufferFilename: "viewer-telemetry-buffer.json", fixtures: fixtures)
         if !fixtures { CrashTelemetryHook.install(service: telemetry) }
         let session = MainActor.assumeIsolated {

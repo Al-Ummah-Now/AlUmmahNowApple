@@ -59,7 +59,7 @@ public struct KeychainAttestationKeyStore: AttestationKeyStoring {
     private let service: String
     private let account = "app-attest-key-id"
 
-    public init(service: String = "net.alummahnow.app-attest") { self.service = service }
+    public init(service: String = "\(AppBrand.current.identifierPrefix).app-attest") { self.service = service }
 
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]

@@ -113,7 +113,8 @@ extension FixtureCatalogService: ViewerCollectionsServing {
     public func channelProfile(id: String) async throws -> ViewerChannelProfile {
         guard id == "fixture-channel" else { throw CoreError.notFound }
         return .init(
-            userId: nil, handle: "AlUmmahNow", name: FixtureLibrary.channelName.en, nameLocalized: FixtureLibrary.channelName,
+            userId: nil, handle: AppBrand.current.token, name: FixtureLibrary.channelName.en,
+            nameLocalized: FixtureLibrary.channelName,
             description: nil,
             descriptionLocalized: .init(
                 en: "Reflections on the Quran and community life.", ar: "تأملات في القرآن وحياة المجتمع."),

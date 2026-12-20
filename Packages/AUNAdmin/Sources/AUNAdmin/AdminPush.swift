@@ -19,6 +19,10 @@ public final class AdminPush: NSObject {
 
     /// The review a notification asked to open; the shell selects it.
     public var pendingReviewID: String?
+    /// The brand open in the app (``AdminWorkspace``), and how to open another one.
+    @ObservationIgnored var brandID = AdminBrand.defaultID
+    @ObservationIgnored var hasSeveralBrands = false
+    @ObservationIgnored var openBrand: ((String) -> Bool)?
     @ObservationIgnored private var token: String?
     @ObservationIgnored private var session: AdminSession?
     @ObservationIgnored private let center: UNUserNotificationCenter?
@@ -62,6 +66,26 @@ public final class AdminPush: NSObject {
         Task { await registerIfReady() }
     }
 
+    /// Another brand was opened: its session registers this device with its own API once it is ready.
+    func moved(to id: String) {
+        brandID = id
+        session = nil
+        pendingReviewID = nil
+    }
+
+    /// The tenant an alert belongs to. One without the field is the default brand's.
+    private static func tenant(_ userInfo: [AnyHashable: Any]) -> String {
+        userInfo["tenant"] as? String ?? AdminBrand.defaultID
+    }
+
+    /// Opens an item, in its own brand. False when this app does not know the brand.
+    @discardableResult
+    func open(reviewID: String, tenant: String) -> Bool {
+        if tenant != brandID, openBrand?(tenant) != true { return false }
+        pendingReviewID = reviewID
+        return true
+    }
+
     private func registerIfReady() async {
         guard let token, let session, session.phase == .ready else { return }
         #if os(macOS)
@@ -86,10 +110,11 @@ public final class AdminPush: NSObject {
     /// A tap on an alert or one of its buttons.
     public func handle(actionIdentifier: String, userInfo: [AnyHashable: Any]) async {
         guard let reviewID = userInfo["reviewId"] as? String, ReviewID.isValid(reviewID) else { return }
-        if actionIdentifier == Self.claimAction, let session, session.phase == .ready {
+        let tenant = Self.tenant(userInfo)
+        if actionIdentifier == Self.claimAction, tenant == brandID, let session, session.phase == .ready {
             try? await session.services.review.claim(reviewID)
         }
-        pendingReviewID = reviewID
+        open(reviewID: reviewID, tenant: tenant)
     }
 
     /// A silent push (`content-available`) that removes alerts for items someone else claimed or decided.
@@ -97,14 +122,24 @@ public final class AdminPush: NSObject {
         guard let center, userInfo["type"] as? String == "review_clear" else { return }
         let ids = Set(userInfo["reviewIds"] as? [String] ?? [userInfo["reviewId"] as? String].compactMap { $0 })
         guard !ids.isEmpty else { return }
+        let tenant = Self.tenant(userInfo)
         let delivered = await center.deliveredNotifications()
-        let remove = delivered.filter { ids.contains($0.request.content.userInfo["reviewId"] as? String ?? "") }
-            .map(\.request.identifier)
+        let remove = delivered.map { ($0.request.identifier, $0.request.content.userInfo) }
+            .filter { ids.contains($0.1["reviewId"] as? String ?? "") && Self.tenant($0.1) == tenant }
+            .map(\.0)
         center.removeDeliveredNotifications(withIdentifiers: remove)
     }
 
-    /// Sign-out: nothing left on screen for a signed-out reviewer.
+    /// Sign-out: nothing left on screen for a signed-out reviewer. Another brand's alerts stay: its sign-in does too.
     public func clearAll() {
-        center?.removeAllDeliveredNotifications()
+        guard let center else { return }
+        guard hasSeveralBrands else { return center.removeAllDeliveredNotifications() }
+        let tenant = brandID
+        Task {
+            let delivered = await center.deliveredNotifications()
+            center.removeDeliveredNotifications(
+                withIdentifiers: delivered.filter { Self.tenant($0.request.content.userInfo) == tenant }
+                    .map(\.request.identifier))
+        }
     }
 }

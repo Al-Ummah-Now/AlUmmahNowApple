@@ -8,7 +8,7 @@ public enum StudioBootstrap {
     /// Fixture runs start from empty preferences, so UI tests never see an earlier test's choices.
     public static func preferences(defaults: UserDefaults = .standard) -> UserDefaults {
         guard defaults.bool(forKey: "AUNUseFixtures") else { return defaults }
-        let name = "net.alummahnow.studio.fixtures"
+        let name = "\(AppBrand.current.identifierPrefix).studio.fixtures"
         defaults.removePersistentDomain(forName: name)
         return UserDefaults(suiteName: name) ?? defaults
     }
@@ -48,7 +48,7 @@ public enum StudioBootstrap {
         }
         let environment = AppEnvironment.fromInfoDictionary(bundle.infoDictionary)
         do {
-            let bundleID = bundle.bundleIdentifier ?? "net.alummahnow.studio"
+            let bundleID = bundle.bundleIdentifier ?? AppBrand.current.apps.studio
             let accounts = try CoreAccountService.live(environment: environment, bundleID: bundleID)
             let proofs = nativeProofs(environment, bundle)
             var services = StudioServices(
@@ -59,14 +59,14 @@ public enum StudioBootstrap {
             services.duplicates = { accountID in
                 CoreDuplicateService {
                     let configuration = CoreDuplicateService.configuration(
-                        environment: environment, userAgent: "AlUmmahNow-Studio-Apple")
+                        environment: environment, userAgent: "\(AppBrand.current.token)-Studio-Apple")
                     return try accounts.manager.apiClient(config: configuration, userId: accountID)
                 }
             }
             services.playlistSuggestions = { accountID in
                 CorePlaylistSuggestService {
                     let configuration = CoreDuplicateService.configuration(
-                        environment: environment, userAgent: "AlUmmahNow-Studio-Apple")
+                        environment: environment, userAgent: "\(AppBrand.current.token)-Studio-Apple")
                     return try accounts.manager.apiClient(config: configuration, userId: accountID)
                 }
             }
@@ -75,7 +75,7 @@ public enum StudioBootstrap {
             services.deletionRecords = KeychainDeletionRecords(service: "\(bundleID).deletions")
             let telemetry = CoreTelemetryService.live(
                 environment: environment, bundle: bundle, defaults: defaults,
-                userAgentPrefix: "AlUmmahNow-Studio-Apple", bufferFilename: "studio-telemetry-buffer.json")
+                userAgentPrefix: "\(AppBrand.current.token)-Studio-Apple", bufferFilename: "studio-telemetry-buffer.json")
             CrashTelemetryHook.install(service: telemetry)
             services.telemetry = telemetry
             return withMediaEngines(services)
@@ -93,7 +93,7 @@ public enum StudioBootstrap {
     static func nativeProofs(_ environment: AppEnvironment, _ bundle: Bundle) -> (any NativeProofProviding)? {
         #if os(iOS)
             NativeAttestationService(
-                baseURL: environment.apiBaseURL, bundleID: bundle.bundleIdentifier ?? "net.alummahnow.studio",
+                baseURL: environment.apiBaseURL, bundleID: bundle.bundleIdentifier ?? AppBrand.current.apps.studio,
                 attest: DeviceAppAttest())
         #else
             nil

@@ -88,7 +88,7 @@ extension AccountServicing {
 
 /// Accounts held in memory, for UI tests, snapshots and previews.
 public actor FixtureAccountService: AccountServicing {
-    public static let callbackScheme = "alummahnow-studio"
+    public static let callbackScheme = AppBrand.current.urlSchemes.studio
     private var stored: [StudioAccount]
     private var active: String?
     private var next = 1

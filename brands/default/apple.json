@@ -1,0 +1,31 @@
+{
+  "homeScreenName": {
+    "viewer": { "en": "Ummah Now", "ar": "الأمة الآن" },
+    "studio": { "en": "Studio", "ar": "الاستوديو" }
+  },
+  "arabicGender": "feminine",
+  "token": "AlUmmahNow",
+  "identifierPrefix": "net.alummahnow",
+  "theme": "fawanees",
+  "clipAccent": "#0F785C",
+  "downloadPage": "https://github.com/Al-Ummah-Now/AlUmmahNowApple/releases",
+  "store": "store/apple",
+  "clients": {
+    "production": {
+      "viewer": "567a2cbc-dab8-4d5c-9437-a9e61c7120f5",
+      "viewerMac": "f97abe68-ef61-41b6-bf08-d86650cc7cb3",
+      "studio": "6f8073c6-754b-4d63-bf80-0546214e0d62",
+      "studioMac": "950e2b3b-6353-4472-affe-7c1f57f4e6a4",
+      "admin": "95adb86e-fdfb-4955-984b-347aa16a5023",
+      "adminMac": "6a65d365-1352-4ffa-922f-4053d461ac3a"
+    },
+    "qa": {
+      "viewer": "31389afb-d4f8-4c26-9492-4c77f4d07e65",
+      "viewerMac": "ce7de8a4-59dd-4682-ab4d-105399105294",
+      "studio": "45364a42-21f4-4359-a76c-0a1e6615fd7b",
+      "studioMac": "29b4792a-caad-4814-a83f-4337bc6a1aeb",
+      "admin": "77330b47-5747-4058-ba00-921e159f1ced",
+      "adminMac": "1c230211-7b90-4d0a-be9d-3068ebd79d5b"
+    }
+  }
+}
