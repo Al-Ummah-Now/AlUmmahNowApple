@@ -730,13 +730,11 @@
 "studio.captions.jobs.replaceTitle" = "Replace your draft?";
 "studio.captions.jobs.replaceBody" = "You already have a %@ draft. The new transcript replaces it and your edits.";
 "studio.captions.jobs.step.queued" = "Waiting to start";
-"studio.captions.jobs.step.waiting_budget" = "Waiting";
 "studio.captions.jobs.step.extracting" = "Preparing audio";
 "studio.captions.jobs.step.transcribing" = "Transcribing %@/%@";
 "studio.captions.jobs.step.transcribingStart" = "Transcribing";
 "studio.captions.jobs.step.postprocessing" = "Checking Quran";
 "studio.captions.jobs.chip" = "%@: %@";
-"studio.captions.jobs.waitingBudgetHint" = "Today's transcription capacity is used up. It will start on its own tomorrow.";
 "studio.captions.jobs.cancel" = "Cancel";
 "studio.captions.jobs.cancelTitle" = "Cancel the transcription?";
 "studio.captions.jobs.cancelBody" = "The caption minutes it holds come back to you.";

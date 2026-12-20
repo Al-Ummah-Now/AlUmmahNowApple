@@ -358,10 +358,6 @@ struct CaptionsPanel: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
-                if job.status == .waitingBudget {
-                    Text(l10n("studio.captions.jobs.waitingBudgetHint")).fanousFont(.caption)
-                        .foregroundStyle(Fanous.textSecondary)
-                }
             }
             ForEach(model.list.claims, id: \.language) { claim in
                 Text(
@@ -385,10 +381,16 @@ struct CaptionsPanel: View {
                 return l10n("studio.captions.jobs.step.transcribing", format(progress.done), format(progress.total))
             }
             return l10n("studio.captions.jobs.step.transcribingStart")
-        case .waitingBudget: return l10n("studio.captions.jobs.step.waiting_budget")
-        case .extracting: return l10n("studio.captions.jobs.step.extracting")
-        case .postprocessing: return l10n("studio.captions.jobs.step.postprocessing")
-        default: return l10n("studio.captions.jobs.step.queued")
+        default: return l10n(Self.stepKey(job.status))
+        }
+    }
+
+    /// A job waiting for the site's caption budget reads like any queued one: people are never told about site limits.
+    nonisolated static func stepKey(_ status: CaptionJob.Status) -> String {
+        switch status {
+        case .extracting: "studio.captions.jobs.step.extracting"
+        case .postprocessing: "studio.captions.jobs.step.postprocessing"
+        default: "studio.captions.jobs.step.queued"
         }
     }
 

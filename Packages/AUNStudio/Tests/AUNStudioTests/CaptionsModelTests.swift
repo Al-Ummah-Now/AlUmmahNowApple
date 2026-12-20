@@ -1,4 +1,5 @@
 import AUNCoreBridge
+import AUNDesign
 import Foundation
 import Testing
 
@@ -31,6 +32,14 @@ struct CaptionsModelTests {
         await model.cancel(model.jobs[0])
         #expect(!model.isWorking)
         #expect(model.message?.key == "studio.captions.jobs.cancelled")
+    }
+
+    /// A job waiting for the site's caption budget says only "Waiting to start": no budget, no limit, no "tomorrow".
+    @Test func waitingForTheSiteReadsLikeAQueuedJob() {
+        #expect(CaptionsPanel.stepKey(.waitingBudget) == "studio.captions.jobs.step.queued")
+        #expect(CaptionsPanel.stepKey(.waitingBudget) == CaptionsPanel.stepKey(.queued))
+        #expect(L10n(.en)("studio.captions.jobs.step.queued") == "Waiting to start")
+        #expect(L10n(.ar)("studio.captions.jobs.step.queued") == "في انتظار البدء")
     }
 
     @Test func publishAndDelete() async {

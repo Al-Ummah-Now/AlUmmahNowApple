@@ -730,13 +730,11 @@
 "studio.captions.jobs.replaceTitle" = "استبدال مسودتك؟";
 "studio.captions.jobs.replaceBody" = "لديك مسودة %@ بالفعل. التفريغ الجديد يستبدلها مع تعديلاتك.";
 "studio.captions.jobs.step.queued" = "في انتظار البدء";
-"studio.captions.jobs.step.waiting_budget" = "في الانتظار";
 "studio.captions.jobs.step.extracting" = "جارٍ تجهيز الصوت";
 "studio.captions.jobs.step.transcribing" = "جارٍ التفريغ %@/%@";
 "studio.captions.jobs.step.transcribingStart" = "جارٍ التفريغ";
 "studio.captions.jobs.step.postprocessing" = "جارٍ التحقق من القرآن";
 "studio.captions.jobs.chip" = "%@: %@";
-"studio.captions.jobs.waitingBudgetHint" = "استُنفدت طاقة التفريغ لهذا اليوم. سيبدأ تلقائيًا غدًا.";
 "studio.captions.jobs.cancel" = "إلغاء";
 "studio.captions.jobs.cancelTitle" = "إلغاء التفريغ؟";
 "studio.captions.jobs.cancelBody" = "تعود إليك دقائق الترجمة المحجوزة له.";

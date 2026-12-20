@@ -83,10 +83,12 @@ actor FixtureMediaStore {
 
     func delete(_ language: String) { drafts[language] = nil }
 
+    /// `-AUNFixtureCaptionsWaiting YES`: a new job waits for the site's caption budget instead of running.
     func start(_ language: String) -> CaptionJob {
+        let waits = UserDefaults.standard.bool(forKey: "AUNFixtureCaptionsWaiting")
         let job = CaptionJob(
-            id: "fixture-job-\(jobs.count + 1)", language: language, status: .transcribing,
-            progress: .init(done: 2, total: 9), minutesReserved: 12, createdAt: Date())
+            id: "fixture-job-\(jobs.count + 1)", language: language, status: waits ? .waitingBudget : .transcribing,
+            progress: waits ? nil : .init(done: 2, total: 9), minutesReserved: 12, createdAt: Date())
         jobs.insert(job, at: 0)
         return job
     }
