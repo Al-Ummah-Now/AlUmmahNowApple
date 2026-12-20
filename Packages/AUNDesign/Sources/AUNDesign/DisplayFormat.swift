@@ -349,9 +349,10 @@ public enum DisplayFormat {
     /// Text that wraps only around it, never inside it: a date keeps its day, month and year on one line.
     public static func unbroken(_ text: String) -> String { text.replacingOccurrences(of: " ", with: "\u{00A0}") }
 
-    /// A compass bearing in whole degrees: "136°", «١٣٦°».
-    public static func degrees(_ value: Int, _ language: AppLanguage) -> String {
-        "\(number(value, language, grouping: false))°"
+    /// A Qibla bearing in whole degrees: "136°", and in words in Arabic, «١٣٦ درجة» (keys `islamic.qibla.degrees.*`).
+    public static func degrees(_ value: Int, _ l10n: L10n) -> String {
+        l10n(
+            "islamic.qibla.degrees.\(pluralCategory(value, l10n.language))", number(value, l10n.language, grouping: false))
     }
 
     /// Text the user typed, with Eastern Arabic (Hindi) ٠–٩ and Persian ۰–۹ digits turned into 0–9, for

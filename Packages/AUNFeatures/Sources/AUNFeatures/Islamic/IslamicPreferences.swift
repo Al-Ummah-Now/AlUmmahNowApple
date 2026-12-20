@@ -49,11 +49,12 @@ final class IslamicPreferences {
         reminders = Set(
             (defaults.string(forKey: Keys.reminders) ?? "").split(separator: ",").compactMap { Prayer(rawValue: String($0)) })
         pauseAtPrayer = defaults.bool(forKey: Keys.pause)
-        // Qibla and the Hijri date come on with the master switch; reminders, pause and Ramadan mode are opt-in.
+        // Qibla, the Hijri date and Ramadan mode (which shows only in season) come on with the master switch; reminders and
+        // the prayer-time pause are opt-in.
         qibla = defaults.object(forKey: Keys.qibla) as? Bool ?? true
         hijri = defaults.object(forKey: Keys.hijri) as? Bool ?? true
         hijriShift = max(-2, min(2, defaults.integer(forKey: Keys.hijriShift)))
-        ramadanMode = defaults.bool(forKey: Keys.ramadan)
+        ramadanMode = defaults.object(forKey: Keys.ramadan) as? Bool ?? true
     }
 
     // MARK: What shows

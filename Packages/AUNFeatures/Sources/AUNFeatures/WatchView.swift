@@ -26,7 +26,7 @@
         @State private var model: WatchViewModel
         @State private var listenMode = ListenModeManager()
         /// The Time for salah card over the paused player (spec 21.1).
-        @State private var salah: Prayer? = SalahPause.atLaunch
+        @State private var salah = SalahPause.atLaunch
         private let webBaseURL: URL
         private let siteOrigin: URL
         private let offlineDownloads: (any OfflineDownloadsServicing)?
@@ -217,15 +217,7 @@
                     PlayerSurface(controller: model.player)
                         .aspectRatio(16 / 9, contentMode: .fit)
                         .overlay { if showsPoster { poster(content.video) } }
-                        .overlay {
-                            if let salah {
-                                ZStack {
-                                    Rectangle().fill(.black.opacity(0.55)).accessibilityHidden(true)
-                                    SalahPauseCard(prayer: salah, resumeLater: { self.salah = nil }) { self.salah = nil }
-                                        .padding(FanousScale.spacingSm)
-                                }
-                            }
-                        }
+                        .overlay { SalahPauseOverlay(pause: $salah, player: model.player) }
                         .accessibilityIdentifier("player")
                     if model.player.phase == .failed {
                         Text(l10n("player.error")).font(.footnote).foregroundStyle(Fanous.errorText)
@@ -270,11 +262,14 @@
             } label: {
                 ThumbnailImage(url: video.thumbnailURL, corners: 0)
                     .overlay {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 28, weight: .semibold))
-                            .foregroundStyle(Fanous.onPrimary)
-                            .frame(width: 72, height: 72)
-                            .fanousMaterial(.primary, .circle)
+                        // The salah pause has its own Resume button in this place
+                        if salah == .none {
+                            Image(systemName: "play.fill")
+                                .font(.system(size: 28, weight: .semibold))
+                                .foregroundStyle(Fanous.onPrimary)
+                                .frame(width: 72, height: 72)
+                                .fanousMaterial(.primary, .circle)
+                        }
                     }
             }
             .buttonStyle(.plain)

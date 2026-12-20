@@ -97,6 +97,20 @@ enum IslamicDesignFrames {
         let app = StoreScreenshot.launch(language, "dark", extra: on + openVideo + ["-AUNIslamicSalah", "maghrib"])
         wait(app, "salah-resume-later")
         StoreScreenshot.capture(app, test, .init(language: language, theme: "dark", index: 86, name: "salah-card"))
+        #if os(tvOS)
+            focus(element(app, "salah-resume-later"), in: app)
+            XCUIRemote.shared.press(.select)
+        #else
+            let later = element(app, "salah-resume-later")
+            #if os(macOS)
+                later.click()
+            #else
+                later.tap()
+            #endif
+        #endif
+        // Still paused, with its place kept and the player's Resume button.
+        wait(app, "salah-resume")
+        StoreScreenshot.capture(app, test, .init(language: language, theme: "dark", index: 89, name: "salah-resume"))
         app.terminate()
     }
 

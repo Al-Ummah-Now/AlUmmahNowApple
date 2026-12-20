@@ -256,7 +256,7 @@
     struct TVWatchView: View {
         @Environment(\.l10n) private var l10n
         @State private var model: WatchViewModel
-        @State private var salah: Prayer? = SalahPause.atLaunch
+        @State private var salah = SalahPause.atLaunch
         private let webBaseURL: URL
 
         init(videoID: String, catalog: any CatalogServicing, webBaseURL: URL) {
@@ -297,15 +297,7 @@
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .overlay {
-                        if let salah {
-                            ZStack {
-                                Rectangle().fill(.black.opacity(0.6)).ignoresSafeArea().accessibilityHidden(true)
-                                SalahPauseCard(prayer: salah, resumeLater: { self.salah = nil }) { self.salah = nil }
-                                    .frame(maxWidth: 1100)
-                            }
-                        }
-                    }
+                    .overlay { SalahPauseOverlay(pause: $salah, player: model.player, shade: 0.6) }
                     .fullScreenCover(
                         item: Binding(get: { model.reportRequest }, set: { if $0 == nil { model.reportClosed() } })
                     ) { request in
@@ -313,7 +305,7 @@
                     }
                 }
             }
-            .task(id: l10n.language) { await model.load(language: l10n.language, autoplay: salah == nil) }
+            .task(id: l10n.language) { await model.load(language: l10n.language, autoplay: salah == .none) }
             .onDisappear { model.player.stop() }
         }
     }

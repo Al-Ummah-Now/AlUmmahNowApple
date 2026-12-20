@@ -116,7 +116,7 @@ struct IslamicSettingsView: View {
                 preferences.asr = preferences.asr == .standard ? .hanafi : .standard
             } label: {
                 HStack {
-                    Text(l10n("islamic.asr"))
+                    titled(l10n("islamic.asr"), detail: l10n("islamic.asr.help"))
                     Spacer(minLength: FanousScale.spacingSm)
                     Text(l10n("islamic.asr.\(preferences.asr.rawValue)")).foregroundStyle(IslamicRowStyle.secondary)
                 }
@@ -131,6 +131,10 @@ struct IslamicSettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                Text(l10n("islamic.asr.help"))
+                    .fanousFont(.caption)
+                    .foregroundStyle(IslamicRowStyle.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.vertical, FanousScale.spacingXs)
             .accessibilityIdentifier("islamic-asr")
@@ -155,7 +159,7 @@ struct IslamicSettingsView: View {
                     DisplayFormat.meta(
                         [
                             city.name.value(for: l10n.language, fallback: ""),
-                            l10n("islamic.qibla.bearing", DisplayFormat.degrees(city.qiblaDegrees, l10n.language)),
+                            l10n("islamic.qibla.bearing", DisplayFormat.degrees(city.qiblaDegrees, l10n)),
                         ], l10n.language))
             }
         }

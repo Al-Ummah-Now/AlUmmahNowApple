@@ -1,5 +1,6 @@
 import AUNCoreBridge
 import AUNDesign
+import AUNPlayer
 import SwiftUI
 
 extension Prayer {
@@ -17,7 +18,7 @@ extension Prayer {
 }
 
 /// The compact strip at the top of Home: the next prayer, its time and how long until it, and the city
-/// ("Asr 2:47 PM · in 47 min", Cairo). Only while the master switch is on and a city is chosen.
+/// ("Asr 2:47 PM · in 47 min · Cairo"). Only while the master switch is on and a city is chosen.
 struct PrayerStrip: View {
     @Environment(\.l10n) private var l10n
     private var preferences: IslamicPreferences { .shared }
@@ -32,15 +33,15 @@ struct PrayerStrip: View {
                     Image(systemName: prayer.symbol)
                         .foregroundStyle(Fanous.link)
                         .accessibilityHidden(true)
-                    Text(DisplayFormat.meta([next.title, next.countdown], l10n.language))
-                        .fanousFont(stripRole).fontWeight(.semibold)
-                        .foregroundStyle(Fanous.textPrimary)
-                        .lineLimit(1)
+                    Text(
+                        DisplayFormat.meta(
+                            [next.title, next.countdown, city.name.value(for: l10n.language, fallback: "")], l10n.language)
+                    )
+                    .fanousFont(stripRole).fontWeight(.semibold)
+                    .foregroundStyle(Fanous.textPrimary)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
                     Spacer(minLength: FanousScale.spacingSm)
-                    Text(city.name.value(for: l10n.language, fallback: ""))
-                        .fanousFont(stripRole)
-                        .foregroundStyle(Fanous.textSecondary)
-                        .lineLimit(1)
                     Image(systemName: "chevron.forward")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Fanous.textMuted)
@@ -178,7 +179,7 @@ struct PrayerTimesView: View {
                 .foregroundStyle(Fanous.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
-                Text(DisplayFormat.degrees(city.qiblaDegrees, l10n.language))
+                Text(DisplayFormat.degrees(city.qiblaDegrees, l10n))
                     .fanousFont(isTV ? .tvHero : .display).fontWeight(.bold)
                     .foregroundStyle(Fanous.textPrimary)
                 Text(l10n("islamic.qibla.fromNorth"))
@@ -204,9 +205,10 @@ struct PrayerTimesView: View {
 
     private var method: some View {
         VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-            Text(l10n("islamic.times.method", l10n("islamic.method.\(preferences.today?.methodID ?? "egypt")")))
             Text(l10n("islamic.times.asr", l10n("islamic.asr.\(preferences.asr.rawValue)")))
             Text(l10n("islamic.times.adjustments"))
+            Text(l10n("islamic.method.\(preferences.today?.methodID ?? "egypt")"))
+                .accessibilityIdentifier("prayer-method")
             #if os(tvOS)
                 Text(l10n("islamic.times.credit")).foregroundStyle(Fanous.textMuted)
             #else
@@ -299,13 +301,65 @@ private struct PrayerRow: View {
     }
 }
 
+/// What the player shows around a prayer-time pause (spec 21.1): the Time for salah card, then, after Resume later, a
+/// Resume button until playback starts again. Keep watching closes the card and plays at once.
+struct SalahPauseOverlay: View {
+    @Environment(\.l10n) private var l10n
+    @Binding var pause: SalahPause
+    let player: PlayerController
+    var shade = 0.55
+
+    var body: some View {
+        ZStack {
+            if pause != .none {
+                Rectangle().fill(.black.opacity(shade)).ignoresSafeArea().accessibilityHidden(true)
+            }
+            switch pause {
+            case .none:
+                EmptyView()
+            case .card(let prayer):
+                SalahPauseCard(prayer: prayer) {
+                    // Pausing also saves the place
+                    player.pause()
+                    pause = .waiting
+                } keepWatching: {
+                    resume()
+                }
+            case .waiting:
+                Button(action: resume) {
+                    Label(l10n("islamic.salah.resume"), systemImage: "play.fill")
+                }
+                .buttonStyle(FanousButtonStyle(.primary, size: buttonSize))
+                .accessibilityIdentifier("salah-resume")
+            }
+        }
+        // Started from the player's own controls instead
+        .onChange(of: player.isPlaying) { _, playing in
+            if playing, pause == .waiting { pause = .none }
+        }
+    }
+
+    private func resume() {
+        pause = .none
+        player.play()
+    }
+
+    private var buttonSize: FanousButtonStyle.Size {
+        #if os(tvOS)
+            .tenFoot
+        #else
+            .regular
+        #endif
+    }
+}
+
 /// Shown over the paused player at prayer time when Pause videos is on for this device (spec 21.1): it never plays adhan
 /// audio and never resumes by itself.
 struct SalahPauseCard: View {
     @Environment(\.l10n) private var l10n
     let prayer: Prayer
     let resumeLater: () -> Void
-    let dismiss: () -> Void
+    let keepWatching: () -> Void
 
     var body: some View {
         VStack(spacing: isTV ? FanousScale.spacingXl : FanousScale.spacingMd) {
@@ -326,9 +380,9 @@ struct SalahPauseCard: View {
                 Button(l10n("islamic.salah.resumeLater"), action: resumeLater)
                     .buttonStyle(FanousButtonStyle(.primary, size: isTV ? .tenFoot : .regular))
                     .accessibilityIdentifier("salah-resume-later")
-                Button(l10n("islamic.salah.dismiss"), action: dismiss)
+                Button(l10n("islamic.salah.keepWatching"), action: keepWatching)
                     .buttonStyle(FanousButtonStyle(.secondary, size: isTV ? .tenFoot : .regular))
-                    .accessibilityIdentifier("salah-dismiss")
+                    .accessibilityIdentifier("salah-keep-watching")
             }
         }
         .padding(isTV ? FanousScale.spacingXxxl : FanousScale.spacingLg)
@@ -386,13 +440,21 @@ struct RamadanRailHeader: View {
 
 /// When the player pauses for a prayer. The trigger runs on the device's clock against the downloaded month; UI
 /// automation shows the card at launch (`-AUNIslamicSalah maghrib`, fixtures only).
-enum SalahPause {
-    @MainActor static var atLaunch: Prayer? {
+enum SalahPause: Equatable {
+    case none
+    /// The Time for salah card is up.
+    case card(Prayer)
+    /// Resume later was chosen: still paused, its place kept.
+    case waiting
+
+    @MainActor static var atLaunch: SalahPause {
         let defaults = UserDefaults.standard
         let preferences = IslamicPreferences.shared
         guard defaults.bool(forKey: "AUNUseFixtures"), preferences.enabled, preferences.pauseAtPrayer,
             preferences.available.isOn(.prayerTimes) || defaults.bool(forKey: "AUNFixtureIslamic")
-        else { return nil }
-        return defaults.string(forKey: "AUNIslamicSalah").flatMap(Prayer.init(rawValue:)).flatMap { $0.isPrayer ? $0 : nil }
+        else { return .none }
+        guard let prayer = defaults.string(forKey: "AUNIslamicSalah").flatMap(Prayer.init(rawValue:)), prayer.isPrayer
+        else { return .none }
+        return .card(prayer)
     }
 }

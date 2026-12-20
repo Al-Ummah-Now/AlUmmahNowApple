@@ -69,7 +69,7 @@ struct ViewerMoreView: View {
                     NavigationLink {
                         IslamicSettingsView()
                     } label: {
-                        row("islamic.title", icon: "moon.stars")
+                        row("islamic.title", icon: "moon.stars", subtitle: "islamic.subtitle")
                     }
                     .accessibilityIdentifier("viewer-islamic")
                 }
@@ -97,7 +97,7 @@ struct ViewerMoreView: View {
 
     private typealias Destination = (key: String, path: String, icon: String)
 
-    private func row(_ key: String, icon: String, external: Bool = false) -> some View {
+    private func row(_ key: String, icon: String, subtitle: String? = nil, external: Bool = false) -> some View {
         HStack(spacing: 12) {
             Image(systemName: icon)
                 #if os(tvOS)
@@ -107,13 +107,20 @@ struct ViewerMoreView: View {
                 #endif
                 .frame(width: 25)
                 .accessibilityHidden(true)
-            Text(l10n(key))
-                #if os(tvOS)
-                    // The system's colour turns dark on the white focused row; the theme's light text vanished on it.
-                    .foregroundStyle(.primary)
-                #else
-                    .foregroundStyle(Fanous.textPrimary)
-                #endif
+            VStack(alignment: .leading, spacing: 2) {
+                // On tvOS the system's colours, which turn dark on the white focused row; the theme's light text vanished.
+                Text(l10n(key)).foregroundStyle(IslamicRowStyle.primary)
+                if let subtitle {
+                    Text(l10n(subtitle))
+                        #if os(tvOS)
+                            .font(.callout)
+                        #else
+                            .fanousFont(.caption)
+                        #endif
+                        .foregroundStyle(IslamicRowStyle.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Spacer()
             if external {
                 Image(systemName: "arrow.up.forward")
