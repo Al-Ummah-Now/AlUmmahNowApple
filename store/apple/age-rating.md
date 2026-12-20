@@ -2,9 +2,22 @@
 
 Owner decisions E20-D1 (13+ everywhere, social media answered Yes) and E20-D7 (Entertainment as the secondary category),
 wiki [E20 §3.1](https://github.com/Al-Ummah-Now/AlUmmahNowWiki/blob/main/epics/E20-system-parental-controls.md). The answers
-are in [`age-rating.json`](age-rating.json); App Store Connect's team API key can't enter them, so they are typed once per
-record and re-checked at every release. `scripts/check-store-metadata.py` (CI) checks that no question is missing and that
-the cited files exist.
+are in [`age-rating.json`](age-rating.json), and CI enters them: `scripts/asc_store_info.py` sets each record's primary
+and secondary category and every age rating answer through the App Store Connect API (4.6: `appInfos` category
+relationships, `ageRatingDeclarations` including social media, messaging and chat, age assurance, parental controls,
+dating, shared location and the override), then reads them back and prints them. It runs at every release
+(`release.yml`, job `listings-info`) and on demand from `main` (Actions → **Category and age rating**, with a dry-run
+option). It only sends what differs; a record that doesn't exist yet (for Mac) is skipped and set on the first run after
+it is created. App Information is editable only while a version is being prepared: when the live version is the only
+one, the run fails with "App Information locked" until the next version exists. `scripts/check-store-metadata.py` (CI)
+checks that no question is missing and that the cited files exist.
+
+How the answers map: content frequencies none/infrequent/frequent → `NONE`/`INFREQUENT`/`FREQUENT`; Health or wellness
+topics is a Yes/No question in App Store Connect, so any frequency but none is Yes; Contests and Simulated gambling take a
+frequency in App Store Connect, so only No maps (a Yes makes the job stop and ask for the frequency here); `overrideTo`
+→ **Override to Higher Age Rating** (`ageRatingOverrideV2`). Not set by the job: the **Age Suitability URL** until the
+parents' guide is published (add `"ageSuitabilityUrl"` to the app's answers and it is sent), Made for Kids (none of the
+apps is) and the Korea override.
 
 | Record | Result | Category | Secondary |
 |---|---|---|---|

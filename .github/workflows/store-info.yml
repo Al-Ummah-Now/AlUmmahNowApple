@@ -1,0 +1,25 @@
+name: Category and age rating
+# Sets every App Store record's primary and secondary category and age rating answers from store/apple/age-rating.json
+# and prints what App Store Connect reads back (scripts/asc_store_info.py). Idempotent; records that don't exist yet are
+# skipped and picked up once created. Releases run the same step (release.yml, listings-info). From main only.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Read and compare only, change nothing
+        type: boolean
+        default: false
+permissions: {contents: read}
+concurrency: {group: store-info, cancel-in-progress: false}
+jobs:
+  store-info:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 scripts/asc_store_info.py ${{ inputs.dry_run && '--dry-run' || '' }}
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
