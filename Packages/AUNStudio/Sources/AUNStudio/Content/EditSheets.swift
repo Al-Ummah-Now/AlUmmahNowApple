@@ -281,7 +281,7 @@ struct BulkScheduleView: View {
                         l10n("studio.upload.publishAt"), selection: $start,
                         in: Date().addingTimeInterval(UploadComposer.minimumLead)...)
                     Stepper(
-                        l10n("studio.upload.interval", DisplayFormat.number(intervalHours, l10n.language)),
+                        DisplayFormat.counted(intervalHours, "studio.upload.interval", l10n),
                         value: $intervalHours, in: 0...168)
                 } footer: {
                     Text(l10n("studio.upload.scheduleHelp")).fanousSectionText()

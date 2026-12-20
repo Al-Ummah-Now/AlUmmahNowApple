@@ -69,13 +69,12 @@ struct AllChannelsView: View {
     }
 
     @ViewBuilder private func statsLine(_ channel: StudioChannel) -> some View {
-        let language = l10n.language
         if let stats = stats[channel.id] {
             Text(
                 l10n(
-                    "studio.channels.stats", DisplayFormat.count(stats.periodViews, language),
-                    DisplayFormat.count(stats.totalSubscribers, language),
-                    DisplayFormat.count(stats.totalVideos, language))
+                    "studio.channels.stats", DisplayFormat.views(stats.periodViews, l10n),
+                    DisplayFormat.subscribers(stats.totalSubscribers, l10n),
+                    DisplayFormat.videos(stats.totalVideos, l10n))
             )
             .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
         } else if !unavailable.contains(channel.id) {

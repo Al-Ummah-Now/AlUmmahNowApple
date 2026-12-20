@@ -163,8 +163,12 @@ struct HeldCommentReportSheet: View {
                     .fanousFieldAlignment()
                 } footer: {
                     if detailsTooLong {
-                        Text(l10n("studio.error.held.detailsLength", DisplayFormat.number(Self.detailsLimit, l10n.language)))
-                            .foregroundStyle(Fanous.errorText)
+                        Text(
+                            l10n(
+                                "studio.error.held.detailsLength.\(DisplayFormat.pluralCategory(Self.detailsLimit, l10n.language))",
+                                DisplayFormat.number(Self.detailsLimit, l10n.language))
+                        )
+                        .foregroundStyle(Fanous.errorText)
                     }
                 }
                 .studioRows()

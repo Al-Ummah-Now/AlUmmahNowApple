@@ -291,8 +291,9 @@ public enum DisplayFormat {
         counted(count, "count.videos", l10n, spellMillions: true)
     }
 
-    /// A count with its noun from the plural keys `<key>.zero|one|two|few|many|other`.
-    static func counted(_ count: Int, _ key: String, _ l10n: L10n, spellMillions: Bool = false) -> String {
+    /// A count with its noun from the plural keys `<key>.zero|one|two|few|many|other`; the key may hold a whole
+    /// sentence with the count as its `%@` (`studio.upload.interval.*`, `admin.sla.left.*`).
+    public static func counted(_ count: Int, _ key: String, _ l10n: L10n, spellMillions: Bool = false) -> String {
         // A compact number ("1.2K", «١٫٢ ألف», «٨ آلاف») takes the "other" form in both languages: after ألف/م/مليار
         // the Arabic noun is always singular («ألف مشاهدة», «ألفا مشاهدة»); only counts under 1,000 agree with the
         // full count.
