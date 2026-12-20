@@ -7,6 +7,7 @@
         @Environment(\.openURL) private var openURL
         @Environment(\.l10n) private var l10n
         @Environment(\.scenePhase) private var scenePhase
+        @Environment(StudioWindowState.self) private var window
         let session: StudioSession
         @State private var badge = NotificationBadge()
         @State private var showingInbox = false
@@ -35,7 +36,7 @@
             let base = session.services.environment.webBaseURL
             guard let url = URL(string: target, relativeTo: base)?.absoluteURL, url.scheme == "https" else { return }
             if case .studio(let link) = AppLink.parse(url), url.host() == base.host() {
-                Task { await session.open(link) }
+                Task { await window.open(link, in: session) }
             } else {
                 openURL(url)
             }
