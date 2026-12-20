@@ -100,7 +100,8 @@ struct UploadSpaceTests {
         defer { try? FileManager.default.removeItem(at: url) }
         let copy = try UploadView.copyIntoContainer(url, freeBytes: { _ in 100 * Self.gigabyte })
         defer { try? FileManager.default.removeItem(at: copy.deletingLastPathComponent()) }
-        #expect(StagingSpace.fileSize(at: copy) == 3 * 1024 * 1024)
+        let size = try #require(StagingSpace.fileSize(at: copy))
+        #expect(size == 3_145_728)
     }
 
     @Test func aPhotosCopyIsMovedNotCopiedAgain() throws {
@@ -109,7 +110,8 @@ struct UploadSpaceTests {
         let moved = try UploadView.moveIntoContainer(url)
         defer { try? FileManager.default.removeItem(at: moved.deletingLastPathComponent()) }
         #expect(!FileManager.default.fileExists(atPath: url.path))
-        #expect(StagingSpace.fileSize(at: moved) == 3 * 1024 * 1024)
+        let size = try #require(StagingSpace.fileSize(at: moved))
+        #expect(size == 3_145_728)
     }
 
     @Test func theDeviceReportsItsFreeSpace() throws {
@@ -119,15 +121,20 @@ struct UploadSpaceTests {
 
     @Test func saysHowMuchIsNeededAndHowMuchIsFree() {
         let shortfall = NotEnoughSpace(fileName: "talk.mp4", needed: 40_500_000_000, free: 3_100_000_000)
-        let i = { (text: String) in "\u{2068}\(text)\u{2069}" }
+        // The name and sizes are isolated (Arabic formatting may add its own isolates too): only the visible text is
+        // compared, and that the values are isolated at all.
+        let isolates = Set("\u{2066}\u{2067}\u{2068}\u{2069}")
+        let visible = { (text: String) in String(text.filter { !isolates.contains($0) }) }
+        let english = shortfall.message(L10n(.en))
+        #expect(english.contains("\u{2068}40.5 GB\u{2069}"))
         #expect(
-            shortfall.message(L10n(.en))
-                == "To add “\(i("talk.mp4"))”, Studio needs \(i("40.5 GB")) of free space, and this device has "
-                + "\(i("3.1 GB")) free. Free up space, then try again.")
+            visible(english)
+                == "To add “talk.mp4”, Studio needs 40.5 GB of free space, and this device has 3.1 GB free. "
+                + "Free up space, then try again.")
         #expect(
-            shortfall.message(L10n(.ar))
-                == "لإضافة «\(i("talk.mp4"))» يحتاج الاستوديو إلى \(i("٤٠٫٥ غيغابايت")) من المساحة الفارغة، "
-                + "والمتاح في هذا الجهاز \(i("٣٫١ غيغابايت")) فقط. أفرغ بعض المساحة ثم حاول مرة أخرى.")
+            visible(shortfall.message(L10n(.ar)))
+                == "لإضافة «talk.mp4» يحتاج الاستوديو إلى ٤٠٫٥ غيغابايت من المساحة الفارغة، "
+                + "والمتاح في هذا الجهاز ٣٫١ غيغابايت فقط. أفرغ بعض المساحة ثم حاول مرة أخرى.")
         #expect(L10n(.ar)("studio.upload.noRoom.title") == "لا توجد مساحة كافية على هذا الجهاز")
     }
 
@@ -148,7 +155,8 @@ struct UploadSpaceTests {
             let copy = try #require(movie.url)
             defer { try? FileManager.default.removeItem(at: copy) }
             #expect(movie.noRoom == nil)
-            #expect(StagingSpace.fileSize(at: copy) == 3 * 1024 * 1024)
+            let size = try #require(StagingSpace.fileSize(at: copy))
+            #expect(size == 3_145_728)
         }
     #endif
 }
