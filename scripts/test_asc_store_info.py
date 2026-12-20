@@ -42,6 +42,11 @@ class DeclarationTests(unittest.TestCase):
     def test_differences_only_changed(self):
         self.assertEqual(differences({"a": 1, "b": "NONE"}, {"a": 1, "b": "INFREQUENT"}), {"b": "INFREQUENT"})
 
+    def test_deprecated_names_read_back_are_the_same_answer(self):
+        current = {"violenceRealistic": "INFREQUENT_OR_MILD", "gunsOrOtherWeapons": "FREQUENT_OR_INTENSE"}
+        self.assertEqual(differences(current, {"violenceRealistic": "INFREQUENT", "gunsOrOtherWeapons": "FREQUENT"}), {})
+        self.assertEqual(differences(current, {"violenceRealistic": "NONE"}), {"violenceRealistic": "NONE"})
+
 
 class EditableTests(unittest.TestCase):
     def test_prefers_the_version_being_prepared(self):

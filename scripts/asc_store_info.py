@@ -94,8 +94,13 @@ def declaration(answers):
     return wanted
 
 
+# App Store Connect takes INFREQUENT/FREQUENT (the 2025 names) but reads them back as the deprecated
+# INFREQUENT_OR_MILD/FREQUENT_OR_INTENSE (run 50597774106): the same answer, not a change to send again.
+SYNONYMS = {"INFREQUENT_OR_MILD": "INFREQUENT", "FREQUENT_OR_INTENSE": "FREQUENT"}
+
+
 def differences(current, wanted):
-    return {k: v for k, v in wanted.items() if current.get(k) != v}
+    return {k: v for k, v in wanted.items() if SYNONYMS.get(current.get(k), current.get(k)) != v}
 
 
 def editable(app_infos):
