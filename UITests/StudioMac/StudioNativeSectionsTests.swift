@@ -65,6 +65,10 @@ final class StudioNativeSectionsTests: XCTestCase {
         let visible = frame.insetBy(dx: 0, dy: 8)
         for delta in Array(repeating: -200.0, count: 8) + Array(repeating: 200.0, count: 16)
         where !(target.isHittable && visible.contains(target.frame)) {
+            // In the log, so a target that is on screen but never accepted says which edge it is past.
+            XCTContext.runActivity(
+                named: "reveal: \(target.identifier) at \(target.frame), hittable \(target.isHittable), room \(visible)"
+            ) { _ in }
             point.scroll(byDeltaX: 0, deltaY: delta)
             Thread.sleep(forTimeInterval: 0.3)
         }
