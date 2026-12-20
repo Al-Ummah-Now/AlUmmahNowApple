@@ -93,7 +93,8 @@ struct AssetLibraryView: View {
                 .accessibilityHidden(true)
             Text(
                 l10n(
-                    "studio.assets.usage", DisplayFormat.bytes(library.bytes, language, style: .memory),
+                    "studio.assets.usage.\(DisplayFormat.pluralCategory(library.limits.maxAssets, language))",
+                    DisplayFormat.bytes(library.bytes, language, style: .memory),
                     DisplayFormat.bytes(library.limits.maxTotalBytes, language, style: .memory),
                     DisplayFormat.number(library.assets.count, language),
                     DisplayFormat.number(library.limits.maxAssets, language))

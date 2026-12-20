@@ -189,8 +189,7 @@ struct VideoDeepDiveView: View {
                 .accessibilityAddTraits(.isHeader)
             if let retention, let points = retention.points, !points.isEmpty {
                 Text(
-                    l10n(
-                        "studio.analytics.retentionStarts", DisplayFormat.count(retention.starts, l10n.language))
+                    DisplayFormat.counted(retention.starts, "studio.analytics.retentionStarts", l10n)
                 )
                 .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                 RetentionChart(points: points)

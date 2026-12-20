@@ -114,7 +114,7 @@ struct OfflineLine: View {
     private func text(now: Date) -> String {
         guard let lastUpdated else { return l10n("admin.offline") }
         let minutes = max(0, Int(now.timeIntervalSince(lastUpdated) / 60))
-        return l10n("admin.offline.updated", DisplayFormat.number(minutes, l10n.language))
+        return DisplayFormat.counted(minutes, "admin.offline.updated", l10n)
     }
 }
 
@@ -186,8 +186,8 @@ struct TimeLeft: View {
                 let late = minutes <= 0
                 Text(
                     late
-                        ? l10n("admin.sla.late", DisplayFormat.number(-minutes, l10n.language))
-                        : l10n("admin.sla.left", DisplayFormat.number(minutes, l10n.language))
+                        ? DisplayFormat.counted(-minutes, "admin.sla.late", l10n)
+                        : DisplayFormat.counted(minutes, "admin.sla.left", l10n)
                 )
                 .fanousFont(.caption).monospacedDigit()
                 .foregroundStyle(late ? Fanous.errorText : Fanous.textSecondary)

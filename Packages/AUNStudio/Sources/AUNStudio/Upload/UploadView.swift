@@ -476,9 +476,7 @@ private struct SetForAllSection: View {
                     in: Date().addingTimeInterval(UploadComposer.minimumLead)...)
                 if composer.files.count > 1 {
                     Stepper(
-                        l10n(
-                            "studio.upload.interval",
-                            DisplayFormat.number(composer.settings.scheduleIntervalMinutes / 60, l10n.language)),
+                        DisplayFormat.counted(composer.settings.scheduleIntervalMinutes / 60, "studio.upload.interval", l10n),
                         value: $composer.settings.scheduleIntervalMinutes, in: 0...(7 * 24 * 60), step: 60)
                 }
             }

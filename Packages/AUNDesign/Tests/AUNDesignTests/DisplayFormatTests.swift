@@ -321,4 +321,48 @@ import Testing
         #expect(ago(30 * 86_400, .ar) == Self.visible(DisplayFormat.date(month, numeric, .ar)))
         #expect(ago(30 * 86_400, .ar).contains("٢٠٢٦"))
     }
+
+    /// Sentences whose noun follows a count agree with it at every CLDR category (owner 2026-12-20,
+    /// «أطول من ١٠٠ حرفًا»): 1 and 2 are words, 3–10 plural, 11–99 accusative singular, 100+ genitive singular.
+    @Test func countedSentencesAgreeWithTheirNumber() {
+        let ar = L10n(.ar)
+        let interval: (Int) -> String = { Self.visible(DisplayFormat.counted($0, "studio.upload.interval", ar)) }
+        #expect(interval(1) == "ثم مرئي كل ساعة")
+        #expect(interval(2) == "ثم مرئي كل ساعتين")
+        #expect(interval(3) == "ثم مرئي كل ٣ ساعات")
+        #expect(interval(10) == "ثم مرئي كل ١٠ ساعات")
+        #expect(interval(11) == "ثم مرئي كل ١١ ساعة")
+        #expect(interval(99) == "ثم مرئي كل ٩٩ ساعة")
+        #expect(interval(100) == "ثم مرئي كل ١٠٠ ساعة")
+        #expect(interval(101) == "ثم مرئي كل ١٠١ ساعة")
+        let starts: (Int) -> String = { Self.visible(DisplayFormat.counted($0, "studio.analytics.retentionStarts", ar)) }
+        #expect(starts(1) == "بناءً على مشاهدة واحدة بدأت في هذه المدة.")
+        #expect(starts(2) == "بناءً على مشاهدتين بدأتا في هذه المدة.")
+        #expect(starts(3) == "بناءً على ٣ مشاهدات بدأت في هذه المدة.")
+        #expect(starts(11) == "بناءً على ١١ مشاهدة بدأت في هذه المدة.")
+        #expect(starts(1_000) == "بناءً على ألف مشاهدة بدأت في هذه المدة.")
+        #expect(
+            Self.visible(DisplayFormat.counted(1, "studio.analytics.retentionStarts", L10n(.en)))
+                == "Based on 1 view that started in this period.")
+        #expect(Self.visible(DisplayFormat.counted(5, "admin.sla.left", ar)) == "بقي ٥ دقائق")
+        #expect(Self.visible(DisplayFormat.counted(2, "admin.offline.updated", ar)) == "غير متصل، آخر تحديث قبل دقيقتين")
+        let details: (Int) -> String = {
+            Self.visible(
+                ar("studio.error.held.detailsLength.\(DisplayFormat.pluralCategory($0, .ar))", DisplayFormat.number($0, .ar)))
+        }
+        #expect(details(1) == "أدخل حرفًا واحدًا أو أقل.")
+        #expect(details(10) == "أدخل ١٠ أحرف أو أقل.")
+        #expect(details(99) == "أدخل ٩٩ حرفًا أو أقل.")
+        #expect(!details(5_000).contains("حرفًا"))
+        let files: (Int) -> String = {
+            Self.visible(
+                ar(
+                    "studio.assets.usage.\(DisplayFormat.pluralCategory($0, .ar))", "١ م.ب", "٢ م.ب", "٣",
+                    DisplayFormat.number($0, .ar)))
+        }
+        #expect(files(2).hasSuffix("٣ من ملفين"))
+        #expect(files(10).hasSuffix("٣ من ١٠ ملفات"))
+        #expect(files(50).hasSuffix("٣ من ٥٠ ملفًا"))
+        #expect(files(500).hasSuffix("٣ من ٥٠٠ ملف"))
+    }
 }

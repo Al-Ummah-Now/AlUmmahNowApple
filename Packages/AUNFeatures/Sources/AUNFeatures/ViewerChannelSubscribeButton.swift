@@ -76,7 +76,7 @@ struct ViewerChannelSubscribeButton: View {
 
     @ViewBuilder private var subscriberCount: some View {
         if showsCount, let count = status?.subscriberCount ?? profile.subscribersCount {
-            Text(l10n("viewer.channel.subscribers", DisplayFormat.compact(Double(count), l10n.language)))
+            Text(DisplayFormat.subscribers(count, l10n))
                 .foregroundStyle(Fanous.textMuted)
                 .fixedSize(horizontal: true, vertical: false)
         }
