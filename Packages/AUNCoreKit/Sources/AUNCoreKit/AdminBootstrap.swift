@@ -46,8 +46,7 @@ public enum AdminBootstrap {
         let accounts: any AccountServicing
         do {
             accounts = try CoreAccountService.live(
-                environment: environment, bundleID: bundleID, callbackScheme: callbackScheme,
-                keychainService: brand.storage.keychainService(bundleID: bundleID))
+                environment: environment, bundleID: bundleID, callbackScheme: callbackScheme)
         } catch {
             AUNLog.admin.fault("Admin sign-in could not start: \(error)")
             accounts = FixtureAccountService()
@@ -57,7 +56,7 @@ public enum AdminBootstrap {
         let telemetry = CoreTelemetryService.live(
             environment: environment, bundle: bundle, defaults: defaults,
             userAgentPrefix: AdminApp.userAgent,
-            bufferFilename: brand.storage.filename("admin-telemetry-buffer.json"))
+            bufferFilename: "admin-telemetry-buffer.json")
         CrashTelemetryHook.install(service: telemetry)
         return AdminServices(
             accounts: accounts, review: native, push: native, telemetry: telemetry,

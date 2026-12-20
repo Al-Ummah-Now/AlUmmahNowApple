@@ -13,11 +13,14 @@ public final class CoreAccountService: AccountServicing, @unchecked Sendable {
     let callbackScheme: String
 
     public init(
-        issuer: URL, clientID: String, storage: SecureStorage, callbackScheme: String = CoreAccountService.callbackScheme
+        environment: AppEnvironment, clientID: String, storage: SecureStorage,
+        callbackScheme: String = CoreAccountService.callbackScheme
     ) throws {
         self.callbackScheme = callbackScheme
-        let issuer = issuer.absoluteString.hasSuffix("/") ? String(issuer.absoluteString.dropLast()) : issuer.absoluteString
-        manager = try AuthManager(
+        let tenant = try Tenant(environment: environment)
+        let issuer = tenant.authUrl()
+        manager = try AuthManager.forTenant(
+            tenant: tenant,
             config: AuthConfig(
                 issuer: issuer, clientId: clientID, redirectUri: "\(callbackScheme)://auth/callback", scopes: Self.scopes,
                 authorizationEndpoint: "\(issuer)/authorize", tokenEndpoint: "\(issuer)/token",
@@ -25,16 +28,15 @@ public final class CoreAccountService: AccountServicing, @unchecked Sendable {
             storage: storage)
     }
 
-    /// The service for an app build: its issuer and client from Info.plist, its Keychain service from the bundle id
-    /// (`keychainService`: another one, for a second brand in the Admin app).
+    /// The service for an app build: its issuer and client from Info.plist, its Keychain service from the bundle id.
+    /// Core keeps each brand's accounts under its own keys there.
     public static func live(
-        environment: AppEnvironment, bundleID: String, callbackScheme: String = CoreAccountService.callbackScheme,
-        keychainService: String? = nil
+        environment: AppEnvironment, bundleID: String, callbackScheme: String = CoreAccountService.callbackScheme
     ) throws -> CoreAccountService {
         guard let client = environment.oauthClientID else { throw CoreError.signInRequired }
         return try CoreAccountService(
-            issuer: environment.authIssuer, clientID: client,
-            storage: KeychainStorage(service: keychainService ?? "\(bundleID).accounts"),
+            environment: environment, clientID: client,
+            storage: KeychainStorage(service: "\(bundleID).accounts"),
             callbackScheme: callbackScheme)
     }
 

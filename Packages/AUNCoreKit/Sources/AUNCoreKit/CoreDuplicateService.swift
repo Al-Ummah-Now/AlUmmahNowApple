@@ -327,7 +327,9 @@ public enum CoreViewerDuplicateBootstrap {
             }
             let configuration = CoreDuplicateService.configuration(
                 environment: environment, userAgent: "\(AppBrand.current.token)-Viewer-Apple")
-            return try ApiClient(config: configuration, tokens: CoreViewerDuplicateToken(token: token))
+            return try ApiClient.forTenant(
+                tenant: Tenant(environment: environment), config: configuration,
+                tokens: CoreViewerDuplicateToken(token: token))
         }
         var connected = bridge
         connected.duplicates = duplicateService

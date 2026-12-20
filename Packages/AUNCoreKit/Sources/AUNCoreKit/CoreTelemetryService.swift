@@ -31,7 +31,8 @@ public final class CoreTelemetryService: TelemetryServicing, @unchecked Sendable
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
         do {
-            let client = try TelemetryClient(
+            let client = try TelemetryClient.forTenant(
+                tenant: Tenant(environment: environment),
                 config: TelemetryClientConfig(
                     app: TelemetryAppInfo(
                         platform: platformName(),

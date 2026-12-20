@@ -63,16 +63,13 @@ form under the key and the masculine one under `<key>.masculine`; `arabicGender`
 Now's keep the places they had. The brand chooser is not drawn yet, so nothing new is visible. A push opens the right
 brand when its payload has `tenant`; a push without it is Al Ummah Now's.
 
-## When Core ships tenants
+## Core and tenants
 
-aun-core 0.4.0-rc.21 carries Al Ummah Now's hosts and does not know the app's brand. The release with AlUmmahNowCore
-#101 takes both from the app. The change here, in `Packages/AUNCoreKit`:
+Sign-in, the API client, telemetry and the downloads store are created for the app's brand (`Tenant(environment:)` in
+`Packages/AUNCoreKit/Sources/AUNCoreKit/BrandTenant.swift`). Core keeps Al Ummah Now's files and Keychain keys where they
+always were and puts another brand's under `aun-tenants/<id>/`, so every brand passes the same paths and Keychain
+service. A token, stored session or host of another brand is refused (`wrong_tenant`). A brand other than `default`
+needs the `tenant_id` claim in its tokens.
 
-- Raise the version in `Package.swift` and `Package.resolved`, and build a `Tenant` from the app's `AppEnvironment`.
-- `AuthManager.forTenant`, `ApiClient.forTenant`, `TelemetryClient.forTenant` and `OfflineDownloadStore.openForTenant`
-  replace the plain constructors. Al Ummah Now's files and keys stay where they are.
-- Downloads of another brand move under `aun-tenants/<id>/`; the video files go beside the manifest.
-- Remove `CORE_HOSTS` from `scripts/brands.py` if the hosts are gone from the binaries.
-
-A brand other than `default` must not be released before this: its sign-in tokens need the server's `tenant_id` claim
-and Core's checks.
+`CORE_HOSTS` in `scripts/brands.py` lists Al Ummah Now hosts that Core's older, Al Ummah Now-only functions still carry.
+Remove it once a Core release drops them.

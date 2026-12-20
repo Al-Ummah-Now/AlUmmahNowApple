@@ -300,7 +300,7 @@ def check_sources() -> int:
 TARGET_APPS = {"ViewerIOS": "viewer", "ViewerClip": "viewerClip", "ViewerTV": "viewerTv", "ViewerMac": "viewerMac",
                "StudioIOS": "studio", "StudioMac": "studioMac"}
 # aun-core still carries Al Ummah Now's hosts (its short links). The release that takes them from the app ends this:
-# docs/BRANDS.md, "When Core ships tenants".
+# docs/BRANDS.md, "Core and tenants".
 CORE_HOSTS = [b"alummahnow.link", b"alummahnow.net"]
 # Exact text in compiled code that is not a brand's: protocol keys and a documentation line inside aun-core, aun-core's
 # host list, and the platform's Admin app ID (AdminApp, in a package every app links). Anything else naming another
