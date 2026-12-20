@@ -306,7 +306,10 @@ CORE_HOSTS = [b"alummahnow.link", b"alummahnow.net"]
 # host list, and the platform's Admin app ID (AdminApp, in a package every app links). Anything else naming another
 # brand fails.
 PLATFORM_CODE = [b"net.alummahnow/requiresConfirmation", b"net.alummahnow/capability", b"net.alummahnow/confirmationId",
-                 b"`~/Movies/Al Ummah Now Studio`", b".alummahnow.net.alummahnow.com", b"net.alummahnow.admin"]
+                 b"`~/Movies/Al Ummah Now Studio`", b".alummahnow.net.alummahnow.com", b"net.alummahnow.admin",
+                 # aun-core's documentation of its tenants (from 0.4.0-rc.23), kept in the macOS slice
+                 b"Works for Al Ummah Now (`default`) only", b"Al Ummah Now's hosts only", b"`default` (Al Ummah Now)",
+                 b"Al Ummah Now is `default`"]
 
 
 def check_app(brand_id: str, products: pathlib.Path, configuration: str) -> int:
@@ -349,7 +352,7 @@ def check_app(brand_id: str, products: pathlib.Path, configuration: str) -> int:
                 known = is_code and app.stem != "ViewerClip" and word.encode() in CORE_HOSTS  # the Clip has no aun-core
                 (core if known else problems).append(where)
     for line in core:
-        print(f"known, from aun-core until its tenants release: {line}")
+        print(f"known, in aun-core's functions for Al Ummah Now only: {line}")
     for problem in problems:
         print(f"::error::{problem}")
     if not problems:

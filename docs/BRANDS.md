@@ -71,5 +71,5 @@ always were and puts another brand's under `aun-tenants/<id>/`, so every brand p
 service. A token, stored session or host of another brand is refused (`wrong_tenant`). A brand other than `default`
 needs the `tenant_id` claim in its tokens.
 
-`CORE_HOSTS` in `scripts/brands.py` lists Al Ummah Now hosts that Core's older, Al Ummah Now-only functions still carry.
-Remove it once a Core release drops them.
+`CORE_HOSTS` and the end of `PLATFORM_CODE` in `scripts/brands.py` list Al Ummah Now hosts and documentation that
+Core still carries for its older, Al Ummah Now-only functions. Remove them once a Core release drops those.
