@@ -90,6 +90,7 @@ struct BrandKitView: View {
             .padding(FanousScale.spacingLg)
             .frame(maxWidth: 1100, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .clickCheckRow()
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { if model.canEdit { actions } }
     }

@@ -62,6 +62,7 @@ struct ReviewScreen: View {
             .padding(FanousScale.spacingLg)
             .frame(maxWidth: 900, alignment: .leading)
             .frame(maxWidth: .infinity)
+            .clickCheckRow()
         }
         .simultaneousGesture(TapGesture().onEnded { model.interacted() })
         .safeAreaInset(edge: .bottom) {

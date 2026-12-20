@@ -118,6 +118,7 @@
                         ScrollTargetRoom(among: sections)
                     }
                     .padding(.vertical)
+                    .clickCheckRow()
                 }
                 .scrollsToRequestedSection(proxy, among: sections, ready: !rails.isEmpty)
             }
