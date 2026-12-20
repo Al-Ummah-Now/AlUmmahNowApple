@@ -62,6 +62,12 @@ enum IslamicDesignFrames {
         // Scrolled down on a phone, the master switch has left the list, so wait on what the frame shows.
         if lower {
             wait(app, "islamic-ramadan-toggle")
+            #if os(macOS)
+                // A Mac list holds its rows before they scroll into view.
+                let shown = XCTNSPredicateExpectation(
+                    predicate: NSPredicate(format: "hittable == true"), object: element(app, "islamic-ramadan-toggle"))
+                XCTAssertEqual(XCTWaiter().wait(for: [shown], timeout: 30), .completed)
+            #endif
         } else {
             wait(app, "islamic-master")
             if enabled { wait(app, "islamic-use-location") }

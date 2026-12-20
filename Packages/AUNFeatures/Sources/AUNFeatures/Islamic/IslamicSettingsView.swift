@@ -36,8 +36,11 @@ struct IslamicSettingsView: View {
             .task {
                 // UI automation: the lower sections of a long page (`-AUNIslamicScroll bottom`).
                 guard UserDefaults.standard.string(forKey: "AUNIslamicScroll") == "bottom", preferences.enabled else { return }
-                try? await Task.sleep(for: .milliseconds(400))
-                proxy.scrollTo("islamic-ramadan", anchor: .bottom)
+                // More than once: the sections arrive with the admin switches, which load after the page opens.
+                for _ in 0..<5 {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    proxy.scrollTo("islamic-ramadan", anchor: .bottom)
+                }
             }
         }
     }
