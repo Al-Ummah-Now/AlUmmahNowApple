@@ -357,7 +357,8 @@ struct CaptionsPanel: View {
                             .accessibilityIdentifier("job-cancel-\(job.id)")
                     }
                 }
-                .accessibilityElement(children: .combine)
+                // Not combined: that turns the whole row into one Cancel button.
+                .accessibilityElement(children: .contain)
             }
             ForEach(model.list.claims, id: \.language) { claim in
                 Text(
@@ -370,6 +371,8 @@ struct CaptionsPanel: View {
         }
         .padding(FanousScale.spacingMd)
         .fanousMaterial(.card) { .rounded($0.md) }
+        // A container of its own, or its identifier replaces the ones inside it.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("captions-activity")
     }
 
