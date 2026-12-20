@@ -125,9 +125,9 @@ public struct FixtureIslamicService: IslamicServicing {
         return PrayerDay(date: Self.demoDay, hijri: hijri, minutes: Self.demoMinutes, methodID: "egypt")
     }
 
-    /// A fixture table, as the provider would send it, from Rabi II to Sha’ban 1448: 1 Rabi II is 12 September 2026,
-    /// Rabi II has 30 days, Jumada I 29, Jumada II 30 and Rajab 30, so 12 December 2026 is 3 Rajab. Outside it, as for
-    /// a month not downloaded, nil.
+    /// A fixture table, as the provider would send it, from Rabi II to Sha’ban 1448 (Umm al-Qura): 1 Rabi II is
+    /// 12 September 2026, so 17 November is 7 Jumada II and 12 December is 3 Rajab. Outside it, as for a month not
+    /// downloaded, nil.
     public func hijri(on date: Date) -> HijriDate? {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(secondsFromGMT: 0) ?? .gmt
@@ -136,7 +136,7 @@ public struct FixtureIslamicService: IslamicServicing {
             offset >= 0
         else { return nil }
         var left = offset
-        for (month, length) in [(4, 30), (5, 29), (6, 30), (7, 30), (8, 29)] {
+        for (month, length) in [(4, 30), (5, 30), (6, 29), (7, 30), (8, 30)] {
             if left < length { return HijriDate(day: left + 1, month: month, year: 1448) }
             left -= length
         }
