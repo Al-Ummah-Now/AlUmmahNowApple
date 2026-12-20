@@ -59,8 +59,13 @@ enum IslamicDesignFrames {
         var extra = state(enabled: enabled) + ["-AUNReviewDestination", "more", "-AUNOpenIslamic", "settings"]
         if lower { extra += ["-AUNIslamicScroll", "bottom"] }
         let app = StoreScreenshot.launch(shot.language, shot.theme, extra: extra)
-        wait(app, "islamic-master")
-        if enabled { wait(app, lower ? "islamic-ramadan-toggle" : "islamic-use-location") }
+        // Scrolled down on a phone, the master switch has left the list, so wait on what the frame shows.
+        if lower {
+            wait(app, "islamic-ramadan-toggle")
+        } else {
+            wait(app, "islamic-master")
+            if enabled { wait(app, "islamic-use-location") }
+        }
         StoreScreenshot.capture(app, test, shot)
         app.terminate()
     }

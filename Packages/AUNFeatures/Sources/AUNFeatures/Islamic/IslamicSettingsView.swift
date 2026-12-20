@@ -62,8 +62,9 @@ struct IslamicSettingsView: View {
         Text(l10n(key)).accessibilityAddTraits(.isHeader)
     }
 
+    /// A footer never takes focus, so it keeps the theme's colour on Apple TV too.
     private func footer(_ text: String) -> some View {
-        Text(text).foregroundStyle(IslamicRowStyle.secondary)
+        Text(text).foregroundStyle(Fanous.textSecondary)
     }
 
     @ViewBuilder private var prayerSections: some View {
