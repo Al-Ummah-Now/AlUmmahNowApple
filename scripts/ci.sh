@@ -493,7 +493,7 @@ case "${1:-}" in
     if [[ "$SCHEME" == ViewerIOS && ( "${AUN_FRAME_PLATFORM:-all}" == all || "${AUN_FRAME_PLATFORM:-all}" == mac ) ]]; then
       source scripts/review-display.sh
       trap stop_virtual_display EXIT
-      AUN_REVIEW_SHOTS=1 hidpi_display
+      hidpi_display
       TEST_RUNNER_AUN_FRAME_THEMES=dark,light xcodebuild test "${COMMON[@]}" -scheme ViewerMac \
         -parallel-testing-enabled NO -destination "platform=macOS" "${ADHOC[@]}" \
         "-only-testing:ViewerMacUITests/$CLASS" -resultBundlePath build/frames/mac.xcresult

@@ -1,14 +1,15 @@
-# Mac review frames at the window's native 2x. GitHub's hosted runner has one 1x display (1024x768, 1x modes up to
-# 1920x1080, none HiDPI), so a HiDPI virtual display (scripts/virtual-display.m) becomes the main one and the windows
-# open there. If the runner refuses it, the display goes to 1920x1080 so the window keeps its full 1100x680 pt size at
-# 1x. Never fails the run; the frames are cropped to the window with no upscaling and no letterbox
-# (scripts/file-screenshots.py).
+# Mac frames, App Store and review, at the window's native 2x. GitHub's hosted runner has one 1x display (1024x768, 1x
+# modes up to 1920x1080, none HiDPI), so a HiDPI virtual display (scripts/virtual-display.m) becomes the main one and
+# the windows open there. If the runner refuses it, the display goes to 1920x1080 so the windows keep their full size at
+# 1x. The runner's own 1024x768 cannot hold them: the store's watch window is 881 points tall and opened 677 tall
+# (release v0.1.15). Never fails the run unless the caller says "required". Review frames are cropped to the window with
+# no upscaling; store frames go on the 2880x1800 canvas (scripts/file-screenshots.py).
 virtual_display_pid=""
 stop_virtual_display() { [[ -z "$virtual_display_pid" ]] || kill "$virtual_display_pid" 2>/dev/null || true; }
 
 hidpi_display() {
   local requirement="${1:-optional}"
-  [[ "$requirement" == required ]] || [[ "${AUN_REVIEW_SHOTS:-0}" == 1 && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || return 0
+  [[ "$requirement" == required || "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || return 0
   if ! command -v displayplacer >/dev/null && ! brew install -q displayplacer; then
     [[ "$requirement" == optional ]]
     return

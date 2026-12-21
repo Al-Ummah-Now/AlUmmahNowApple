@@ -1,4 +1,4 @@
-// Review screenshots only (scripts/screenshots.sh, `hidpi_display`): GitHub's hosted macOS runner has one 1x display
+// Screenshots only (scripts/review-display.sh, `hidpi_display`): GitHub's hosted macOS runner has one 1x display
 // with no HiDPI mode, so the Mac windows were captured at 1x. This keeps a 1440x1100 pt HiDPI (2x) virtual display alive
 // until it is killed, so the Mac review frames are the window at its native 2x. CoreGraphics' virtual display classes
 // are not in the public headers; their interfaces are declared here. Never part of an app target. 1100 pt tall, not
