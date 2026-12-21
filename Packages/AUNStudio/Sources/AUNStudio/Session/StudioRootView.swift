@@ -117,7 +117,9 @@ struct AccountStateBanner: View {
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await session.refreshCreatorAccess() } }
+            guard phase == .active else { return }
+            Task { await session.refreshCreatorAccess() }
+            Task { await session.refreshFeatures() }
         }
     }
 }

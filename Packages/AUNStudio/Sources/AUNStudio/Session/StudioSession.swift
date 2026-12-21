@@ -73,6 +73,8 @@ public final class StudioSession {
     private var channelsGeneration = 0
     private var selectionGeneration = 0
     private var featuresGeneration = 0
+    /// Waits between reads of the features after one fails, so one lost answer does not leave Upload hidden.
+    @ObservationIgnored var featuresRetryDelays: [Duration] = [1, 3, 10, 30, 60].map { .seconds($0) }
 
     public let services: StudioServices
     /// Checks `GET /api/profile` once signed in and prompts to create a profile if `404`.
@@ -337,8 +339,10 @@ public final class StudioSession {
     }
 
     /// Reads `GET /api/me/features` for the current channel, at the same moments as `refreshCreatorAccess`. A failed
-    /// read keeps the last answer; with none, every gated entry stays hidden.
-    public func refreshFeatures() async {
+    /// read keeps the last answer and is tried again in the background; with none, every gated entry stays hidden.
+    public func refreshFeatures() async { await readFeatures(attempt: 0) }
+
+    private func readFeatures(attempt: Int) async {
         guard let accountID = account?.id else { return }
         let channelID = channel?.id
         featuresGeneration += 1
@@ -367,6 +371,20 @@ public final class StudioSession {
             features = fetched
         } catch {
             AUNLog.studio.error("Reading features failed: \(error)")
+            retryFeatures(after: error, attempt: attempt, generation: generation)
+        }
+    }
+
+    /// Any newer read, account or channel moves `featuresGeneration` on, which ends the retries of this one.
+    private func retryFeatures(after error: any Error, attempt: Int, generation: Int) {
+        guard generation == featuresGeneration, attempt < featuresRetryDelays.count,
+            (error as? CoreError) != .signInRequired, (error as? CoreError)?.refusal == nil
+        else { return }
+        let delay = featuresRetryDelays[attempt]
+        Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self, generation == self.featuresGeneration else { return }
+            await self.readFeatures(attempt: attempt + 1)
         }
     }
 
