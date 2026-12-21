@@ -17,6 +17,29 @@ import Testing
         #expect(en == ar)
     }
 
+    @Test func profileCreateStringsHaveEnAndArParity() {
+        let keys = [
+            "profile.create.title",
+            "profile.create.subtitle",
+            "profile.create.displayNameLabel",
+            "profile.create.displayNamePlaceholder",
+            "profile.create.displayNameHint",
+            "profile.create.submit",
+            "profile.create.submitting",
+            "profile.create.validation.displayNameRequired",
+            "profile.create.error.offline",
+            "profile.create.error.failed",
+        ]
+        for language in AppLanguage.allCases {
+            let l10n = L10n(language)
+            for key in keys {
+                let value = l10n(key)
+                #expect(!value.isEmpty && !value.hasPrefix("⟦") && !value.contains("{brand}"), "\(language) \(key)")
+            }
+        }
+        #expect(L10n(.en)("profile.create.title") != L10n(.ar)("profile.create.title"))
+    }
+
     @Test func looksUpByExplicitLanguage() {
         #expect(L10n(.en)("home.title") == "Home")
         #expect(L10n(.ar)("home.title") == "الرئيسية")

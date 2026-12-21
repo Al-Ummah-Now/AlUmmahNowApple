@@ -103,6 +103,16 @@
                 }
                 .frame(minWidth: 520, minHeight: 480)
             }
+            .sheet(item: Binding(get: { session.profileGate.pendingAccount }, set: { _ in })) { account in
+                CreateProfileSheet(
+                    account: account,
+                    gate: session.profileGate,
+                    onCreated: { accountID, displayName in
+                        session.didCreateVideosProfile(accountID: accountID, displayName: displayName)
+                    },
+                    onSignOut: { await session.signOut() }
+                )
+            }
             .overlay(alignment: .bottom) { ViewerNoticeToast(session: session, hidden: showingAccount) }
             .task {
                 await core.telemetry.flush()
@@ -118,7 +128,12 @@
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { core.telemetry.persist() }
-                if phase == .active { Task { await core.telemetry.flush() } }
+                if phase == .active {
+                    Task {
+                        await core.telemetry.flush()
+                        if session.isSignedIn { await session.profileGate.check(account: session.account) }
+                    }
+                }
             }
             // The content's minimum, under the 52-point toolbar: low enough for the review frames' 614-point window
             // (AutomationWindow), which a higher minimum would stretch.

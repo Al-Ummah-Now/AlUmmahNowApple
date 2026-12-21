@@ -145,6 +145,7 @@ extension StudioSession {
 
     /// The account is gone: this window shows the next one, or signed out, and so do the others.
     public func accountDeleted(_ accountID: String, leftover: Set<DeletionLeftover>, contentErased: Bool) async {
+        profileGate.forget(accountID: accountID)
         refreshDeletions()
         composer.discard(of: accountID)
         await showRemaining(without: accountID)

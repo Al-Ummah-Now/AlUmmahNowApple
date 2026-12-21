@@ -1709,3 +1709,15 @@
 /* Studio upload: no room on the device for the copy of a picked video */
 "studio.upload.noRoom.title" = "Not enough space on this device";
 "studio.upload.noRoom.body" = "To add “%1$@”, Studio needs %2$@ of free space, and this device has %3$@ free. Free up space, then try again.";
+
+/* Videos profile creation prompt */
+"profile.create.title" = "Create your profile";
+"profile.create.subtitle" = "Choose the display name shown on {brand}.";
+"profile.create.displayNameLabel" = "Display name";
+"profile.create.displayNamePlaceholder" = "How your name appears";
+"profile.create.displayNameHint" = "You can change this anytime in your profile settings.";
+"profile.create.submit" = "Create profile";
+"profile.create.submitting" = "Creating profile…";
+"profile.create.validation.displayNameRequired" = "Enter a display name to continue.";
+"profile.create.error.offline" = "You’re offline. Check your connection and try again.";
+"profile.create.error.failed" = "We couldn’t create your profile right now. Try again.";

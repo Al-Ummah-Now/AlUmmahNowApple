@@ -73,6 +73,10 @@ public enum StudioBootstrap {
             services.deletion = NativeDeletionService(
                 apiBaseURL: environment.apiBaseURL, authIssuer: environment.authIssuer, proofs: proofs)
             services.deletionRecords = KeychainDeletionRecords(service: "\(bundleID).deletions")
+            services.videosProfile =
+                defaults.bool(forKey: "AUNFixtureSignedIn")
+                ? FixtureVideosProfileService()
+                : NativeVideosProfileService(environment: environment, accounts: accounts, proofs: proofs)
             let telemetry = CoreTelemetryService.live(
                 environment: environment, bundle: bundle, defaults: defaults,
                 userAgentPrefix: "\(AppBrand.current.token)-Studio-Apple", bufferFilename: "studio-telemetry-buffer.json")
