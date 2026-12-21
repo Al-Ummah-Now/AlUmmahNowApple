@@ -118,6 +118,34 @@ struct StudioFeaturesTests {
         #expect(!session.showsUpload)
     }
 
+    @Test func aFailedFirstReadIsTriedAgainSoUploadComesBack() async {
+        let studio = FeatureStudio(.failure(.offline))
+        let session = session(studio)
+        session.featuresRetryDelays = [.milliseconds(20), .milliseconds(20), .milliseconds(20), .milliseconds(500)]
+        await session.start()
+        #expect(!session.showsUpload)
+        await studio.set(.success(UserFeatures(on: [.upload])))
+        await settle { session.showsUpload }
+        #expect(session.showsUpload, "Upload shows without a relaunch")
+    }
+
+    @Test func retriesStopAtTheLastDelayAndWhenTheAccountMustSignIn() async {
+        let offline = FeatureStudio(.failure(.offline))
+        let failing = session(offline)
+        failing.featuresRetryDelays = [.milliseconds(5), .milliseconds(5)]
+        await failing.start()
+        await settle { await offline.reads.count >= 3 }
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await offline.reads.count == 3, "the first read and one per delay")
+
+        let signedOut = FeatureStudio(.failure(.signInRequired))
+        let expired = session(signedOut)
+        expired.featuresRetryDelays = [.milliseconds(5)]
+        await expired.start()
+        try? await Task.sleep(for: .milliseconds(100))
+        #expect(await signedOut.reads.count == 1)
+    }
+
     @Test func analyticsHidesOnFeatureOffUntilTheChannelChanges() async {
         let studio = FeatureStudio(.success(.all))
         let session = session(studio)
