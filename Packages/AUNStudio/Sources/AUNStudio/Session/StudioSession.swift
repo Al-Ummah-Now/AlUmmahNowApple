@@ -75,6 +75,8 @@ public final class StudioSession {
     private var featuresGeneration = 0
 
     public let services: StudioServices
+    /// Checks `GET /api/profile` once signed in and prompts to create a profile if `404`.
+    public let profileGate: VideosProfileGate
     private let uploadEvents = UploadQueueEvents()
     public let uploads: UploadQueue
     /// What was picked and not sent yet, in this window.
@@ -96,6 +98,7 @@ public final class StudioSession {
         defaults: UserDefaults = .standard
     ) {
         self.services = services
+        profileGate = VideosProfileGate(service: services.videosProfile)
         self.uploads = uploads
         self.authenticator = authenticator
         self.passkeyAuthenticator = passkeyAuthenticator
@@ -131,6 +134,7 @@ public final class StudioSession {
         if let active = await nextActiveAccount() {
             selectAccount(active)
             await loadChannels()
+            await profileGate.check(account: account)
         } else {
             resetSignedOut()
         }
@@ -281,6 +285,7 @@ public final class StudioSession {
     }
 
     func resetSignedOut() {
+        profileGate.reset()
         channelsGeneration += 1
         selectionGeneration += 1
         featuresGeneration += 1
@@ -518,9 +523,22 @@ extension StudioSession {
         if account?.id == available.id { account = available } else { selectAccount(available) }
         if notice?.key == "studio.error.signIn" { notice = nil }
         await loadChannels()
+        await profileGate.check(account: account)
+    }
+
+    /// Updates the in-memory account name and refreshes creator access after creating a Videos profile.
+    public func didCreateVideosProfile(accountID: String, displayName: String) async {
+        if let index = accounts.firstIndex(where: { $0.id == accountID }) {
+            accounts[index].displayName = displayName
+        }
+        if account?.id == accountID {
+            account?.displayName = displayName
+            await refreshCreatorAccess()
+        }
     }
 
     private func selectAccount(_ next: StudioAccount) {
+        profileGate.reset()
         channelsGeneration += 1
         selectionGeneration += 1
         featuresGeneration += 1

@@ -23,13 +23,18 @@ public enum ViewerAccountBootstrap {
                 environment: environment, bundleID: bundleID, callbackScheme: callbackScheme)
             let photo = ViewerProfilePhoto(environment: environment, accounts: accounts)
             let studio = NativeStudioService(baseURL: environment.apiBaseURL, accounts: accounts)
+            let videosProfile: any VideosProfileServicing =
+                defaults.bool(forKey: "AUNFixtureSignedIn")
+                ? FixtureVideosProfileService()
+                : NativeVideosProfileService(environment: environment, accounts: accounts)
             return ViewerAccountServices(
                 environment: environment, accounts: accounts,
                 deletion: NativeDeletionService(
                     apiBaseURL: environment.apiBaseURL, authIssuer: environment.authIssuer, proofs: nil),
                 deletionRecords: KeychainDeletionRecords(service: "\(bundleID).deletions"),
                 profilePhoto: { try await photo.load(accountID: $0) },
-                managedChannels: { try await studio.channels(accountID: $0) })
+                managedChannels: { try await studio.channels(accountID: $0) },
+                videosProfile: videosProfile)
         } catch {
             // No client in this build: the app stays a guest (nothing signs in, nothing is deleted).
             AUNLog.network.fault("Viewer sign-in could not start: \(error)")

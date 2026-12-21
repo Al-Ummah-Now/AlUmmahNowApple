@@ -78,6 +78,16 @@
             .sheet(isPresented: $showEvents) {
                 EventsCalendarSheetView(environment: core.environment, service: core.events)
             }
+            .sheet(item: Binding(get: { session.profileGate.pendingAccount }, set: { _ in })) { account in
+                CreateProfileSheet(
+                    account: account,
+                    gate: session.profileGate,
+                    onCreated: { accountID, displayName in
+                        session.didCreateVideosProfile(accountID: accountID, displayName: displayName)
+                    },
+                    onSignOut: { await session.signOut() }
+                )
+            }
             .task {
                 await core.telemetry.flush()
                 if session.phase == .loading { await session.start() }
@@ -95,7 +105,12 @@
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { core.telemetry.persist() }
-                if phase == .active { Task { await core.telemetry.flush() } }
+                if phase == .active {
+                    Task {
+                        await core.telemetry.flush()
+                        if session.isSignedIn { await session.profileGate.check(account: session.account) }
+                    }
+                }
             }
             // Signing out closes the library and every page under it.
             .onChange(of: session.isSignedIn) { _, signedIn in

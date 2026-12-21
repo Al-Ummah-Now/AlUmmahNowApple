@@ -23,6 +23,8 @@ public final class ViewerSession {
     public let services: ViewerAccountServices
     /// The bearer token for every viewer service (`CoreBridge.auth`).
     public let auth: AccountAuthSession
+    /// Checks `GET /api/profile` once signed in and prompts to create a profile if `404`.
+    public let profileGate: VideosProfileGate
     /// Before the account's refresh token is revoked (sign-out, deletion): the push registration leaves with it.
     public var onBeforeSignOut: ((_ bearerToken: String?) async -> Void)?
     private let authenticator: any WebAuthenticating
@@ -33,6 +35,7 @@ public final class ViewerSession {
         self.services = services
         self.authenticator = authenticator
         auth = AccountAuthSession(accounts: services.accounts)
+        profileGate = VideosProfileGate(service: services.videosProfile)
     }
 
     public private(set) var channels: [StudioChannel] = []
@@ -90,6 +93,7 @@ public final class ViewerSession {
         await refreshChannels()
         phase = account == nil ? .signedOut : .signedIn
         generation += 1
+        await profileGate.check(account: account)
     }
 
     public func signIn() async {
@@ -110,11 +114,18 @@ public final class ViewerSession {
             await refreshChannels()
             phase = .signedIn
             generation += 1
+            await profileGate.check(account: signedIn)
         } catch {
             if (error as? CoreError) == .cancelled { return }
             AUNLog.network.error("Viewer sign-in failed: \(error)")
             notice = "viewer.account.signInFailed"
         }
+    }
+
+    /// Updates the in-memory account name immediately after creating the Videos profile.
+    public func didCreateVideosProfile(accountID: String, displayName: String) {
+        guard account?.id == accountID else { return }
+        account?.displayName = displayName
     }
 
     /// Signs out of this device and revokes the refresh token. Never blocked by the network.
@@ -130,6 +141,7 @@ public final class ViewerSession {
     }
 
     private func showSignedOut() {
+        profileGate.reset()
         profilePhotoURL = nil
         channels = []
         account = nil
@@ -226,6 +238,7 @@ extension ViewerSession: AccountDeletionHost {
     }
 
     public func accountDeleted(_ accountID: String, leftover: Set<DeletionLeftover>, contentErased: Bool) async {
+        profileGate.forget(accountID: accountID)
         refreshDeletions()
         if account?.id == accountID { showSignedOut() }
         notice = Self.deletedNotice(contentErased: contentErased)
@@ -250,6 +263,7 @@ extension ViewerSession: AccountDeletionHost {
             account = signedIn
             await refreshChannels()
             generation += 1
+            await profileGate.check(account: signedIn)
             return .other(restored: false)
         } catch {
             AUNLog.network.error("Sign-in for a deletion failed: \(error)")

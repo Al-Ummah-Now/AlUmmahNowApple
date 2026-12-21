@@ -194,6 +194,53 @@ struct StudioSessionTests {
         await session.signOut("fixture-account-1")
         #expect(unregistered == ["fixture-account-1"])
     }
+
+    @Test func videosProfileCheckPromptsOn404AndSkipsFixturesAndRefusals() async {
+        // Launch while signed in with missing profile prompts.
+        var launchServices = StudioServices.fixtures(signedIn: true)
+        launchServices.videosProfile = FixtureVideosProfileService(initialStatus: .missing)
+        let launchSession = StudioSession(
+            services: launchServices, authenticator: FixtureWebAuthenticator(), defaults: defaults())
+        await launchSession.start()
+        #expect(launchSession.profileGate.pendingAccount?.id == FixtureAccountService.creator.id)
+
+        // Submitting updates account display name and dismisses.
+        launchSession.profileGate.displayName = "Studio Creator"
+        let created = await launchSession.profileGate.submit { id, name in
+            await launchSession.didCreateVideosProfile(accountID: id, displayName: name)
+        }
+        #expect(created)
+        #expect(launchSession.profileGate.pendingAccount == nil)
+        #expect(launchSession.account?.displayName == "Studio Creator")
+
+        // Post sign-in with missing profile prompts.
+        var signInServices = StudioServices.fixtures(signedIn: false)
+        signInServices.videosProfile = FixtureVideosProfileService(initialStatus: .missing)
+        let signInSession = StudioSession(
+            services: signInServices, authenticator: FixtureWebAuthenticator(), defaults: defaults())
+        await signInSession.start()
+        #expect(signInSession.profileGate.pendingAccount == nil)
+        await signInSession.signIn()
+        #expect(signInSession.profileGate.pendingAccount?.id == FixtureAccountService.creator.id)
+
+        // Refused (banned / pending deletion) and default fixtures never prompt.
+        for status in [
+            VideosProfileStatus.exists,
+            .refused(Refusal(code: Refusal.banned)),
+            .refused(Refusal(code: Refusal.accountPendingDeletion)),
+            .unavailable,
+        ] {
+            var services = StudioServices.fixtures(signedIn: true)
+            services.videosProfile = FixtureVideosProfileService(initialStatus: status)
+            let session = StudioSession(services: services, authenticator: FixtureWebAuthenticator(), defaults: defaults())
+            await session.start()
+            #expect(session.profileGate.pendingAccount == nil)
+        }
+
+        let fixtureSession = session(signedIn: true)
+        await fixtureSession.start()
+        #expect(fixtureSession.profileGate.pendingAccount == nil)
+    }
 }
 
 extension StudioSession {

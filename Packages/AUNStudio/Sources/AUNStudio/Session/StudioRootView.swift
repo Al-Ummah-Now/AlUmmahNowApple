@@ -43,6 +43,16 @@ public struct StudioRootView: View {
             }
         }
         .passkeyDialog(session: session)
+        .sheet(item: Binding(get: { session.profileGate.pendingAccount }, set: { _ in })) { account in
+            CreateProfileSheet(
+                account: account,
+                gate: session.profileGate,
+                onCreated: { accountID, displayName in
+                    await session.didCreateVideosProfile(accountID: accountID, displayName: displayName)
+                },
+                onSignOut: { await session.signOut(account.id) }
+            )
+        }
         .environment(window)
         .task {
             await session.start()
@@ -62,6 +72,9 @@ public struct StudioRootView: View {
             Task {
                 await session.services.telemetry.flush()
                 await onForeground?(activeAccountID)
+                if session.phase == .signedIn {
+                    await session.profileGate.check(account: session.account)
+                }
             }
             if session.openDeletions.contains(where: { $0.stage == .deleteSent }) {
                 Task { await session.checkDeletions() }

@@ -23,6 +23,8 @@ public struct StudioServices: Sendable {
     /// Account deletion, and how far each one that started here got. Without them nothing is ever deleted.
     public var deletion: any DeletionServicing = UnavailableDeletionService()
     public var deletionRecords: any DeletionRecordStoring = MemoryDeletionRecords()
+    /// Checks and creates the signed-in account's Videos profile (`GET /api/profile`, `POST /api/profiles`).
+    public var videosProfile: any VideosProfileServicing = FixtureVideosProfileService()
     /// Opt-in telemetry & crash reporting (off by default).
     public var telemetry: any TelemetryServicing = NullTelemetryService.shared
     /// The auth server's native passkey endpoints (sign-in with a passkey, add a passkey).

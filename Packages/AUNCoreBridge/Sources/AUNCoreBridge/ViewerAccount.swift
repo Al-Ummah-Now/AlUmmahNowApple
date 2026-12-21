@@ -6,6 +6,7 @@ public struct ViewerAccountServices: Sendable {
     public var accounts: any AccountServicing
     public var profilePhoto: @Sendable (String) async throws -> URL?
     public var managedChannels: @Sendable (String) async throws -> [StudioChannel]
+    public var videosProfile: any VideosProfileServicing
     public var deletion: any DeletionServicing
     public var deletionRecords: any DeletionRecordStoring
 
@@ -14,10 +15,12 @@ public struct ViewerAccountServices: Sendable {
         deletion: any DeletionServicing = UnavailableDeletionService(),
         deletionRecords: any DeletionRecordStoring = MemoryDeletionRecords(),
         profilePhoto: @escaping @Sendable (String) async throws -> URL? = { _ in nil },
-        managedChannels: @escaping @Sendable (String) async throws -> [StudioChannel] = { _ in [] }
+        managedChannels: @escaping @Sendable (String) async throws -> [StudioChannel] = { _ in [] },
+        videosProfile: any VideosProfileServicing = FixtureVideosProfileService()
     ) {
         self.profilePhoto = profilePhoto
         self.managedChannels = managedChannels
+        self.videosProfile = videosProfile
         self.environment = environment
         self.accounts = accounts
         self.deletion = deletion

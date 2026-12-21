@@ -1709,3 +1709,15 @@
 /* Studio upload: no room on the device for the copy of a picked video */
 "studio.upload.noRoom.title" = "لا توجد مساحة كافية على هذا الجهاز";
 "studio.upload.noRoom.body" = "لإضافة «%1$@» يحتاج الاستوديو إلى %2$@ من المساحة الفارغة، والمتاح في هذا الجهاز %3$@ فقط. أفرغ بعض المساحة ثم حاول مرة أخرى.";
+
+/* إنشاء ملف المرئيات الشخصي */
+"profile.create.title" = "أنشئ ملفك الشخصي";
+"profile.create.subtitle" = "اختر اسم العرض الذي سيظهر على {brand}.";
+"profile.create.displayNameLabel" = "اسم العرض";
+"profile.create.displayNamePlaceholder" = "كيف يظهر اسمك";
+"profile.create.displayNameHint" = "يمكنك تغييره في أي وقت من إعدادات ملفك الشخصي.";
+"profile.create.submit" = "إنشاء الملف الشخصي";
+"profile.create.submitting" = "جارٍ إنشاء الملف الشخصي…";
+"profile.create.validation.displayNameRequired" = "أدخل اسم العرض للمتابعة.";
+"profile.create.error.offline" = "أنت غير متصل بالإنترنت. تحقق من اتصالك وحاول مرة أخرى.";
+"profile.create.error.failed" = "تعذر إنشاء ملفك الشخصي الآن. حاول مرة أخرى.";
