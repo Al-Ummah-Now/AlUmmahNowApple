@@ -203,6 +203,8 @@ jobs:
           fi
       - run: bash scripts/install-xcodegen.sh
       - if: steps.gate.outputs.run == 'true'
+        # Only the gate and the upload use the Apple keys: the tools these steps install and run get none.
+        env: {ASC_KEY_ID: '', ASC_ISSUER_ID: '', ASC_KEY_P8: '', DEVELOPER_ID_P12: '', DEVELOPER_ID_P12_PASSWORD: ''}
         run: brew install fastlane && scripts/generate.sh
       - if: steps.gate.outputs.run == 'true'
         id: spmkey
@@ -214,6 +216,7 @@ jobs:
           path: build/DerivedData/SourcePackages
           key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
       - if: steps.gate.outputs.run == 'true'
+        env: {ASC_KEY_ID: '', ASC_ISSUER_ID: '', ASC_KEY_P8: '', DEVELOPER_ID_P12: '', DEVELOPER_ID_P12_PASSWORD: ''}
         run: scripts/screenshots.sh ${{ matrix.screenshots }} build/screenshots
         timeout-minutes: 95
       - if: steps.gate.outputs.run == 'true'
