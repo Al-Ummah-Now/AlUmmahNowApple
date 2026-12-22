@@ -30,8 +30,32 @@ hides another's result, and a job that cannot sign or upload fails with an `::er
 | `build` StudioIOS, ViewerIOS (Release, QA) | archive, distribution signing at export (below), upload to App Store Connect → TestFlight (iPhone + iPad) | the four secrets above + the app record |
 | `build` ViewerTV (Release, QA) | the same for Apple TV → TestFlight (tvOS) | the four secrets above + the app record |
 | `build` ViewerMac (Release, QA) | Mac App Store build → App Store Connect → TestFlight for Mac | the four secrets above + the app record |
+| `notes` | What's new per app from the merged pull requests (below); if it fails, builds go on and only the texts wait for a re-run | nothing |
+| `what-to-test` | the same text as TestFlight's What to Test on every build this run uploaded, production and QA (`scripts/asc_testflight.py what-to-test`); waits up to 30 minutes for the builds to appear, then fails naming those without a text. No upload is lost: re-run the job | an upload |
 | `publish` | GitHub release with the Studio for Mac files and `SHA256SUMS.txt`; runs even if other apps failed, but needs both Studio for Mac builds | nothing (unsigned files are marked `-unsigned`) |
 | `listings` (runs even if some builds failed) | per app in `APPLE_LISTINGS`: screenshots generated in the job + `store/apple/<app>/metadata` → App Store Connect for this version (`fastlane deliver`, no binary, **no review submission**) | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` + repository variable `APPLE_LISTINGS` |
+
+### What's new
+
+**What's New** and TestFlight's **What to Test** come from the pull requests. Each one has `Release note: …` and
+`Release note (ar): …` in its description, or only `Release note: none` (checked by `release-note-check.yml`).
+`scripts/release_notes.py` gives an app the notes that concern it:
+
+1. `Release note apps: studio, viewer-tv`, when the description has that line;
+2. else the title's scope (`fix(studio): …`, `fix(mac): …`). When it names several apps, those built from a changed file,
+   or all of them if none is;
+3. else every app built from a changed file, from the dependencies in `project.yml` and `Packages/*/Package.swift`.
+
+The shared packages are built into the iPhone, TV and Mac apps alike, so a change there that shows on some devices only
+needs the `Release note apps:` line (`viewer-ios`, not «on iPhone» in the Mac app's notes).
+
+Names: `viewer-ios`, `viewer-tv`, `viewer-mac`, `studio-ios`, `studio-mac`; `viewer`, `studio`, `ios`, `tv` and `mac` for
+all of that kind; `admin` for none (staff only). Newest first, whole notes only, the same ones in both languages, at most
+4,000 bytes per language (TestFlight counts bytes; an Arabic letter is two). Notes follow the listings' copy tone and have
+no emoji or `<`. A rebuild (`v1.2.3-2`) repeats the notes since the version before `v1.2.3`. Studio for Mac's notes are in
+the GitHub release. An app without notes gets the checked-in `release_notes.txt`, which stays generic. To correct a note
+before a release, edit the pull request's description. To preview (it writes the files; do not commit them):
+`python3 scripts/release_notes.py write --until origin/main --since <last tag>`.
 
 ### How each app is signed on CI (learned from v0.1.9 and v0.1.10, 2026-12-18)
 
@@ -124,7 +148,7 @@ store/apple/apps.json                          app → scheme, bundle id, delive
 store/apple/<app>/metadata/{en-US,ar-SA}/
   name.txt              ≤ 30        subtitle.txt          ≤ 30
   promotional_text.txt  ≤ 170       keywords.txt          ≤ 100 bytes (UTF-8, comma-separated)
-  description.txt       ≤ 4000      release_notes.txt     ≤ 4000 ("What's New"; edit before each release)
+  description.txt       ≤ 4000      release_notes.txt     ≤ 4000 (generic; "What's new" above)
   privacy_url.txt  support_url.txt  marketing_url.txt     https, in the listing's language
 store/apple/app-privacy.{md,json}              App Privacy answers drawn from the code, with sources
 store/apple/age-rating.{md,json}               Age rating answers per record, with sources
