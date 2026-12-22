@@ -86,7 +86,7 @@
                     .navigationTitle(l10n("app.name"))
                     .fanousHeaderBar()
             }
-            .environment(\.viewerSubscriptionSession, .init(generation: session.generation) { showingAccount = true })
+            .environment(\.viewerSubscriptionSession, .init(session) { showingAccount = true })
             .environment(actions)
             .environment(\.openViewerDestination, OpenViewerDestination { open($0) })
             .sheet(isPresented: $showingBlocked) {
@@ -124,6 +124,8 @@
                 if let loaded = try? await core.events.viewerFeatures() { features = loaded }
                 badge = NotificationBadge()
                 if session.isSignedIn, let loaded = try? await core.notifications.badge() { badge = loaded }
+            }
+            .task(id: session.generation) {
                 await ViewerOwnershipStore.shared.load(core: core, userID: session.isSignedIn ? session.account?.id : nil)
             }
             .onChange(of: scenePhase) { _, phase in
@@ -193,11 +195,13 @@
         @Environment(\.l10n) private var l10n
         @Environment(\.openWindow) private var openWindow
         @State private var actions: ViewerActions
+        private let session: ViewerSession
         private let destination: ViewerDestination
         private let core: CoreBridge
 
         /// `session`: the app's one viewer session, so like, subscribe, save and report act as the signed-in viewer.
         public init(destination: ViewerDestination, core: CoreBridge, session: ViewerSession) {
+            self.session = session
             self.destination = destination
             self.core = core
             _actions = State(initialValue: ViewerActions(core: core, session: session))
@@ -226,6 +230,14 @@
                 }
             }
             .environment(actions)
+            .environment(\.viewerSubscriptionSession, .init(session))
+            .task(id: session.generation) {
+                // A restored watch window can be the only open window.
+                let userID = actions.currentUserID
+                if ViewerOwnershipStore.shared.ownership.userID != userID {
+                    await ViewerOwnershipStore.shared.load(core: core, userID: userID)
+                }
+            }
             .environment(
                 \.openViewerDestination, OpenViewerDestination { openWindow(id: ViewerRootView.watchWindowID, value: $0) }
             )

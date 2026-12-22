@@ -7,6 +7,7 @@
     /// mode and its countdown, a subscribers-only chat's Subscribe, and why the last message was refused.
     struct LiveChatComposer: View {
         @Environment(\.l10n) private var l10n
+        @Environment(\.viewerSubscriptionSession) private var session
         @State private var gate = TermsGate()
         @FocusState private var focused: Bool
         @Bindable var writer: LiveChatWriter
@@ -30,9 +31,11 @@
                         Text(l10n("viewer.chat.subscribersOnly")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        Button(l10n("viewer.actions.subscribe")) { Task { await writer.subscribe() } }
-                            .buttonStyle(FanousButtonStyle(.primary))
-                            .accessibilityIdentifier("chat-subscribe")
+                        if session.canSubscribe(to: writer.channelID) {
+                            Button(l10n("viewer.actions.subscribe")) { Task { await writer.subscribe() } }
+                                .buttonStyle(FanousButtonStyle(.primary))
+                                .accessibilityIdentifier("chat-subscribe")
+                        }
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("chat-subscribers-only")
