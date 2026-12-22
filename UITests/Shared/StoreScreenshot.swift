@@ -47,6 +47,9 @@ enum StoreScreenshot {
     }
 
     #if os(macOS)
+        /// The Mac viewer's window height at which Home ends below the first Trending row, never through a card.
+        static let viewerHomeHeight: CGFloat = 634
+
         /// Whether the front window opened at `height` points (`-AUNWindowHeight`): a window that reopened at another
         /// height would move every frame edge.
         @MainActor

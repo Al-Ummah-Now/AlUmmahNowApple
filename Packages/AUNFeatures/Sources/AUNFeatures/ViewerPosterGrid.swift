@@ -24,7 +24,7 @@ struct ViewerPosterButton: View {
 
     var body: some View {
         Button(action: action) {
-            VideoCardContent(video: video)
+            VideoCardContent(video: video).tvCardInset()
         }
         #if os(tvOS)
             .buttonStyle(.card)
@@ -64,5 +64,17 @@ struct ViewerCollectionPoster: View {
             Text(title).font(.headline).foregroundStyle(Fanous.textPrimary).lineLimit(2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .tvCardInset()
+    }
+}
+
+extension View {
+    /// The Apple TV card style draws a plate around the label: keep the artwork and text off its edges, as on Home.
+    func tvCardInset() -> some View {
+        #if os(tvOS)
+            padding(12)
+        #else
+            self
+        #endif
     }
 }

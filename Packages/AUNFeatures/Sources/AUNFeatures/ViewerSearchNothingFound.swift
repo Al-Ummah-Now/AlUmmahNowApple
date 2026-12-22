@@ -50,11 +50,11 @@ struct ViewerSearchNothingFound: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
             Text(l10n("viewer.search.empty"))
-                .fanousFont(.title).foregroundStyle(Fanous.part(\.emptyTitle))
+                .emptyFont(.title, tv: .title3.weight(.bold)).foregroundStyle(Fanous.part(\.emptyTitle))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("viewer-search-empty")
             Text(l10n("viewer.search.empty.message", Self.shown(query)))
-                .fanousFont(.body).foregroundStyle(Fanous.part(\.emptyBody))
+                .emptyFont(.body, tv: .body).foregroundStyle(Fanous.part(\.emptyBody))
         }
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -84,5 +84,16 @@ struct ViewerSearchNothingFound: View {
                 }
             }
         }
+    }
+}
+
+extension View {
+    /// The theme's text, or on Apple TV the system's ten-foot text, as the list rows and headings beside it.
+    @ViewBuilder fileprivate func emptyFont(_ role: FanousTextRole, tv: Font) -> some View {
+        #if os(tvOS)
+            font(tv)
+        #else
+            fanousFont(role)
+        #endif
     }
 }

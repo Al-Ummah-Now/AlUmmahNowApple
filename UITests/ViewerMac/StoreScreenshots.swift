@@ -8,12 +8,12 @@ final class StoreScreenshots: XCTestCase {
     }
 
     /// Window heights (points) at which each frame ends below whole content, never through a card: the window bottom
-    /// is a crop (UITests/Shared/FrameEdges.swift). Home ends below the first Trending row (cards to 602) and Watch
+    /// is a crop (UITests/Shared/FrameEdges.swift). Home ends below the first Trending row (cards to 622) and Watch
     /// below the chapters and the second Up next card's channel line (870 points down the window; the third card starts at
     /// 885), each with the 8-point gap. The channel row with Subscribe, and the Like / Save row under it, put Up next
     /// lower, so the window can no longer end between the first and second cards without cutting a chapter.
     /// Measured with the scroll indicators off (screenshot runs), which gives the content the scroller's width back.
-    private let homeHeight: CGFloat = 614
+    private let homeHeight = StoreScreenshot.viewerHomeHeight
     private let watchHeight: CGFloat = 881
     private var size: [String] {
         ["-AUNWindowHeight", "\(Int(homeHeight))", "-AUNWatchWindowHeight", "\(Int(watchHeight))"]
