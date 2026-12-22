@@ -18,7 +18,9 @@
         private var isPad: Bool { width == .regular }
 
         var body: some View {
-            content
+            // One view around the pages: put on the pages themselves, the task and the closing below would run again each
+            // time one page takes the place of another, and closing takes the stream away.
+            ZStack { content }
                 .tint(Fanous.link)
                 .confirmsLiveEnd($confirmsEnd) { Task { await model.end() } }
                 .task(id: session.creatorTerms.gate == nil) {
