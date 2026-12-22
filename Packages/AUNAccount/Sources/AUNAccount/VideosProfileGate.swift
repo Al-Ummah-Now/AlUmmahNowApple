@@ -11,6 +11,8 @@ import Observation
 public final class VideosProfileGate {
     /// Non-nil only when `GET /api/profile` answered `404` for the active account.
     public private(set) var pendingAccount: StudioAccount?
+    /// Account restrictions come from the same profile read as the prompt.
+    public private(set) var refusal: Refusal?
     /// Bound to the single Display name input; cleared after successful creation.
     public var displayName = "" {
         didSet {
@@ -67,7 +69,7 @@ public final class VideosProfileGate {
 
     /// Checks whether `account` has a Videos profile. Skips guests, accounts needing re-auth, and accounts already
     /// verified in this session.
-    public func check(account: StudioAccount?) async {
+    public func check(account: StudioAccount?, refresh: Bool = false) async {
         checkGeneration += 1
         let generation = checkGeneration
 
@@ -75,7 +77,7 @@ public final class VideosProfileGate {
             clearPrompt()
             return
         }
-        if verifiedAccountIDs.contains(account.id) {
+        if !refresh && verifiedAccountIDs.contains(account.id) {
             clearPrompt()
             return
         }
@@ -87,15 +89,20 @@ public final class VideosProfileGate {
         let status = await service.status(accountID: account.id)
         guard generation == checkGeneration else { return }
 
+        refusal = nil
         switch status {
         case .exists:
             verifiedAccountIDs.insert(account.id)
             clearPrompt()
         case .missing:
+            verifiedAccountIDs.remove(account.id)
             displayName = Self.prefillDisplayName(from: account)
             errorKey = nil
             pendingAccount = account
-        case .refused, .unavailable:
+        case .refused(let reason):
+            refusal = reason
+            clearPrompt()
+        case .unavailable:
             // Fail-safe: never prompt on 403 (videos_banned / videos_account_pending_deletion), 401, or transient errors.
             clearPrompt()
         }
@@ -149,6 +156,7 @@ public final class VideosProfileGate {
 
     /// Clears any active prompt and invalidates in-flight checks (called on sign-out).
     public func reset() {
+        refusal = nil
         checkGeneration += 1
         clearPrompt()
     }

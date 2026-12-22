@@ -17,6 +17,33 @@ struct ManageServiceTests {
         return Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { $1 })
     }
 
+    @Test func channelCreationSendsOnlyTheNameAndOwnsTheReply() async throws {
+        let studio = service { request in
+            #expect(request.httpMethod == "POST")
+            #expect(request.url?.path == "/api/channels")
+            #expect(request.value(forHTTPHeaderField: "Idempotency-Key") != nil)
+            let body = try JSONDecoder().decode([String: String].self, from: StubURLProtocol.body(of: request))
+            #expect(body == ["name": "قناتي"])
+            return (201, [:], Data(#"{"result":{"channel":{"id":"new","name":"قناتي","handle":"mine"}}}"#.utf8))
+        }
+        let channel = try await studio.createChannel(name: "  قناتي ", accountID: FixtureAccountService.creator.id)
+        #expect(channel == StudioChannel(id: "new", name: "قناتي", handle: "mine", role: .owner))
+    }
+
+    @Test func malformedCreationAndRefusalsReachTheForm() async {
+        for (status, body, expected) in [
+            (201, #"{"data":{"id":""}}"#, CoreError.decoding),
+            (409, #"{"error":"taken"}"#, .conflict("taken")),
+            (403, #"{"code":"uploads_by_invitation"}"#, .refused(Refusal(code: Refusal.uploadsByInvitation))),
+            (422, "{}", .invalid("")), (404, "{}", .notFound),
+        ] {
+            let studio = service { _ in (status, [:], Data(body.utf8)) }
+            await #expect(throws: expected) {
+                try await studio.createChannel(name: "Mine", accountID: FixtureAccountService.creator.id)
+            }
+        }
+    }
+
     @Test func contentSendsTheFiltersAndDecodesStudioFields() async throws {
         let body = """
             {"success":true,"result":{"items":[{"id":"v1","title":"T","titleLocalized":{"ar":"ع"},"isPublic":false,

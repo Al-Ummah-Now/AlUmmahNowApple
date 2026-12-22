@@ -302,26 +302,15 @@ struct IdentityMenu: View {
 /// Dashboard: the channel being worked in and who is signed in, then what needs attention (recent uploads and their
 /// processing, comments awaiting review, drafts and scheduled videos). A section whose feature is off is not shown.
 struct StudioHomeView: View {
-    @Environment(\.l10n) private var l10n
     let session: StudioSession
 
     var body: some View {
-        Group {
-            switch session.channelsState {
-            case .idle, .loading:
-                ThemeLoader()
-            case .failed:
-                ErrorStateView { Task { await session.loadChannels() } }
-            case .loaded:
-                if let channel = session.channel, let accountID = session.account?.id {
-                    DashboardContent(session: session, channel: channel, accountID: accountID).id("\(accountID):\(channel.id)")
-                } else {
-                    EmptyStateView(title: l10n("studio.channel.none"), message: l10n("studio.channel.noneMessage"))
-                        .accessibilityIdentifier("no-channels")
-                }
-            }
+        if session.channelsState == .loaded, let channel = session.channel, let accountID = session.account?.id {
+            DashboardContent(session: session, channel: channel, accountID: accountID)
+                .id("\(accountID):\(channel.id)").fanousPage()
+        } else {
+            FirstChannelView(session: session)
         }
-        .fanousPage()
     }
 }
 

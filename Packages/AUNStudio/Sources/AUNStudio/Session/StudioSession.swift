@@ -2,30 +2,6 @@ import AUNCoreBridge
 import Foundation
 import Observation
 
-/// A message for the person, by L10n key.
-public struct StudioNotice: Identifiable, Hashable, Sendable {
-    public let id = UUID()
-    public let key: String
-    /// Says what went wrong; otherwise it only tells.
-    public let isError: Bool
-    /// Adds when the sign-in record of a deleted account is purged.
-    public let purgeDays: Int?
-
-    public init(_ key: String, isError: Bool = true, purgeDays: Int? = nil) {
-        self.key = key
-        self.isError = isError
-        self.purgeDays = purgeDays
-    }
-
-    /// `DeletionBanner` shows these, in every state of every tab; screens with notices of their own leave them out.
-    var isAboutDeletion: Bool { key.hasPrefix("studio.deleteAccount.") }
-
-    static func from(_ error: any Error) -> StudioNotice? {
-        if (error as? CoreError) == .cancelled { return nil }
-        return StudioFailure.message(error).map { StudioNotice($0.key) }
-    }
-}
-
 /// Signed-in accounts, the active one, and the channel Studio works in.
 @MainActor @Observable
 public final class StudioSession {
@@ -39,6 +15,8 @@ public final class StudioSession {
     public private(set) var allChannels: [StudioChannel] = []
     public private(set) var channelsState: ChannelsState = .idle
     public private(set) var channel: StudioChannel?
+    private(set) var firstChannel: FirstChannelModel?
+    private(set) var channelReadError: String?
     public internal(set) var isSigningIn = false
     public private(set) var isAddingPasskey = false
     /// False once Auth said adding a passkey is not offered (`feature_off`): the entry point is hidden.
@@ -140,7 +118,7 @@ public final class StudioSession {
         if let active = await nextActiveAccount() {
             selectAccount(active)
             await loadChannels()
-            await profileGate.check(account: account)
+            if firstChannel == nil { await profileGate.check(account: account) }
         } else {
             resetSignedOut()
         }
@@ -292,6 +270,7 @@ public final class StudioSession {
 
     func resetSignedOut() {
         profileGate.reset()
+        firstChannel = nil
         channelsGeneration += 1
         selectionGeneration += 1
         featuresGeneration += 1
@@ -479,6 +458,8 @@ public final class StudioSession {
         selectionGeneration += 1
         let selection = selectionGeneration
         channelsState = .loading
+        channelReadError = nil
+        firstChannel = nil
         do {
             let fetched = try await services.studio.channels(accountID: accountID)
             guard generation == channelsGeneration, account?.id == accountID else { return }
@@ -490,7 +471,8 @@ public final class StudioSession {
             }
             channel = chosen
             hiddenSections = []
-            async let creatorAccess: Void = refreshCreatorAccess()
+            if fetched.isEmpty { firstChannel = FirstChannelModel() }
+            async let creatorAccess: Void = loadCreator()
             async let channelFeatures: Void = refreshFeatures()
             async let analyticsProbe: Void = probeAnalytics(generation: selection)
             _ = await (creatorAccess, channelFeatures, analyticsProbe)
@@ -499,6 +481,7 @@ public final class StudioSession {
         } catch {
             guard generation == channelsGeneration, account?.id == accountID else { return }
             AUNLog.studio.error("Loading channels failed: \(error)")
+            channelReadError = StudioNotice.from(error)?.key
             channelsState = .failed
             if (error as? CoreError) == .signInRequired { notice = StudioNotice("studio.error.signIn") }
         }
@@ -507,6 +490,15 @@ public final class StudioSession {
 }
 
 extension StudioSession {
+    /// A successful POST or a fresh list after a lost reply. Use the regular channel selection and persistence path.
+    func openFirst(_ found: [StudioChannel], preferred: StudioChannel, from model: FirstChannelModel) async {
+        guard firstChannel === model, !accountBusy else { return }
+        channelsGeneration += 1
+        allChannels = found
+        firstChannel = nil
+        await select(preferred)
+    }
+
     /// Check the current credential before the form hands its staged files to the queue.
     func submitUpload(for id: String, enqueue: () -> Void) async -> Bool {
         guard account?.id == id, !accountBusy else { return false }
@@ -552,7 +544,7 @@ extension StudioSession {
         if account?.id == available.id { account = available } else { selectAccount(available) }
         if notice?.key == "studio.error.signIn" { notice = nil }
         await loadChannels()
-        await profileGate.check(account: account)
+        if firstChannel == nil { await profileGate.check(account: account) }
     }
 
     /// Updates the in-memory account name and refreshes creator access after creating a Videos profile.
@@ -562,12 +554,17 @@ extension StudioSession {
         }
         if account?.id == accountID {
             account?.displayName = displayName
-            await refreshCreatorAccess()
+            if let firstChannel {
+                await firstChannel.refresh(self, quiet: true)
+            } else {
+                await refreshCreatorAccess()
+            }
         }
     }
 
     private func selectAccount(_ next: StudioAccount) {
         profileGate.reset()
+        firstChannel = nil
         channelsGeneration += 1
         selectionGeneration += 1
         featuresGeneration += 1

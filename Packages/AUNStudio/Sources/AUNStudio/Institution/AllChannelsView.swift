@@ -11,12 +11,17 @@ struct AllChannelsView: View {
     @State private var unavailable: Set<String> = []
 
     var body: some View {
+        if session.allChannels.isEmpty {
+            FirstChannelView(session: session)
+        } else {
+            list
+        }
+    }
+
+    private var list: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
                 Text(l10n("studio.channels.hint")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
-                if session.allChannels.isEmpty {
-                    EmptyStateView(title: l10n("studio.channel.none"), message: l10n("studio.channel.noneMessage"))
-                }
                 ForEach(session.allChannels) { channel in row(channel) }
             }
             .padding(FanousScale.spacingLg)

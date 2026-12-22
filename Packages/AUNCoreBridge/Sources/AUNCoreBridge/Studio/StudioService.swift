@@ -7,6 +7,7 @@ public protocol StudioServicing: Sendable {
     /// Channels the person owns or helps run, owned first (`GET /api/channels/access`).
     func channels() async throws -> [StudioChannel]
     func channels(accountID: String?) async throws -> [StudioChannel]
+    func createChannel(name: String, accountID: String) async throws -> StudioChannel
     /// A channel's playlists, private ones included for its owner.
     func playlists(channelID: String) async throws -> [StudioPlaylist]
     func playlists(channelID: String, accountID: String?) async throws -> [StudioPlaylist]
@@ -89,6 +90,8 @@ public protocol StudioServicing: Sendable {
 }
 
 extension StudioServicing {
+    public func createChannel(name: String, accountID: String) async throws -> StudioChannel { throw CoreError.featureOff }
+
     /// Services that cannot tell allow everything; the server still refuses with a code.
     public func creatorAccess() async throws -> CreatorAccess { CreatorAccess(termsAccepted: true) }
     public func acceptCreatorTerms(version: String) async throws {}

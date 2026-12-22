@@ -61,6 +61,7 @@ public struct StudioChannel: Identifiable, Hashable, Sendable, Decodable {
 public struct CreatorAccess: Hashable, Sendable, Decodable {
     public var canUpload: Bool
     public var canCreateChannel: Bool
+    public var tierHasChannels: Bool
     /// An admin ran "Delete videos data": writes are refused until it is restored.
     public var pendingDeletion: Bool
     public var tierName: String?
@@ -83,6 +84,7 @@ public struct CreatorAccess: Hashable, Sendable, Decodable {
     ) {
         self.canUpload = canUpload
         self.canCreateChannel = canCreateChannel
+        tierHasChannels = canCreateChannel
         self.pendingDeletion = pendingDeletion
         self.tierName = tierName
         self.termsAccepted = termsAccepted
@@ -93,7 +95,10 @@ public struct CreatorAccess: Hashable, Sendable, Decodable {
     enum CodingKeys: String, CodingKey {
         case canUpload, canCreateChannel, pendingDeletion, tier, termsAccepted, termsVersion, live
     }
-    private struct Tier: Decodable { let name: String? }
+    private struct Tier: Decodable {
+        let name: String?
+        let channels: Bool?
+    }
     private struct Live: Decodable {
         let allowed: Bool?
         let reason: String?
@@ -104,7 +109,9 @@ public struct CreatorAccess: Hashable, Sendable, Decodable {
         canUpload = try c.decodeIfPresent(Bool.self, forKey: .canUpload) ?? false
         canCreateChannel = try c.decodeIfPresent(Bool.self, forKey: .canCreateChannel) ?? false
         pendingDeletion = try c.decodeIfPresent(Bool.self, forKey: .pendingDeletion) ?? false
-        tierName = (try? c.decodeIfPresent(Tier.self, forKey: .tier))?.name
+        let tier = try? c.decodeIfPresent(Tier.self, forKey: .tier)
+        tierName = tier?.name
+        tierHasChannels = tier?.channels ?? canCreateChannel
         termsAccepted = try c.decodeIfPresent(Bool.self, forKey: .termsAccepted)
         termsVersion = try c.decodeIfPresent(String.self, forKey: .termsVersion)
         let live = try? c.decodeIfPresent(Live.self, forKey: .live)

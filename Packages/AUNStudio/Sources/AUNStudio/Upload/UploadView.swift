@@ -73,10 +73,18 @@ struct UploadView: View {
     private var uploadRefusal: Refusal? { session.accountState }
 
     var body: some View {
+        if session.channel == nil {
+            FirstChannelView(session: session)
+        } else {
+            upload
+        }
+    }
+
+    private var upload: some View {
         let request = composer.playlistRequest(channelID: session.channel?.id)
         // Two columns when there is room (iPad landscape, Mac): the files, send and queue beside Set for all. One
         // column otherwise, in the same order as before.
-        GeometryReader { proxy in
+        return GeometryReader { proxy in
             let gate = session.creatorTerms.gate
             let twoColumns = gate == nil && proxy.size.width >= 900 && setForAllShown
             HStack(alignment: .top, spacing: 0) {
@@ -201,8 +209,6 @@ struct UploadView: View {
                 if includingSetForAll { setForAll }
                 sendSection(channel).studioRows()
             }
-        } else {
-            Text(l10n("studio.channel.none")).foregroundStyle(Fanous.textSecondary).studioRows()
         }
         UploadQueueSection(session: session).studioRows()
     }
