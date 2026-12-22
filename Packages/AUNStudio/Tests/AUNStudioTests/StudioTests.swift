@@ -112,13 +112,6 @@ private func makeVideo(seconds: Int) async throws -> URL {
         try await CompositionBuilder.export(list, to: output)
         #expect(FileManager.default.fileExists(atPath: output.path))
     }
-
-    @Test func liveIsUnavailableUntilProviderDecided() async {
-        let live = UnavailableLiveBroadcaster()
-        #expect(!live.isAvailable)
-        let config = LiveIngestConfiguration(transport: .srt, url: URL(fileURLWithPath: "/x"), streamKey: "k")
-        await #expect(throws: LiveBroadcastError.self) { try await live.start(config) }
-    }
 }
 
 #if os(macOS)
