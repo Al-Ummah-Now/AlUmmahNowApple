@@ -11,6 +11,8 @@ struct CreatorTermsGateView: View {
     let gate: CreatorTerms.Gate
     /// Why they are asked for here; uploading when nil.
     var bodyKey: String?
+    var titleKey = "studio.terms.title"
+    var onAccepted: (() async -> Void)?
     @ScaledMetric(relativeTo: .title2) private var titleSize: CGFloat = 20
     @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 15
     @ScaledMetric(relativeTo: .subheadline) private var labelSize: CGFloat = 14
@@ -25,7 +27,7 @@ struct CreatorTermsGateView: View {
                     .foregroundStyle(Fanous.accent)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-                    Text(l10n("studio.terms.title"))
+                    Text(l10n(titleKey))
                         .font(.system(size: titleSize, weight: .bold))
                         .foregroundStyle(Fanous.textPrimary)
                         .accessibilityAddTraits(.isHeader)
@@ -113,7 +115,9 @@ struct CreatorTermsGateView: View {
 
             let canAgree = gate.agreed && !gate.saving
             Button {
-                Task { await session.acceptCreatorTerms() }
+                Task {
+                    if await session.acceptCreatorTerms() { await onAccepted?() }
+                }
             } label: {
                 if gate.saving {
                     HStack(spacing: FanousScale.spacingSm) {

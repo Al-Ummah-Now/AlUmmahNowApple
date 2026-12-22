@@ -72,7 +72,7 @@ public struct StudioRootView: View {
             Task {
                 await session.services.telemetry.flush()
                 await onForeground?(activeAccountID)
-                if session.phase == .signedIn {
+                if session.phase == .signedIn && session.firstChannel == nil {
                     await session.profileGate.check(account: session.account)
                 }
             }
@@ -97,7 +97,7 @@ struct AccountStateBanner: View {
 
     var body: some View {
         Group {
-            if let state = session.accountState {
+            if let state = session.accountState, session.firstChannel == nil {
                 Label {
                     VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
                         Text(l10n("studio.account.stateTitle")).fanousFont(.label).foregroundStyle(Fanous.textPrimary)
@@ -118,7 +118,11 @@ struct AccountStateBanner: View {
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
-            Task { await session.refreshCreatorAccess() }
+            if let model = session.firstChannel {
+                Task { await model.refresh(session, quiet: true) }
+            } else {
+                Task { await session.refreshCreatorAccess() }
+            }
             Task { await session.refreshFeatures() }
         }
     }
@@ -126,7 +130,6 @@ struct AccountStateBanner: View {
 
 /// Shows a channel's screen, rebuilt when the channel changes, or the "no channel" state.
 struct ChannelGate<Content: View>: View {
-    @Environment(\.l10n) private var l10n
     let session: StudioSession
     @ViewBuilder let content: (String) -> Content
 
@@ -134,7 +137,7 @@ struct ChannelGate<Content: View>: View {
         if let channel = session.channel {
             content(channel.id).id(channel.id)
         } else {
-            EmptyStateView(title: l10n("studio.channel.none"), message: l10n("studio.channel.noneMessage")).fanousPage()
+            FirstChannelView(session: session)
         }
     }
 }

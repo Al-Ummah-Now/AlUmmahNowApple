@@ -102,10 +102,11 @@ struct StudioHTTPClient: Sendable {
     @discardableResult
     func sendRaw(
         _ method: Method, _ path: String, query: [URLQueryItem] = [], channelID: String? = nil, body: (any Encodable)? = nil,
-        accountID: String? = nil
+        accountID: String? = nil, idempotencyKey: UUID? = nil
     ) async throws -> Data {
         let encoded = try body.map { try Self.encoder.encode($0) }
-        let request = try await request(method, path, query: query, channelID: channelID, body: encoded, accountID: accountID)
+        var request = try await request(method, path, query: query, channelID: channelID, body: encoded, accountID: accountID)
+        if let idempotencyKey { request.setValue(idempotencyKey.uuidString, forHTTPHeaderField: "Idempotency-Key") }
         return try await perform(request, method, path, accountID: accountID)
     }
 

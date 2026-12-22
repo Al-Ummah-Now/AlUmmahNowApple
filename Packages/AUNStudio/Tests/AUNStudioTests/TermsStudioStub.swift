@@ -5,11 +5,23 @@ import Foundation
 
 /// The server of the Creator Terms tests: what it answers, what it was asked, and calls it holds until a test lets go.
 actor TermsStudioStub: StudioServicing {
-    enum Call { case access, accept, initiate, channels }
+    enum Call { case access, accept, initiate, channels, create }
 
     private let base = FixtureStudioService()
     private var access: Result<CreatorAccess, any Error>
     private var accept: Result<Void, any Error> = .success(())
+    private var available: [StudioChannel]?
+    private var createFailure: CoreError?
+    private(set) var names: [String] = []
+    func channels(_ list: [StudioChannel]) { available = list }
+    func failCreation(_ error: CoreError?) { createFailure = error }
+    func createChannel(name: String, accountID: String) async throws -> StudioChannel {
+        names.append(name)
+        await pass(.create)
+        if let createFailure { throw createFailure }
+        return StudioChannel(id: "created", name: name)
+    }
+
     private var uploadRefusals = 0
     private var uploadError: CoreError = .refused(Refusal(code: Refusal.termsRequired))
     private var held: Set<Call> = []
@@ -68,6 +80,7 @@ actor TermsStudioStub: StudioServicing {
 
     func channels() async throws -> [StudioChannel] {
         await pass(.channels)
+        if let available { return available }
         return try await base.channels()
     }
     func playlists(channelID: String) async throws -> [StudioPlaylist] { try await base.playlists(channelID: channelID) }

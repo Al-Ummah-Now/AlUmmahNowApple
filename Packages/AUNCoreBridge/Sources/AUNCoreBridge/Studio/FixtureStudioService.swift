@@ -204,7 +204,7 @@ public struct FixtureStudioService: StudioServicing {
     public static let defaultTermsVersion = "2026-11-24"
 
     /// What `channels()` does for UI tests (`-AUNFixtureChannels`): the fixture channels, none, an error, or no answer.
-    public enum Channels: String, Sendable { case all, none, failing, loading }
+    public enum Channels: String, Sendable { case all, none, nameTaken, failing, loading }
 
     let store = FixtureContentStore()
     let media = FixtureMediaStore()
@@ -219,6 +219,15 @@ public struct FixtureStudioService: StudioServicing {
     let featuresOff: Set<String>
 
     let channelsMode: Channels
+    private let created = CreatedChannels()
+    private actor CreatedChannels {
+        var channels: [String: StudioChannel] = [:]
+        func create(_ name: String, for id: String) -> StudioChannel {
+            let channel = StudioChannel(id: "first-channel", name: name)
+            channels[id] = channel
+            return channel
+        }
+    }
 
     public init(
         accountState: AccountState = .creator, featuresOff: Set<String> = [], termsMode: TermsMode = .accepted,
@@ -270,6 +279,7 @@ public struct FixtureStudioService: StudioServicing {
     /// Two held comments; `-AUNFixtureFeaturesOff comments` makes the route answer `feature_off`.
     public func heldComments(channelID: String, limit: Int, accountID: String) async throws -> HeldComments {
         try refuseIfOff("comments")
+        if channelID == "first-channel" { return HeldComments(items: [], total: 0) }
         let items = await heldStore.held(in: channelID)
         return HeldComments(items: Array(items.prefix(limit)), total: items.count)
     }
@@ -358,12 +368,22 @@ public struct FixtureStudioService: StudioServicing {
     public func channels() async throws -> [StudioChannel] {
         switch channelsMode {
         case .all: return Self.channels
-        case .none: return []
+        case .none, .nameTaken: return []
         case .failing: throw CoreError.http(status: 500)
         case .loading:
             try await Task.sleep(for: .seconds(3600))
             return []
         }
+    }
+
+    public func channels(accountID: String?) async throws -> [StudioChannel] {
+        if let accountID, let channel = await created.channels[accountID] { return [channel] }
+        return try await channels()
+    }
+
+    public func createChannel(name: String, accountID: String) async throws -> StudioChannel {
+        if channelsMode == .nameTaken { throw CoreError.conflict("taken") }
+        return await created.create(name, for: accountID)
     }
 
     public static let playlists = [
@@ -407,6 +427,7 @@ public struct FixtureStudioService: StudioServicing {
     public func schedule(videoID: String, at date: Date, timeZone: TimeZone, channelID: String) async throws {}
 
     public func content(channelID: String, query: ContentQuery, cursor: String?) async throws -> ContentPage {
+        if channelID == "first-channel" { return ContentPage(items: [], cursor: nil) }
         guard featuresOff.contains(Self.olderContentServer) else {
             return ContentPage(items: await store.page(query), cursor: nil)
         }
@@ -422,11 +443,15 @@ public struct FixtureStudioService: StudioServicing {
             }, cursor: nil)
     }
 
-    public func contentCounts(channelID: String) async throws -> ContentCounts { await store.counts() }
+    public func contentCounts(channelID: String) async throws -> ContentCounts {
+        channelID == "first-channel" ? [:] : await store.counts()
+    }
 
     /// `-AUNFixtureFeaturesOff contentAttention` plays a server from before Needs attention and duplicates.
     public func contentSummary(channelID: String, accountID: String?) async throws -> ContentSummary {
-        featuresOff.contains(Self.olderContentServer) ? ContentSummary(counts: await store.counts()) : await store.summary()
+        if channelID == "first-channel" { return ContentSummary(counts: [:]) }
+        return featuresOff.contains(Self.olderContentServer)
+            ? ContentSummary(counts: await store.counts()) : await store.summary()
     }
 
     public static let olderContentServer = "contentAttention"

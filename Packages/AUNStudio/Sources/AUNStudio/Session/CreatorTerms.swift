@@ -108,15 +108,19 @@ extension StudioSession {
     /// Reads `GET /api/me/creator`: after sign-in, on return to the app, and after a `403 terms_required`. A failed read
     /// keeps what is known; an answer that a later read, an agreement or another account overtook is dropped.
     public func refreshCreatorAccess(afterRefusal: Bool = false) async {
-        guard let accountID = account?.id, !isAcceptingTerms else { return }
-        let turn = nextTermsTurn()
         do {
-            let access = try await services.studio.creatorAccess(accountID: accountID)
-            guard turn == termsTurn, account?.id == accountID else { return }
-            apply(access, for: accountID, afterRefusal: afterRefusal)
+            try await readCreatorAccess(afterRefusal: afterRefusal)
         } catch {
             AUNLog.studio.error("Reading creator access failed: \(error)")
         }
+    }
+
+    func readCreatorAccess(afterRefusal: Bool = false) async throws {
+        guard let accountID = account?.id, !isAcceptingTerms else { return }
+        let turn = nextTermsTurn()
+        let access = try await services.studio.creatorAccess(accountID: accountID)
+        guard turn == termsTurn, account?.id == accountID else { return }
+        apply(access, for: accountID, afterRefusal: afterRefusal)
     }
 
     /// Records the agreement with the version the gate shows (`POST /api/me/creator/terms`). Without one, it only reads

@@ -105,3 +105,35 @@ extension StudioServicing {
         try await features(channelID: channelID)
     }
 }
+
+extension NativeStudioService {
+    /// The create response omits the role. The account making this request is the owner.
+    public func createChannel(name: String, accountID: String) async throws -> StudioChannel {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { throw CoreError.invalid("name") }
+        let data = try await client.sendRaw(
+            .post, "/api/channels", body: ["name": name], accountID: accountID, idempotencyKey: UUID())
+        guard var channel = try? StudioHTTPClient.decoder.decode(CreatedChannel.self, from: data).channel,
+            !channel.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else { throw CoreError.decoding }
+        channel.role = .owner
+        if channel.name.isEmpty { channel.name = name }
+        return channel
+    }
+
+    private struct CreatedChannel: Decodable {
+        let channel: StudioChannel
+
+        private enum Keys: CodingKey { case result, data, channel }
+
+        init(from decoder: any Decoder) throws {
+            let root = try decoder.container(keyedBy: Keys.self)
+            let result =
+                try root.contains(.result)
+                ? root.superDecoder(forKey: .result)
+                : root.contains(.data) ? root.superDecoder(forKey: .data) : decoder
+            let body = try result.container(keyedBy: Keys.self)
+            channel = try body.decodeIfPresent(StudioChannel.self, forKey: .channel) ?? StudioChannel(from: result)
+        }
+    }
+}

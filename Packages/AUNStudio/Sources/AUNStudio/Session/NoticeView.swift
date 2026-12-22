@@ -1,5 +1,30 @@
+import AUNCoreBridge
 import AUNDesign
 import SwiftUI
+
+/// A message for the person, by L10n key.
+public struct StudioNotice: Identifiable, Hashable, Sendable {
+    public let id = UUID()
+    public let key: String
+    /// Says what went wrong; otherwise it only tells.
+    public let isError: Bool
+    /// Adds when the sign-in record of a deleted account is purged.
+    public let purgeDays: Int?
+
+    public init(_ key: String, isError: Bool = true, purgeDays: Int? = nil) {
+        self.key = key
+        self.isError = isError
+        self.purgeDays = purgeDays
+    }
+
+    /// `DeletionBanner` shows these, in every state of every tab; screens with notices of their own leave them out.
+    var isAboutDeletion: Bool { key.hasPrefix("studio.deleteAccount.") }
+
+    static func from(_ error: any Error) -> StudioNotice? {
+        if (error as? CoreError) == .cancelled { return nil }
+        return StudioFailure.message(error).map { StudioNotice($0.key) }
+    }
+}
 
 /// The current notice, if any, with a dismiss button.
 struct NoticeView: View {

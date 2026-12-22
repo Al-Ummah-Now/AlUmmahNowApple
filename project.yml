@@ -493,7 +493,7 @@ targets:
   StudioMacUITests:
     type: bundle.ui-testing
     platform: macOS
-    sources: [UITests/StudioMac, UITests/Shared]
+    sources: [UITests/StudioMac, UITests/StudioIOS/FirstChannelScreenshots.swift, UITests/Shared]
     settings: {base: {GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: StudioMac}}
     dependencies: [{target: StudioMac}]
   AdminIOSUITests:
