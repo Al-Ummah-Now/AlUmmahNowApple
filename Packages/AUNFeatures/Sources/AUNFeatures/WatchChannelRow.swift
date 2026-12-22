@@ -71,6 +71,7 @@
     /// (`controls`), in place of the row's Subscribe, and their count in place of the profile's.
     struct WatchChannelRow<Controls: View>: View {
         @Environment(\.l10n) private var l10n
+        @Environment(\.viewerSubscriptionSession) private var session
         @State private var profile: ViewerChannelProfile?
         @State private var count: Int?
         let video: Video
@@ -151,7 +152,9 @@
         /// Subscribe: the signed-in actions' own (`controls`), else the row's.
         @ViewBuilder private var trailing: some View {
             if let controls {
-                controls.fixedSize()
+                if session.canSubscribe(to: channelID, ownerID: profile?.userId) {
+                    controls.fixedSize()
+                }
             } else if let channelID, let collections, let profile {
                 ViewerChannelSubscribeButton(
                     id: channelID, profile: profile, service: collections, showsCount: false

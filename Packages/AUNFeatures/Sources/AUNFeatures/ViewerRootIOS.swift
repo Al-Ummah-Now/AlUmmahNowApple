@@ -57,7 +57,7 @@
                     }
                 }
             }
-            .environment(\.viewerSubscriptionSession, .init(generation: session.generation) { showingAccount = true })
+            .environment(\.viewerSubscriptionSession, .init(session) { showingAccount = true })
             .environment(actions)
             .environment(\.openViewerDestination, OpenViewerDestination { path.append($0) })
             .sheet(isPresented: $showingBlocked) {
@@ -101,6 +101,8 @@
                 if session.isSignedIn, let loadedBadge = try? await core.notifications.badge() {
                     badge = loadedBadge
                 }
+            }
+            .task(id: session.generation) {
                 await ViewerOwnershipStore.shared.load(core: core, userID: session.isSignedIn ? session.account?.id : nil)
             }
             .onChange(of: scenePhase) { _, phase in

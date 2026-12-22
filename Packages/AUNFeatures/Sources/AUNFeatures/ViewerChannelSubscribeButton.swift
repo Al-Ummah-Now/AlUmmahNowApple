@@ -1,10 +1,27 @@
+import AUNAccount
 import AUNCoreBridge
 import AUNDesign
 import SwiftUI
 
 struct ViewerSubscriptionSession: Sendable {
     var generation = 0
+    var viewerID: String?
+    var loading = false
     var requestSignIn: (@MainActor @Sendable () -> Void)?
+}
+
+extension ViewerSubscriptionSession {
+    @MainActor
+    init(_ session: ViewerSession, requestSignIn: (@MainActor @Sendable () -> Void)? = nil) {
+        self.init(
+            generation: session.generation, viewerID: session.isSignedIn ? session.account?.id : nil,
+            loading: session.phase == .loading, requestSignIn: requestSignIn)
+    }
+
+    @MainActor
+    func canSubscribe(to id: String?, ownerID: String? = nil) -> Bool {
+        !loading && ViewerOwnershipStore.shared.canSubscribe(to: id, viewerID: viewerID, ownerID: ownerID)
+    }
 }
 
 extension EnvironmentValues {
@@ -15,7 +32,6 @@ struct ViewerChannelSubscribeButton: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.viewerSubscriptionSession) private var session
     @State private var status: ViewerChannelSubscription?
-    @State private var owner = false
     @State private var busy = true
     @State private var failed = false
     @State private var signInRequired = false
@@ -46,7 +62,6 @@ struct ViewerChannelSubscribeButton: View {
         .task(id: session.generation) {
             busy = true
             defer { busy = false }
-            owner = (try? await service.ownsChannel(profile: profile)) ?? false
             status = try? await service.channelSubscription(id: id)
         }
         .onChange(of: status?.subscriberCount) { _, count in
@@ -83,7 +98,7 @@ struct ViewerChannelSubscribeButton: View {
     }
 
     @ViewBuilder private var subscriptionAction: some View {
-        if !owner {
+        if session.canSubscribe(to: id, ownerID: profile.userId) {
             Button(l10n(status?.isSubscribed == true ? "viewer.channel.unsubscribe" : "viewer.channel.subscribe")) {
                 Task { await toggle() }
             }
