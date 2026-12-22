@@ -51,7 +51,8 @@ private final class FixtureLiveCamera: LiveFrameSource, LiveCaptureControls, @un
         #if os(macOS)
             [LiveDevice(id: "mic", name: Self.pick("Built-in microphone", "الميكروفون المدمج"))]
         #else
-            [LiveDevice(id: "mic", name: Self.pick("Phone", "الهاتف"))]
+            let isPad = await MainActor.run { UIDevice.current.userInterfaceIdiom == .pad }
+            return [LiveDevice(id: "mic", name: isPad ? Self.pick("iPad", "الآيباد") : Self.pick("Phone", "الهاتف"))]
         #endif
     }
     func currentCamera() async -> LiveDevice? { devices.first { $0.id == lock.withLock { chosen } } }
