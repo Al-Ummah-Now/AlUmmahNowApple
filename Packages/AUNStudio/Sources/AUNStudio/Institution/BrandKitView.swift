@@ -279,6 +279,7 @@ struct BrandPreview: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(l10n("studio.brand.preview"))
             .accessibilityValue(previewDescription)
+            .accessibilityAddTraits(.isImage)
             .accessibilityIdentifier("brand-preview")
             Text(l10n("studio.brand.previewHint")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
         }

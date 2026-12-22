@@ -519,6 +519,7 @@ struct LiveStats: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(item.label)
                 .accessibilityValue(item.value)
+                .accessibilityAddTraits(.isStaticText)
                 .accessibilityIdentifier("live-stat-\(item.id)")
             }
         }

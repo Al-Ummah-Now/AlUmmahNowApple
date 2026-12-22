@@ -83,6 +83,8 @@ struct LiveKeyCard: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(title)
                     .accessibilityValue(spoken)
+                    // Without a role the Mac drops the value, and VoiceOver reads only the title.
+                    .accessibilityAddTraits(.isStaticText)
                     .accessibilityIdentifier(id)
                 buttons()
             }

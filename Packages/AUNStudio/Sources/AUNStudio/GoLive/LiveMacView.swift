@@ -385,6 +385,7 @@
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(l10n("studio.live.soundLevel"))
                 .accessibilityValue(DisplayFormat.percent(level, l10n.language))
+                .accessibilityAddTraits([.isStaticText, .updatesFrequently])
             }
         }
     }

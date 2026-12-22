@@ -116,6 +116,7 @@ struct DailyChart: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(l10n(series.metric.titleKey))
             .accessibilityValue(series.summary(l10n))
+            .accessibilityAddTraits(.isImage)
             .accessibilityChartDescriptor(ChartAudioGraph(series: series, l10n: l10n))
             .accessibilityIdentifier("analytics-chart")
     }
