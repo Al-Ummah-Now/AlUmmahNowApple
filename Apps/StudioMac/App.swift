@@ -2,6 +2,7 @@ import AUNCoreBridge
 import AUNCoreKit
 import AUNDesign
 import AUNStudio
+import AUNStudioCapture
 import AppKit
 import SwiftUI
 @preconcurrency import UserNotifications
@@ -12,6 +13,11 @@ final class StudioMacDelegate: NSObject, NSApplicationDelegate, UNUserNotificati
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if !StudioBootstrap.usesFixtures() { UNUserNotificationCenter.current().delegate = self }
+    }
+
+    /// A stream on air asks before the app goes; Quit works again once it is over.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        LiveQuitGuard.blocks() ? .terminateCancel : .terminateNow
     }
 
     func application(_ application: NSApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
@@ -92,6 +98,7 @@ struct StudioMacApp: App {
             )
             .fanousRoot(settings, siteTheme: siteTheme)
             .environment(settings)
+            .environment(\.liveCapture, { StudioBootstrap.usesFixtures() ? .fixture() : .camera() })
             .studioWindowTitleHidden()
             .onChange(of: settings.language) { _, lang in
                 StudioMacDelegate.language = lang

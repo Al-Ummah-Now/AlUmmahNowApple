@@ -208,6 +208,7 @@ public struct FixtureStudioService: StudioServicing {
 
     let store = FixtureContentStore()
     let media = FixtureMediaStore()
+    let live = FixtureLiveStore()
     let termsState = FixtureTermsState()
     private let heldStore = FixtureHeldCommentStore()
     private let original = FixtureContentStore()
@@ -236,7 +237,7 @@ public struct FixtureStudioService: StudioServicing {
     public func features(channelID: String?) async throws -> UserFeatures {
         var features = UserFeatures.all
         if accountState == .invitation {
-            features = features.with(.upload, false).with(.createChannel, false)
+            features = features.with(.upload, false).with(.createChannel, false).with(.live, false)
         }
         for key in featuresOff { if let feature = UserFeature(rawValue: key) { features = features.with(feature, false) } }
         return features
@@ -307,7 +308,9 @@ public struct FixtureStudioService: StudioServicing {
         }
         switch accountState {
         case .creator:
-            return CreatorAccess(tierName: "Creator", termsAccepted: accepted, termsVersion: Self.defaultTermsVersion)
+            return CreatorAccess(
+                tierName: "Creator", termsAccepted: accepted, termsVersion: Self.defaultTermsVersion,
+                liveRefusal: FixtureLiveStore.launchMode == .hoursUsed ? .hoursUsed : nil)
         case .invitation:
             return CreatorAccess(
                 canUpload: false, canCreateChannel: false, termsAccepted: accepted,

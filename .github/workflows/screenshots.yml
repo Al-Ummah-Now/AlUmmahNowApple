@@ -8,7 +8,7 @@ on:
         description: Which app
         type: choice
         default: all
-        options: [all, viewer-ios, viewer-tv, viewer-mac, studio-ios, studio-mac]
+        options: [all, viewer-ios, viewer-tv, viewer-mac, studio, studio-ios, studio-mac]
       review:
         description: Review frames too (AUN_REVIEW_SHOTS), not only the store set
         type: boolean
@@ -44,6 +44,8 @@ jobs:
         run: |
           if [[ "$APP" == all ]]; then
             apps='["viewer-ios","viewer-tv","viewer-mac","studio-ios","studio-mac"]'
+          elif [[ "$APP" == studio ]]; then
+            apps='["studio-ios","studio-mac"]'
           else
             apps=$(jq -cn --arg app "$APP" '[$app]')
           fi

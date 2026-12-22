@@ -9,15 +9,15 @@ final class StoreScreenshots: XCTestCase {
 
     /// Tab titles (AUNDesign en/ar `studio.*.title`).
     private let tabs: [String: [(key: String, label: String)]] = [
-        "en": [("content", "Content"), ("upload", "Upload"), ("analytics", "Analytics")],
-        "ar": [("content", "المحتوى"), ("upload", "رفع"), ("analytics", "التحليلات")],
+        "en": [("content", "Content"), ("create", "Create"), ("analytics", "Analytics")],
+        "ar": [("content", "المحتوى"), ("create", "إنشاء"), ("analytics", "التحليلات")],
     ]
 
     /// The Dashboard tab's title (`studio.home.title`).
     private let dashboard = ["en": "Dashboard", "ar": "لوحة التحكم"]
 
     @MainActor
-    private func open(_ app: XCUIApplication, tab: String) {
+    func open(_ app: XCUIApplication, tab: String) {
         // iPhone has a bottom tab bar; iPad opens on the sidebar, whose rows are cells (or buttons on some releases).
         let candidates = [
             app.tabBars.buttons[tab], app.buttons[tab].firstMatch, app.cells[tab].firstMatch,
@@ -71,7 +71,7 @@ final class StoreScreenshots: XCTestCase {
     }
 
     @MainActor
-    private func launch(_ language: String, _ theme: String, scrollTo: String?, extra: [String] = []) -> XCUIApplication {
+    func launch(_ language: String, _ theme: String, scrollTo: String?, extra: [String] = []) -> XCUIApplication {
         let target = scrollTo.map { ["-AUNScrollTo", $0] } ?? []
         let app = StoreScreenshot.launch(language, theme, extra: ["-AUNFixtureSignedIn", "YES"] + target + extra)
         XCTAssertTrue(

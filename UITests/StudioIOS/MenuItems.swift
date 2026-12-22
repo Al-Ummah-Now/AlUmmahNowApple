@@ -26,11 +26,13 @@ extension XCUIApplication {
     }
 
     @MainActor
-    func openStudioTab(named name: String) {
-        let candidates = [
-            tabBars.buttons[name], buttons[name].firstMatch, cells[name].firstMatch,
-            cells.containing(.staticText, identifier: name).firstMatch,
-        ]
+    func openStudioTab(named names: String...) {
+        let candidates = names.flatMap { name in
+            [
+                tabBars.buttons[name], buttons[name].firstMatch, cells[name].firstMatch,
+                cells.containing(.staticText, identifier: name).firstMatch,
+            ]
+        }
         for _ in 0..<20 {
             if let target = candidates.first(where: { $0.exists && $0.isHittable }) {
                 target.tap()
@@ -44,6 +46,14 @@ extension XCUIApplication {
             }
             RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         }
-        XCTFail("Expected visible tab or sidebar item: \(name)")
+        XCTFail("Expected visible tab or sidebar item: \(names)")
+    }
+
+    /// The upload form, through the Create tab. Where live streams are off for the account, the tab is Upload itself.
+    @MainActor
+    func openUpload(_ language: String) {
+        openStudioTab(named: language == "ar" ? "إنشاء" : "Create", language == "ar" ? "رفع" : "Upload")
+        let card = buttons["create-upload"].firstMatch
+        if card.waitForExistence(timeout: 5) { card.tap() }
     }
 }

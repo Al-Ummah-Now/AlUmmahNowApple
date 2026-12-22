@@ -142,7 +142,7 @@ struct ChannelGate<Content: View>: View {
 #if os(iOS)
     struct StudioShell: View {
         @Environment(StudioWindowState.self) private var window
-        enum Tab: Hashable { case home, content, upload, analytics, editor }
+        enum Tab: Hashable { case home, content, create, analytics, editor }
 
         @Environment(\.l10n) private var l10n
         @Environment(\.fanous) private var theme
@@ -232,12 +232,12 @@ struct ChannelGate<Content: View>: View {
 
         private var visible: Set<Tab> { Self.visibleTabs(for: session) }
 
-        /// Dashboard while it has something to show; Content/Upload/Analytics gated on capabilities and features.
+        /// Dashboard while it has something to show; Content/Create/Analytics gated on capabilities and features.
         static func visibleTabs(for session: StudioSession) -> Set<Tab> {
             var tabs: Set<Tab> = [.editor]
             if session.showsDashboard { tabs.insert(.home) }
             if session.showsContent { tabs.insert(.content) }
-            if session.showsUpload { tabs.insert(.upload) }
+            if session.showsCreate { tabs.insert(.create) }
             if session.showsAnalytics { tabs.insert(.analytics) }
             return tabs
         }
@@ -246,7 +246,7 @@ struct ChannelGate<Content: View>: View {
         static func first(_ visible: Set<Tab>) -> Tab {
             if visible.contains(.home) { return .home }
             if visible.contains(.content) { return .content }
-            return [.upload, .analytics, .editor].first(where: visible.contains) ?? .editor
+            return [.create, .analytics, .editor].first(where: visible.contains) ?? .editor
         }
 
         /// iPhone and iPad have no Recently deleted tab; it lives under Content.
@@ -277,20 +277,20 @@ struct ChannelGate<Content: View>: View {
                             HeaderTabsItem(
                                 tabs: HeaderTabs(
                                     tabs: ordered.map { HeaderTabs.Item(id: $0, title: self.title($0)) },
-                                    selection: tabBinding, badged: .upload, badge: activeUploads))
+                                    selection: tabBinding, badged: .create, badge: activeUploads))
                         }
                     }
             }
         }
 
         /// The visible tabs in their order.
-        private var ordered: [Tab] { [.home, .content, .upload, .analytics, .editor].filter(visible.contains) }
+        private var ordered: [Tab] { [.home, .content, .create, .analytics, .editor].filter(visible.contains) }
 
         private func title(_ tab: Tab) -> String {
             switch tab {
             case .home: l10n("studio.home.title")
             case .content: l10n("studio.content.title")
-            case .upload: l10n("studio.upload.title")
+            case .create: l10n(session.showsLive ? "studio.create.title" : "studio.upload.title")
             case .analytics: l10n("studio.analytics.title")
             case .editor: l10n("studio.editor.title")
             }
@@ -300,7 +300,7 @@ struct ChannelGate<Content: View>: View {
             switch tab {
             case .home: "square.grid.2x2"
             case .content: "film.stack"
-            case .upload: "square.and.arrow.up"
+            case .create: session.showsLive ? "plus" : "square.and.arrow.up"
             case .analytics: "chart.bar"
             case .editor: "scissors"
             }
@@ -310,9 +310,9 @@ struct ChannelGate<Content: View>: View {
             session.uploads.jobs.filter { $0.isActive && $0.accountID == session.account?.id }.count
         }
 
-        /// Upload's badge in the app's language (١ in Arabic): `.badge(Int)` would count in the system's digits.
+        /// Create's badge in the app's language (١ in Arabic): `.badge(Int)` would count in the system's digits.
         private func tabBadge(_ tab: Tab) -> Text? {
-            tab == .upload && activeUploads > 0 ? Text(DisplayFormat.number(activeUploads, l10n.language)) : nil
+            tab == .create && activeUploads > 0 ? Text(DisplayFormat.number(activeUploads, l10n.language)) : nil
         }
 
         @ViewBuilder private func page(_ tab: Tab) -> some View {
@@ -322,7 +322,15 @@ struct ChannelGate<Content: View>: View {
                 screen(title(tab)) {
                     ChannelGate(session: session) { channel in ContentView(session: session, channelID: channel) }
                 }
-            case .upload: screen(title(tab)) { UploadView(session: session) }
+            case .create:
+                screen(title(tab)) {
+                    // Without live streams there is one thing to create, so the tab is the upload page itself.
+                    if session.showsLive {
+                        CreateView(session: session, activeUploads: activeUploads)
+                    } else {
+                        UploadView(session: session)
+                    }
+                }
             case .analytics:
                 screen(title(tab)) {
                     ChannelGate(session: session) { channel in AnalyticsView(session: session, channelID: channel) }
@@ -366,6 +374,7 @@ struct ChannelGate<Content: View>: View {
         @State private var section: StudioSection? = StudioSection.initial()
         @State private var history = StudioNavigationHistory<StudioSection>(StudioSection.initial())
         @State private var showingAccounts = false
+        @State private var confirmsLiveEnd = false
         @State private var encodes = EncodeQueue(
             outputDirectory: URL.moviesDirectory.appending(path: "\(AppBrand.current.name.en) Studio"))
 
@@ -404,6 +413,10 @@ struct ChannelGate<Content: View>: View {
                                 RecentlyDeletedView(services: session.services, channelID: $0, accountID: session.account?.id)
                             }
                         case .upload: UploadView(session: session)
+                        case .live:
+                            ChannelGate(session: session) {
+                                LiveMacView(session: session, channelID: $0, confirmsEnd: $confirmsLiveEnd)
+                            }
                         case .captions:
                             ChannelGate(session: session) {
                                 CaptionsView(services: session.services, channelID: $0, accountID: session.account?.id)
@@ -448,6 +461,7 @@ struct ChannelGate<Content: View>: View {
             // The content's minimum, under the 52-point toolbar: low enough for the review frames' 592-point window
             // (AutomationWindow), which a higher minimum would stretch.
             .frame(minWidth: 960, minHeight: 520)
+            .guardsLiveStream(of: session, confirmsEnd: $confirmsLiveEnd) { navigate(to: .live) }
             .sheet(isPresented: $showingAccounts) { AccountsView(session: session) }
             .task(id: window.linkSerial) {
                 guard let linked = window.linkedSection else { return }
@@ -526,6 +540,8 @@ struct ChannelGate<Content: View>: View {
                 case .content: session.showsContent
                 case .deleted: session.showsDeleted
                 case .upload: session.showsUpload
+                // A stream on air stays in reach whatever channel is chosen meanwhile.
+                case .live: session.showsLive || session.live?.isOnAir == true
                 case .analytics: session.showsAnalytics
                 default: true
                 }

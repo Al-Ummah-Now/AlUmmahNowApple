@@ -162,20 +162,7 @@ final class StudioSignInTests: XCTestCase {
         ]
         app.launch()
         XCTAssertTrue(identity(app).waitForExistence(timeout: 30))
-        let uploadCandidates = [
-            app.tabBars.buttons["Upload"], app.buttons["Upload"].firstMatch, app.cells["Upload"].firstMatch,
-            app.cells.containing(.staticText, identifier: "Upload").firstMatch,
-        ]
-        var openedUpload = false
-        for _ in 0..<20 {
-            if let hit = uploadCandidates.first(where: { $0.exists && $0.isHittable }) {
-                hit.tap()
-                openedUpload = true
-                break
-            }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-        }
-        XCTAssertTrue(openedUpload, "Expected Upload tab/item")
+        app.openUpload("en")
 
         let send = app.buttons["upload-send"]
         for _ in 0..<8 where !send.waitForExistence(timeout: 2) || !send.isHittable {

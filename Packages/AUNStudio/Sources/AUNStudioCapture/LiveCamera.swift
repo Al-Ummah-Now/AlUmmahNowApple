@@ -22,6 +22,8 @@
 
         private let lock = NSLock()
         private var handler: (@Sendable (LiveSourceEvent) -> Void)?
+        private var level = 0.0
+        private var onCamera: (@Sendable (String?) -> Void)?
 
         public override init() { super.init() }
 
@@ -92,6 +94,12 @@
             }
         }
 
+        /// Tells the preview which camera is in use, now and after every change.
+        func follow(_ body: @escaping @Sendable (_ cameraID: String?) -> Void) {
+            lock.withLock { onCamera = body }
+            queue.async { [self] in body(videoInput?.device.uniqueID) }
+        }
+
         // MARK: Devices
 
         /// Front and back on a phone; on an iPad and a Mac also cameras that are plugged in.
@@ -143,6 +151,7 @@
             }
             session.addInput(input)
             videoInput = input
+            lock.withLock { onCamera }?(device.uniqueID)
             if session.canSetSessionPreset(.hd1280x720) { session.sessionPreset = .hd1280x720 }
             setFrameRate(device)
             turn()
@@ -274,8 +283,37 @@
         public func captureOutput(
             _ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection
         ) {
+            if output === audioOutput, let power = connection.audioChannels.first?.averagePowerLevel {
+                lock.withLock { level = Self.level(decibels: power) }
+            }
             let sample = LiveSample(sampleBuffer)
             emit(output === videoOutput ? .video(sample) : .audio(sample))
         }
+    }
+
+    extension LiveCamera: LiveCaptureControls {
+        public func currentMicrophone() async -> LiveDevice? {
+            try? await onQueue { [self] in audioInput.map { Self.describe($0.device) } }
+        }
+
+        public func hasLight() async -> Bool {
+            (try? await onQueue { [self] in videoInput?.device.hasTorch == true }) ?? false
+        }
+
+        public func setLight(_ on: Bool) async -> Bool {
+            let result = try? await onQueue { [self] in
+                guard let device = videoInput?.device, device.hasTorch, device.isTorchAvailable else { return false }
+                try device.lockForConfiguration()
+                defer { device.unlockForConfiguration() }
+                device.torchMode = on ? .on : .off
+                return on
+            }
+            return result ?? false
+        }
+
+        public func soundLevel() -> Double { lock.withLock { level } }
+
+        /// Speech is at about -30 dB and up; a quiet room is under -50.
+        static func level(decibels: Float) -> Double { min(1, max(0, Double(decibels + 50) / 50)) }
     }
 #endif

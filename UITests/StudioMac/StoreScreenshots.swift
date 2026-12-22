@@ -31,7 +31,7 @@ final class StoreScreenshots: XCTestCase {
     private let lowerHeight: CGFloat = 680
 
     @MainActor
-    private func launch(_ language: String, _ theme: String, height: CGFloat, extra: [String] = []) -> XCUIApplication {
+    func launch(_ language: String, _ theme: String, height: CGFloat, extra: [String] = []) -> XCUIApplication {
         let size = ["-AUNWindowHeight", "\(Int(height))"]
         // Up to three launches until the window has that height; the frame is never taken at another.
         for _ in 0..<3 {

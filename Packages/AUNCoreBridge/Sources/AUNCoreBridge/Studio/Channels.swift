@@ -68,10 +68,18 @@ public struct CreatorAccess: Hashable, Sendable, Decodable {
     public var termsAccepted: Bool?
     /// The version of the Creator Terms reported by `GET /api/me/creator` (sent back on `POST /api/me/creator/terms`).
     public var termsVersion: String?
+    /// Why this person may not go live now; nil when they may, or when an older server does not say.
+    public var liveRefusal: LiveRefusal?
+
+    /// The server's reasons with something to say. The ones about tiers have none: live is hidden then.
+    public enum LiveRefusal: String, Sendable, Decodable {
+        case hoursUsed = "hours_used"
+        case pendingDeletion = "pending_deletion"
+    }
 
     public init(
         canUpload: Bool = true, canCreateChannel: Bool = true, pendingDeletion: Bool = false, tierName: String? = nil,
-        termsAccepted: Bool? = nil, termsVersion: String? = nil
+        termsAccepted: Bool? = nil, termsVersion: String? = nil, liveRefusal: LiveRefusal? = nil
     ) {
         self.canUpload = canUpload
         self.canCreateChannel = canCreateChannel
@@ -79,12 +87,17 @@ public struct CreatorAccess: Hashable, Sendable, Decodable {
         self.tierName = tierName
         self.termsAccepted = termsAccepted
         self.termsVersion = termsVersion
+        self.liveRefusal = liveRefusal
     }
 
     enum CodingKeys: String, CodingKey {
-        case canUpload, canCreateChannel, pendingDeletion, tier, termsAccepted, termsVersion
+        case canUpload, canCreateChannel, pendingDeletion, tier, termsAccepted, termsVersion, live
     }
     private struct Tier: Decodable { let name: String? }
+    private struct Live: Decodable {
+        let allowed: Bool?
+        let reason: String?
+    }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -94,5 +107,7 @@ public struct CreatorAccess: Hashable, Sendable, Decodable {
         tierName = (try? c.decodeIfPresent(Tier.self, forKey: .tier))?.name
         termsAccepted = try c.decodeIfPresent(Bool.self, forKey: .termsAccepted)
         termsVersion = try c.decodeIfPresent(String.self, forKey: .termsVersion)
+        let live = try? c.decodeIfPresent(Live.self, forKey: .live)
+        liveRefusal = live?.allowed == false ? live?.reason.flatMap(LiveRefusal.init(rawValue:)) : nil
     }
 }

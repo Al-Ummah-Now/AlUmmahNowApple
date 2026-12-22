@@ -66,9 +66,9 @@ final class StudioFieldAlignmentTests: XCTestCase {
 
     @MainActor
     func testUploadFieldsStartWhereTheLineStarts() throws {
-        for (language, uploadTab, arabic) in [("en", "Upload", false), ("ar", "رفع", true)] {
+        for (language, arabic) in [("en", false), ("ar", true)] {
             let app = launch(language)
-            app.openStudioTab(named: uploadTab)
+            app.openUpload(language)
             try assertStarts(app.textFields["upload-title-0"], rightToLeft: arabic, "\(language) video title placeholder")
             try assertStarts(app.textFields["upload-pattern"], rightToLeft: arabic, "\(language) title pattern {{filename}}")
             let description = app.descendants(matching: .any)["upload-description"].firstMatch

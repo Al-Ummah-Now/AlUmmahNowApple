@@ -46,6 +46,10 @@ public final class StudioSession {
     /// A deletion is running: accounts can't be switched, added or signed out meanwhile.
     public var isDeletingAccount = false
     var accountBusy: Bool { isSigningIn || isDeletingAccount }
+    /// The Mac's live stream, kept while other sections are open.
+    var live: LiveStudioModel?
+    /// The account stays the same: something runs with it that would lose its access. A stream on air is one.
+    var accountLocked: Bool { accountBusy || live?.isOnAir == true }
     /// The deletions that started on this device and are not finished, of signed-in and signed-out accounts.
     public internal(set) var openDeletions: [DeletionRecord] = []
     public var notice: StudioNotice?
@@ -143,7 +147,7 @@ public final class StudioSession {
     }
 
     public func signIn(addingAccount: Bool = false) async {
-        guard !accountBusy else { return }
+        guard !accountBusy, !(addingAccount && accountLocked) else { return }
         isSigningIn = true
         defer { isSigningIn = false }
         do {
@@ -166,7 +170,7 @@ public final class StudioSession {
 
     /// Signs in with a passkey from this device, a password manager, a phone or a security key (no browser).
     public func signInWithPasskey(addingAccount: Bool = false) async -> PasskeyDialog? {
-        guard !accountBusy else { return nil }
+        guard !accountBusy, !(addingAccount && accountLocked) else { return nil }
         isSigningIn = true
         defer { isSigningIn = false }
         do {
@@ -244,7 +248,7 @@ public final class StudioSession {
     }
 
     public func switchAccount(to id: String) async {
-        guard !accountBusy, id != account?.id else { return }
+        guard !accountLocked, id != account?.id else { return }
         isSigningIn = true
         defer { isSigningIn = false }
         do {
@@ -256,7 +260,7 @@ public final class StudioSession {
 
     /// Signs one account out of this device and revokes its refresh token. Other accounts stay signed in.
     public func signOut(_ id: String) async {
-        guard !accountBusy else { return }
+        guard !accountLocked else { return }
         isSigningIn = true
         defer { isSigningIn = false }
         uploads.discardJobs(of: id)
@@ -408,6 +412,13 @@ public final class StudioSession {
 
     /// The Upload tab (iPhone, iPad) and section (Mac): only when the channel allows upload and the `upload` feature is on.
     public var showsUpload: Bool { channel?.canUpload == true && shows(.upload) }
+    /// Live streams: a role that manages them, on a channel that is not suspended, with the `live` feature on.
+    public var showsLive: Bool {
+        guard let channel else { return false }
+        return !channel.isSuspended && channel.can("live.manage") && shows(.live)
+    }
+    /// The Create tab on iPhone and iPad.
+    public var showsCreate: Bool { showsUpload || showsLive }
     /// The Content tab/section: requires `video.view_private` (or `canUpload` for legacy fixtures) when a channel is active.
     public var showsContent: Bool { channel.map { $0.can("video.view_private") || $0.canUpload } ?? true }
     /// Recently deleted: only for roles that can delete videos.

@@ -39,7 +39,12 @@ final class StudioAccountStateTests: XCTestCase {
         XCTAssertTrue(banner.waitForExistence(timeout: 30))
         // The banner reads as one element: its title, then the message.
         XCTAssertTrue(banner.label.contains("Your videos account is scheduled for deletion. Contact support."))
-        openTab(app, "Upload")
+        openTab(app, "Create")
+        // Neither the camera nor an encoder can start a stream, and the page says why.
+        XCTAssertTrue(app.descendants(matching: .any)["live-problem"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["create-live"].isEnabled)
+        XCTAssertFalse(app.buttons["create-encoder"].isEnabled)
+        app.buttons["create-upload"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["upload-refused"].firstMatch.waitForExistence(timeout: 10))
         keep("pending-deletion-en")
     }
@@ -66,6 +71,7 @@ final class StudioAccountStateTests: XCTestCase {
         XCTAssertTrue(tab(app, "Content").waitForExistence(timeout: 30))
         XCTAssertTrue(tab(app, "Analytics").exists)
         XCTAssertFalse(tab(app, "Upload").exists)
+        XCTAssertFalse(tab(app, "Create").exists)
         XCTAssertFalse(app.descendants(matching: .any)["upload-refused"].firstMatch.exists)
         XCTAssertFalse(app.descendants(matching: .any)["account-state"].firstMatch.exists)
         keep("no-upload-tab-en")
@@ -76,18 +82,34 @@ final class StudioAccountStateTests: XCTestCase {
         let app = launch("ar", state: "invitation")
         XCTAssertTrue(tab(app, "المحتوى").waitForExistence(timeout: 30))
         XCTAssertFalse(tab(app, "رفع").exists)
+        XCTAssertFalse(tab(app, "إنشاء").exists)
         keep("no-upload-tab-ar")
     }
 
-    /// A creator sees Upload; switching the feature off in the fixture hides it.
+    /// A creator sees Create with both ways in; each feature that is off takes its own away, and the tab goes with both.
     @MainActor
     func testUploadTabFollowsTheFeature() {
         let on = launch("en", state: "creator")
-        XCTAssertTrue(tab(on, "Upload").waitForExistence(timeout: 30))
+        openTab(on, "Create")
+        XCTAssertTrue(on.buttons["create-upload"].waitForExistence(timeout: 10))
+        XCTAssertTrue(on.buttons["create-live"].exists)
         on.terminate()
-        let off = launch("en", state: "creator", featuresOff: "upload")
-        XCTAssertTrue(tab(off, "Content").waitForExistence(timeout: 30))
-        XCTAssertFalse(tab(off, "Upload").exists)
+
+        let noUpload = launch("en", state: "creator", featuresOff: "upload")
+        openTab(noUpload, "Create")
+        XCTAssertTrue(noUpload.buttons["create-live"].waitForExistence(timeout: 10))
+        XCTAssertFalse(noUpload.buttons["create-upload"].exists)
+        noUpload.terminate()
+
+        let noLive = launch("en", state: "creator", featuresOff: "live")
+        XCTAssertTrue(tab(noLive, "Upload").waitForExistence(timeout: 30))
+        XCTAssertFalse(tab(noLive, "Create").exists)
+        noLive.terminate()
+
+        let neither = launch("en", state: "creator", featuresOff: "upload,live")
+        XCTAssertTrue(tab(neither, "Content").waitForExistence(timeout: 30))
+        XCTAssertFalse(tab(neither, "Create").exists)
+        XCTAssertFalse(tab(neither, "Upload").exists)
     }
 
     /// Analytics answering 404 `feature_off` takes the tab away without a message.
