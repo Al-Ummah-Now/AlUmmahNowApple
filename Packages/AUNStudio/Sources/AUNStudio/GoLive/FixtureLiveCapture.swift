@@ -115,7 +115,7 @@ private struct FixtureLiveNumbers: LiveNumberStoring {
     func save(_ numbers: LiveNumbers, session: String) {}
 }
 
-/// An arch, a lantern and a desk, drawn from the theme's colours: it stands where the camera's picture would.
+/// An arch and a lantern above a floor in shade, drawn from the theme's colours: it stands where the camera's picture would.
 private struct FixtureLiveScene: View {
     @Environment(\.fanous) private var theme
 
@@ -133,22 +133,24 @@ private struct FixtureLiveScene: View {
                     Gradient(colors: [glow.opacity(0.55), .clear]), center: middle, startRadius: 0, endRadius: unit * 0.75))
             let width = unit * 0.56
             let top = middle.y - unit * 0.42
-            let desk = size.height * 0.78
             var arch = Path()
-            arch.move(to: CGPoint(x: middle.x - width / 2, y: desk))
+            arch.move(to: CGPoint(x: middle.x - width / 2, y: size.height))
             arch.addLine(to: CGPoint(x: middle.x - width / 2, y: top + width * 0.6))
             arch.addQuadCurve(
                 to: CGPoint(x: middle.x, y: top), control: CGPoint(x: middle.x - width / 2, y: top + width * 0.2))
             arch.addQuadCurve(
                 to: CGPoint(x: middle.x + width / 2, y: top + width * 0.6),
                 control: CGPoint(x: middle.x + width / 2, y: top + width * 0.2))
-            arch.addLine(to: CGPoint(x: middle.x + width / 2, y: desk))
+            arch.addLine(to: CGPoint(x: middle.x + width / 2, y: size.height))
             canvas.stroke(arch, with: .color(glow.opacity(0.7)), lineWidth: unit * 0.015)
             let lantern = CGRect(x: middle.x - unit * 0.06, y: middle.y - unit * 0.09, width: unit * 0.12, height: unit * 0.2)
             canvas.fill(Path(ellipseIn: lantern), with: .color(glow))
+            let shade = Color(colors.heroStart)
             canvas.fill(
-                Path(CGRect(x: 0, y: desk, width: size.width, height: size.height - desk)),
-                with: .color(Color(colors.heroStart).opacity(0.9)))
+                Path(all),
+                with: .linearGradient(
+                    Gradient(colors: [shade.opacity(0), shade]), startPoint: CGPoint(x: 0, y: size.height * 0.5),
+                    endPoint: CGPoint(x: 0, y: size.height)))
         }
         .accessibilityHidden(true)
     }
