@@ -60,6 +60,8 @@ struct FirstChannelView: View {
 private struct FirstChannelCard: View {
     @Environment(\.l10n) private var l10n
     @FocusState private var editing: Bool
+    /// One width for the list's icons, so its lines start together.
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 28
     let session: StudioSession
     let model: FirstChannelModel
 
@@ -169,7 +171,7 @@ private struct FirstChannelCard: View {
         Label {
             Text(l10n(key))
         } icon: {
-            Image(systemName: icon).foregroundStyle(Fanous.accent).accessibilityHidden(true)
+            Image(systemName: icon).foregroundStyle(Fanous.accent).frame(width: iconWidth).accessibilityHidden(true)
         }
     }
 }
