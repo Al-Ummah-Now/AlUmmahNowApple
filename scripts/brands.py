@@ -127,8 +127,18 @@ def app_brand(brand_id: str) -> dict:
     }
 
 
+def clip_app_id(listing: dict, entry: dict, qa: bool) -> str:
+    """The App Clip's app ID. Apple wants the viewer's app ID as its prefix, so QA's suffix goes before the clip's part:
+    net.example.viewer.qa.clip belongs to net.example.viewer.qa, net.example.viewer.clip.qa to no app."""
+    viewer, clip = entry["apps"]["apple"]["viewer"], entry["apps"]["apple"]["viewerClip"]
+    own = clip.removeprefix(viewer + ".")
+    if own == clip or not own:
+        raise BrandError(f"{entry['id']}: the App Clip's app ID {clip} must start with the viewer's, {viewer}.")
+    return f"{viewer}{listing['qaAppIdSuffix'] if qa else ''}.{own}"
+
+
 def xcconfig(brand_id: str, config: str) -> str:
-    _, entry, apple = load(brand_id)
+    listing, entry, apple = load(brand_id)
     env = CONFIGS[config]
     hosts, clients, ids = entry["environments"][env]["hosts"], apple["clients"][env], entry["apps"]["apple"]
     url = "https:$(SLASH)$(SLASH)"  # xcconfig reads // as a comment
@@ -138,7 +148,7 @@ def xcconfig(brand_id: str, config: str) -> str:
         ("AUN_BRAND_NAME", entry["name"]["en"]), ("AUN_BRAND_NAME_AR", entry["name"]["ar"]),
         ("AUN_VIEWER_NAME", home["viewer"]["en"]), ("AUN_VIEWER_NAME_AR", home["viewer"]["ar"]),
         ("AUN_STUDIO_NAME", home["studio"]["en"]), ("AUN_STUDIO_NAME_AR", home["studio"]["ar"]),
-        ("AUN_VIEWER_BUNDLE_ID", ids["viewer"]), ("AUN_VIEWER_CLIP_BUNDLE_ID", ids["viewerClip"]),
+        ("AUN_VIEWER_BUNDLE_ID", ids["viewer"]), ("AUN_VIEWER_CLIP_BUNDLE_ID", clip_app_id(listing, entry, config == "QA")),
         ("AUN_VIEWER_TV_BUNDLE_ID", ids["viewerTv"]), ("AUN_VIEWER_MAC_BUNDLE_ID", ids["viewerMac"]),
         ("AUN_STUDIO_BUNDLE_ID", ids["studio"]), ("AUN_STUDIO_MAC_BUNDLE_ID", ids["studioMac"]),
         ("AUN_API_BASE_URL", url + hosts["api"]), ("AUN_ADMIN_API_BASE_URL", url + hosts["adminApi"]),
@@ -332,7 +342,8 @@ def check_app(brand_id: str, products: pathlib.Path, configuration: str) -> int:
         if brand_file is None or json.loads(brand_file.read_text(encoding="utf-8")) != app_brand(brand_id):
             problems.append(f"{app.name}: Brand.json is missing or not {brand_id}'s")
         want = entry["apps"]["apple"][TARGET_APPS[app.stem]]
-        if info["CFBundleIdentifier"] not in (want, want + listing["qaAppIdSuffix"]):
+        qa_id = clip_app_id(listing, entry, True) if app.stem == "ViewerClip" else want + listing["qaAppIdSuffix"]
+        if info["CFBundleIdentifier"] not in (want, qa_id):
             problems.append(f"{app.name}: app ID {info['CFBundleIdentifier']}, expected {want}")
         name = apple["homeScreenName"]["viewer" if "Viewer" in app.stem else "studio"]["en"]
         if not info["CFBundleDisplayName"].startswith(name):

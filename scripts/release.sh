@@ -102,6 +102,8 @@ archive_for_distribution() {
   local args=("${COMMON[@]}" -scheme "$SCHEME" -destination "$DEST" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" "$@")
   xcodebuild archive "${args[@]}" -archivePath "$ARCHIVE" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
   python3 scripts/adhoc_sign_archive.py "$ARCHIVE" "${args[@]}"
+  # Before anything is exported or uploaded: the App Clip is inside, with the app's version, and tied to the app.
+  if [[ "$SCHEME" == ViewerIOS ]]; then python3 scripts/check_app_clip.py --signed "$(archived_app)"; fi
 }
 
 # Signs with distribution signing only (ExportOptions.plist from export_options); a dry run keeps the result in
@@ -122,6 +124,7 @@ check_export() {
   fi
   [[ -n "$app" ]] || { echo "::error::$SCHEME $CONFIG: no app in the export ($(ls "$WORK/export"))"; exit 1; }
   python3 scripts/adhoc_sign_archive.py --check "$ARCHIVE" "$app"
+  if [[ "$SCHEME" == ViewerIOS ]]; then python3 scripts/check_app_clip.py --exported "$app"; fi
 }
 
 # A release build must not have made a development certificate (the count is read before and after).
@@ -260,6 +263,7 @@ case "$KIND" in
       # Proves the device build; an unsigned archive cannot be installed or uploaded.
       xcodebuild archive "${COMMON[@]}" -scheme "$SCHEME" -destination "$DEST" \
         -archivePath "$ARCHIVE" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+      if [[ "$SCHEME" == ViewerIOS ]]; then python3 scripts/check_app_clip.py "$(archived_app)"; fi
       ditto -c -k --keepParent "$ARCHIVE" "$OUT/$FILE$SUFFIX-$VERSION-$OS-unsigned.xcarchive.zip"
     fi
     ;;
@@ -267,7 +271,7 @@ esac
 # The archive must be the brand this release is for, whatever brand the project was last generated for.
 PLIST=$(app_plist)
 APP_BRAND=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["id"])' \
-  "$(find "$(archived_app)" -name Brand.json -not -path "*/PlugIns/*" | head -1)")
+  "$(find "$(archived_app)" -name Brand.json -not -path "*/PlugIns/*" -not -path "*/AppClips/*" | head -1)")
 if [[ "$APP_BRAND" != "$BRAND" ]]; then
   echo "::error::$SCHEME archived as brand '$APP_BRAND', expected '$BRAND' (scripts/generate.sh)"
   exit 1

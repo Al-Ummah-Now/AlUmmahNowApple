@@ -18,6 +18,10 @@ signing (cloud-managed Apple Distribution, or the Developer ID certificate). But
 entitlements from the archived signature, and an unsigned bundle has none: universal links, passkeys and push would be
 dropped. Xcode refuses to ad hoc sign an iOS app ("requires a provisioning profile"), so this signs the archived
 bundles itself, innermost first, with the processed entitlements and the hardened runtime where the target asks for it.
+
+An App Clip or app extension inside the app is a target of its own, which the app's scheme does not list, so its settings
+come from the scheme with its name. What Xcode adds while it signs is added here: $(AppIdentifierPrefix), and the App
+Clip's com.apple.developer.on-demand-install-capable.
 """
 
 import json
@@ -28,6 +32,8 @@ import subprocess
 import sys
 
 VARIABLE = re.compile(r"\$[({]([A-Za-z_][A-Za-z0-9_]*)(?::[^)}]*)?[)}]")
+APP_CLIP = "com.apple.product-type.application.on-demand-install-capable"
+ON_DEMAND = "com.apple.developer.on-demand-install-capable"
 CODE_SUFFIXES = (".app", ".appex", ".framework", ".xpc", ".dylib")
 
 
@@ -85,6 +91,36 @@ def targets(build_settings):
     return out
 
 
+def embedded_products(app):
+    """Names of the App Clips and app extensions directly inside app: built by targets the app's scheme does not list."""
+    return sorted(name for folder, suffix in (("AppClips", ".app"), ("PlugIns", ".appex"))
+                  if os.path.isdir(os.path.join(app, folder))
+                  for name in os.listdir(os.path.join(app, folder)) if name.endswith(suffix))
+
+
+def with_scheme(args, scheme):
+    """The same xcodebuild arguments for another scheme."""
+    at = args.index("-scheme") + 1
+    return [*args[:at], scheme, *args[at + 1:]]
+
+
+def processed_entitlements(plist, settings):
+    """The entitlements Xcode would sign the target with, before the export adds the profile's."""
+    settings = dict(settings)
+    if settings.get("DEVELOPMENT_TEAM"):
+        settings.setdefault("AppIdentifierPrefix", settings["DEVELOPMENT_TEAM"] + ".")
+    expanded = expand_plist(plist, settings)
+    if settings.get("PRODUCT_TYPE") == APP_CLIP:
+        expanded[ON_DEMAND] = True
+    return expanded
+
+
+def read_targets(xcodebuild_args):
+    raw = subprocess.run(["xcodebuild", "-showBuildSettings", "-json", *xcodebuild_args],
+                         capture_output=True, text=True, check=True).stdout
+    return targets(json.loads(raw))
+
+
 def entitlement_keys(path):
     xml = subprocess.run(["codesign", "-d", "--entitlements", "-", "--xml", path],
                          capture_output=True, check=True).stdout
@@ -130,13 +166,16 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     archive, xcodebuild_args = argv[0], argv[1:]
-    raw = subprocess.run(["xcodebuild", "-showBuildSettings", "-json", *xcodebuild_args],
-                         capture_output=True, text=True, check=True).stdout
-    by_product = targets(json.loads(raw))
+    by_product = read_targets(xcodebuild_args)
     apps_dir = os.path.join(archive, "Products", "Applications")
     apps = [os.path.join(apps_dir, n) for n in os.listdir(apps_dir) if n.endswith(".app")]
     if len(apps) != 1:
         raise SystemExit(f"expected one app in {apps_dir}, found {apps}")
+    for name in embedded_products(apps[0]):
+        if name not in by_product:
+            by_product.update(read_targets(with_scheme(xcodebuild_args, os.path.splitext(name)[0])))
+        if name not in by_product:
+            raise SystemExit(f"no build settings for {name}, so its entitlements would be lost")
     work = os.path.join(archive, "..", os.path.basename(archive) + ".entitlements")
     os.makedirs(work, exist_ok=True)
     for path in bundles_innermost_first(apps[0]):
@@ -147,7 +186,7 @@ def main(argv):
             command += ["--options", "runtime"]
         if entitlements:
             with open(entitlements, "rb") as f:
-                expanded = expand_plist(plistlib.load(f), settings)
+                expanded = processed_entitlements(plistlib.load(f), settings)
             out = os.path.join(work, name + ".plist")
             with open(out, "wb") as f:
                 plistlib.dump(expanded, f)

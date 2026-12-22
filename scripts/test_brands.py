@@ -36,9 +36,16 @@ class Default(unittest.TestCase):
         self.assertEqual(s["AUN_API_BASE_URL"], "https://videos.api.qa.alummahnow.net")
         self.assertEqual((s["AUN_LINK_HOST"], s["AUN_SHORT_LINK_HOST"]), ("videos.qa.alummahnow.net", "qa.alummahnow.link"))
         self.assertEqual(s["AUN_PASSKEY_RP_DOMAIN"], "qa.alummahnow.net")
+        # The App Clip belongs to net.alummahnow.viewer.qa, so its app ID starts with that one.
+        self.assertEqual(s["AUN_VIEWER_CLIP_BUNDLE_ID"], "net.alummahnow.viewer.qa.clip")
 
 
 class Brands(unittest.TestCase):
+    def test_a_clip_that_is_not_the_viewers_is_refused(self):
+        entry = {"id": "x", "apps": {"apple": {"viewer": "example.viewer", "viewerClip": "example.clip"}}}
+        with self.assertRaises(brands.BrandError):
+            brands.clip_app_id({"qaAppIdSuffix": ".qa"}, entry, True)
+
     def test_no_value_is_shared_between_brands(self):
         ids = brands.brand_ids()
         self.assertIn("testbrand", ids)

@@ -19,6 +19,33 @@ struct ViewerClipTests {
         #expect(ClipInvocation.resolve(URL(string: "https://videos.alummahnow.net/en/studio")!) == nil)
     }
 
+    @Test func thePathsLanguageWinsAsInTheApp() {
+        #expect(ClipInvocation.resolve(URL(string: "https://videos.alummahnow.net/ar/shorts/s1?lang=en")!)?.language == .ar)
+        #expect(ClipInvocation.resolve(URL(string: "https://videos.alummahnow.net/shorts/s1?lang=ar")!)?.language == .ar)
+    }
+
+    /// The shape `GET /api/videos/:id` answers with (`VideoView` in the site's API).
+    @Test func readsTheVideoTheSiteAnswersWith() async throws {
+        let answer = """
+            {"id":"v1","title":"A title","titleLocalized":{"ar":"عنوان"},"channelName":"A channel",
+             "channelNameLocalized":{"en":"A channel","ar":"قناة"},"category":"news","views":3,"isLive":false,
+             "playUrl":"https://media.example/v1/master.m3u8",
+             "sources":[{"provider":"r2","src":"https://media.example/v1/master.m3u8","type":"application/x-mpegURL"}]}
+            """
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubbedAnswer.self]
+        StubbedAnswer.body = Data(answer.utf8)
+        let loader = ClipVideoLoader(
+            apiBaseURL: URL(string: "https://api.example")!, session: URLSession(configuration: configuration))
+        let video = try await loader.load(videoID: "v1")
+        #expect(video.playURL == URL(string: "https://media.example/v1/master.m3u8"))
+        #expect(video.displayTitle(isArabic: true) == "عنوان")
+        #expect(video.displayChannelName(isArabic: true) == "قناة")
+        #expect(video.displayChannelName(isArabic: false) == "A channel")
+        #expect(ClipVideo(id: "v", title: "t", channelName: "Plain").displayChannelName(isArabic: true) == "Plain")
+        #expect(ClipVideo(id: "v", title: "t", channelName: "").displayChannelName(isArabic: true) == nil)
+    }
+
     @Test func enforcesFifteenMegabytePayloadCapAndBilingualCopy() {
         #expect(ClipInvocation.maxPayloadBytes == 15 * 1024 * 1024)
         let video = ClipVideo(id: "v1", title: "Tafsir", titleAr: "تفسير", category: "quran_tafsir")
@@ -31,5 +58,22 @@ struct ViewerClipTests {
         #expect(!arCopy.openPrompt.contains("فيديو"))
         #expect(!arCopy.loadError.contains("فيديو"))
         #expect(!enCopy.getFullApp.isEmpty)
+    }
+}
+
+/// Answers every request with one body, so the tests never use the network.
+private final class StubbedAnswer: URLProtocol, @unchecked Sendable {
+    nonisolated(unsafe) static var body = Data()
+
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+    override func startLoading() {
+        guard let url = request.url,
+            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)
+        else { return }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Self.body)
+        client?.urlProtocolDidFinishLoading(self)
     }
 }

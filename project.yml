@@ -157,6 +157,8 @@ targets:
       - package: AUNCoreBridge
       - package: AUNCoreKit
       - package: AUNAccount
+      # Copied to ViewerIOS.app/AppClips: a clip only ships inside its app (scripts/check_app_clip.py).
+      - target: ViewerClip
     scheme:
       testTargets:
         - ViewerIOSUITests
@@ -176,7 +178,12 @@ targets:
     supportedDestinations: [iOS]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: $(AUN_VIEWER_CLIP_BUNDLE_ID)$(AUN_BUNDLE_SUFFIX)
+        # No AUN_BUNDLE_SUFFIX: it goes before ".clip", because Apple wants the viewer's own id as the prefix
+        # (net.example.viewer.qa.clip). scripts/brands.py writes the whole id for each configuration.
+        PRODUCT_BUNDLE_IDENTIFIER: $(AUN_VIEWER_CLIP_BUNDLE_ID)
+        # The app it belongs to, for ViewerClip.entitlements. One setting, never empty: scripts/adhoc_sign_archive.py
+        # refuses an undefined one, and xcodebuild leaves the empty AUN_BUNDLE_SUFFIX of production out of its list.
+        AUN_CLIP_PARENT_BUNDLE_ID: $(AUN_VIEWER_BUNDLE_ID)$(AUN_BUNDLE_SUFFIX)
         AUN_APP_NAME: $(AUN_VIEWER_NAME)
         AUN_APP_NAME_AR: $(AUN_VIEWER_NAME_AR)
         TARGETED_DEVICE_FAMILY: "1,2"
