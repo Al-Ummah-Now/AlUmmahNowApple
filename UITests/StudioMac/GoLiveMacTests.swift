@@ -98,17 +98,27 @@ extension StoreScreenshots {
     @MainActor
     func testGoLiveScreenshots() throws {
         try XCTSkipUnless(StoreScreenshot.reviewShots)
+        // The window bottom is a crop (UITests/Shared/FrameEdges.swift). On air it falls below the chat's field; the form
+        // ends between two streams of the list (to 720 and from 736), and with the refusal above Go live between the
+        // list's title and its first stream (to 709 and from 725).
         let height: CGFloat = 780
+        let formHeight: CGFloat = 732
+        let refusedHeight: CGFloat = 720
         for language in StoreScreenshot.languages {
             for theme in StoreScreenshot.themes {
                 func shoot(_ app: XCUIApplication, _ index: Int, _ name: String) {
                     StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: index, name: name))
                 }
 
+                let setup = launch(language, theme, height: formHeight)
+                setup.openLive()
+                setup.typeLiveTitle(language)
+                shoot(setup, 30, "live-setup")
+                setup.terminate()
+
                 let app = launch(language, theme, height: height)
                 app.openLive()
                 app.typeLiveTitle(language)
-                shoot(app, 30, "live-setup")
                 app.buttons["live-go"].firstMatch.click()
                 XCTAssertTrue(app.buttons["live-end"].waitForExistence(timeout: 20))
                 XCTAssertTrue(app.live("live-viewers").waitForExistence(timeout: 15))
@@ -121,7 +131,7 @@ extension StoreScreenshots {
                 shoot(app, 33, "live-ended")
                 app.terminate()
 
-                let encoder = launch(language, theme, height: height)
+                let encoder = launch(language, theme, height: formHeight)
                 encoder.openLive()
                 encoder.typeLiveTitle(language)
                 encoder.chooseEncoder(language)
@@ -136,7 +146,7 @@ extension StoreScreenshots {
                 shoot(weak, 35, "live-weak")
                 weak.terminate()
 
-                let refused = launch(language, theme, height: height, extra: ["-AUNFixtureLive", "hoursUsed"])
+                let refused = launch(language, theme, height: refusedHeight, extra: ["-AUNFixtureLive", "hoursUsed"])
                 refused.openLive()
                 XCTAssertTrue(refused.live("live-problem").waitForExistence(timeout: 15))
                 shoot(refused, 36, "live-refused")
