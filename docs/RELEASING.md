@@ -152,11 +152,11 @@ store/apple/<app>/metadata/{en-US,ar-SA}/
   privacy_url.txt  support_url.txt  marketing_url.txt     https, in the listing's language
 store/apple/app-privacy.{md,json}              App Privacy answers drawn from the code, with sources
 store/apple/age-rating.{md,json}               Age rating answers per record, with sources
+store/apple/studio-review-notes.md             What App Review needs to try Studio
 ```
 
-`<app>` is `viewer-ios`, `viewer-tv`, `viewer-mac`, `studio-ios`, `studio-mac`. Privacy URL: there is no privacy
-policy page on alummahnow.net or the videos site yet, so it points at the public videos page **Privacy & data**
-(`/settings/privacy`: consent choices, data export and deletion). Support: the videos Help Center (`/help`).
+`<app>` is `viewer-ios`, `viewer-tv`, `viewer-mac`, `studio-ios`, `studio-mac`. Privacy URL: the
+privacy policy on alummahnow.net (`/en/privacy/`, `/ar/privacy/`). Support: the videos Help Center (`/help`).
 Marketing: alummahnow.net.
 
 ## Screenshots
@@ -263,14 +263,15 @@ name and the matching `store/apple/<app>/metadata/*/name.txt` in a PR.
 Per production record, once (CI does not set these):
 - **TestFlight**: an internal group with the testers. External testers need Beta App Review of the first build.
 - **App Privacy**: enter the answers from [`store/apple/app-privacy.md`](../store/apple/app-privacy.md)
-  (viewer: Data Not Collected; Studio: the five linked types, plus Device ID on iOS).
+  (viewer: five types linked to a signed-in account, plus Device ID not linked; Studio: six linked types, plus Device
+  ID on iOS).
 - **App Information**: categories (Photo & Video; secondary Entertainment, Studio none), content rights, and the age
   rating questionnaire from [`store/apple/age-rating.md`](../store/apple/age-rating.md). Re-check the answers at every
   release; a new answer goes in that file first.
 - **App Review Information** (only when submitting, by hand): Studio needs sign-in, so give Apple a dedicated
-  reviewer account with creator access, never the owner's.
-- **Privacy Policy URL** is uploaded from `privacy_url.txt`; when a privacy policy page is published, put its address
-  in both languages' `privacy_url.txt`.
+  reviewer account with creator access, never the owner's. The steps and the notes to paste are in
+  [`store/apple/studio-review-notes.md`](../store/apple/studio-review-notes.md).
+- **Privacy Policy URL** is uploaded from `privacy_url.txt`.
 
 ### 5. Turn on listing uploads (optional)
 
