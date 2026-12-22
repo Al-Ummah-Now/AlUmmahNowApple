@@ -57,6 +57,9 @@
         let title: String
         let thumbnail: URL?
         let detail: String?
+        /// The video whose views and date the row shows under `detail`; nil in the history, whose line is when it was
+        /// watched.
+        var video: Video?
 
         var body: some View {
             HStack(spacing: FanousScale.spacingMd) {
@@ -68,6 +71,9 @@
                         .lineLimit(2)
                     if let detail {
                         Text(detail).fanousFont(.caption).foregroundStyle(Fanous.textSecondary).lineLimit(1)
+                    }
+                    if let video {
+                        VideoStatsText(video: video).fanousFont(.caption).foregroundStyle(Fanous.textSecondary).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)
@@ -232,7 +238,7 @@
                         } label: {
                             LibraryVideoRow(
                                 title: video.displayTitle(l10n.language), thumbnail: video.thumbnailURL,
-                                detail: video.displayChannelName(l10n.language))
+                                detail: video.displayChannelName(l10n.language), video: video)
                         }
                         .buttonStyle(.plain)
                         .swipeActions { removeButton(video) }
@@ -405,7 +411,7 @@
                             } label: {
                                 LibraryVideoRow(
                                     title: video.displayTitle(l10n.language), thumbnail: video.thumbnailURL,
-                                    detail: video.displayChannelName(l10n.language))
+                                    detail: video.displayChannelName(l10n.language), video: video)
                             }
                             .buttonStyle(.plain)
                             .swipeActions { removeButton(video) }

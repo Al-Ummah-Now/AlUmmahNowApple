@@ -194,6 +194,7 @@ private struct ShortPlayer: View {
                 if let channel = video.displayChannelName(l10n.language) {
                     Text(channel).foregroundStyle(Fanous.textMuted)
                 }
+                VideoStatsText(video: video).font(.subheadline).foregroundStyle(Fanous.textMuted).lineLimit(1)
             }
             VStack(spacing: 12) {
                 if let engagement {

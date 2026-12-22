@@ -20,12 +20,15 @@ public struct ViewerCollectionEntry: Identifiable, Decodable, Sendable {
     public var channelNameLocalized: LocalizedText?
     public var views: Int?
     public var duration: Double?
+    public var publishedAt: ServerDate?
+    public var dateCreated: ServerDate?
 
     public var video: Video {
         Video(
             id: id, title: title ?? name ?? "", titleLocalized: titleLocalized ?? nameLocalized,
             thumbnailURL: thumbnailUrl, channelName: channelName, channelNameLocalized: channelNameLocalized,
-            views: views ?? 0, durationSeconds: duration)
+            views: views ?? 0, durationSeconds: duration,
+            dateCreated: ServerDate.published(publishedAt, dateCreated))
     }
 
     public func label(_ language: AppLanguage) -> String {
@@ -169,7 +172,7 @@ extension FixtureCatalogService: ViewerCollectionsServing {
                 id: $0.id, title: $0.title, titleLocalized: $0.titleLocalized, name: nil, nameLocalized: nil, content: nil,
                 thumbnailUrl: Self.shortNames[$0.id].flatMap(Self.channelArtwork) ?? $0.thumbnailURL,
                 channelName: $0.channelName, channelNameLocalized: $0.channelNameLocalized,
-                views: $0.views, duration: $0.durationSeconds)
+                views: $0.views, duration: $0.durationSeconds, dateCreated: ServerDate($0.dateCreated))
         }
     }
 

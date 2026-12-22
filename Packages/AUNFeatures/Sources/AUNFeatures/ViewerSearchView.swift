@@ -97,14 +97,16 @@ struct ViewerSearchView: View {
                 .accessibilityIdentifier("viewer-search-results")
                 .onChange(of: kind) { resetResults() }
                 Button(l10n("viewer.filter.title")) { showingFilters = true }
-                ViewerPosterGrid {
-                    ForEach(results.filter { $0.type == "video" }, id: \.identity) { item in
-                        if let video = item.video {
-                            ViewerPosterButton(video: video.card(id: item.id)) { openVideo(item.id) }
+                if !results.isEmpty {
+                    ViewerPosterGrid {
+                        ForEach(results.filter { $0.type == "video" }, id: \.identity) { item in
+                            if let video = item.video {
+                                ViewerPosterButton(video: video.card(id: item.id)) { openVideo(item.id) }
+                            }
                         }
-                    }
-                    ForEach(results.filter { $0.type != "video" }, id: \.identity) { item in
-                        collectionResult(item)
+                        ForEach(results.filter { $0.type != "video" }, id: \.identity) { item in
+                            collectionResult(item)
+                        }
                     }
                 }
                 if loading {
@@ -112,7 +114,9 @@ struct ViewerSearchView: View {
                 } else if failed {
                     Button(l10n("common.retry")) { revision += 1 }
                 } else if results.isEmpty {
-                    Text(l10n("viewer.search.empty")).foregroundStyle(Fanous.textSecondary)
+                    ViewerSearchNothingFound(
+                        query: submitted, service: service, openVideo: openVideo,
+                        clearFilters: isFiltered ? { clearFilters() } : nil)
                 } else if cursor != nil {
                     Button(l10n("viewer.search.more")) { revision += 1 }
                 }
@@ -193,7 +197,7 @@ struct ViewerSearchView: View {
                 }
                 filterPicker("sort", ["relevance", "date", "popular"], selection: $filters.sort)
                 Toggle(l10n("viewer.filter.verified"), isOn: $filters.verified)
-                Button(l10n("viewer.filter.clear")) { filters = ViewerSearchQuery(text: "") }
+                Button(l10n("viewer.filter.clear")) { filters = Self.noFilters }
                 Button(l10n("viewer.filter.apply")) { showingFilters = false }
             }
             .navigationTitle(l10n("viewer.filter.title"))
@@ -216,6 +220,15 @@ struct ViewerSearchView: View {
                 Text(l10n("viewer.filter." + field + "." + option)).tag(option == "relevance" ? nil : Optional(option))
             }
         }
+    }
+
+    private static let noFilters = ViewerSearchQuery(text: "")
+    private var isFiltered: Bool { kind != "all" || filters != Self.noFilters }
+
+    /// Both start the search again when they change.
+    private func clearFilters() {
+        kind = "all"
+        filters = Self.noFilters
     }
 
     private func submit(_ value: String) {

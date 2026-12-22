@@ -169,6 +169,13 @@
                     ThumbnailImage(url: video.thumbnailURL).frame(width: 560).clipShape(RoundedRectangle(cornerRadius: 16))
                     VStack(alignment: .leading, spacing: 12) {
                         Text(video.displayTitle(l10n.language)).font(.title2.weight(.bold)).foregroundStyle(Fanous.textPrimary)
+                        VStack(alignment: .leading, spacing: 0) {
+                            if let channel = video.displayChannelName(l10n.language), !channel.isEmpty {
+                                Text(DisplayFormat.meta([channel], l10n.language))
+                            }
+                            VideoStatsText(video: video)
+                        }
+                        .font(.callout).foregroundStyle(Fanous.textSecondary).lineLimit(1)
                         Text(video.displayDescription(l10n.language)).foregroundStyle(Fanous.textSecondary).lineLimit(3)
                     }
                     Spacer(minLength: 0)
@@ -188,8 +195,12 @@
         var body: some View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 24) {
-                    Button("\(l10n("common.language")): \(l10n("language.\(settings.language.rawValue)"))") {
-                        settings.language = settings.language == .ar ? .en : .ar
+                    Button(
+                        "\(l10n("common.language")): \(settings.languageChoice.title(device: settings.deviceLanguage, l10n))"
+                    ) {
+                        let all = LanguageChoice.allCases
+                        let next = ((all.firstIndex(of: settings.languageChoice) ?? 0) + 1) % all.count
+                        settings.languageChoice = all[next]
                     }
                     .accessibilityIdentifier("language-toggle")
                     Button("\(l10n("common.theme")): \(l10n("theme.\(settings.theme.rawValue)"))") {

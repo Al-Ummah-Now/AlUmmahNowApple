@@ -7,6 +7,8 @@
 "common.language" = "اللغة";
 "common.theme" = "المظهر";
 "common.loading" = "جارٍ التحميل";
+"language.device.en" = "مطابقة الجهاز (الإنجليزية)";
+"language.device.ar" = "مطابقة الجهاز (العربية)";
 "language.en" = "English";
 "language.ar" = "العربية";
 "theme.dark" = "داكن";
@@ -1408,7 +1410,8 @@
 "viewer.search.short" = "المقاطع القصيرة";
 "viewer.search.channel" = "قنوات";
 "viewer.search.playlist" = "قوائم تشغيل";
-"viewer.search.empty" = "لا توجد نتائج";
+"viewer.search.empty" = "لم يتم العثور على نتائج";
+"viewer.search.empty.message" = "لا شيء يطابق «%@». تحقق من الإملاء أو جرّب كلمات أخرى.";
 "viewer.search.more" = "عرض المزيد";
 "viewer.explore.title" = "استكشاف";
 "viewer.explore.language" = "لغة المحتوى";

@@ -179,9 +179,23 @@ public enum DisplayFormat {
     }
 
     /// A publication timestamp describes elapsed time, including when the author's clock is ahead.
-    public static func published(_ date: Date, to now: Date, _ language: AppLanguage) -> String {
+    public static func published(
+        _ date: Date, to now: Date, _ language: AppLanguage, unitsStyle: RelativeDateTimeFormatter.UnitsStyle = .short
+    ) -> String {
         guard now.timeIntervalSince(date) >= 60 else { return L10n(language)("time.justNow") }
-        return relative(date, to: now, language)
+        return relative(date, to: now, language, unitsStyle: unitsStyle)
+    }
+
+    /// What a viewer reads about a video beside its title and channel: "1.2K views · 3 days ago", as on the website.
+    /// Without views yet the date stands alone (creators see their zeros in Studio, through ``views(_:_:)``); without a
+    /// known date it is left out. Nil when neither is known.
+    public static func viewerStats(_ video: Video, now: Date = .now, _ l10n: L10n) -> String? {
+        let line = meta(
+            [
+                video.views > 0 ? viewerViews(video.views, l10n) : nil,
+                video.publishedDate.map { published($0, to: now, l10n.language, unitsStyle: .full) },
+            ], l10n.language)
+        return line.isEmpty ? nil : line
     }
 
     /// A file size: "1.2 MB", "١٫٢ م.ب".

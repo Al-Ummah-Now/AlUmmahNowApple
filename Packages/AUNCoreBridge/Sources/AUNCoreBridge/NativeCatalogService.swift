@@ -83,7 +83,11 @@ public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHom
             id: "popular", title: .init(),
             videos: results.results.prefix(12).compactMap { item in
                 guard let video = item.video, let title = video.title else { return nil }
-                return .init(id: item.id, title: title, titleLocalized: video.titleLocalized)
+                return .init(
+                    id: item.id, title: title, titleLocalized: video.titleLocalized, thumbnailUrl: video.thumbnailUrl,
+                    channelName: video.channelName, channelNameLocalized: video.channelNameLocalized,
+                    duration: video.duration, views: video.views, publishedAt: video.publishedAt,
+                    dateCreated: video.dateCreated)
             })
     }
 

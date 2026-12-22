@@ -41,30 +41,14 @@ struct ViewerExploreView: View {
                 if !page.categories.isEmpty {
                     Section(l10n("viewer.explore.categories")) {
                         ForEach(page.categories, id: \.value) { item in
-                            let title = item.label.value(for: l10n.language, fallback: item.value)
-                            NavigationLink {
-                                scopedVideos(title: title, category: item.value)
-                            } label: {
-                                HStack {
-                                    Text(title); Spacer(); Text(DisplayFormat.count(item.count, l10n.language))
-                                }
-                            }
+                            ExploreTopicRow(topic: item, language: language, service: service, openVideo: openVideo)
                         }
                     }
                 }
                 if !page.newChannels.isEmpty {
                     Section(l10n("viewer.explore.channels")) {
                         ForEach(page.newChannels) { channel in
-                            let title = channel.nameLocalized?.value(for: l10n.language, fallback: channel.name) ?? channel.name
-                            NavigationLink(title) {
-                                if let collections = service as? any ViewerCollectionsServing {
-                                    ViewerCollectionView(
-                                        id: channel.id, title: title, playlist: false,
-                                        service: collections, openVideo: openVideo)
-                                } else {
-                                    scopedVideos(title: title, channel: channel.id)
-                                }
-                            }
+                            ExploreChannelRow(channel: channel, language: language, service: service, openVideo: openVideo)
                         }
                     }
                 }
@@ -111,12 +95,7 @@ struct ViewerExploreView: View {
                     Button {
                         openVideo(video.id)
                     } label: {
-                        VStack(alignment: .leading, spacing: 8) {
-                            ThumbnailImage(url: video.thumbnailUrl)
-                            Text(video.titleLocalized?.value(for: l10n.language, fallback: video.title) ?? video.title)
-                                .fanousFont(.body).foregroundStyle(Fanous.textPrimary).lineLimit(2, reservesSpace: true)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        VideoCardContent(video: video.card)
                     }
                     #if os(tvOS)
                         .buttonStyle(.card)
@@ -132,14 +111,64 @@ struct ViewerExploreView: View {
         // `.never`: the Mac keeps drawing a `.hidden` scroller under the rail when a mouse is connected.
         .scrollIndicators(.never)
     }
+}
 
-    private func scopedVideos(title: String, category: String? = nil, channel: String? = nil) -> some View {
-        var query = ViewerSearchQuery(text: "")
+/// A topic on Explore, and where a search found nothing: opens the topic's videos.
+struct ExploreTopicRow: View {
+    @Environment(\.l10n) private var l10n
+    let topic: ViewerExplorePage.Category
+    /// The content language picked on Explore; empty for all.
+    var language = ""
+    let service: any ViewerSearching
+    let openVideo: (String) -> Void
+
+    var body: some View {
+        let title = topic.label.value(for: l10n.language, fallback: topic.value)
+        NavigationLink {
+            ExploreVideosView(
+                title: title, service: service, query: .videos(category: topic.value, language: language),
+                openVideo: openVideo)
+        } label: {
+            HStack {
+                Text(title); Spacer(); Text(DisplayFormat.count(topic.count, l10n.language))
+            }
+        }
+        .accessibilityIdentifier("explore-topic-\(topic.value)")
+    }
+}
+
+/// A channel on Explore, and where a search found nothing: opens the channel's page.
+struct ExploreChannelRow: View {
+    @Environment(\.l10n) private var l10n
+    let channel: ViewerExplorePage.Channel
+    var language = ""
+    let service: any ViewerSearching
+    let openVideo: (String) -> Void
+
+    var body: some View {
+        let title = channel.nameLocalized?.value(for: l10n.language, fallback: channel.name) ?? channel.name
+        NavigationLink(title) {
+            if let collections = service as? any ViewerCollectionsServing {
+                ViewerCollectionView(
+                    id: channel.id, title: title, playlist: false, service: collections, openVideo: openVideo)
+            } else {
+                ExploreVideosView(
+                    title: title, service: service, query: .videos(channel: channel.id, language: language),
+                    openVideo: openVideo)
+            }
+        }
+        .accessibilityIdentifier("explore-channel-\(channel.id)")
+    }
+}
+
+extension ViewerSearchQuery {
+    fileprivate static func videos(category: String? = nil, channel: String? = nil, language: String) -> Self {
+        var query = Self(text: "")
         query.type = "video"
         query.category = category
         query.channelID = channel
         query.language = language.isEmpty ? nil : language
-        return ExploreVideosView(title: title, service: service, query: query, openVideo: openVideo)
+        return query
     }
 }
 
@@ -157,10 +186,12 @@ struct ExploreVideosView: View {
 
     var body: some View {
         List {
-            ForEach(items, id: \.id) { item in
-                if let video = item.video {
-                    Button(video.titleLocalized?.value(for: l10n.language, fallback: video.title ?? "") ?? video.title ?? "") {
-                        openVideo(item.id)
+            if !items.isEmpty {
+                ViewerPosterGrid {
+                    ForEach(items, id: \.id) { item in
+                        if let video = item.video {
+                            ViewerPosterButton(video: video.card(id: item.id)) { openVideo(item.id) }
+                        }
                     }
                 }
             }

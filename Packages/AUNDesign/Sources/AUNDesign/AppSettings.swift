@@ -16,12 +16,39 @@ public enum AppTheme: String, CaseIterable, Sendable {
     }
 }
 
+/// The app's language, the person's choice. "Match device" is the default and follows the device's main language; it is
+/// never stored, so a first launch does not freeze the device's language as if the person had picked it.
+public enum LanguageChoice: String, CaseIterable, Sendable {
+    case device, en, ar
+
+    /// The language picked; nil for "Match device".
+    public var language: AppLanguage? { AppLanguage(rawValue: rawValue) }
+
+    /// The row's text. "Match device" says which language that is now; the languages keep their own names.
+    public func title(device: AppLanguage, _ l10n: L10n) -> String {
+        l10n(self == .device ? "language.device.\(device.rawValue)" : "language.\(rawValue)")
+    }
+}
+
 /// User preferences. Launch arguments such as `-AUNLanguage ar` override them, because they land in UserDefaults.
 @MainActor @Observable
 public final class AppSettings {
     private let defaults: UserDefaults
+    @ObservationIgnored private let preferredLanguages: () -> [String]
 
-    public var language: AppLanguage { didSet { defaults.set(language.rawValue, forKey: Keys.language) } }
+    public var languageChoice: LanguageChoice {
+        didSet {
+            if let picked = languageChoice.language {
+                defaults.set(picked.rawValue, forKey: AppLanguage.choiceKey)
+            } else {
+                defaults.removeObject(forKey: AppLanguage.choiceKey)
+            }
+        }
+    }
+    /// What "Match device" means now.
+    public private(set) var deviceLanguage: AppLanguage
+    /// The language the app shows and asks the server for.
+    public var language: AppLanguage { languageChoice.language ?? deviceLanguage }
     public var theme: AppTheme {
         didSet {
             themeChosen = true
@@ -36,16 +63,18 @@ public final class AppSettings {
     }
 
     private enum Keys {
-        static let language = "AUNLanguage"
         static let theme = "AUNTheme"
         static let telemetryEnabled = "AUNTelemetryEnabled"
     }
 
-    public init(defaults: UserDefaults = .standard, preferredLanguages: [String] = Locale.preferredLanguages) {
+    public init(
+        defaults: UserDefaults = .standard,
+        preferredLanguages: @autoclosure @escaping () -> [String] = Locale.preferredLanguages
+    ) {
         self.defaults = defaults
-        language =
-            defaults.string(forKey: Keys.language).flatMap(AppLanguage.init(rawValue:))
-            ?? Self.language(from: preferredLanguages)
+        self.preferredLanguages = preferredLanguages
+        languageChoice = defaults.string(forKey: AppLanguage.choiceKey).flatMap(LanguageChoice.init(rawValue:)) ?? .device
+        deviceLanguage = AppLanguage.device(preferredLanguages())
         // A stored "system" (older builds) or nothing at all both mean "not chosen yet".
         let stored = defaults.string(forKey: Keys.theme).flatMap(AppTheme.init(rawValue:))
         theme = stored ?? .dark
@@ -59,13 +88,10 @@ public final class AppSettings {
         theme = scheme == .dark ? .dark : .light
     }
 
-    /// Arabic-first product: Arabic when the device prefers it before English, English otherwise.
-    static func language(from preferred: [String]) -> AppLanguage {
-        for code in preferred {
-            if code.hasPrefix("ar") { return .ar }
-            if code.hasPrefix("en") { return .en }
-        }
-        return .en
+    /// Reads the device's language again: it can change while the app is open.
+    public func refreshDeviceLanguage() {
+        let now = AppLanguage.device(preferredLanguages())
+        if now != deviceLanguage { deviceLanguage = now }
     }
 }
 
@@ -88,8 +114,15 @@ private struct FanousThemeRoot: ViewModifier {
             .tint(Fanous.link)
             .task { await siteTheme.refresh() }
             .onChange(of: phase) { _, now in
-                if now == .active { Task { await siteTheme.refresh() } }
+                if now == .active {
+                    settings.refreshDeviceLanguage()
+                    Task { await siteTheme.refresh() }
+                }
             }
+            .onReceive(
+                NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)
+                    .receive(on: DispatchQueue.main)
+            ) { _ in settings.refreshDeviceLanguage() }
     }
 }
 

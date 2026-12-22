@@ -46,7 +46,7 @@ struct FixtureSubscriptionFeed: SubscriptionFeedServing {
                 .init(
                     id: $0.id, title: $0.title, titleLocalized: $0.titleLocalized, thumbnailUrl: $0.thumbnailURL,
                     channelName: $0.channelName, channelNameLocalized: $0.channelNameLocalized, duration: $0.durationSeconds,
-                    views: $0.views)
+                    views: $0.views, dateCreated: ServerDate($0.dateCreated))
             },
             cursor: nil)
     }

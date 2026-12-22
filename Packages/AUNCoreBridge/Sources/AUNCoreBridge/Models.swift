@@ -8,6 +8,39 @@ public enum AppLanguage: String, CaseIterable, Codable, Hashable, Sendable {
     /// 2026-11-15), whatever the device region or numbering settings; `Locale(identifier: "ar")` alone gives 0–9 on
     /// some systems. Format through `DisplayFormat` in AUNDesign.
     public var locale: Locale { Locale(identifier: self == .ar ? "ar@numbers=arab" : rawValue) }
+
+    /// Where the person's choice is stored: a language, or nothing while the app matches the device.
+    public static let choiceKey = "AUNLanguage"
+
+    /// The language "Match device" means (`DeviceLanguage`).
+    public static func device(_ preferred: [String] = Locale.preferredLanguages) -> AppLanguage {
+        DeviceLanguage.isArabic(preferred) ? .ar : .en
+    }
+
+    /// The app's language outside its views: the person's choice, else the device's.
+    public static func current(
+        defaults: UserDefaults = .standard, preferredLanguages: [String] = Locale.preferredLanguages
+    ) -> AppLanguage {
+        defaults.string(forKey: choiceKey).flatMap(AppLanguage.init(rawValue:)) ?? device(preferredLanguages)
+    }
+}
+
+/// A date from the server that never fails the video it belongs to: a missing or malformed one is no date. It reads
+/// its own text, so it works with every decoder of the app.
+public struct ServerDate: Decodable, Hashable, Sendable {
+    public let value: Date?
+
+    public init(_ value: Date?) { self.value = value }
+
+    public init(from decoder: any Decoder) throws {
+        value = try? ViewerDates.decode(decoder)
+    }
+
+    /// The date a video was published: the publish date, else the upload. The server sends the start of 1970 for a
+    /// video without a date, which is no date either.
+    static func published(_ publishedAt: ServerDate?, _ dateCreated: ServerDate?) -> Date? {
+        [publishedAt?.value, dateCreated?.value].compactMap(\.self).first { $0.timeIntervalSince1970 > 0 }
+    }
 }
 
 /// Server text with per-language variants. Empty variants count as missing.
@@ -51,6 +84,9 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
     public var durationSeconds: Double?
     public var category: String?
     public var dateCreated: Date?
+    public var publishedAt: Date?
+    /// The date cards show: the publish date, else the upload; nil when neither is known.
+    public var publishedDate: Date? { ServerDate.published(ServerDate(publishedAt), ServerDate(dateCreated)) }
     public var availableResolutions: [String]
     public var uploadStatus: String?
     public var isLive: Bool
@@ -60,7 +96,7 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
     enum CodingKeys: String, CodingKey {
         case id, title, titleLocalized, description, descriptionLocalized, channelName, channelNameLocalized, views, category
         case likesCount, commentsCount
-        case dateCreated, availableResolutions, uploadStatus, isLive, isShort, isPublic, isUnlisted
+        case dateCreated, publishedAt, availableResolutions, uploadStatus, isLive, isShort, isPublic, isUnlisted
         case thumbnailURL = "thumbnailUrl"
         case playURL = "playUrl"
         case channelID = "channelId"
@@ -73,7 +109,7 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
         descriptionLocalized: LocalizedText? = nil, thumbnailURL: URL? = nil, playURL: URL? = nil,
         channelID: String? = nil, channelName: String? = nil, channelNameLocalized: LocalizedText? = nil,
         channelAvatarURL: URL? = nil, views: Int = 0, durationSeconds: Double? = nil,
-        category: String? = nil, dateCreated: Date? = nil, availableResolutions: [String] = [],
+        category: String? = nil, dateCreated: Date? = nil, publishedAt: Date? = nil, availableResolutions: [String] = [],
         uploadStatus: String? = "ready", isLive: Bool = false
     ) {
         self.id = id
@@ -91,6 +127,7 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
         self.durationSeconds = durationSeconds
         self.category = category
         self.dateCreated = dateCreated
+        self.publishedAt = publishedAt
         self.availableResolutions = availableResolutions
         self.uploadStatus = uploadStatus
         self.isLive = isLive
@@ -115,6 +152,7 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
         durationSeconds = try c.decodeIfPresent(Double.self, forKey: .durationSeconds)
         category = try c.decodeIfPresent(String.self, forKey: .category)
         dateCreated = try c.decodeIfPresent(Date.self, forKey: .dateCreated)
+        publishedAt = (try? c.decodeIfPresent(ServerDate.self, forKey: .publishedAt))?.value
         availableResolutions = try c.decodeIfPresent([String].self, forKey: .availableResolutions) ?? []
         uploadStatus = try c.decodeIfPresent(String.self, forKey: .uploadStatus)
         isLive = try c.decodeIfPresent(Bool.self, forKey: .isLive) ?? false

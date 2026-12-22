@@ -125,13 +125,11 @@ public enum FixtureLibrary {
         }
     }
 
-    /// Whether the app runs in Arabic: the stored choice (`AUNLanguage`), else the first of Arabic or English the device
-    /// prefers, the same rule as `AppSettings`.
+    /// Whether the app runs in Arabic (`AppLanguage.current`), the same rule as `AppSettings`.
     public static func prefersArabic(
         defaults: UserDefaults = .standard, preferredLanguages: [String] = Locale.preferredLanguages
     ) -> Bool {
-        if let stored = defaults.string(forKey: "AUNLanguage") { return stored == "ar" }
-        return preferredLanguages.first { $0.hasPrefix("ar") || $0.hasPrefix("en") }?.hasPrefix("ar") ?? false
+        AppLanguage.current(defaults: defaults, preferredLanguages: preferredLanguages) == .ar
     }
 
     /// The published public videos, as the Viewer lists them.

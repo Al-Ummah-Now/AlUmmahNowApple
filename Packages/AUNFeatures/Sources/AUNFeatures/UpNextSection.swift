@@ -39,7 +39,8 @@
         }
     }
 
-    /// A card's meta line, the channel's name (a link to its page) then the views, as the card shows it elsewhere.
+    /// A card's meta lines, the channel's name (a link to its page) then the views and date, as the card shows them
+    /// elsewhere.
     private struct UpNextMeta: View {
         @Environment(\.l10n) private var l10n
         let video: Video
@@ -48,25 +49,17 @@
 
         var body: some View {
             let channel = ChannelLabel.name(video, l10n.language)
-            let views = DisplayFormat.viewerViews(video.views, l10n)
-            HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                 if !channel.isEmpty {
                     ChannelLink(channelID: video.channelID, name: channel, collections: collections, openVideo: openVideo) {
                         Text(DisplayFormat.meta([channel], l10n.language)).lineLimit(1)
                     }
-                    .layoutPriority(-1)
                     // Not "up-next-…": the review frames read those as cards.
                     .accessibilityIdentifier("card-channel-\(video.id)")
-                    // The separator's space is padding: a trailing space of its own was dropped in right-to-left rows
-                    // («الأمة الآن،مليونا مشاهدة»).
-                    Text(DisplayFormat.separator(l10n.language).trimmingCharacters(in: .whitespaces))
-                        .fixedSize()
-                        .padding(.leading, l10n.language == .ar ? 0 : 4)
-                        .padding(.trailing, 4)
                 }
-                Text(DisplayFormat.meta([views], l10n.language)).lineLimit(1).fixedSize()
-                Spacer(minLength: 0)
+                VideoStatsText(video: video).lineLimit(1)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .fanousFont(.caption)
             .foregroundStyle(Fanous.part(\.cardVideoMeta))
         }
