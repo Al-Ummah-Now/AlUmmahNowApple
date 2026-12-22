@@ -185,9 +185,10 @@ struct LiveSenderTests {
         let dropped = await sender.status.droppedSegments
         #expect(dropped == 5)
         #expect(edge.segments.count == 2 + 20 - dropped)
-        // The recording gets its discontinuity from the hole in the numbers.
+        // The recording gets its discontinuity from the hole in the numbers. A segment on its way while the others are
+        // dropped stays, so there is a hole on one side of it or on both.
         let sent = edge.segments.compactMap { Int($0.dropFirst(8).dropLast(4)) }
-        #expect(zip(sent, sent.dropFirst()).filter { $1 != $0 + 1 }.count == 1)
+        #expect((1...2).contains(zip(sent, sent.dropFirst()).filter { $1 != $0 + 1 }.count))
         #expect(edge.violations == [])
     }
 
