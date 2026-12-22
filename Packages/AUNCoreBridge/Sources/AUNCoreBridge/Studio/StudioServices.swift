@@ -16,6 +16,8 @@ public struct StudioServices: Sendable {
     public var insights: any InsightsServicing
     /// Pre-encoded renditions (D11).
     public var renditions: any RenditionsServicing
+    /// Going live from this device's camera (18.7, 19.7).
+    public var liveBroadcast: any LiveBroadcastServicing
     /// Core's media engines; nil until the Studio build links a Core release that has them.
     public var renditionPackaging: (any RenditionPackaging)?
     public var edl: (any EDLEditing)?
@@ -52,6 +54,7 @@ public struct StudioServices: Sendable {
         institution = studio as? any InstitutionServicing ?? fallback
         insights = studio as? any InsightsServicing ?? fallback
         renditions = studio as? any RenditionsServicing ?? fallback
+        liveBroadcast = studio as? any LiveBroadcastServicing ?? fallback
         self.passkeys = passkeys
     }
 
