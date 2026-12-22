@@ -4,6 +4,7 @@ name: Release
 #   Studio for iPhone and iPad, Al Ummah Now for iPhone and iPad, Apple TV and Mac → App Store Connect (TestFlight)
 #   store listings      → App Store Connect (metadata + screenshots, never submitted), for the apps in APPLE_LISTINGS;
 #                         categories and age rating for every record (store/apple/age-rating.json)
+#   What's New and TestFlight's What to Test → from the merged pull requests (scripts/release_notes.py)
 # Version and build number come from the tag (scripts/release-version.sh). Without the Apple secrets every step builds
 # unsigned and says which secret is missing; the run stays green. workflow_dispatch builds the same matrix from any
 # branch, keeps the files as workflow artifacts and never uploads or releases anything; with signed_dry_run it also
@@ -81,6 +82,27 @@ jobs:
             echo "::notice title=Store listings skipped::Repository variable APPLE_LISTINGS is empty (e.g. viewer-ios,viewer-tv,viewer-mac,studio-ios)."
           fi
 
+  # What's new in each app since the last release, from the merged pull requests. A job of its own, so that GitHub
+  # trouble never stops the builds: only the texts wait for it, and re-running the failed jobs catches up.
+  notes:
+    needs: verify
+    if: needs.verify.outputs.release == 'true'
+    name: release notes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {contents: read, pull-requests: read}
+    steps:
+      - uses: actions/checkout@v5
+        with: {fetch-depth: 0}
+      - run: python3 scripts/release_notes.py write --until "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: store/apple/*/metadata/*/release_notes.txt
+          if-no-files-found: error
+
   build:
     needs: verify
     name: ${{ matrix.scheme }} ${{ matrix.config }}
@@ -128,13 +150,16 @@ jobs:
 
   # Runs whatever happened to the other apps (each build is its own job): it needs only both Studio for Mac builds.
   publish:
-    needs: [verify, build]
+    needs: [verify, notes, build]
     if: ${{ !cancelled() && needs.verify.result == 'success' && needs.verify.outputs.release == 'true' }}
     runs-on: ubuntu-latest
     permissions: {contents: write}
     steps:
       - uses: actions/download-artifact@v4
         with: {path: dist, pattern: StudioMac-*, merge-multiple: true}
+      - uses: actions/download-artifact@v4
+        continue-on-error: true  # the downloads matter more than their text; the notes job shows its own failure
+        with: {path: notes, name: release-notes}
       - name: GitHub release with the Studio for Mac downloads
         env:
           GH_TOKEN: ${{ github.token }}
@@ -150,7 +175,29 @@ jobs:
           (cd dist && shasum -a 256 -- * > SHA256SUMS.txt)
           NOTES="Al Ummah Now $TAG. Studio for Mac: download the .dmg (production) or the -qa build (QA). Studio for iPhone and iPad, and Al Ummah Now for iPhone, iPad, Apple TV and Mac: TestFlight."
           if compgen -G "dist/*unsigned*" >/dev/null; then NOTES="$NOTES Unsigned build: on a Mac, right-click the app and choose Open the first time."; fi
+          for locale in ar-SA en-US; do
+            file="notes/studio-mac/metadata/$locale/release_notes.txt"
+            if [[ -s "$file" ]]; then NOTES="$(cat "$file")"$'\n\n'"$NOTES"; fi
+          done
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes "$NOTES"
+
+  # TestFlight's What to Test on the builds this run uploaded. Apart from the builds, so a failure here is red but never
+  # loses or repeats an upload; re-running it is safe.
+  what-to-test:
+    needs: [verify, notes, build]
+    if: ${{ !cancelled() && needs.notes.result == 'success' }}
+    name: TestFlight What to Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: {path: store/apple, name: release-notes}
+      - uses: actions/download-artifact@v4
+        with: {path: dist, pattern: "{Viewer,StudioIOS}*", merge-multiple: true}
+      - run: mkdir -p dist && python3 scripts/asc_testflight.py what-to-test --uploaded dist --build "$BUILD"
+        env:
+          BUILD: ${{ needs.verify.outputs.build }}
 
   # The listing's App Information half: categories and age rating answers from store/apple/age-rating.json for every
   # record that exists (scripts/asc_store_info.py), read back and printed. Same as the Category and age rating workflow.
@@ -168,9 +215,9 @@ jobs:
   # version being released. Never submits for review. App Privacy answers are entered by hand (store/apple/app-privacy.md); categories and age
   # rating are set by listings-info.
   listings:
-    needs: [verify, build]
+    needs: [verify, notes, build]
     # Texts and screenshots only, no binary: they do not wait for every build to pass.
-    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.verify.outputs.release == 'true' && needs.verify.outputs.listings != '{"include":[]}' }}
+    if: ${{ !cancelled() && needs.notes.result == 'success' && needs.verify.outputs.listings != '{"include":[]}' }}
     name: listing ${{ matrix.dir }}
     runs-on: xcode-27
     timeout-minutes: 120
@@ -182,6 +229,8 @@ jobs:
       AUN_TVOS_SIM_OS: "27.2"
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: {path: store/apple, name: release-notes}
       # The iOS frames use Xcode 27.2 and the iOS 27.2 simulator, as Store screenshots and the CI test jobs do: the
       # image pins a booted iOS 27.0 simulator (actions/runner-images#15553) and 27.0 wedges on slow runners. On 27.0
       # the v0.1.11 listings never finished (run 50358363011: viewer-ios hit the 2-hour limit, studio-ios lost its

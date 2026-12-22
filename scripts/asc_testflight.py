@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
-"""TestFlight state of every app CI uploads, from the App Store Connect API (read-only).
+"""TestFlight state of every app CI uploads, and What to Test for the builds a release uploaded (App Store Connect API).
 
-    python3 scripts/asc_testflight.py diagnose [--builds N]
+    python3 scripts/asc_testflight.py diagnose [--builds N]                                      # read-only
+    python3 scripts/asc_testflight.py what-to-test --uploaded <dir> --build <number> [--wait M]  # release.yml only
 
-Prints, per app record: beta groups (internal/external, access to all builds, public link, tester counts by state),
+`what-to-test` puts store/apple/<app>/metadata/<locale>/release_notes.txt (scripts/release_notes.py) on each build that
+left a `<scheme>[-qa]-upload.txt` in <dir>. A new build takes minutes to appear, so it asks until every build has its
+text or M minutes have passed, then fails and names the builds without one. Running it again is safe.
+
+`diagnose` prints, per app record: beta groups (internal/external, access to all builds, public link, tester counts by state),
 the latest builds (processing, internal/external TestFlight state, encryption answer, expiry, groups), Beta App Review
 submissions, and whether the beta review details and test information are filled in. This repository is public:
 it prints counts and states only, never a tester's or reviewer's name or e-mail. Tester queries ask the API for
@@ -15,6 +20,7 @@ Needs ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8 (an App Store Connect API key).
 import argparse
 import json
 import os
+import pathlib
 import sys
 import time
 import urllib.error
@@ -22,7 +28,12 @@ import urllib.parse
 import urllib.request
 from collections import Counter
 
+import brands
 from asc_app_records import API, RECORDS, token
+from asc_store_info import call
+
+STORE = pathlib.Path(__file__).resolve().parent.parent / "store" / "apple"
+LOCALES = ("en-US", "ar-SA")
 
 # Only these attributes are ever printed; everything else the API returns is ignored.
 GROUP_FIELDS = "name,isInternalGroup,hasAccessToAllBuilds,publicLinkEnabled,publicLinkLimitEnabled,feedbackEnabled"
@@ -220,13 +231,88 @@ def diagnose(args):
     return 0
 
 
+def uploaded_builds(folder):
+    """{bundle id: store folder} of the apps whose upload scripts/release.sh recorded in `folder`."""
+    names = {p.name for p in pathlib.Path(folder).rglob("*-upload.txt")}
+    found = {}
+    for app in json.loads((STORE / "apps.json").read_text(encoding="utf-8"))["apps"]:
+        for file_suffix, id_suffix in (("", ""), ("-qa", brands.platform()["qaAppIdSuffix"])):
+            if f"{app['scheme']}{file_suffix}-upload.txt" in names:
+                found[app["bundle"] + id_suffix] = app["dir"]
+    return found
+
+
+def set_what_to_test(request, bundle, build_number, texts):
+    """Whether the build is there; if so, it has these texts afterwards. request(method, path, body=None) → JSON."""
+    apps = request("GET", f"/v1/apps?filter[bundleId]={bundle}&fields[apps]=bundleId&limit=200")["data"]
+    app = next((a["id"] for a in apps if a["attributes"]["bundleId"] == bundle), None)
+    if not app:
+        raise RuntimeError("no App Store Connect record")
+    builds = request("GET", f"/v1/builds?filter[app]={app}&filter[version]={build_number}&fields[builds]=version")["data"]
+    if not builds:
+        return False
+    build = builds[0]["id"]
+    current = {loc["attributes"]["locale"]: loc for loc in
+               request("GET", f"/v1/builds/{build}/betaBuildLocalizations?limit=50")["data"]}
+    for locale, text in texts.items():
+        there = current.get(locale)
+        if there and there["attributes"].get("whatsNew") == text:
+            continue
+        if there:
+            request("PATCH", f"/v1/betaBuildLocalizations/{there['id']}", {"data": {
+                "type": "betaBuildLocalizations", "id": there["id"], "attributes": {"whatsNew": text}}})
+        else:
+            request("POST", "/v1/betaBuildLocalizations", {"data": {
+                "type": "betaBuildLocalizations", "attributes": {"locale": locale, "whatsNew": text},
+                "relationships": {"build": {"data": {"type": "builds", "id": build}}}}})
+    return True
+
+
+def what_to_test(request, builds, build_number, wait, clock=time.monotonic, sleep=time.sleep):
+    """Tries every build until it has its text or `wait` seconds have passed; returns {bundle id: why it has none}."""
+    deadline, waiting = clock() + wait, dict.fromkeys(builds, "")
+    while True:
+        for bundle in list(waiting):
+            texts = {loc: (STORE / builds[bundle] / "metadata" / loc / "release_notes.txt").read_text(encoding="utf-8").strip()
+                     for loc in LOCALES}
+            try:
+                if set_what_to_test(request, bundle, build_number, texts):
+                    print(f"{bundle} ({build_number}): What to Test set in {', '.join(LOCALES)}", flush=True)
+                    del waiting[bundle]
+                    continue
+                waiting[bundle] = "the build has not appeared"
+            except (RuntimeError, OSError, ValueError) as error:  # a build that just appeared can refuse for a moment
+                waiting[bundle] = str(error) or type(error).__name__
+            print(f"{bundle} ({build_number}): {waiting[bundle]}", flush=True)
+        if not waiting or clock() >= deadline:
+            return waiting
+        sleep(60)
+
+
+def what_to_test_command(args):
+    builds = uploaded_builds(args.uploaded)
+    if not builds:
+        print("::notice title=What to Test skipped::This run uploaded no build to TestFlight.")
+        return 0
+    api = Api(os.environ)
+    left = what_to_test(lambda method, path, body=None: call(method, path, api.jwt(), body), builds, args.build, args.wait * 60)
+    for bundle, reason in left.items():
+        print(f"::error title={bundle} ({args.build}) has no What to Test::{reason}. The build itself is uploaded; "
+              "re-run this job, or enter the text in App Store Connect → TestFlight.")
+    return 1 if left else 0
+
+
 def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
     d = sub.add_parser("diagnose", help="print TestFlight groups, testers (counts) and builds per app")
     d.add_argument("--builds", type=int, default=4)
+    w = sub.add_parser("what-to-test", help="set What to Test on the builds a release uploaded")
+    w.add_argument("--uploaded", required=True, help="folder with the *-upload.txt files of scripts/release.sh")
+    w.add_argument("--build", required=True, help="the build number (CFBundleVersion)")
+    w.add_argument("--wait", type=int, default=30, help="minutes to wait for the builds to appear")
     args = parser.parse_args()
-    return {"diagnose": diagnose}[args.command](args)
+    return {"diagnose": diagnose, "what-to-test": what_to_test_command}[args.command](args)
 
 
 if __name__ == "__main__":
