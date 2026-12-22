@@ -7,6 +7,8 @@
 "common.language" = "Language";
 "common.theme" = "Theme";
 "common.loading" = "Loading";
+"language.device.en" = "Match device (English)";
+"language.device.ar" = "Match device (Arabic)";
 "language.en" = "English";
 "language.ar" = "العربية";
 "theme.dark" = "Dark";
@@ -1408,7 +1410,8 @@
 "viewer.search.short" = "Shorts";
 "viewer.search.channel" = "Channels";
 "viewer.search.playlist" = "Playlists";
-"viewer.search.empty" = "No results";
+"viewer.search.empty" = "No results found";
+"viewer.search.empty.message" = "Nothing matches “%@”. Check the spelling or try other words.";
 "viewer.search.more" = "Show more";
 "viewer.explore.title" = "Explore";
 "viewer.explore.language" = "Content language";

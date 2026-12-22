@@ -119,11 +119,16 @@ struct FixtureLibraryTests {
 
     @Test func theLanguageRuleMatchesAppSettings() throws {
         let defaults = try #require(UserDefaults(suiteName: "fixture-language-\(UUID())"))
-        #expect(FixtureLibrary.prefersArabic(defaults: defaults, preferredLanguages: ["fr", "ar-SA", "en"]))
+        #expect(!FixtureLibrary.prefersArabic(defaults: defaults, preferredLanguages: ["fr", "ar-SA", "en"]))
+        #expect(FixtureLibrary.prefersArabic(defaults: defaults, preferredLanguages: ["ar-SA", "fr", "en"]))
         #expect(!FixtureLibrary.prefersArabic(defaults: defaults, preferredLanguages: ["en-US", "ar"]))
         #expect(!FixtureLibrary.prefersArabic(defaults: defaults, preferredLanguages: ["fr"]))
         defaults.set("ar", forKey: "AUNLanguage")
         #expect(FixtureLibrary.prefersArabic(defaults: defaults, preferredLanguages: ["en"]))
+        #expect(AppLanguage.current(defaults: defaults, preferredLanguages: ["en"]) == .ar)
+        // A value that is no language is no choice.
+        defaults.set("device", forKey: "AUNLanguage")
+        #expect(AppLanguage.current(defaults: defaults, preferredLanguages: ["en"]) == .en)
     }
 
     @Test func everyPublishedVideoHasItsOwnChapters() {

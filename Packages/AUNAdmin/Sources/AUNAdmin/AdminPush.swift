@@ -25,6 +25,8 @@ public final class AdminPush: NSObject {
     @ObservationIgnored var openBrand: ((String) -> Bool)?
     @ObservationIgnored private var token: String?
     @ObservationIgnored private var session: AdminSession?
+    /// The app's language, which the alerts come in.
+    @ObservationIgnored private var language = AppLanguage.en
     @ObservationIgnored private let center: UNUserNotificationCenter?
 
     /// `center` is nil in UI tests and previews: nothing is asked or registered there.
@@ -60,9 +62,10 @@ public final class AdminPush: NSObject {
         Task { await registerIfReady() }
     }
 
-    /// Called when the session reaches `ready`.
-    public func attach(_ session: AdminSession) {
+    /// Called when the session reaches `ready`, and again when the app's language changes.
+    public func attach(_ session: AdminSession, language: AppLanguage) {
         self.session = session
+        self.language = language
         Task { await registerIfReady() }
     }
 
@@ -97,7 +100,7 @@ public final class AdminPush: NSObject {
         do {
             try await session.services.push.register(
                 installID: session.installID, token: token, platform: platform,
-                locale: Locale.current.language.languageCode?.identifier ?? "en", appVersion: version)
+                locale: language.rawValue, appVersion: version)
         } catch {
             AUNLog.admin.error("Push registration failed: \(error)")
         }

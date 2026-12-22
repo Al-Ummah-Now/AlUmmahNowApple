@@ -234,17 +234,52 @@ import Testing
         #expect(DisplayFormat.duration(75, .ar) == "١:١٥")
     }
 
-    @MainActor @Test func defaultsToArabicOnlyWhenPreferredFirst() {
-        #expect(AppSettings.language(from: ["ar-SA", "en"]) == .ar)
-        #expect(AppSettings.language(from: ["fr", "en", "ar"]) == .en)
-        #expect(AppSettings.language(from: ["fr"]) == .en)
+    @MainActor
+    @Test(arguments: [
+        (["ar-SA", "en"], AppLanguage.ar), (["ar"], .ar), (["en-GB"], .en), (["fr", "en", "ar"], .en), (["fr", "ar"], .en),
+        (["fr"], .en), (["ur"], .en), ([], .en),
+    ])
+    func matchesTheDevicesMainLanguageUntilOneIsPicked(_ preferred: [String], _ expected: AppLanguage) throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let settings = AppSettings(defaults: defaults, preferredLanguages: preferred)
+        #expect(settings.languageChoice == .device)
+        #expect(settings.language == expected)
+        // The first launch stores nothing, so the device's language is never taken for the person's choice.
+        #expect(defaults.string(forKey: "AUNLanguage") == nil)
+    }
+
+    @MainActor @Test func matchDeviceFollowsTheDeviceAndAPickStays() throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        var device = ["en-US"]
+        let settings = AppSettings(defaults: defaults, preferredLanguages: device)
+        #expect(settings.language == .en)
+        device = ["ar-EG", "en"]
+        settings.refreshDeviceLanguage()
+        #expect(settings.language == .ar)
+        settings.languageChoice = .en
+        #expect(settings.language == .en && defaults.string(forKey: "AUNLanguage") == "en")
+        settings.refreshDeviceLanguage()
+        #expect(settings.language == .en)
+        settings.languageChoice = .device
+        #expect(settings.language == .ar && defaults.string(forKey: "AUNLanguage") == nil)
+    }
+
+    @Test func matchDeviceSaysWhatItMeansNow() {
+        #expect(LanguageChoice.allCases == [.device, .en, .ar])
+        #expect(LanguageChoice.device.title(device: .en, L10n(.en)) == "Match device (English)")
+        #expect(LanguageChoice.device.title(device: .ar, L10n(.en)) == "Match device (Arabic)")
+        #expect(LanguageChoice.device.title(device: .en, L10n(.ar)) == "مطابقة الجهاز (الإنجليزية)")
+        #expect(LanguageChoice.device.title(device: .ar, L10n(.ar)) == "مطابقة الجهاز (العربية)")
+        #expect(LanguageChoice.en.title(device: .ar, L10n(.ar)) == "English")
+        #expect(LanguageChoice.ar.title(device: .en, L10n(.en)) == "العربية")
     }
 
     @MainActor @Test func persistsLanguage() throws {
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
         let settings = AppSettings(defaults: defaults, preferredLanguages: ["en"])
-        settings.language = .ar
-        #expect(AppSettings(defaults: defaults, preferredLanguages: ["en"]).language == .ar)
+        settings.languageChoice = .ar
+        let next = AppSettings(defaults: defaults, preferredLanguages: ["en"])
+        #expect(next.language == .ar && next.languageChoice == .ar)
     }
 
     /// Owner 2026-11-13: Light or Dark only. Until a choice is stored the window follows the device, then keeps it.

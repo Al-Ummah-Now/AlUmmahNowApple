@@ -20,6 +20,25 @@ import Testing
         #expect(DisplayFormat.published(earlier, to: Self.date, .en) == DisplayFormat.relative(earlier, to: Self.date, .en))
     }
 
+    /// The views then the date; no views leaves the date alone, no date leaves it out, with no stray separator.
+    @Test func viewerStatsNeverSayNoViews() {
+        func stats(_ views: Int, days: Double?, published: Double? = nil, _ language: AppLanguage) -> String? {
+            let date = { (days: Double?) in days.map { Self.date.addingTimeInterval(-$0 * 86_400) } }
+            let video = Video(id: "v", title: "t", views: views, dateCreated: date(days), publishedAt: date(published))
+            return DisplayFormat.viewerStats(video, now: Self.date, L10n(language)).map(Self.visible)
+        }
+        #expect(stats(1_200, days: 3, .en) == "1.2K views · 3 days ago")
+        #expect(stats(1, days: 60, .en) == "1 view · 2 months ago" || stats(1, days: 60, .en) == "1 view · 1 month ago")
+        #expect(stats(0, days: 3, .en) == "3 days ago")
+        #expect(stats(1_200, days: nil, .en) == "1.2K views")
+        #expect(stats(0, days: nil, .en) == nil)
+        #expect(stats(0, days: 1, published: 3, .en) == "3 days ago", "The publish date comes first")
+        let arabic = stats(1_200, days: 3, .ar) ?? ""
+        #expect(arabic.contains("١٫٢ ألف مشاهدة، ") && arabic.contains("٣"), "\(arabic)")
+        let arabicDate = stats(0, days: 3, .ar) ?? ""
+        #expect(arabicDate.contains("٣") && !arabicDate.contains("مشاهد") && !arabicDate.contains("،"), "\(arabicDate)")
+    }
+
     /// Every helper, in one language.
     static func samples(_ language: AppLanguage) -> [String] {
         [

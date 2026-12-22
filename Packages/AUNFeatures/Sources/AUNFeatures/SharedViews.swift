@@ -43,23 +43,27 @@ struct VideoCardContent: View {
     }
 
     private var metadata: some View {
-        let views = DisplayFormat.viewerViews(video.views, l10n)
-        return Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: 0) {
-                    if let channel = video.displayChannelName(l10n.language), !channel.isEmpty {
-                        Text(DisplayFormat.meta([channel], l10n.language))
-                    }
-                    Text(DisplayFormat.meta([views], l10n.language))
-                }
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(DisplayFormat.meta([video.displayChannelName(l10n.language), views], l10n.language)).lineLimit(1)
+        VStack(alignment: .leading, spacing: 0) {
+            if let channel = video.displayChannelName(l10n.language), !channel.isEmpty {
+                Text(DisplayFormat.meta([channel], l10n.language))
             }
+            VideoStatsText(video: video)
         }
+        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
         .fanousFont(.caption)
         .foregroundStyle(Fanous.part(\.cardVideoMeta))
+    }
+}
+
+/// A video's views, then its date, wherever a viewer sees it (`DisplayFormat.viewerStats`); nothing when both are unknown.
+struct VideoStatsText: View {
+    @Environment(\.l10n) private var l10n
+    let video: Video
+
+    var body: some View {
+        if let stats = DisplayFormat.viewerStats(video, l10n) { Text(stats) }
     }
 }
 
@@ -112,17 +116,18 @@ struct SettingsMenu: View {
             .accessibilityIdentifier("settings-menu")
             .popover(isPresented: $showingSettings) {
                 SettingsPopover {
-                    ForEach(AppLanguage.allCases, id: \.self) { language in
+                    ForEach(LanguageChoice.allCases, id: \.self) { choice in
                         Button {
-                            settings.language = language
+                            settings.languageChoice = choice
                             showingSettings = false
                         } label: {
                             SettingsPopoverRow(
-                                l10n("language.\(language.rawValue)"),
-                                symbol: settings.language == language ? "checkmark" : nil)
+                                choice.title(device: settings.deviceLanguage, l10n),
+                                symbol: settings.languageChoice == choice ? "checkmark" : nil)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityAddTraits(settings.language == language ? .isSelected : [])
+                        .accessibilityAddTraits(settings.languageChoice == choice ? .isSelected : [])
+                        .accessibilityIdentifier("language-\(choice.rawValue)")
                     }
                     Divider()
                     ForEach(AppTheme.allCases, id: \.self) { theme in
@@ -152,9 +157,9 @@ struct SettingsMenu: View {
         #else
             @Bindable var settings = settings
             Menu {
-                Picker(l10n("common.language"), selection: $settings.language) {
-                    ForEach(AppLanguage.allCases, id: \.self) { language in
-                        Text(l10n("language.\(language.rawValue)")).tag(language)
+                Picker(l10n("common.language"), selection: $settings.languageChoice) {
+                    ForEach(LanguageChoice.allCases, id: \.self) { choice in
+                        Text(choice.title(device: settings.deviceLanguage, l10n)).tag(choice)
                     }
                 }
                 Picker(l10n("common.theme"), selection: $settings.theme) {

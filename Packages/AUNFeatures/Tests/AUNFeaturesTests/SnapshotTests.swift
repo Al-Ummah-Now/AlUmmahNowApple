@@ -47,9 +47,20 @@
             }
         }
 
+        /// The fixtures a fixed number of days old, so their relative dates read the same on any day; the second has no
+        /// views yet and shows its date alone.
+        private func videos(_ language: AppLanguage) -> [Video] {
+            var videos = FixtureCatalogService.videos(arabic: language == .ar)
+            for index in videos.indices {
+                videos[index].dateCreated = Date().addingTimeInterval(-(Double(index + 2) * 86_400 + 7_200))
+            }
+            videos[1].views = 0
+            return videos
+        }
+
         /// Title cards in the snapshot's language, as the app shows them.
         private func rails(_ language: AppLanguage) -> [HomeRail] {
-            let videos = FixtureCatalogService.videos(arabic: language == .ar)
+            let videos = videos(language)
             return [
                 HomeRail(kind: .trending, videos: Array(videos.prefix(3))),
                 HomeRail(kind: .recent, videos: Array(videos.suffix(3))),
@@ -58,7 +69,7 @@
 
         /// The first video with its own chapters, as the watch page loads them.
         private func content(_ language: AppLanguage) -> WatchContent {
-            let video = FixtureCatalogService.videos(arabic: language == .ar)[0]
+            let video = videos(language)[0]
             return WatchContent(video: video, chapters: FixtureLibrary.chapters(viewerID: video.id))
         }
 

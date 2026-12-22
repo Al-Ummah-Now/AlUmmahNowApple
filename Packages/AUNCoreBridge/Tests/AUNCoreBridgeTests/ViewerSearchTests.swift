@@ -24,4 +24,20 @@ struct ViewerSearchTests {
         #expect(page.results.first?.playlist?.titleLocalized?.ar == "مجموعة")
         #expect(page.results.first?.channel?.name == "Channel")
     }
+
+    /// Cards take the publish date, else the upload; a bad or missing date never drops the video, and the server's
+    /// start of 1970 is no date. The plain decoder is the one the subscriptions feed uses.
+    @Test func cardsCarryThePublishDateFirst() throws {
+        let json = """
+            {"data":[{"id":"a","title":"A","publishedAt":"2026-12-01T10:00:00Z","dateCreated":"2026-12-10T10:00:00.000Z"},
+            {"id":"b","title":"B","dateCreated":"2026-12-10T10:00:00.000Z"},{"id":"c","title":"C","dateCreated":"soon"},
+            {"id":"d","title":"D","dateCreated":"1970-01-01T00:00:00.000Z"},{"id":"e","title":"E","publishedAt":null}],
+            "cursor":null}
+            """
+        let page = try JSONDecoder().decode(SubscriptionFeedPage.self, from: Data(json.utf8))
+        let dates = page.data.map { $0.card.publishedDate }
+        #expect(dates[0] == (try Date("2026-12-01T10:00:00Z", strategy: .iso8601)))
+        #expect(dates[1] == (try Date("2026-12-10T10:00:00Z", strategy: .iso8601)))
+        #expect(dates[2...].allSatisfy { $0 == nil })
+    }
 }

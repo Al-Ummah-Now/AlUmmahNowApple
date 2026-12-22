@@ -196,7 +196,6 @@ public struct ViewerClipRootView: View {
         return Color(red: Double(rgb >> 16 & 0xFF) / 255, green: Double(rgb >> 8 & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255)
     }()
 
-    @Environment(\.locale) private var locale
     private let loader: ClipVideoLoader
     @State private var invocation: ClipInvocation?
     @State private var loadedVideo: ClipVideo?
@@ -213,7 +212,7 @@ public struct ViewerClipRootView: View {
 
     private var isArabic: Bool {
         if let lang = invocation?.language { return lang == .ar }
-        return locale.language.languageCode?.identifier == "ar"
+        return DeviceLanguage.isArabic()
     }
 
     private var copy: ClipCopy { ClipCopy.resolve(isArabic: isArabic) }

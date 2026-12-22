@@ -308,9 +308,8 @@ final class CoreViewerDuplicateToken: TokenSource {
 
 extension CoreDuplicateService {
     static func configuration(environment: AppEnvironment, userAgent: String) -> ApiClientConfig {
-        let language = UserDefaults.standard.string(forKey: "AUNLanguage").flatMap(AppLanguage.init(rawValue:)) ?? .en
         return ApiClientConfig(
-            baseUrl: environment.apiBaseURL.absoluteString, userAgent: userAgent, locale: language.rawValue,
+            baseUrl: environment.apiBaseURL.absoluteString, userAgent: userAgent, locale: AppLanguage.current().rawValue,
             timeoutMs: 15000, maxAttempts: 3, client: AUNClient.value)
     }
 }

@@ -98,6 +98,24 @@ final class ViewerFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["الأكثر رواجًا"].waitForExistence(timeout: 5))
     }
 
+    /// A search that finds nothing says so and offers topics; one opens its videos.
+    @MainActor
+    func testASearchThatFindsNothingOffersTopicsInArabic() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AUNUseFixtures", "YES", "-AUNLanguage", "ar", "-AUNReviewDestination", "search", "-AUNReviewQuery", "zzzz",
+        ]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["لم يتم العثور على نتائج"].waitForExistence(timeout: 15), app.debugDescription)
+        let topic = app.descendants(matching: .any)["explore-topic-quran_tafsir"].firstMatch
+        XCTAssertTrue(topic.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(app.descendants(matching: .any)["explore-channel-fixture-channel"].firstMatch.exists)
+        topic.tap()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["video-card-fixture-7"].firstMatch.waitForExistence(timeout: 15),
+            app.debugDescription)
+    }
+
     @MainActor
     private func returnHome(_ app: XCUIApplication) {
         let back = app.navigationBars.buttons.matching(

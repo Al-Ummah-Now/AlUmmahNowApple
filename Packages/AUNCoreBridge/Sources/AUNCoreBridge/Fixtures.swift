@@ -25,7 +25,14 @@ public struct FixtureCatalogService: CatalogServicing {
 
     /// The fixture channel's published public videos (`FixtureLibrary`), most viewed first; the ones Studio holds as
     /// drafts, scheduled or still processing never show here. Title cards follow the app's language.
-    public static var videos: [Video] { videos(arabic: FixtureLibrary.prefersArabic()) }
+    /// `-AUNFixtureUnwatched YES` leaves every second one without a view yet, for the review frames of the cards.
+    public static var videos: [Video] {
+        var videos = videos(arabic: FixtureLibrary.prefersArabic())
+        if UserDefaults.standard.bool(forKey: "AUNFixtureUnwatched") {
+            for index in videos.indices where index % 2 == 1 { videos[index].views = 0 }
+        }
+        return videos
+    }
 
     /// The same videos with title cards in Arabic or English.
     public static func videos(arabic: Bool) -> [Video] {
@@ -106,7 +113,7 @@ extension FixtureCatalogService: ViewerSearching {
                 thumbnailUrl: Self.shortNames[video.id].flatMap(Self.channelArtwork) ?? video.thumbnailURL,
                 channelName: video.channelName,
                 channelNameLocalized: video.channelNameLocalized,
-                duration: video.durationSeconds, views: video.views)
+                duration: video.durationSeconds, views: video.views, dateCreated: ServerDate(video.dateCreated))
             return ViewerSearchItem(type: "video", id: video.id, video: payload, channel: nil, playlist: nil, post: nil)
         }
         let channel = ViewerSearchItem.Content(

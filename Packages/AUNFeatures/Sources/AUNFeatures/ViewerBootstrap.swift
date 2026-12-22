@@ -24,7 +24,7 @@ public enum ViewerBootstrap {
             let featuresOff = (defaults.string(forKey: "AUNFixtureFeaturesOff") ?? "").split(separator: ",")
             var bridge = CoreBridge.fixtures(
                 playable: defaults.bool(forKey: "AUNFixturePlayable"), live: defaults.bool(forKey: "AUNFixtureLive"),
-                language: AppLanguage(rawValue: defaults.string(forKey: "AUNLanguage") ?? "") ?? .en,
+                language: AppLanguage.current(defaults: defaults),
                 eventCalendarEnabled: defaults.bool(forKey: "AUNFixtureEvents"),
                 signedIn: defaults.bool(forKey: "AUNFixtureSignedIn"),
                 duplicateLibraryEnabled: !featuresOff.contains("duplicates"),

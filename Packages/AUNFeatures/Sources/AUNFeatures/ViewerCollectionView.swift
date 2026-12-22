@@ -124,6 +124,8 @@ struct ViewerCollectionView: View {
                                             if let channel = entry.video.displayChannelName(l10n.language) {
                                                 Text(channel).foregroundStyle(Fanous.textMuted)
                                             }
+                                            VideoStatsText(video: entry.video)
+                                                .font(.subheadline).foregroundStyle(Fanous.textMuted).lineLimit(1)
                                         }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)

@@ -49,12 +49,15 @@
                     .foregroundStyle(Fanous.textPrimary)
                     .fanousLineBox(.headline, lines: 2)
                     .accessibilityAddTraits(.isHeader)
-                Text(
-                    DisplayFormat.meta(
-                        [video.displayChannelName(l10n.language), DisplayFormat.viewerViews(video.views, l10n)], l10n.language)
-                )
-                .fanousFont(.body).foregroundStyle(Fanous.textSecondary)
-                .fanousLineBox(.body)
+                VStack(alignment: .leading, spacing: 0) {
+                    if let channel = video.displayChannelName(l10n.language), !channel.isEmpty {
+                        Text(DisplayFormat.meta([channel], l10n.language)).fanousFont(.body).fanousLineBox(.body)
+                    }
+                    if let stats = DisplayFormat.viewerStats(video, l10n) {
+                        Text(stats).fanousFont(.body).fanousLineBox(.body)
+                    }
+                }
+                .foregroundStyle(Fanous.textSecondary)
                 Button(action: open) { Label(l10n("home.watchNow"), systemImage: "play.fill") }
                     .buttonStyle(FanousButtonStyle(.primary))
                     .padding(.top, FanousScale.spacingSm)

@@ -52,12 +52,15 @@ public struct ViewerSearchItem: Decodable, Sendable {
         public var channelNameLocalized: LocalizedText?
         public var duration: Double?
         public var views: Int?
+        public var publishedAt: ServerDate?
+        public var dateCreated: ServerDate?
 
         public func card(id: String) -> Video {
             Video(
                 id: id, title: title ?? "", titleLocalized: titleLocalized,
                 thumbnailURL: thumbnailUrl, channelName: channelName, channelNameLocalized: channelNameLocalized,
-                views: views ?? 0, durationSeconds: duration)
+                views: views ?? 0, durationSeconds: duration,
+                dateCreated: ServerDate.published(publishedAt, dateCreated))
         }
     }
 }

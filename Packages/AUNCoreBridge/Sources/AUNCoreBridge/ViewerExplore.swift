@@ -29,12 +29,15 @@ public struct ViewerExplorePage: Decodable, Sendable {
         public var channelNameLocalized: LocalizedText?
         public var duration: Double?
         public var views: Int?
+        public var publishedAt: ServerDate?
+        public var dateCreated: ServerDate?
 
         public var card: Video {
             Video(
                 id: id, title: title, titleLocalized: titleLocalized, thumbnailURL: thumbnailUrl,
                 channelName: channelName, channelNameLocalized: channelNameLocalized,
-                views: views ?? 0, durationSeconds: duration)
+                views: views ?? 0, durationSeconds: duration,
+                dateCreated: ServerDate.published(publishedAt, dateCreated))
         }
     }
 }
@@ -49,7 +52,10 @@ extension FixtureCatalogService: ViewerExploring {
         .init(
             id: "week", title: .init(en: "Trending this week", ar: "رائج هذا الأسبوع"),
             videos: Self.videos.prefix(12).map {
-                .init(id: $0.id, title: $0.title, titleLocalized: $0.titleLocalized, thumbnailUrl: $0.thumbnailURL)
+                .init(
+                    id: $0.id, title: $0.title, titleLocalized: $0.titleLocalized, thumbnailUrl: $0.thumbnailURL,
+                    channelName: $0.channelName, channelNameLocalized: $0.channelNameLocalized, duration: $0.durationSeconds,
+                    views: $0.views, dateCreated: ServerDate($0.dateCreated))
             })
     }
 
@@ -57,7 +63,9 @@ extension FixtureCatalogService: ViewerExploring {
         let videos = Self.videos
         return ViewerExplorePage(
             categories: [
-                .init(value: "quran_tafsir", label: .init(en: "Quran and Tafsir", ar: "القرآن والتفسير"), count: videos.count)
+                .init(value: "quran_tafsir", label: .init(en: "Quran and Tafsir", ar: "القرآن والتفسير"), count: videos.count),
+                .init(value: "hadith_studies", label: .init(en: "Hadith", ar: "الحديث"), count: 3),
+                .init(value: "fiqh", label: .init(en: "Fiqh", ar: "الفقه"), count: 2),
             ],
             newChannels: [
                 .init(id: "fixture-channel", name: FixtureLibrary.channelName.en ?? "", nameLocalized: FixtureLibrary.channelName)

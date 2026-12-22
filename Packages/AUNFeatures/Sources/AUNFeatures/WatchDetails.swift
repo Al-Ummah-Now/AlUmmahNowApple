@@ -50,7 +50,9 @@
                             .fontWeight(.bold)
                             .foregroundStyle(Fanous.textPrimary)
                             .accessibilityIdentifier("watch-title")
-                        Text(metadata).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                        // The channel has its own row below.
+                        VideoStatsText(video: content.video)
+                            .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                             .accessibilityIdentifier("watch-meta")
                     }
                     Spacer(minLength: 0)
@@ -128,12 +130,6 @@
                     }
                 }
             }
-        }
-
-        /// The views under the title; the channel has its own row below it.
-        private var metadata: String {
-            let views = DisplayFormat.viewerViews(content.video.views, l10n)
-            return DisplayFormat.meta([views], l10n.language)
         }
     }
 #endif

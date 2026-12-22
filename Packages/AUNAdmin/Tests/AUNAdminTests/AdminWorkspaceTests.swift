@@ -44,7 +44,7 @@ struct AdminWorkspaceTests {
         let workspace = workspace(brands)
         let first = workspace.desk
         await first.session.start()
-        first.settings.language = .ar
+        first.settings.languageChoice = .ar
         #expect(workspace.open("other"))
         #expect(workspace.desk.session !== first.session)
         #expect(workspace.desk.session.phase == .loading)

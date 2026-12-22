@@ -64,8 +64,11 @@ public struct AdminRootView: View {
             }
         }
         .onChange(of: session.phase) { _, phase in
-            if phase == .ready { push.attach(session) }
+            if phase == .ready { push.attach(session, language: settings.language) }
             if phase == .signedOut { push.clearAll() }
+        }
+        .onChange(of: settings.language) { _, language in
+            if session.phase == .ready { push.attach(session, language: language) }
         }
     }
 }
@@ -304,17 +307,18 @@ struct AccountMenu: View {
                                 .accessibilityIdentifier("admin-account-name")
                             Divider()
                         }
-                        ForEach(AppLanguage.allCases, id: \.self) { language in
+                        ForEach(LanguageChoice.allCases, id: \.self) { choice in
                             Button {
-                                settings.language = language
+                                settings.languageChoice = choice
                                 showingSettings = false
                             } label: {
                                 SettingsPopoverRow(
-                                    l10n("language.\(language.rawValue)"),
-                                    symbol: settings.language == language ? "checkmark" : nil)
+                                    choice.title(device: settings.deviceLanguage, l10n),
+                                    symbol: settings.languageChoice == choice ? "checkmark" : nil)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityAddTraits(settings.language == language ? .isSelected : [])
+                            .accessibilityAddTraits(settings.languageChoice == choice ? .isSelected : [])
+                            .accessibilityIdentifier("language-\(choice.rawValue)")
                         }
                         Divider()
                         ForEach(AppTheme.allCases, id: \.self) { theme in
@@ -361,9 +365,10 @@ struct AccountMenu: View {
             @Bindable var settings = settings
             Menu {
                 if let name = session.profile?.displayName ?? session.account?.label { Text(name) }
-                Picker(l10n("common.language"), selection: $settings.language) {
-                    Text(l10n("language.en")).tag(AppLanguage.en)
-                    Text(l10n("language.ar")).tag(AppLanguage.ar)
+                Picker(l10n("common.language"), selection: $settings.languageChoice) {
+                    ForEach(LanguageChoice.allCases, id: \.self) { choice in
+                        Text(choice.title(device: settings.deviceLanguage, l10n)).tag(choice)
+                    }
                 }
                 Picker(l10n("common.theme"), selection: $settings.theme) {
                     Text(l10n("theme.light")).tag(AppTheme.light)

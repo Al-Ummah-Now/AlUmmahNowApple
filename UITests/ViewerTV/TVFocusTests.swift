@@ -44,6 +44,22 @@ final class TVFocusTests: XCTestCase {
         }
     }
 
+    /// Where a search found nothing, the remote reaches the first suggestion.
+    @MainActor
+    func testTheRemoteReachesTheFirstSuggestionOfAnEmptySearch() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AUNUseFixtures", "YES", "-AUNLanguage", "en", "-AUNReviewDestination", "search", "-AUNReviewQuery", "zzzz",
+        ]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["No results found"].firstMatch.waitForExistence(timeout: 30), app.debugDescription)
+        let channel = app.buttons["Al Ummah Now"].firstMatch
+        ViewerNavigationFrames.open(channel, in: app)
+        XCTAssertTrue(
+            app.descendants(matching: .any)["video-card-fixture-7"].firstMatch.waitForExistence(timeout: 30),
+            app.debugDescription)
+    }
+
     @MainActor
     func testEnglishRailMovesRight() {
         moveThroughRail(app: launch("en"), next: .right)
