@@ -21,17 +21,19 @@ public struct ClipVideo: Equatable, Sendable {
     public var title: String
     public var titleAr: String?
     public var channelName: String?
+    public var channelNameLocalized: [String: String]
     public var category: String?
     public var playURL: URL?
 
     public init(
-        id: String, title: String, titleAr: String? = nil, channelName: String? = nil, category: String? = nil,
-        playURL: URL? = nil
+        id: String, title: String, titleAr: String? = nil, channelName: String? = nil,
+        channelNameLocalized: [String: String] = [:], category: String? = nil, playURL: URL? = nil
     ) {
         self.id = id
         self.title = title
         self.titleAr = titleAr
         self.channelName = channelName
+        self.channelNameLocalized = channelNameLocalized
         self.category = category
         self.playURL = playURL
     }
@@ -39,6 +41,11 @@ public struct ClipVideo: Equatable, Sendable {
     public func displayTitle(isArabic: Bool) -> String {
         if isArabic, let ar = titleAr, !ar.isEmpty { return ar }
         return title
+    }
+
+    /// The channel's name in the page's language, else its plain name, as the app and the site show it.
+    public func displayChannelName(isArabic: Bool) -> String? {
+        [channelNameLocalized[isArabic ? "ar" : "en"], channelName].compactMap(\.self).first { !$0.isEmpty }
     }
 }
 
@@ -65,6 +72,7 @@ public struct ClipVideoLoader: Sendable {
         var title: String?
         var titleLocalized: [String: String]?
         var channelName: String?
+        var channelNameLocalized: [String: String]?
         var category: String?
         var playUrl: String?
         var hlsUrl: String?
@@ -75,6 +83,7 @@ public struct ClipVideoLoader: Sendable {
         var title: String?
         var titleLocalized: [String: String]?
         var channelName: String?
+        var channelNameLocalized: [String: String]?
         var category: String?
         var playUrl: String?
         var hlsUrl: String?
@@ -93,12 +102,14 @@ public struct ClipVideoLoader: Sendable {
             let play = (raw.playUrl ?? raw.hlsUrl).flatMap(URL.init(string:))
             return ClipVideo(
                 id: raw.id, title: raw.title ?? "", titleAr: raw.titleLocalized?["ar"],
-                channelName: raw.channelName, category: raw.category, playURL: play)
+                channelName: raw.channelName, channelNameLocalized: raw.channelNameLocalized ?? [:], category: raw.category,
+                playURL: play)
         }
         let play = (env.playUrl ?? env.hlsUrl).flatMap(URL.init(string:))
         return ClipVideo(
             id: env.id ?? videoID, title: env.title ?? "", titleAr: env.titleLocalized?["ar"],
-            channelName: env.channelName, category: env.category, playURL: play)
+            channelName: env.channelName, channelNameLocalized: env.channelNameLocalized ?? [:], category: env.category,
+            playURL: play)
     }
 }
 
@@ -144,7 +155,7 @@ public struct ClipInvocation: Equatable, Sendable {
         }
         let segs = Array(rest)
         guard segs.count == 2, ["video", "watch", "shorts"].contains(segs[0]), isSafeID(segs[1]) else { return nil }
-        return ClipInvocation(videoID: segs[1], startSeconds: start, language: queryLang ?? pathLang)
+        return ClipInvocation(videoID: segs[1], startSeconds: start, language: pathLang ?? queryLang)
     }
 
     private static func isSafeID(_ raw: String) -> Bool {
@@ -192,6 +203,8 @@ public struct ViewerClipRootView: View {
     @State private var failed = false
     @State private var showAppOverlay = false
     @State private var avPlayer = AVPlayer()
+    /// The link that was opened. iOS can end a clip and start it again from the App Switcher without its link.
+    @SceneStorage("clip.link") private var openedLink: URL?
 
     public init(loader: ClipVideoLoader = .fromMainBundle(), initialURL: URL? = nil) {
         self.loader = loader
@@ -208,17 +221,15 @@ public struct ViewerClipRootView: View {
     public var body: some View {
         VStack(spacing: 16) {
             if let video = loadedVideo {
-                if video.playURL != nil {
-                    VideoPlayer(player: avPlayer)
-                        .aspectRatio(16 / 9, contentMode: .fit)
-                        .accessibilityIdentifier("clip-player")
-                }
+                VideoPlayer(player: avPlayer)
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                    .accessibilityIdentifier("clip-player")
                 VStack(alignment: .leading, spacing: 8) {
                     Text(video.displayTitle(isArabic: isArabic))
                         .font(.title3.weight(.bold))
                         .foregroundStyle(.primary)
                         .accessibilityIdentifier("clip-title")
-                    if let channelName = video.channelName, !channelName.isEmpty {
+                    if let channelName = video.displayChannelName(isArabic: isArabic) {
                         Text(channelName)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
@@ -259,17 +270,12 @@ public struct ViewerClipRootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.layoutDirection, isArabic ? .rightToLeft : .leftToRight)
         .task(id: invocation) { await loadInvocation() }
+        .onAppear { if invocation == nil, let openedLink { open(openedLink) } }
         .onDisappear { avPlayer.pause() }
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-            if let url = activity.webpageURL, let resolved = ClipInvocation.resolve(url) {
-                invocation = resolved
-            }
+            if let url = activity.webpageURL { open(url) }
         }
-        .onOpenURL { url in
-            if let resolved = ClipInvocation.resolve(url) {
-                invocation = resolved
-            }
-        }
+        .onOpenURL { url in open(url) }
         #if os(iOS)
             .appStoreOverlay(isPresented: $showAppOverlay) {
                 SKOverlay.AppClipConfiguration(position: .bottom)
@@ -277,22 +283,34 @@ public struct ViewerClipRootView: View {
         #endif
     }
 
+    private func open(_ url: URL) {
+        guard let resolved = ClipInvocation.resolve(url) else { return }
+        openedLink = url
+        invocation = resolved
+    }
+
     private func loadInvocation() async {
         guard let invocation else { return }
         failed = false
+        loadedVideo = nil
+        avPlayer.replaceCurrentItem(with: nil)
         do {
             let video = try await loader.load(videoID: invocation.videoID)
+            try Task.checkCancellation()
+            guard let playURL = video.playURL else { throw URLError(.resourceUnavailable) }
             loadedVideo = video
-            if let playURL = video.playURL {
-                let item = AVPlayerItem(url: playURL)
-                avPlayer.replaceCurrentItem(with: item)
-                if let start = invocation.startSeconds, start >= 1 {
-                    await avPlayer.seek(to: CMTime(seconds: Double(start), preferredTimescale: 600))
-                }
-                avPlayer.play()
+            #if os(iOS)
+                // Heard with the silent switch on, as in the app. Without it the video still plays.
+                try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+            #endif
+            avPlayer.replaceCurrentItem(with: AVPlayerItem(url: playURL))
+            if let start = invocation.startSeconds {
+                await avPlayer.seek(to: CMTime(seconds: Double(start), preferredTimescale: 600))
             }
+            avPlayer.play()
         } catch {
-            failed = true
+            // Another link opened meanwhile: its own load decides what is shown.
+            if !Task.isCancelled { failed = true }
         }
     }
 }

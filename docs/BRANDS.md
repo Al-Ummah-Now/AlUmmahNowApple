@@ -47,8 +47,8 @@ form under the key and the masculine one under `<key>.masculine`; `arabicGender`
 ## What a new brand needs from the Apple account
 
 - App IDs for the six apps and their `.qa` versions, as listed in `brands.json`. Associated Domains on all but Apple
-  TV; Push Notifications on the iPhone viewer and both Studio apps; App Attest on iPhone Studio; the App Clip belongs to
-  the iPhone viewer.
+  TV; Push Notifications on the iPhone viewer and both Studio apps; App Attest on iPhone Studio. The App Clip belongs to
+  the iPhone viewer and its ID starts with the viewer's, so its QA ID ends in `.qa.clip`, not `.clip.qa`.
 - App Store Connect records for the viewer (iPhone and iPad, Apple TV, Mac) and Studio, with TestFlight groups, App
   Privacy and age-rating answers, and the brand's own listing and screenshots. App Review can refuse an app that looks
   like a copy of another (guideline 4.3), so it needs its own content and art.

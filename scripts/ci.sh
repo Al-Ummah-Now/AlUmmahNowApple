@@ -209,19 +209,18 @@ case "${1:-}" in
     check_names
     ;;
   ios-clip)
-    # Build the release App Clip for device arm64 and enforce the <= 15 MB payload limit (E22-D8).
-    xcodebuild build -workspace AlUmmahNow.xcworkspace -derivedDataPath "$DERIVED" -configuration Release \
-      -scheme ViewerClip -destination "generic/platform=iOS" \
-      -skipPackagePluginValidation -skipMacroValidation "${UNSIGNED[@]}"
-    CLIP_APP="$DERIVED/Build/Products/Release-iphoneos/ViewerClip.app"
-    CLIP_BYTES=$(python3 -c 'import os,sys; p=sys.argv[1]; print(sum(os.path.getsize(os.path.join(r,f)) for r,_,fs in os.walk(p) for f in fs if not os.path.islink(os.path.join(r,f))))' "$CLIP_APP")
-    MAX_CLIP_BYTES=$((15 * 1024 * 1024))
-    echo "ViewerClip.app Release-iphoneos payload: ${CLIP_BYTES} bytes (cap: ${MAX_CLIP_BYTES} bytes)"
-    if (( CLIP_BYTES > MAX_CLIP_BYTES )); then
-      echo "error: ViewerClip.app (${CLIP_BYTES} bytes) exceeds 15 MB App Clip cap (${MAX_CLIP_BYTES} bytes)" >&2
-      exit 1
-    fi
-    check_names
+    # Archives the iPhone viewer as a release does up to the export (scripts/release.sh): unsigned for device arm64, then
+    # ad hoc signed with its entitlements. The App Clip must be inside, tied to the app, with its version and within the
+    # size limit (E22-D8). The team is made up; ad hoc signing needs no account.
+    ARCHIVE="$DERIVED/ViewerIOS-clip.xcarchive"
+    rm -rf "$ARCHIVE" "$ARCHIVE.entitlements"
+    RELEASE=("${COMMON[@]/#Debug/Release}" -scheme ViewerIOS -destination "generic/platform=iOS"
+             DEVELOPMENT_TEAM=ABCDE12345 MARKETING_VERSION=1.2.3 CURRENT_PROJECT_VERSION=1020300)
+    xcodebuild archive "${RELEASE[@]}" -archivePath "$ARCHIVE" "${UNSIGNED[@]}" -quiet
+    python3 scripts/adhoc_sign_archive.py "$ARCHIVE" "${RELEASE[@]}"
+    python3 scripts/check_app_clip.py --signed "$ARCHIVE/Products/Applications/ViewerIOS.app"
+    python3 scripts/check_app_names.py "$ARCHIVE/Products"
+    python3 scripts/check_app_names.py "$ARCHIVE/Products/Applications/ViewerIOS.app"
     ;;
   diagnostics-record)
     UDID=$(settled "$IPHONE")
@@ -264,6 +263,7 @@ case "${1:-}" in
         "${UNSIGNED[@]}" -quiet
     done
     python3 scripts/brands.py check-app "$BRAND" "$DERIVED/Build/Products" QA
+    python3 scripts/check_app_clip.py "$DERIVED/Build/Products/QA-iphoneos/ViewerIOS.app"
     check_names
     ;;
   studio)

@@ -8,6 +8,8 @@
 	<array>
 		<string>applinks:$(AUN_LINK_HOST)</string>
 		<string>applinks:$(AUN_SHORT_LINK_HOST)</string>
+		<string>appclips:$(AUN_LINK_HOST)</string>
+		<string>appclips:$(AUN_SHORT_LINK_HOST)</string>
 	</array>
 </dict>
 </plist>

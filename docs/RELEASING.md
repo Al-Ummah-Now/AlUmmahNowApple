@@ -82,11 +82,37 @@ From the tag (`scripts/release-version.sh`, tested by `scripts/test-release-vers
 | App | Scheme | Production id | QA id (QA build, QA servers) | Distribution |
 |---|---|---|---|---|
 | Al Ummah Now (iPhone, iPad) | `ViewerIOS` | `net.alummahnow.viewer` | `net.alummahnow.viewer.qa` | App Store / TestFlight |
+| App Clip (inside the iPhone and iPad app) | `ViewerClip`, embedded by `ViewerIOS` | `net.alummahnow.viewer.clip` | `net.alummahnow.viewer.qa.clip` | with its app, no record of its own |
 | Al Ummah Now TV | `ViewerTV` | `net.alummahnow.viewer.tv` | `net.alummahnow.viewer.tv.qa` | App Store / TestFlight (tvOS) |
 | Al Ummah Now for Mac | `ViewerMac` | `net.alummahnow.viewer.mac` | `net.alummahnow.viewer.mac.qa` | Mac App Store / TestFlight for Mac |
 | Al Ummah Now Studio (iPhone, iPad) | `StudioIOS` | `net.alummahnow.studio` | `net.alummahnow.studio.qa` | App Store / TestFlight |
 | Al Ummah Now Studio for Mac | `StudioMac` | `net.alummahnow.studio.mac` | `net.alummahnow.studio.mac.qa` | Developer ID (GitHub release); listing ready for a later Mac App Store record |
 | Al Ummah Now Admin | see below | | | TestFlight internal only |
+
+## App Clip
+
+`ViewerIOS` embeds `ViewerClip` as `ViewerIOS.app/AppClips/ViewerClip.app`; the upload of the app carries it. Apple's
+rules ([creating](https://developer.apple.com/documentation/appclip/creating-an-app-clip-with-xcode),
+[limits](https://developer.apple.com/documentation/appclip/choosing-the-right-functionality-for-your-app-clip)) and where
+they are kept:
+
+- **App ID**: the app's own ID, a dot and one more part. The `.qa` suffix therefore goes before `.clip`
+  (`scripts/brands.py`, `clip_app_id`). `net.alummahnow.viewer.clip.qa` belongs to no app and cannot be embedded.
+- **Version and build number**: the app's. `release.sh` passes them to every target of the archive.
+- **Entitlements**: the clip names its app (`parent-application-identifiers`) and both carry the same `appclips:`
+  domains. Xcode adds `on-demand-install-capable` while it signs; the release archives unsigned, so
+  `scripts/adhoc_sign_archive.py` adds it. The export adds `associated-appclip-app-identifiers` to the app.
+- **Size**: at most 15 MB uncompressed, so QR codes and App Clip Codes can open it.
+
+`scripts/check_app_clip.py` checks all of it: in CI (`ios-clip` on a Release archive, `brand` on a QA build), in every
+release before the upload, and with **signed_dry_run** on the exported app too, which is the only proof before a tag that
+the profiles match. The export options need nothing for the clip: signing is automatic and covers every bundle.
+
+In TestFlight a clip is tested from the build's page: App Clip Invocations, up to three links (for example
+`https://qa.alummahnow.link/v/<id>` on the QA record). For the App Store the version needs a
+[default App Clip experience](https://developer.apple.com/help/app-store-connect/offer-app-clip-experiences/offer-a-default-app-clip-experience)
+(an 1800 × 1200 image, a subtitle of up to 56 characters and a button), possible only after a build with the clip is
+uploaded. Links to the site open the clip only when videos admin → Mobile apps lists the clip's app ID exactly as above.
 
 ## Store listing files
 
@@ -187,6 +213,7 @@ and tick its capabilities:
 | App ID (and the same with `.qa`) | Capabilities |
 |---|---|
 | `net.alummahnow.viewer` | Associated Domains |
+| `net.alummahnow.viewer.clip` (QA: `net.alummahnow.viewer.qa.clip`) | an App Clip ID whose parent is the viewer's App ID; Associated Domains |
 | `net.alummahnow.viewer.tv` | none |
 | `net.alummahnow.viewer.mac` | Associated Domains (App Sandbox is in the app) |
 | `net.alummahnow.studio` | Associated Domains, **App Attest** |

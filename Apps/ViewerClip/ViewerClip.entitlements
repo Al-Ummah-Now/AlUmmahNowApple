@@ -4,7 +4,7 @@
 <dict>
 	<key>com.apple.developer.parent-application-identifiers</key>
 	<array>
-		<string>$(AppIdentifierPrefix)$(AUN_VIEWER_BUNDLE_ID)$(AUN_BUNDLE_SUFFIX)</string>
+		<string>$(AppIdentifierPrefix)$(AUN_CLIP_PARENT_BUNDLE_ID)</string>
 	</array>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
