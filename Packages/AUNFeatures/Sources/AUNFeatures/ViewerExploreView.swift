@@ -95,7 +95,7 @@ struct ViewerExploreView: View {
                     Button {
                         openVideo(video.id)
                     } label: {
-                        VideoCardContent(video: video.card)
+                        VideoCardContent(video: video.card).tvCardInset()
                     }
                     #if os(tvOS)
                         .buttonStyle(.card)

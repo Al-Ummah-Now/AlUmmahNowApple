@@ -192,24 +192,32 @@
         @Environment(\.l10n) private var l10n
         var telemetry: any TelemetryServicing = NullTelemetryService.shared
 
+        /// A plain string: a literal in `Button` isolates each part, which leaves the line without a direction of its
+        /// own and puts the value before the name in Arabic.
+        private static func title(_ name: String, _ value: String) -> String { "\(name): \(value)" }
+
         var body: some View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 24) {
                     Button(
-                        "\(l10n("common.language")): \(settings.languageChoice.title(device: settings.deviceLanguage, l10n))"
+                        Self.title(
+                            l10n("common.language"),
+                            settings.languageChoice.title(device: settings.deviceLanguage, l10n))
                     ) {
                         let all = LanguageChoice.allCases
                         let next = ((all.firstIndex(of: settings.languageChoice) ?? 0) + 1) % all.count
                         settings.languageChoice = all[next]
                     }
                     .accessibilityIdentifier("language-toggle")
-                    Button("\(l10n("common.theme")): \(l10n("theme.\(settings.theme.rawValue)"))") {
+                    Button(Self.title(l10n("common.theme"), l10n("theme.\(settings.theme.rawValue)"))) {
                         let all = AppTheme.allCases
                         let next = ((all.firstIndex(of: settings.theme) ?? 0) + 1) % all.count
                         settings.theme = all[next]
                     }
                     Button(
-                        "\(l10n("diagnostics.toggle")): \(l10n(settings.telemetryEnabled ? "diagnostics.on" : "diagnostics.off"))"
+                        Self.title(
+                            l10n("diagnostics.toggle"),
+                            l10n(settings.telemetryEnabled ? "diagnostics.on" : "diagnostics.off"))
                     ) {
                         if settings.telemetryEnabled {
                             _ = telemetry.setConsent(.off)

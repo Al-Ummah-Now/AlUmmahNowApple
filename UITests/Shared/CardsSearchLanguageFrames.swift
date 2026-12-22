@@ -13,8 +13,14 @@ enum CardsSearchLanguageFrames {
             StoreScreenshot.capture(app, test, shot, windowWithMenu: menu)
         }
         let unwatched = ["-AUNFixtureUnwatched", "YES"]
+        #if os(macOS)
+            // The hero and the first row of cards, whole.
+            let homeSize = ["-AUNWindowHeight", "\(Int(StoreScreenshot.viewerHomeHeight))"]
+        #else
+            let homeSize: [String] = []
+        #endif
 
-        let home = StoreScreenshot.launch(language, theme, extra: unwatched)
+        let home = StoreScreenshot.launch(language, theme, extra: unwatched + homeSize)
         #if os(tvOS)
             XCTAssertTrue(home.buttons["hero"].waitForExistence(timeout: 30), home.debugDescription)
             capture(home, 80, "cards-hero")
@@ -23,6 +29,7 @@ enum CardsSearchLanguageFrames {
             XCTAssertTrue(StoreScreenshot.firstTrendingCard(home).waitForExistence(timeout: 30), home.debugDescription)
             capture(home, 80, "cards-hero")
             home.terminate()
+            home.launchArguments.removeLast(homeSize.count)
             home.launchArguments += ["-AUNScrollTo", "rail-trending"]
             home.launch()
             XCTAssertTrue(StoreScreenshot.firstTrendingCard(home).waitForExistence(timeout: 30), home.debugDescription)
@@ -61,7 +68,7 @@ enum CardsSearchLanguageFrames {
             XCTAssertTrue(toggle.exists, settings.debugDescription)
             capture(settings, 84, "language")
         #else
-            let settings = StoreScreenshot.launch(language, theme)
+            let settings = StoreScreenshot.launch(language, theme, extra: homeSize)
             settings.terminate()
             settings.launchArguments = matchingDevice(settings.launchArguments)
             settings.launch()
