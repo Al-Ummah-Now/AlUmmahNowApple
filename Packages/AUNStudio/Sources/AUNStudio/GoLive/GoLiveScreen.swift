@@ -70,10 +70,13 @@
 
         private var pad: some View {
             GeometryReader { area in
+                // Exactly the picture's size: in a taller frame the bars over it would hang off its edges.
+                let width = max(0, area.size.width - 2 * FanousScale.spacingXl)
+                let height = min(width * 9 / 16, max(280, area.size.height * 0.55))
                 ScrollView {
                     VStack(spacing: FanousScale.spacingXl) {
                         framedPicture
-                            .frame(maxHeight: max(280, area.size.height * 0.55))
+                            .frame(width: height * 16 / 9, height: height)
                             .overlay(alignment: .top) {
                                 Group {
                                     if model.isOnAir { padOnAirBar } else { setupBar }
