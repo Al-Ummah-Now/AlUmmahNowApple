@@ -80,7 +80,7 @@ struct AccountsView: View {
                     } label: {
                         Label(l10n("passkey.addAccount"), systemImage: "person.badge.key")
                     }
-                    .disabled(session.isSigningIn || session.isDeletingAccount)
+                    .disabled(session.accountLocked)
                     .accessibilityIdentifier("account-add-with-passkey")
                     Button {
                         Task {
@@ -90,7 +90,7 @@ struct AccountsView: View {
                     } label: {
                         Label(l10n("studio.account.add"), systemImage: "person.badge.plus")
                     }
-                    .disabled(session.isSigningIn || session.isDeletingAccount)
+                    .disabled(session.accountLocked)
                     .accessibilityIdentifier("account-add")
                 }
                 .studioRows()
@@ -109,7 +109,7 @@ struct AccountsView: View {
                             Label(l10n("studio.deleteAccount.button"), systemImage: "trash")
                                 .foregroundStyle(Fanous.errorText)
                         }
-                        .disabled(session.isSigningIn || session.isDeletingAccount)
+                        .disabled(session.accountLocked)
                         .accessibilityIdentifier("account-delete")
                     }
                     .studioRows()
@@ -197,12 +197,12 @@ struct AccountsView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(session.isDeletingAccount || session.isSigningIn)
+            .disabled(session.accountLocked)
             .accessibilityHint(isActive ? "" : l10n("studio.account.switch", account.label))
             .accessibilityIdentifier("account-\(account.id)")
             Button(l10n("studio.account.signOut")) { leaving = account }
                 .buttonStyle(.borderless)
-                .disabled(session.isDeletingAccount || session.isSigningIn)
+                .disabled(session.accountLocked)
                 .foregroundStyle(Fanous.errorText)
                 .accessibilityIdentifier("account-sign-out-\(account.id)")
         }

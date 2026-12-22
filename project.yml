@@ -85,6 +85,13 @@ targetTemplates:
           printf '"CFBundleDisplayName" = "%s%s";\n"CFBundleName" = "%s%s";\n' \
             "$AUN_APP_NAME_AR" "$AUN_DISPLAY_SUFFIX" "$AUN_APP_NAME_AR" "$AUN_DISPLAY_SUFFIX" > "$dir/InfoPlist.strings"
           case "$TARGET_NAME" in
+            StudioIOS|StudioMac)
+              printf '"%s" = "%s";\n' \
+                NSCameraUsageDescription "تُظهرك الكاميرا في بثك المباشر. لا يُرسل شيء حتى تضغط «ابدأ البث»." \
+                NSMicrophoneUsageDescription "ينقل الميكروفون صوت بثك المباشر. لا يُرسل شيء حتى تضغط «ابدأ البث»." >> "$dir/InfoPlist.strings"
+              ;;
+          esac
+          case "$TARGET_NAME" in
             ViewerClip|ViewerTV) ;;
             *)
               for lang in en ar; do
@@ -285,6 +292,9 @@ targets:
         UIViewControllerBasedStatusBarAppearance: false
         UIStatusBarStyle: UIStatusBarStyleLightContent
         ITSAppUsesNonExemptEncryption: false
+        # Asked for on the Live page only (Arabic: the "Arabic display name" script).
+        NSCameraUsageDescription: "Your camera shows you in your live stream. Nothing is sent until you press Go live."
+        NSMicrophoneUsageDescription: "Your microphone gives your live stream its sound. Nothing is sent until you press Go live."
         # App Store upload rejects an iPhone + iPad app without these (iPad multitasking needs all four on iPad).
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -297,6 +307,9 @@ targets:
               public.mime-type: [video/x-matroska]
     dependencies:
       - package: AUNStudio
+        product: AUNStudio
+      - package: AUNStudio
+        product: AUNStudioCapture
       - package: AUNDesign
       - package: AUNCoreBridge
       - package: AUNCoreKit
@@ -327,9 +340,15 @@ targets:
       properties:
         LSApplicationCategoryType: public.app-category.video
         ITSAppUsesNonExemptEncryption: false
+        # Asked for on the Live page only (Arabic: the "Arabic display name" script).
+        NSCameraUsageDescription: "Your camera shows you in your live stream. Nothing is sent until you press Go live."
+        NSMicrophoneUsageDescription: "Your microphone gives your live stream its sound. Nothing is sent until you press Go live."
         UTImportedTypeDeclarations: *matroskaTypes
     dependencies:
       - package: AUNStudio
+        product: AUNStudio
+      - package: AUNStudio
+        product: AUNStudioCapture
       - package: AUNDesign
       - package: AUNCoreBridge
       - package: AUNCoreKit

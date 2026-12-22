@@ -2,6 +2,7 @@ import AUNCoreBridge
 import AUNCoreKit
 import AUNDesign
 import AUNStudio
+import AUNStudioCapture
 import SwiftUI
 import UIKit
 @preconcurrency import UserNotifications
@@ -104,6 +105,7 @@ struct StudioIOSApp: App {
             )
             .fanousRoot(settings, siteTheme: siteTheme)
             .environment(settings)
+            .environment(\.liveCapture, { StudioBootstrap.usesFixtures() ? .fixture() : .camera() })
             .onChange(of: settings.language) { _, lang in
                 StudioAppDelegate.language = lang
                 Task { await push.syncRegistration(language: lang) }

@@ -49,7 +49,8 @@ Nothing is signed, notarised or uploaded by hand. `workflow_dispatch` builds the
 - Sign in through Al Ummah Now Auth in the system browser (PKCE), several accounts with a switcher, a channel picker that lists only the channels you can upload to, sign-out that asks first, and account deletion with a typed confirmation. A creator-terms gate pauses uploads until the terms are accepted.
 - Upload: a batch with values set for all (title, description, category, language, visibility, playlists, tags), stall detection with retry, and an Arabic right-to-left form. On Mac, every rung of the server's ladder can be pre-encoded on the computer (VideoToolbox) and uploaded as fMP4 HLS through Core; otherwise the server encodes as usual.
 - Content: search that suggests your own videos, edit one video, bulk edit, bulk schedule, delete, and Recently deleted with restore. Held comments can be reviewed with a report.
-- Analytics: a daily chart and a table, with KPI tiles. The Upload tab and Analytics follow the account's tier features and are hidden when off.
+- Live: go live from this device's camera, or from OBS or another encoder; the camera is asked for on that page only.
+- Analytics: a daily chart and a table, with KPI tiles. Create (on the Mac: Upload and Live) and Analytics follow the account's tier features and are hidden when off.
 - Editor: an edit decision list from Core, a custom AppKit timeline with a Metal preview on Mac and a clip picker on iPhone and iPad, previewed and exported through AVFoundation, with an encode queue on Mac.
 - App Attest on writes from Studio for iPhone and iPad, once videos admin turns attestation on.
 - Diagnostics, light and dark, right-to-left and Dynamic Type throughout.

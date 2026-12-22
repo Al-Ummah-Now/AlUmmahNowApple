@@ -455,10 +455,26 @@
           "purposes": [
             "App Functionality"
           ],
-          "why": "Videos the creator picks are uploaded to their channel (TUS)",
+          "why": "Videos the creator picks are uploaded to their channel (TUS); the camera picture is sent while they are live, from Go live until End stream",
           "sources": [
             "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Studio/TUSTransfer.swift",
-            "Packages/AUNStudio/Sources/AUNStudio/Upload/UploadView.swift"
+            "Packages/AUNStudio/Sources/AUNStudio/Upload/UploadView.swift",
+            "Packages/AUNStudio/Sources/AUNStudioCapture/LiveCamera.swift",
+            "Packages/AUNStudio/Sources/AUNStudio/Live/LiveBroadcaster.swift"
+          ]
+        },
+        {
+          "category": "User Content",
+          "dataType": "Audio Data",
+          "linkedToUser": true,
+          "usedForTracking": false,
+          "purposes": [
+            "App Functionality"
+          ],
+          "why": "The microphone's sound is sent while the creator is live, from Go live until End stream",
+          "sources": [
+            "Packages/AUNStudio/Sources/AUNStudioCapture/LiveCamera.swift",
+            "Packages/AUNStudio/Sources/AUNStudio/Live/LiveBroadcaster.swift"
           ]
         },
         {
@@ -591,10 +607,26 @@
           "purposes": [
             "App Functionality"
           ],
-          "why": "Videos the creator picks are uploaded to their channel (TUS)",
+          "why": "Videos the creator picks are uploaded to their channel (TUS); the camera picture is sent while they are live, from Go live until End stream",
           "sources": [
             "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Studio/TUSTransfer.swift",
-            "Packages/AUNStudio/Sources/AUNStudio/Upload/UploadView.swift"
+            "Packages/AUNStudio/Sources/AUNStudio/Upload/UploadView.swift",
+            "Packages/AUNStudio/Sources/AUNStudioCapture/LiveCamera.swift",
+            "Packages/AUNStudio/Sources/AUNStudio/Live/LiveBroadcaster.swift"
+          ]
+        },
+        {
+          "category": "User Content",
+          "dataType": "Audio Data",
+          "linkedToUser": true,
+          "usedForTracking": false,
+          "purposes": [
+            "App Functionality"
+          ],
+          "why": "The microphone's sound is sent while the creator is live, from Go live until End stream",
+          "sources": [
+            "Packages/AUNStudio/Sources/AUNStudioCapture/LiveCamera.swift",
+            "Packages/AUNStudio/Sources/AUNStudio/Live/LiveBroadcaster.swift"
           ]
         },
         {

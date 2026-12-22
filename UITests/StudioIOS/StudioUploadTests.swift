@@ -20,7 +20,7 @@ final class StudioUploadTests: XCTestCase {
     @MainActor
     func testBatchUploadWithValuesForAll() {
         let app = launch("en")
-        app.openStudioTab(named: "Upload")
+        app.openUpload("en")
         let pattern = app.textFields["upload-pattern"]
         XCTAssertTrue(pattern.waitForExistence(timeout: 30))
         // The pattern starts as {{filename}}: replace it.
@@ -56,13 +56,13 @@ final class StudioUploadTests: XCTestCase {
     /// (Apple #105).
     @MainActor
     func testAnUploadThatStopsMovingStopsWithRetry() {
-        for (language, tab, stopped, retry) in [
-            ("en", "Upload", "The upload stopped", "Try again"), ("ar", "رفع", "توقف الرفع", "إعادة المحاولة"),
+        for (language, stopped, retry) in [
+            ("en", "The upload stopped", "Try again"), ("ar", "توقف الرفع", "إعادة المحاولة"),
         ] {
             for theme in ["dark", "light"] {
                 let app = launch(
                     language, theme: theme, extra: ["-AUNFixtureStalledUploads", "YES", "-AUNUploadStallSeconds", "3"])
-                app.openStudioTab(named: tab)
+                app.openUpload(language)
                 let send = app.buttons["upload-send"]
                 while !send.exists || !send.isHittable { app.swipeUp() }
                 send.tap()
@@ -81,10 +81,10 @@ final class StudioUploadTests: XCTestCase {
     /// the form's top and bottom and the finished queue.
     @MainActor
     func testUploadTabSectionTitlesAndFootersUseTheMutedToken() throws {
-        for (language, tab) in [("en", "Upload"), ("ar", "رفع")] {
+        for language in ["en", "ar"] {
             for theme in ["dark", "light"] {
                 let app = launch(language, theme: theme)
-                app.openStudioTab(named: tab)
+                app.openUpload(language)
                 let send = app.buttons["upload-send"]
                 XCTAssertTrue(app.textFields["upload-pattern"].waitForExistence(timeout: 30))
                 keep("studio-upload-top-\(language)-\(theme)")
@@ -128,10 +128,10 @@ final class StudioUploadTests: XCTestCase {
     /// The status bar is light over the navy header in light mode too (#87): the Upload tab in both languages and themes.
     @MainActor
     func testUploadTabStatusBarIsLightOverTheHeader() {
-        for (language, tab) in [("en", "Upload"), ("ar", "رفع")] {
+        for language in ["en", "ar"] {
             for theme in ["dark", "light"] {
                 let app = launch(language, theme: theme)
-                app.openStudioTab(named: tab)
+                app.openUpload(language)
                 XCTAssertTrue(app.textFields["upload-pattern"].waitForExistence(timeout: 30))
                 keep("studio-upload-\(language)-\(theme)")
                 app.terminate()
@@ -142,7 +142,7 @@ final class StudioUploadTests: XCTestCase {
     @MainActor
     func testArabicUploadFormIsRightToLeft() {
         let app = launch("ar")
-        app.openStudioTab(named: "رفع")
+        app.openUpload("ar")
         let send = app.buttons["upload-send"]
         while !send.exists || !send.isHittable { app.swipeUp() }
         XCTAssertTrue(send.label.hasPrefix("بدء الرفع ("), send.label)

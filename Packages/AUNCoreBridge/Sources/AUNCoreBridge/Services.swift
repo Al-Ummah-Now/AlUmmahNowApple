@@ -79,13 +79,23 @@ public struct Refusal: Equatable, Sendable {
     public static let termsRequired = "terms_required"
     /// The Creator Terms version changed before acceptance was recorded (409, `currentVersion`).
     public static let termsVersionChanged = "terms_version_changed"
+    /// This month's live streaming hours are used (402).
+    public static let liveHoursUsed = "live_hours_used"
+    /// The most streams at once are already on air (403).
+    public static let liveConcurrentLimit = "live_concurrent_limit"
+    /// Live streaming is not in the channel owner's creator tier (403).
+    public static let liveNotInTier = "live_not_in_tier"
+    /// A moderator removed the stream (403).
+    public static let liveStreamRemoved = "live_stream_removed"
 
     /// A gated API's answer while its feature is off for the caller (404, no message); see `CoreError.featureOff`.
     public static let featureOff = "feature_off"
 
     public static let known: Set<String> = [
         uploadsByInvitation, channelLimit, uploadLimit, upgradeRequired, accountPendingDeletion, banned, dislikesDisabled,
-        termsRequired, termsVersionChanged,
+        termsRequired, termsVersionChanged, liveHoursUsed, liveConcurrentLimit, liveNotInTier, liveStreamRemoved,
+        liveChatTooLong, liveChatEmpty, liveChatLink, liveChatBlockedWord, liveChatSubscribersOnly, liveChatSlowMode,
+        liveChatDuplicate, liveChatCannotBlock,
     ]
 
     /// The refusal in an error body, if it carries a known code (in `code`, or in `error` as `upgrade_required` does).
@@ -102,7 +112,9 @@ public struct Refusal: Equatable, Sendable {
     }
 
     /// A tier or plan refusal: nothing to say, the entry point is hidden.
-    public var hidesEntryPoint: Bool { code == Self.upgradeRequired || code == Self.uploadsByInvitation }
+    public var hidesEntryPoint: Bool {
+        [Self.upgradeRequired, Self.uploadsByInvitation, Self.liveNotInTier].contains(code)
+    }
 
     /// Writes are refused for the whole account until an admin acts; stop retrying and say so once.
     public var isAccountState: Bool { code == Self.accountPendingDeletion || code == Self.banned }

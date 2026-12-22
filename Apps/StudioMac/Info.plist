@@ -39,6 +39,10 @@
 	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.video</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Your camera shows you in your live stream. Nothing is sent until you press Go live.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Your microphone gives your live stream its sound. Nothing is sent until you press Go live.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UTImportedTypeDeclarations</key>

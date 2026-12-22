@@ -9,6 +9,8 @@ struct CreatorTermsGateView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let session: StudioSession
     let gate: CreatorTerms.Gate
+    /// Why they are asked for here; uploading when nil.
+    var bodyKey: String?
     @ScaledMetric(relativeTo: .title2) private var titleSize: CGFloat = 20
     @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 15
     @ScaledMetric(relativeTo: .subheadline) private var labelSize: CGFloat = 14
@@ -28,7 +30,7 @@ struct CreatorTermsGateView: View {
                         .foregroundStyle(Fanous.textPrimary)
                         .accessibilityAddTraits(.isHeader)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(l10n(gate.updated ? "studio.terms.updatedBody" : "studio.terms.body"))
+                    Text(l10n(bodyKey ?? (gate.updated ? "studio.terms.updatedBody" : "studio.terms.body")))
                         .font(.system(size: bodySize))
                         .foregroundStyle(Fanous.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)

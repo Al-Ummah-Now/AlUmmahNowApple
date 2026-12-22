@@ -84,7 +84,7 @@ public final class LiveBroadcaster {
     private let router = LiveMediaRouter()
     private var session: Session?
     private var isStarting = false
-    private var isCameraOpen = false
+    private(set) var isCameraOpen = false
     private var interruption: LiveInterruption?
     private var sender = LiveSenderStatus()
     private var sourceTask: Task<Void, Never>?
@@ -140,6 +140,11 @@ public final class LiveBroadcaster {
                 case .audio(let sample): router.encoder?.append(audio: sample)
                 default: continuation.yield(event)
                 }
+            }
+            guard isCameraOpen else {
+                // The page closed while access was being asked for: the camera does not stay on behind it.
+                await source.stop()
+                return
             }
             await loadDevices()
             switch state {

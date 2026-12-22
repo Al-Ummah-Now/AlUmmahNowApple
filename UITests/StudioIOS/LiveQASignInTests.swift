@@ -25,6 +25,7 @@ class StudioLiveQATestCase: LiveQATestCase {
                 let labels = Set(app.tabBars.buttons.allElementsBoundByIndex.map(\.label))
                 let titles = [
                     ("Dashboard", "لوحة التحكم"), ("Content", "المحتوى"), ("Upload", "رفع"),
+                    ("Create", "إنشاء"),
                     ("Analytics", "التحليلات"), ("Editor", "المحرر"),
                 ]
                 let tabs = titles.filter { labels.contains($0.0) || labels.contains($0.1) }.map(\.0)
@@ -83,7 +84,7 @@ final class LiveQAUploadTests: StudioLiveQATestCase {
     @MainActor
     func testUploadOnePrivateClip() throws {
         let app = try launchSignedIn(extra: ["-AUNSampleVideos", "1"])
-        app.openStudioTab(named: "Upload")
+        app.openUpload("en")
         let pattern = app.textFields["upload-pattern"]
         XCTAssertTrue(pattern.waitForExistence(timeout: 30))
         pattern.tap()
@@ -119,7 +120,7 @@ final class LiveQAUploadTests: StudioLiveQATestCase {
     @MainActor
     func testArabicFormLoadsPlaylists() throws {
         let app = try launchSignedIn(language: "ar", extra: ["-AUNSampleVideos", "1"])
-        app.openStudioTab(named: "رفع")
+        app.openUpload("ar")
         XCTAssertTrue(app.textFields["upload-pattern"].waitForExistence(timeout: 30))
         app.swipeUp()
         keep("upload-form-ar")

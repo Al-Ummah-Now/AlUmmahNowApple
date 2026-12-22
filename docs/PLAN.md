@@ -42,7 +42,7 @@ QA builds append `.qa`, so both can be installed side by side. Minimum OS: iOS/t
 | Sign-in | Studio: `aun-auth` through `AUNCoreKit` (PKCE, several accounts, Keychain). Viewers: `GuestAuthSession` | Viewers adopt `AUNCoreKit` |
 | Epic 10 tokens | `Fanous` placeholder values from spec §3 | Replace `FanousPalette` with the generated package |
 | Fonts (D6) | System fonts (SF Arabic) | Add the licensed pair once decided |
-| Go live from the camera (18.7, 19.7) | Engine: `LiveBroadcaster` (HTTPS HLS to the live edge), `LiveCamera` in `AUNStudioCapture` | Live page and screens (#229), see `docs/research/live-broadcast.md` |
+| Go live from the camera (18.7, 19.7) | Engine: `LiveBroadcaster` (HTTPS HLS to the live edge), `LiveCamera` in `AUNStudioCapture` | Screens: Create (iPhone, iPad) and Live (Mac) in `AUNStudio/GoLive`, see `docs/research/live-broadcast.md` |
 
 ## 3. Testing
 

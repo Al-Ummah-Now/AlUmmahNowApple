@@ -56,7 +56,8 @@ Not collected:
 | Contact Info → **Email Address** | Sign-in (OAuth, `email` scope) returns the account's email, shown in the account switcher | `Packages/AUNCoreKit/Sources/AUNCoreKit/CoreAccountService.swift`, `Studio/Accounts.swift` |
 | Contact Info → **Name** | The account's display name (`profile` scope), shown in the account switcher | same |
 | Identifiers → **User ID** | Every Studio request carries the account's token; the account id keys tokens and per-account choices | `Studio/StudioService.swift`, `AUNCoreKit/KeychainStorage.swift` |
-| User Content → **Photos or Videos** | Videos the creator picks are uploaded to their channel | `Studio/TUSTransfer.swift`, `AUNStudio/Upload/UploadView.swift` |
+| User Content → **Photos or Videos** | Videos the creator picks are uploaded to their channel; the camera picture is sent while they are live | `Studio/TUSTransfer.swift`, `AUNStudio/Upload/UploadView.swift`, `AUNStudioCapture/LiveCamera.swift`, `AUNStudio/Live/LiveBroadcaster.swift` |
+| User Content → **Audio Data** | The microphone’s sound is sent while the creator is live, from Go live until End stream | `AUNStudioCapture/LiveCamera.swift`, `AUNStudio/Live/LiveBroadcaster.swift` |
 | User Content → **Other User Content** | Titles, descriptions, tags, categories, playlists, schedules | `Studio/UploadModels.swift`, `Studio/ContentModels.swift` |
 | Identifiers → **Device ID** (iPhone and iPad only) | Only once videos admin turns Apple attestation on: an App Attest key id and assertions prove writes come from the genuine app (fraud prevention); the proof is bound to the signed-in account | `AUNCoreBridge/Attestation.swift`, `AUNCoreKit/StudioBootstrap.swift` |
 
