@@ -384,4 +384,11 @@ import Testing
         #expect(files(50).hasSuffix("٣ من ٥٠ ملفًا"))
         #expect(files(500).hasSuffix("٣ من ٥٠٠ ملف"))
     }
+
+    @Test func weekdaysAndCountries() {
+        #expect((1...7).map { DisplayFormat.weekday($0, .en) } == ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"])
+        #expect(DisplayFormat.weekday(1, .ar) == "الأحد")
+        #expect(DisplayFormat.country("EG", .en) == "Egypt")
+        #expect(DisplayFormat.country("EG", .ar) == "مصر")
+    }
 }
