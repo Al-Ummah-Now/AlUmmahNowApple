@@ -1,0 +1,238 @@
+import AUNCoreBridge
+import AUNDesign
+import SwiftUI
+import WidgetKit
+
+/// What one drawing of a widget works from.
+struct WidgetContext {
+    let kind: StudioWidgetKind
+    let period: AnalyticsRange
+    let channel: WidgetChannel
+    let snapshot: WidgetSnapshot
+    let now: Date
+    let l10n: L10n
+    let art: @Sendable (String) -> URL?
+
+    var language: AppLanguage { l10n.language }
+    var need: WidgetNeed { WidgetNeed(kind: kind, channelID: channel.id, period: period) }
+    var readAt: Date { channel.readAt(need) ?? now }
+    var isOld: Bool { now.timeIntervalSince(readAt) > snapshot.frequency.oldAfter }
+    var channelName: String { channel.displayName(language) }
+    var days: String { DisplayFormat.days(period.rawValue, l10n) }
+    var lastDays: String { l10n("widget.period", days) }
+
+    /// "5:24 PM", with the day when it is not today.
+    var readTime: String {
+        let time = DisplayFormat.date(readAt, .dateTime.hour().minute(), language)
+        guard !DisplayFormat.gregorian.isDate(readAt, inSameDayAs: now) else { return time }
+        return DisplayFormat.shortDay(readAt, language, now: now) + (language == .ar ? "، " : ", ") + time
+    }
+
+    /// "Updated 5:24 PM", or "Numbers from 22 Dec, 5:24 PM" once they are old.
+    var freshness: String { l10n(isOld ? "widget.from" : "widget.updated", readTime) }
+
+    func videoLink(_ id: String) -> URL? {
+        StudioLink(channelID: channel.id, section: .analytics, videoID: id).url(host: snapshot.host)
+    }
+}
+
+/// The widget's name with its icon, the period quietly beside it, and the channel on the far side.
+struct WidgetHeader: View {
+    let context: WidgetContext
+    var showsPeriod = true
+    var showsChannel = true
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: context.kind.icon).widgetText(.body, weight: .semibold).foregroundStyle(Fanous.accent)
+                .widgetAccentable()
+            Text(context.l10n("widget.\(context.kind.name).title")).widgetText(.title).foregroundStyle(Fanous.textPrimary)
+                .layoutPriority(2)
+            if showsPeriod {
+                Text(context.lastDays).widgetText(.note).foregroundStyle(Fanous.textSecondary).layoutPriority(1)
+            }
+            Spacer(minLength: 0)
+            if showsChannel {
+                Text(context.channelName).widgetText(.note).foregroundStyle(Fanous.textSecondary)
+            }
+        }
+    }
+}
+
+/// The time of the numbers. Old ones carry a sign, so the difference is not only a word.
+struct WidgetFreshness: View {
+    let context: WidgetContext
+    /// Only the time, for the small widget.
+    var short = false
+
+    var body: some View {
+        HStack(spacing: 3) {
+            if context.isOld { Image(systemName: "clock.arrow.circlepath") }
+            Text(short ? context.readTime : context.freshness)
+        }
+        .widgetText(.note)
+        .foregroundStyle(context.isOld ? AnyShapeStyle(Fanous.accent) : AnyShapeStyle(Fanous.textMuted))
+    }
+}
+
+/// "▲ 14%": the change against the period before. The arrow says the direction without the colour.
+struct WidgetChange: View {
+    @Environment(\.l10n) private var l10n
+    let change: Double
+    var role: WidgetTextRole = .title
+
+    var body: some View {
+        WidgetArrow(text: DisplayFormat.percent(abs(change), l10n.language), rises: change.isZero ? nil : change > 0, role: role)
+    }
+}
+
+struct WidgetArrow: View {
+    let text: String
+    /// Nil when nothing changed.
+    let rises: Bool?
+    var role: WidgetTextRole = .title
+
+    var body: some View {
+        HStack(spacing: 3) {
+            if let rises {
+                Image(systemName: rises ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill").imageScale(.small)
+                    .font(.system(size: role.size * 0.7))
+            }
+            Text(text).widgetText(role)
+        }
+        .foregroundStyle(style)
+    }
+
+    private var style: AnyShapeStyle {
+        switch rises {
+        case true?: AnyShapeStyle(Fanous.successText)
+        case false?: AnyShapeStyle(Fanous.errorText)
+        case nil: AnyShapeStyle(Fanous.textSecondary)
+        }
+    }
+}
+
+/// The first day, the time of the numbers, and today's count under a chart.
+struct WidgetChartFooter: View {
+    let context: WidgetContext
+    let numbers: WidgetNumbers
+    let metric: WidgetMetric
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if let first = numbers.days.first?.start {
+                Text(ChartScale.day(first, context.language)).foregroundStyle(Fanous.textMuted)
+            }
+            Spacer(minLength: 0)
+            WidgetFreshness(context: context)
+            Spacer(minLength: 0)
+            if let last = numbers.days.last {
+                Text(lastDay(last)).fontWeight(.semibold).foregroundStyle(Fanous.textSecondary)
+            }
+        }
+        .widgetText(.note)
+    }
+
+    private func lastDay(_ day: WidgetDay) -> String {
+        let value = metric.text(metric.value(day), context.language)
+        guard let start = day.start else { return value }
+        return day.isOpen(at: context.now)
+            ? context.l10n("widget.today", value)
+            : context.l10n("widget.day", ChartScale.day(start, context.language), value)
+    }
+}
+
+/// A quiet label over its value.
+struct WidgetStat: View {
+    let label: String
+    let value: String
+    var note: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label).widgetText(.note).foregroundStyle(Fanous.textSecondary)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(value).widgetText(.title).foregroundStyle(Fanous.textPrimary).layoutPriority(1)
+                if let note { Text(note).widgetText(.note).foregroundStyle(Fanous.textMuted) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A named share as a gold bar on its track.
+struct WidgetShareBar: View {
+    @Environment(\.fanous) private var theme
+    /// 0–1.
+    let share: Double
+
+    var body: some View {
+        let gold = WidgetGold(theme)
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule().fill(gold.ghost.opacity(0.25))
+                Capsule().fill(LinearGradient(colors: [gold.deep, gold.line], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: max(share > 0 ? 4 : 0, proxy.size.width * min(1, share)))
+                    .widgetAccentable()
+            }
+        }
+        .frame(height: 5)
+        .accessibilityHidden(true)
+    }
+}
+
+struct WidgetDivider: View {
+    var body: some View { Rectangle().fill(Fanous.divider).frame(height: 1).accessibilityHidden(true) }
+}
+
+/// A saved thumbnail, or the theme's pattern when the video has none.
+struct WidgetArt: View {
+    @Environment(\.fanous) private var theme
+    @Environment(\.layoutDirection) private var direction
+    let url: URL?
+    var radius: CGFloat = 8
+
+    var body: some View {
+        LinearGradient(
+            colors: [Color(theme.colors.surfaceRaised), Color(theme.colors.heroStart)], startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+        .overlay {
+            if let image = url.flatMap(Self.image) {
+                if #available(iOS 18.0, macOS 15.0, *) {
+                    image.resizable().widgetAccentedRenderingMode(.desaturated).scaledToFill()
+                } else {
+                    image.resizable().scaledToFill()
+                }
+            } else {
+                StarPattern(color: Color(theme.colors.primary), rtl: direction == .rightToLeft).opacity(0.5)
+                Image(systemName: "play.fill").foregroundStyle(Fanous.accent)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: radius))
+        .overlay {
+            RoundedRectangle(cornerRadius: radius).strokeBorder(Color(theme.colors.primary).opacity(0.35), lineWidth: 0.7)
+        }
+        .accessibilityHidden(true)
+    }
+
+    static func image(_ url: URL) -> Image? {
+        #if canImport(UIKit)
+            UIImage(contentsOfFile: url.path).map(Image.init(uiImage:))
+        #else
+            NSImage(contentsOf: url).map(Image.init(nsImage:))
+        #endif
+    }
+}
+
+extension WidgetMetric {
+    /// The short form the Analytics page's chart uses.
+    func text(_ value: Double, _ language: AppLanguage) -> String {
+        self == .watchTime ? ChartScale.watchTime(value, language) : ChartScale.compact(value, language)
+    }
+}
+
+extension WidgetDay {
+    /// The day (UTC) is not over at `now`.
+    func isOpen(at now: Date) -> Bool { start.map { now.timeIntervalSince($0) < 24 * 3600 } ?? false }
+}

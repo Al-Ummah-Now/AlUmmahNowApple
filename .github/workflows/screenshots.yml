@@ -8,7 +8,7 @@ on:
         description: Which app
         type: choice
         default: all
-        options: [all, viewer-ios, viewer-tv, viewer-mac, studio, studio-ios, studio-mac]
+        options: [all, viewer-ios, viewer-tv, viewer-mac, studio, studio-ios, studio-mac, studio-widgets]
       review:
         description: Review frames too (AUN_REVIEW_SHOTS), not only the store set
         type: boolean
@@ -46,6 +46,8 @@ jobs:
             apps='["viewer-ios","viewer-tv","viewer-mac","studio-ios","studio-mac"]'
           elif [[ "$APP" == studio ]]; then
             apps='["studio-ios","studio-mac"]'
+          elif [[ "$APP" == studio-widgets ]]; then
+            apps='["studio-widgets-ios","studio-widgets-mac"]'
           else
             apps=$(jq -cn --arg app "$APP" '[$app]')
           fi
@@ -106,7 +108,7 @@ jobs:
         include: ${{ fromJSON(needs.plan.outputs.captures) }}
     steps:
       - uses: actions/checkout@v5
-      - if: matrix.app == 'viewer-ios' || matrix.app == 'studio-ios'
+      - if: matrix.app == 'viewer-ios' || matrix.app == 'studio-ios' || matrix.app == 'studio-widgets-ios'
         run: echo "XCODE_VERSION=$IOS_CAPTURE_XCODE_VERSION" >> "$GITHUB_ENV"
       - if: matrix.app == 'viewer-tv'
         run: bash scripts/tvos-xcode.sh

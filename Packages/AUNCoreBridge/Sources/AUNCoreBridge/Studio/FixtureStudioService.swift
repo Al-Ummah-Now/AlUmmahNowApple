@@ -523,7 +523,7 @@ public struct FixtureStudioService: StudioServicing {
             totalSubscribers: FixtureLibrary.subscribers, totalLikes: published.reduce(0) { $0 + $1.likes },
             totalComments: published.reduce(0) { $0 + $1.comments },
             engagementRate: views > 0 ? (Double(engagement) / Double(views) * 1000).rounded() / 10 : 0,
-            topVideos: Array(top.prefix(5)), daily: daily)
+            topVideos: Array(top.prefix(5)), daily: daily, audience: FixtureLibrary.audience(views: views))
     }
 
     public func videoStats(videoID: String, period: DateInterval) async throws -> VideoStats {

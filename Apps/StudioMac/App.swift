@@ -42,6 +42,7 @@ struct StudioMacApp: App {
     @State private var siteTheme = SiteThemeStore.live()
     private let session: StudioSession
     private let push: AppPushController
+    private let widgets: StudioWidgetUpdater?
 
     init() {
         AppKitLayoutDirection.match(AppSettings().language)
@@ -70,6 +71,7 @@ struct StudioMacApp: App {
             if !fixtures { await controller.unregisterOnSignOut(bearerToken: bearer) }
         }
         self.push = controller
+        widgets = StudioAppWidgets.updater(session: session, fixtures: fixtures, defaults: preferences)
         MainActor.assumeIsolated { StudioMacDelegate.push = controller }
         AutomationWindow.forgetSavedFrames()
     }
@@ -98,6 +100,7 @@ struct StudioMacApp: App {
             )
             .fanousRoot(settings, siteTheme: siteTheme)
             .environment(settings)
+            .environment(widgets)
             .environment(\.liveCapture, { StudioBootstrap.usesFixtures() ? .fixture() : .camera() })
             .studioWindowTitleHidden()
             .onChange(of: settings.language) { _, lang in

@@ -157,11 +157,14 @@ public struct ChannelStats: Hashable, Sendable, Decodable {
     public var engagementRate: Double
     public var topVideos: [VideoStats]
     public var daily: [DailyMetric]
+    /// Countries and devices in the range; nil from a server that does not send them.
+    public var audience: AudienceStats?
 
     public init(
         totalViews: Int, totalVideos: Int = 0, totalSubscribers: Int = 0, totalLikes: Int = 0, totalComments: Int = 0,
-        engagementRate: Double = 0, topVideos: [VideoStats] = [], daily: [DailyMetric] = []
+        engagementRate: Double = 0, topVideos: [VideoStats] = [], daily: [DailyMetric] = [], audience: AudienceStats? = nil
     ) {
+        self.audience = audience
         self.totalViews = totalViews
         self.totalVideos = totalVideos
         self.totalSubscribers = totalSubscribers
@@ -177,6 +180,7 @@ public struct ChannelStats: Hashable, Sendable, Decodable {
         case engagementRate = "avgEngagementRate"
         case topVideos = "topPerformingVideos"
         case daily = "recentMetrics"
+        case audience = "traffic"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -190,6 +194,7 @@ public struct ChannelStats: Hashable, Sendable, Decodable {
         engagementRate = try c.decodeIfPresent(Double.self, forKey: .engagementRate) ?? 0
         topVideos = (try? c.decodeIfPresent([VideoStats].self, forKey: .topVideos)) ?? []
         daily = (try? c.decodeIfPresent([DailyMetric].self, forKey: .daily)) ?? []
+        audience = try? c.decodeIfPresent(AudienceStats.self, forKey: .audience)
     }
 
     // The `total*` counters are lifetime numbers; only the daily series follows the requested range. Period numbers

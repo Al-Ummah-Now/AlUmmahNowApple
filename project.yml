@@ -35,6 +35,7 @@ packages:
   AUNPlayer: {path: Packages/AUNPlayer}
   AUNFeatures: {path: Packages/AUNFeatures}
   AUNStudio: {path: Packages/AUNStudio}
+  AUNStudioWidgets: {path: Packages/AUNStudioWidgets}
   AUNCoreKit: {path: Packages/AUNCoreKit}
   AUNAccount: {path: Packages/AUNAccount}
   AUNAdmin: {path: Packages/AUNAdmin}
@@ -278,6 +279,9 @@ targets:
   StudioIOS:
     templates: [App, Branded]
     platform: iOS
+    sources:
+      - path: Apps/StudioWidgets/Shared
+      - path: Apps/StudioShared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(AUN_STUDIO_BUNDLE_ID)$(AUN_BUNDLE_SUFFIX)
@@ -285,6 +289,9 @@ targets:
         AUN_APP_NAME_AR: $(AUN_STUDIO_NAME_AR)
         AUN_OAUTH_CLIENT_ID: $(AUN_STUDIO_CLIENT_ID_IOS)
         TARGETED_DEVICE_FAMILY: "1,2"
+        # Where the app leaves the numbers its widgets show. One setting, never empty: scripts/adhoc_sign_archive.py
+        # refuses an undefined one. The owner registers it once (docs/RELEASING.md, "Studio widgets").
+        AUN_WIDGETS_GROUP: group.$(AUN_STUDIO_BUNDLE_ID)$(AUN_BUNDLE_SUFFIX)
         # Universal links, native passkeys (webcredentials:) and App Attest only in the signed QA and Release builds;
         # Debug carries no entitlements.
         CODE_SIGN_ENTITLEMENTS: Apps/StudioIOS/StudioIOS.entitlements
@@ -299,6 +306,10 @@ targets:
         UIViewControllerBasedStatusBarAppearance: false
         UIStatusBarStyle: UIStatusBarStyleLightContent
         ITSAppUsesNonExemptEncryption: false
+        AUNWidgetsGroup: "$(AUN_WIDGETS_GROUP)"
+        # The system wakes Studio now and then to read new numbers for its widgets (StudioWidgetUpdater).
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).widgets"]
         # Asked for on the Live page only (Arabic: the "Arabic display name" script).
         NSCameraUsageDescription: "Your camera shows you in your live stream. Nothing is sent until you press Go live."
         NSMicrophoneUsageDescription: "Your microphone gives your live stream its sound. Nothing is sent until you press Go live."
@@ -320,25 +331,36 @@ targets:
       - package: AUNDesign
       - package: AUNCoreBridge
       - package: AUNCoreKit
+      - package: AUNStudioWidgets
+      # Copied to StudioIOS.app/PlugIns (scripts/check_studio_widgets.py).
+      - target: StudioWidgets
     scheme:
       testTargets:
         - StudioIOSUITests
         - package: AUNStudio/AUNStudioTests
+        - package: AUNStudioWidgets/AUNStudioWidgetsTests
         - package: AUNAccount/AUNAccountTests
         - package: AUNCoreKit/AUNCoreKitTests
 
   StudioMac:
     templates: [App, Branded]
     platform: macOS
+    sources:
+      - path: Apps/StudioWidgets/Shared
+      - path: Apps/StudioShared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(AUN_STUDIO_MAC_BUNDLE_ID)$(AUN_BUNDLE_SUFFIX)
         AUN_APP_NAME: $(AUN_STUDIO_NAME)
         AUN_APP_NAME_AR: $(AUN_STUDIO_NAME_AR)
         AUN_OAUTH_CLIENT_ID: $(AUN_STUDIO_CLIENT_ID_MAC)
+        # Where the app leaves the numbers its widgets show. On the Mac a group that starts with the team's ID needs no
+        # registration and no profile, so it works in every signed build. Without a team (Debug, unsigned) it starts
+        # with a dot, and the app leaves its widgets alone (WidgetSnapshotStore).
+        AUN_WIDGETS_GROUP: $(DEVELOPMENT_TEAM).$(AUN_STUDIO_MAC_BUNDLE_ID)$(AUN_BUNDLE_SUFFIX)
         # Universal links and native passkeys (webcredentials:) only in the signed QA and Release builds
         # (ad hoc Debug and unsigned releases cannot carry them). `.debug` (sandbox only) for Debug;
-        # scripts/release.sh also picks it for ad hoc and certificate-only builds.
+        # scripts/release.sh also picks it for ad hoc builds.
         CODE_SIGN_ENTITLEMENTS: Apps/StudioMac/StudioMac$(AUN_ENTITLEMENTS_VARIANT).entitlements
       configs:
         Debug: {AUN_ENTITLEMENTS_VARIANT: .debug}
@@ -347,6 +369,7 @@ targets:
       properties:
         LSApplicationCategoryType: public.app-category.video
         ITSAppUsesNonExemptEncryption: false
+        AUNWidgetsGroup: "$(AUN_WIDGETS_GROUP)"
         # Asked for on the Live page only (Arabic: the "Arabic display name" script).
         NSCameraUsageDescription: "Your camera shows you in your live stream. Nothing is sent until you press Go live."
         NSMicrophoneUsageDescription: "Your microphone gives your live stream its sound. Nothing is sent until you press Go live."
@@ -359,10 +382,75 @@ targets:
       - package: AUNDesign
       - package: AUNCoreBridge
       - package: AUNCoreKit
+      - package: AUNStudioWidgets
+      # Copied to StudioMac.app/Contents/PlugIns (scripts/check_studio_widgets.py).
+      - target: StudioMacWidgets
     scheme:
       testTargets:
         - StudioMacUITests
+        - package: AUNStudioWidgets/AUNStudioWidgetsTests
         - package: AUNCoreKit/AUNCoreKitTests
+
+  # Studio's widgets on iPhone and iPad, and on the Mac below: the same sources and views (Packages/AUNStudioWidgets). The
+  # extension only draws what the app left in the shared group; it has no sign-in, no core and no network. Its scheme has
+  # the target's name, as scripts/adhoc_sign_archive.py expects.
+  StudioWidgets:
+    templates: [App]
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: brands/${AUN_BRAND}/Brand.json
+    settings:
+      base:
+        # No AUN_BUNDLE_SUFFIX: it goes before ".widgets" (scripts/brands.py, widgets_app_id).
+        PRODUCT_BUNDLE_IDENTIFIER: $(AUN_STUDIO_WIDGETS_BUNDLE_ID)
+        AUN_WIDGETS_GROUP: group.$(AUN_STUDIO_BUNDLE_ID)$(AUN_BUNDLE_SUFFIX)
+        AUN_APP_NAME: $(AUN_STUDIO_NAME)
+        AUN_APP_NAME_AR: $(AUN_STUDIO_NAME_AR)
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        CODE_SIGN_ENTITLEMENTS: Apps/StudioWidgets/StudioWidgets.entitlements
+      configs:
+        Debug: {CODE_SIGN_ENTITLEMENTS: ""}
+    info:
+      path: Apps/StudioWidgets/Info.plist
+      properties: &widgetInfo
+        CFBundlePackageType: XPC!
+        ITSAppUsesNonExemptEncryption: false
+        AUNWidgetsGroup: "$(AUN_WIDGETS_GROUP)"
+        NSExtension: {NSExtensionPointIdentifier: com.apple.widgetkit-extension}
+    dependencies: &widgetPackages
+      - package: AUNStudioWidgets
+      - package: AUNDesign
+      - package: AUNCoreBridge
+    scheme: {}
+
+  StudioMacWidgets:
+    templates: [App]
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: Apps/StudioWidgets
+        excludes: ["*.plist", "*.entitlements"]
+      - path: brands/${AUN_BRAND}/Brand.json
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(AUN_STUDIO_MAC_WIDGETS_BUNDLE_ID)
+        AUN_WIDGETS_GROUP: $(DEVELOPMENT_TEAM).$(AUN_STUDIO_MAC_BUNDLE_ID)$(AUN_BUNDLE_SUFFIX)
+        AUN_APP_NAME: $(AUN_STUDIO_NAME)
+        AUN_APP_NAME_AR: $(AUN_STUDIO_NAME_AR)
+        APPLICATION_EXTENSION_API_ONLY: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        # The sandbox every Mac widget needs and the team's own group, in the app's two variants (StudioMac above).
+        CODE_SIGN_ENTITLEMENTS: Apps/StudioMacWidgets/StudioMacWidgets$(AUN_ENTITLEMENTS_VARIANT).entitlements
+      configs:
+        Debug: {AUN_ENTITLEMENTS_VARIANT: .debug}
+    info:
+      path: Apps/StudioMacWidgets/Info.plist
+      properties: *widgetInfo
+    dependencies: *widgetPackages
+    scheme: {}
 
   # Al Ummah Now Admin (wiki AUN-ADMIN-NATIVE): staff only, TestFlight internal only, never a public download.
   # Debug builds (simulator, CI, ad hoc Mac UI tests) carry no push entitlements; QA and Release add APNs and Time
@@ -493,7 +581,11 @@ targets:
   StudioMacUITests:
     type: bundle.ui-testing
     platform: macOS
-    sources: [UITests/StudioMac, UITests/StudioIOS/FirstChannelScreenshots.swift, UITests/Shared]
+    sources:
+      - UITests/StudioMac
+      - UITests/StudioIOS/FirstChannelScreenshots.swift
+      - UITests/StudioIOS/WidgetScreenshots.swift
+      - UITests/Shared
     settings: {base: {GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: StudioMac}}
     dependencies: [{target: StudioMac}]
   AdminIOSUITests:

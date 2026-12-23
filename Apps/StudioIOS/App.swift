@@ -51,6 +51,7 @@ struct StudioIOSApp: App {
     @State private var siteTheme = SiteThemeStore.live()
     private let session: StudioSession
     private let push: AppPushController
+    private let widgets: StudioWidgetUpdater?
 
     init() {
         let fixtures = MainActor.assumeIsolated { StudioBootstrap.usesFixtures() }
@@ -78,6 +79,7 @@ struct StudioIOSApp: App {
             if !fixtures { await controller.unregisterOnSignOut(bearerToken: bearer) }
         }
         self.push = controller
+        widgets = StudioAppWidgets.updater(session: session, fixtures: fixtures, defaults: preferences)
         MainActor.assumeIsolated { StudioAppDelegate.push = controller }
     }
 
@@ -105,11 +107,13 @@ struct StudioIOSApp: App {
             )
             .fanousRoot(settings, siteTheme: siteTheme)
             .environment(settings)
+            .environment(widgets)
             .environment(\.liveCapture, { StudioBootstrap.usesFixtures() ? .fixture() : .camera() })
             .onChange(of: settings.language) { _, lang in
                 StudioAppDelegate.language = lang
                 Task { await push.syncRegistration(language: lang) }
             }
         }
+        .backgroundTask(.appRefresh(StudioAppWidgets.wakeID)) { await widgets?.woken() }
     }
 }

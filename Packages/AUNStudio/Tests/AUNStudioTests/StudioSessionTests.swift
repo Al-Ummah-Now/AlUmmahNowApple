@@ -143,9 +143,11 @@ struct StudioSessionTests {
         #if os(iOS)
             #expect(StudioShell.tab(for: .deleted) == .content)
             #expect(StudioShell.tab(for: .analytics) == .analytics)
+            #expect(StudioShell.tab(for: .live) == .create)
         #elseif os(macOS)
             #expect(StudioShell.section(for: .deleted) == .deleted)
             #expect(StudioShell.section(for: .home) == .home)
+            #expect(StudioShell.section(for: .live) == .live)
         #endif
     }
 

@@ -50,14 +50,38 @@ struct AppLinkTests {
                 == .studio(StudioLink(channelID: "c1", section: .content)))
         #expect(
             link("https://videos.alummahnow.net/en/studio/c1/content/videos/v1/analytics")
-                == .studio(StudioLink(channelID: "c1", section: .analytics)))
+                == .studio(StudioLink(channelID: "c1", section: .analytics, videoID: "v1")))
         #expect(
             link("https://videos.alummahnow.net/en/studio/c1/content/deleted")
                 == .studio(StudioLink(channelID: "c1", section: .deleted)))
         #expect(link("https://videos.alummahnow.net/en/studio/video/v1/edit") == .studio(StudioLink(section: .content)))
-        #expect(link("https://videos.alummahnow.net/en/studio/video/v1/analytics") == .studio(StudioLink(section: .analytics)))
+        #expect(
+            link("https://videos.alummahnow.net/en/studio/video/v1/analytics")
+                == .studio(StudioLink(section: .analytics, videoID: "v1")))
+        #expect(
+            link("https://videos.alummahnow.net/en/studio/c1/content/live")
+                == .studio(StudioLink(channelID: "c1", section: .live)))
         #expect(link("https://videos.alummahnow.net/en/studio/go/upload") == .studio(StudioLink(section: .home)))
         #expect(link("https://videos.alummahnow.net/en/studio/c1/site") == .studio(StudioLink(channelID: "c1", section: .home)))
+    }
+
+    /// The addresses the widgets open come back as the same page, period and video.
+    @Test(arguments: [
+        StudioLink(channelID: "c1", section: .analytics, period: .days7), StudioLink(channelID: "c1", section: .live),
+        StudioLink(channelID: "c1", section: .analytics, videoID: "v1", period: .days90), StudioLink(section: .home),
+        StudioLink(section: .analytics, videoID: "v1"), StudioLink(channelID: "c1", section: .content),
+        StudioLink(channelID: "c1", section: .deleted),
+    ])
+    func studioAddressesRoundTrip(_ studio: StudioLink) throws {
+        let host = try #require(AppLink.hosts.first)
+        #expect(AppLink.parse(try #require(studio.url(host: host))) == .studio(studio))
+    }
+
+    @Test func anAddressNeverCarriesAnUnsafePartOrAnUnknownPeriod() {
+        #expect(StudioLink(channelID: "a/../b", section: .analytics).url(host: "videos.example.net") == nil)
+        #expect(
+            link("https://videos.alummahnow.net/en/studio/c1/analytics?period=5000")
+                == .studio(StudioLink(channelID: "c1", section: .analytics)))
     }
 
     @Test func appPrefixedStudioAndAuthCallback() {

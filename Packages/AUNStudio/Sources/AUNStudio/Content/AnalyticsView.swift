@@ -6,12 +6,15 @@ import SwiftUI
 /// A channel's numbers for a range, each against the period before it, with daily views and top videos.
 struct AnalyticsView: View {
     @Environment(\.l10n) private var l10n
+    @Environment(StudioWindowState.self) private var window
     let session: StudioSession
     let channelID: String
     private var services: StudioServices { session.services }
     @State private var period = AnalyticsPeriod.preset(.days28)
     @State private var current: ChannelStats?
     @State private var previous: ChannelStats?
+    /// The videos most watched in the period. `ChannelStats.topVideos` ranks by all-time views instead.
+    @State private var top: [VideoStats] = []
     @State private var summary: AnalyticsSummary?
     @State private var phase: LoadPhase = .idle
     @State private var loadID = UUID()
@@ -19,6 +22,8 @@ struct AnalyticsView: View {
     @State private var metric: ChartMetric = .views
     @State private var export: CSVExport?
     @State private var message: StudioMessage?
+
+    private static let topCount = 10
 
     /// Where `-AUNScrollTo` can land: the page's top (the range chips) and the daily chart.
     private static let sections = ["analytics-range", "analytics-daily"]
@@ -59,11 +64,11 @@ struct AnalyticsView: View {
                             ViewThatFits(in: .horizontal) {
                                 HStack(alignment: .top, spacing: FanousScale.spacingLg) {
                                     chart(current).frame(minWidth: 460, idealWidth: 460, maxWidth: .infinity)
-                                    topVideos(current).frame(minWidth: 420, idealWidth: 420, maxWidth: 420)
+                                    topVideos.frame(minWidth: 420, idealWidth: 420, maxWidth: 420)
                                 }
                                 VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
                                     chart(current)
-                                    topVideos(current)
+                                    topVideos
                                 }
                             }
                             // The chart's top edge in either layout.
@@ -81,6 +86,7 @@ struct AnalyticsView: View {
         }
         .fanousPage()
         .navigationTitle(l10n("studio.analytics.title"))
+        .task(id: window.linkSerial) { await openLink() }
         .task(id: period) { await load() }
         .task { summary = try? await retryingRebuild { try await services.insights.analyticsSummary(channelID: channelID) } }
         .csvExporter($export) { error in
@@ -110,10 +116,23 @@ struct AnalyticsView: View {
     }
 
     private func exportVideos() {
-        guard let current else { return }
+        guard current != nil else { return }
         export = CSVExport(
-            file: CSVFile(AnalyticsCSV.videos(current.topVideos, header: AnalyticsCSVHeaders.videos(l10n))),
+            file: CSVFile(AnalyticsCSV.videos(top, header: AnalyticsCSVHeaders.videos(l10n))),
             name: "\(l10n("studio.analytics.export.videosFile"))-\(period.fileStem()).csv")
+    }
+
+    /// What a widget or a link asked for: the same period, and the video's own page.
+    private func openLink() async {
+        guard let link = window.takeAnalytics(for: channelID) else { return }
+        if let range = link.period { period = .preset(range) }
+        guard let id = link.videoID else { return }
+        do {
+            opened = try await services.studio.videoStats(
+                videoID: id, period: period.periods().current, accountID: session.account?.id)
+        } catch {
+            AUNLog.studio.error("Opening a video's numbers from a link failed: \(error)")
+        }
     }
 
     /// Ends in the numbers, an error with Retry, or no Analytics at all (`feature_off`). A load replaced by a newer
@@ -130,7 +149,15 @@ struct AnalyticsView: View {
             async let before = retryingRebuild {
                 try await services.studio.channelStats(channelID: channelID, period: periods.previous, accountID: accountID)
             }
-            current = try await now
+            async let most = retryingRebuild {
+                try await services.studio.topVideos(
+                    channelID: channelID, period: periods.current, limit: Self.topCount, accountID: accountID)
+            }
+            let stats = try await now
+            // Without the ranking the page still has the channel's leading videos, with their views in the period.
+            let ranked = (try? await most) ?? stats.topVideos
+            guard loadID == id else { return false }
+            (current, top) = (stats, ranked)
             previous = try? await before
             return false
         }
@@ -199,15 +226,15 @@ struct AnalyticsView: View {
         .fanousMaterial(.card) { .rounded($0.xl) }
     }
 
-    @ViewBuilder private func topVideos(_ stats: ChannelStats) -> some View {
+    private var topVideos: some View {
         VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
             Text(l10n("studio.analytics.topVideos")).fanousFont(.title).foregroundStyle(Fanous.textPrimary)
                 .accessibilityAddTraits(.isHeader)
-            if stats.topVideos.isEmpty {
+            if top.isEmpty {
                 Text(l10n("studio.analytics.noVideos")).foregroundStyle(Fanous.textSecondary)
             }
             // The range's views, as the period above counts them; dividers only between rows.
-            ForEach(Array(stats.topVideos.enumerated()), id: \.element.id) { index, video in
+            ForEach(Array(top.enumerated()), id: \.element.id) { index, video in
                 if index > 0 { Divider() }
                 Button {
                     opened = video

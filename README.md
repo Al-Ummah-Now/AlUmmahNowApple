@@ -100,6 +100,7 @@ Packages/
   AUNDesign/                Fanous tokens, L10n (en, ar), settings, shared components
   AUNPlayer/                AVKit player controller, surfaces, WebVTT overlay, Now Playing
   AUNFeatures/              viewer screens and view-models (home, watch, live, TV, Mac)
+  AUNStudioWidgets/         Studio's widgets: what they show, how it is read, and their views
   AUNStudio/                Studio: sign-in, upload, content, analytics, editor, encode queue, live interface
   AUNAdmin/                 the staff review app
 UITests/                    XCUITests and store screenshot drivers per app, with recorded snapshots

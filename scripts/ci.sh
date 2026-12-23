@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One entry point shared by CI and local runs:
-# scripts/ci.sh lint|brand <id>|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-remaining|studio-mac|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa-build|live-qa [studio|viewer|all]|boot <job>
+# scripts/ci.sh lint|brand <id>|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-remaining|studio-mac|studio-widgets|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa-build|live-qa [studio|viewer|all]|boot <job>
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -221,6 +221,29 @@ case "${1:-}" in
     python3 scripts/check_app_clip.py --signed "$ARCHIVE/Products/Applications/ViewerIOS.app"
     python3 scripts/check_app_names.py "$ARCHIVE/Products"
     python3 scripts/check_app_names.py "$ARCHIVE/Products/Applications/ViewerIOS.app"
+    ;;
+  studio-widgets)
+    # Archives both Studios as a release does up to the export, with the widget extension inside, in the app's group and
+    # with its version; then takes it out again, as a release does when Apple has no App Group for it (scripts/release.sh).
+    for SCHEME in StudioIOS StudioMac; do
+      ARCHIVE="$DERIVED/$SCHEME-widgets.xcarchive"
+      APP="$ARCHIVE/Products/Applications/$SCHEME.app"
+      PLATFORM=iOS
+      if [[ "$SCHEME" == StudioMac ]]; then PLATFORM=macOS; fi
+      rm -rf "$ARCHIVE" "$ARCHIVE.entitlements"
+      RELEASE=("${COMMON[@]/#Debug/Release}" -scheme "$SCHEME" -destination "generic/platform=$PLATFORM"
+               DEVELOPMENT_TEAM=ABCDE12345 MARKETING_VERSION=1.2.3 CURRENT_PROJECT_VERSION=1020300)
+      xcodebuild archive "${RELEASE[@]}" -archivePath "$ARCHIVE" "${UNSIGNED[@]}" -quiet
+      python3 scripts/adhoc_sign_archive.py "$ARCHIVE" "${RELEASE[@]}"
+      python3 scripts/check_studio_widgets.py --signed "$APP"
+      codesign --verify --deep --strict "$APP"
+      python3 scripts/check_app_names.py "$ARCHIVE/Products"
+      python3 scripts/check_studio_widgets.py --remove "$APP"
+      python3 scripts/adhoc_sign_archive.py --without-app-groups "$ARCHIVE" "${RELEASE[@]}"
+      python3 scripts/check_studio_widgets.py --absent "$APP"
+      codesign --verify --deep --strict "$APP"
+      rm -rf "$ARCHIVE"
+    done
     ;;
   diagnostics-record)
     UDID=$(settled "$IPHONE")
@@ -499,5 +522,5 @@ case "${1:-}" in
         "-only-testing:ViewerMacUITests/$CLASS" -resultBundlePath build/frames/mac.xcresult
     fi
     ;;
-  *) echo "usage: $0 lint|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-remaining|studio-mac|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa-build|live-qa [studio|viewer|all]|boot <job>" >&2; exit 2 ;;
+  *) echo "usage: $0 lint|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-remaining|studio-mac|studio-widgets|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa-build|live-qa [studio|viewer|all]|boot <job>" >&2; exit 2 ;;
 esac

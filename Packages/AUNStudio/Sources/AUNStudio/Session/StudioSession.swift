@@ -10,7 +10,7 @@ public final class StudioSession {
 
     public private(set) var phase: Phase = .loading
     public internal(set) var accounts: [StudioAccount] = []
-    public private(set) var account: StudioAccount?
+    public private(set) var account: StudioAccount? { didSet { if account?.id != oldValue?.id { onAccountChange?() } } }
     /// Every channel the account can work in, owned first.
     public private(set) var allChannels: [StudioChannel] = []
     public private(set) var channelsState: ChannelsState = .idle
@@ -69,6 +69,8 @@ public final class StudioSession {
     /// Invoked right before the active account's refresh token is revoked on sign-out, with its ID and bearer token.
     /// Never invoked for a non-active account: the device's push registration belongs to the active one.
     public var onBeforeSignOut: ((_ accountID: String, _ bearerToken: String?) async -> Void)?
+    /// Called the moment another account is active, or none.
+    @ObservationIgnored var onAccountChange: (() -> Void)?
     let authenticator: any WebAuthenticating
     private let passkeyAuthenticator: any PasskeyAuthenticating
     let defaults: UserDefaults

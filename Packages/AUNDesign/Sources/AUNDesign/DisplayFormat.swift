@@ -141,6 +141,18 @@ public enum DisplayFormat {
         return language == .ar ? text.replacingOccurrences(of: "،", with: "") : text
     }
 
+    /// A weekday (1 is Sunday, as `Calendar` counts) in short: "Mon", «الاثنين».
+    public static func weekday(_ weekday: Int, _ language: AppLanguage) -> String {
+        // 4 January 1970 was a Sunday.
+        let day = Date(timeIntervalSince1970: Double(weekday + 2) * 86400)
+        return date(day, Date.FormatStyle(timeZone: .gmt).weekday(.abbreviated), language)
+    }
+
+    /// A country's name from its ISO code: "Egypt", «مصر». The code itself when it is unknown.
+    public static func country(_ code: String, _ language: AppLanguage) -> String {
+        language.locale.localizedString(forRegionCode: code) ?? code
+    }
+
     /// Date and time: "10/15/2026, 9:41 AM", "١٥‏/١٠‏/٢٠٢٦، ٩:٤١ ص".
     public static func dateTime(_ date: Date, _ language: AppLanguage) -> String {
         self.date(date, .dateTime, language)

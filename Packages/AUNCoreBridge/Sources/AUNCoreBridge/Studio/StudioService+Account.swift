@@ -91,6 +91,17 @@ extension StudioServicing {
         try await channelStats(channelID: channelID, period: period)
     }
 
+    public func channelDays(channelID: String, period: DateInterval, accountID: String?) async throws -> ChannelStats {
+        try await channelStats(channelID: channelID, period: period, accountID: accountID)
+    }
+
+    public func topVideos(
+        channelID: String, period: DateInterval, limit: Int, accountID: String?
+    ) async throws -> [VideoStats] {
+        let stats = try await channelStats(channelID: channelID, period: period, accountID: accountID)
+        return Array(stats.topVideos.prefix(limit))
+    }
+
     public func videoStats(videoID: String, period: DateInterval, accountID: String?) async throws -> VideoStats {
         try await videoStats(videoID: videoID, period: period)
     }

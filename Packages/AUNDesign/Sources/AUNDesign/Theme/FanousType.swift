@@ -140,6 +140,16 @@ extension FanousTheme {
         }
         return .custom(family, size: style.size, relativeTo: role.textStyle).weight(weight)
     }
+
+    /// The theme's typeface at an exact size. For the widgets, whose fixed boxes need sizes between the roles; screens
+    /// use the roles.
+    public func font(size: Double, weight: Font.Weight, arabic: Bool) -> Font {
+        FanousTypeface.register()
+        guard let family = FanousTypeface.family(arabic ? tokens.font.arabic : tokens.font.latin) else {
+            return .system(size: size, weight: weight)
+        }
+        return .custom(family, fixedSize: size).weight(weight)
+    }
 }
 
 private struct FanousFontModifier: ViewModifier {
