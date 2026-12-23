@@ -255,8 +255,8 @@ Per production record, once (CI does not set these):
 - **App Information**: categories (Photo & Video; secondary Entertainment, Studio none), content rights, and the age
   rating questionnaire from [`store/apple/age-rating.md`](../store/apple/age-rating.md). Re-check the answers at every
   release; a new answer goes in that file first.
-- **App Review Information** (only when submitting, by hand): Studio needs sign-in, so give Apple a dedicated
-  reviewer account with creator access, never the owner's. The steps and the notes to paste are in
+- **App Review Information** (only when submitting, by hand): anyone can create an account, so leave
+  **Sign-in required** unticked for every app. Studio's steps and the notes to paste are in
   [`store/apple/studio-review-notes.md`](../store/apple/studio-review-notes.md).
 - **Privacy Policy URL** is uploaded from `privacy_url.txt`.
 
