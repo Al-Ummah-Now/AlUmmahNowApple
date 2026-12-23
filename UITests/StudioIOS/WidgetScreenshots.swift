@@ -123,7 +123,10 @@ final class WidgetScreenshots: XCTestCase {
             XCUIDevice.shared.press(.home)
             for (index, swipes) in [1, 0].enumerated() {
                 board.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72)).press(forDuration: 2)
-                try tap(board, words.edit)
+                // The one on the Home Screen itself: a widget's own menu has "Edit Widget".
+                let edit = board.buttons.matching(NSPredicate(format: "label ==[c] %@", words.edit)).firstMatch
+                try XCTSkipUnless(edit.waitForExistence(timeout: 15), "no button \(words.edit)")
+                edit.tap()
                 try tap(board, words.add)
                 let search = board.searchFields.firstMatch
                 try XCTSkipUnless(search.waitForExistence(timeout: 15), "no search field in the widget gallery")

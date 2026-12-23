@@ -8,7 +8,7 @@ import os
 @testable import AUNStudioWidgets
 
 /// Noon UTC on 11 December 2026, a Friday.
-let testNow = Date(timeIntervalSince1970: 1_797_019_200 - 12 * 3600)
+let testNow = Date(timeIntervalSince1970: 1_796_990_400)
 
 /// A folder of its own, gone after the test.
 func withStore(_ body: (WidgetSnapshotStore) async throws -> Void) async throws {
