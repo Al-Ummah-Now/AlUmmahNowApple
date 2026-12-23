@@ -74,7 +74,7 @@ private struct FirstChannelCard: View {
                 uses
             case .invitation, .unavailable:
                 if model.step == .invitation {
-                    heading("studio.first.invitationTitle", "studio.first.invitationBody")
+                    heading("studio.first.invitationTitle", "studio.first.unavailableBody")
                 } else {
                     heading("studio.first.unavailableTitle", "studio.first.unavailableBody")
                 }

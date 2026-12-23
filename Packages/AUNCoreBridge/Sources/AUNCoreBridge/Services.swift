@@ -61,7 +61,7 @@ public struct Refusal: Equatable, Sendable {
         self.currentVersion = currentVersion
     }
 
-    /// No creator tier: uploads and channel creation are by invitation (403).
+    /// No creator tier: no uploads and no channel creation (403).
     public static let uploadsByInvitation = "uploads_by_invitation"
     /// The tier's channel limit is reached (403).
     public static let channelLimit = "channel_limit"

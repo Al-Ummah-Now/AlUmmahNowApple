@@ -196,7 +196,6 @@
 "studio.first.termsTitle" = "الموافقة على الشروط قبل إنشاء قناة";
 "studio.first.termsBody" = "قبل إنشاء قناتك، يرجى مراجعة شروط الاستخدام وإرشادات المجتمع والموافقة عليها.";
 "studio.first.invitationTitle" = "لا يمكن لهذا الحساب إنشاء قناة بعد";
-"studio.first.invitationBody" = "إنشاء القنوات بدعوة فقط حاليًا.";
 "studio.first.unavailableTitle" = "لا يمكن لهذا الحساب إنشاء قناة أخرى الآن";
 "studio.first.unavailableBody" = "تواصل معنا إن احتجت إلى مساعدة في هذا.";
 "studio.first.member" = "إذا أضافك مالك قناة إلى قناته، فاضغط «تحديث» لفتحها هنا.";
