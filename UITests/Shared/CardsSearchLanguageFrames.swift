@@ -36,7 +36,9 @@ enum CardsSearchLanguageFrames {
             #if os(macOS)
                 home.launchArguments += ["-AUNWindowHeight", "\(Int(StoreScreenshot.viewerTrendingHeight))"]
             #else
-                home.launchArguments += ["-AUNScrollTo", "rail-trending"]
+                // On iPad the place of the home-more frame (ViewerIOS/StoreScreenshots.swift), which cuts no card.
+                let pad = UIDevice.current.userInterfaceIdiom == .pad
+                home.launchArguments += ["-AUNScrollTo", pad ? "home-hero+300" : "rail-trending"]
             #endif
             home.launch()
             XCTAssertTrue(StoreScreenshot.firstTrendingCard(home).waitForExistence(timeout: 30), home.debugDescription)
