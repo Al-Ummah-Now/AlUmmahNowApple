@@ -24,6 +24,7 @@ check_names() {
   if [[ -n "${AUN_TEST_XCTESTRUN:-}" ]]; then products=$(dirname "$AUN_TEST_XCTESTRUN"); fi
   python3 scripts/check_app_names.py "$products"
 }
+bounded() { perl -e 'alarm shift @ARGV; exec @ARGV' "$@"; } # seconds command...
 IPHONE="iPhone 17"
 IPAD="iPad Pro 11-inch (M5)"
 
@@ -32,9 +33,10 @@ sim_udid() {
   python3 - "$1" "${2:-iOS}" "${3:-$IOS_OS}" <<'PY'
 import json, subprocess, sys
 name, platform, version = sys.argv[1:]
-runtimes = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "-j", "runtimes"]))["runtimes"]
+# simctl can wait for ever on a CoreSimulator that stopped answering
+runtimes = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "-j", "runtimes"], timeout=180))["runtimes"]
 ids = [r["identifier"] for r in runtimes if r["identifier"].startswith(f"com.apple.CoreSimulator.SimRuntime.{platform}-") and r.get("version") == version and r.get("isAvailable", True)]
-devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "-j", "devices", "available"]))["devices"]
+devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "-j", "devices", "available"], timeout=180))["devices"]
 for rid in ids:
     for d in devices.get(rid, []):
         if d["name"] == name:
@@ -61,15 +63,19 @@ found() { # name [platform version]
   done
   echo "$udid"
 }
+# simctl can wait for ever on a simulator that never finishes booting: a job sat 98 silent minutes here before its first
+# test (2026-12-23, run 51415317768). Each wait has a limit, and the second attempt starts from a fresh boot.
 settled() {
   local udid attempt
   for attempt in 1 2; do
     udid=$(found "$@") || return
-    if xcrun simctl bootstatus "$udid" -b >/dev/null && xcrun simctl list devices booted | grep -q "$udid"; then
+    if bounded 600 xcrun simctl bootstatus "$udid" -b >/dev/null \
+      && bounded 120 xcrun simctl list devices booted | grep -q "$udid"; then
       echo "$udid"
       return
     fi
-    echo "Simulator $udid did not stay booted (attempt $attempt)." >&2
+    echo "Simulator $udid did not boot, or did not stay booted (attempt $attempt)." >&2
+    bounded 120 xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
   done
   return 1
 }
@@ -93,7 +99,6 @@ listed() { # scheme udid
 STALL_LIMIT="${AUN_STALL_LIMIT:-720}"
 # A hung test fails after its allowance (with a hang report) instead of running into the watchdog.
 UI_TIMEOUTS=(-test-timeouts-enabled YES -maximum-test-execution-time-allowance 600)
-bounded() { perl -e 'alarm shift @ARGV; exec @ARGV' "$@"; } # seconds command...
 watched_xcodebuild() { # log xcodebuild-args... ; returns xcodebuild's status, 124 when it stalled
   local log=$1 pid tail_pid last_write idle status=0 next_sample=$((SECONDS + 600))
   shift
@@ -239,7 +244,7 @@ case "${1:-}" in
   tvos)
     if [[ -z "${AUN_TVOS_UDID:-}" ]]; then resolve_tv; else tv_udid="$AUN_TVOS_UDID"; fi
     UDID="$tv_udid"
-    xcrun simctl bootstatus "$UDID" -b
+    bounded 600 xcrun simctl bootstatus "$UDID" -b
     listed ViewerTV "$UDID"
     xcodebuild test "${COMMON[@]}" -scheme ViewerTV -parallel-testing-enabled NO \
       -destination "platform=tvOS Simulator,id=$UDID" "${UNSIGNED[@]}"
@@ -298,7 +303,7 @@ case "${1:-}" in
       tvos)
         resolve_tv
         dyld_cache tvOS "$tv_version"
-        xcrun simctl bootstatus "$tv_udid" -b
+        bounded 600 xcrun simctl bootstatus "$tv_udid" -b
         if [[ -n "${GITHUB_ENV:-}" ]]; then echo "AUN_TVOS_UDID=$tv_udid" >> "$GITHUB_ENV"; fi
         ;;
       *) echo "boot: nothing to boot early for ${2:-}" ;;
@@ -416,7 +421,7 @@ case "${1:-}" in
         plutil -replace AppleLanguages -json "[\"$lang\"]" "$prefs"
         plutil -replace AppleLocale -string "$locale" "$prefs"
         xcrun simctl boot "$PHONE" 2>/dev/null || true
-        xcrun simctl bootstatus "$PHONE" -b
+        bounded 600 xcrun simctl bootstatus "$PHONE" -b
         listed ViewerIOS "$PHONE"
         bundle="build/frames/viewer-$device-$lang.xcresult"
         export_dir="build/frames/viewer-$device-$lang-attachments"
