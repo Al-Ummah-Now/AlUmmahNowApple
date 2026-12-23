@@ -120,30 +120,32 @@ struct TopVideosWidget: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ViewThatFits(in: .vertical) {
-                    if size == .large { rows(5) }
-                    if size == .large { rows(4) }
-                    rows(3)
-                    rows(2)
+                    if size == .large {
+                        rows(5, art: 44)
+                        rows(4, art: 44)
+                    } else {
+                        rows(3, art: 27)
+                        rows(3, art: 20)
+                    }
+                    rows(2, art: 27)
                 }
                 .frame(maxHeight: .infinity)
             }
-            if size == .large {
-                HStack {
-                    Spacer(minLength: 0)
-                    WidgetFreshness(context: context)
-                }
+            HStack {
+                Spacer(minLength: 0)
+                WidgetFreshness(context: context)
             }
         }
     }
 
-    private func rows(_ count: Int) -> some View {
+    private func rows(_ count: Int, art: CGFloat) -> some View {
         VStack(spacing: size == .large ? 7 : 4) {
             ForEach(Array(videos.prefix(count).enumerated()), id: \.element.id) { index, video in
                 Group {
                     if hasLinks, let link = context.videoLink(video.id) {
-                        Link(destination: link) { row(index + 1, video) }
+                        Link(destination: link) { row(index + 1, video, art) }
                     } else {
-                        row(index + 1, video)
+                        row(index + 1, video, art)
                     }
                 }
                 .frame(maxHeight: .infinity)
@@ -152,14 +154,14 @@ struct TopVideosWidget: View {
         }
     }
 
-    private func row(_ rank: Int, _ video: WidgetVideo) -> some View {
+    private func row(_ rank: Int, _ video: WidgetVideo, _ height: CGFloat) -> some View {
         let large = size == .large
         let top = Double(max(1, videos.first?.views ?? 1))
         return HStack(spacing: 8) {
             Text(DisplayFormat.number(rank, l10n.language)).widgetText(.body, weight: .bold).foregroundStyle(Fanous.accent)
                 .frame(width: 12)
             WidgetArt(url: video.art.flatMap(context.art), radius: 5)
-                .frame(width: large ? 78 : 48, height: large ? 44 : 27)
+                .frame(width: height * 16 / 9, height: height)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(video.displayTitle(l10n.language)).widgetText(.body).foregroundStyle(Fanous.textPrimary)

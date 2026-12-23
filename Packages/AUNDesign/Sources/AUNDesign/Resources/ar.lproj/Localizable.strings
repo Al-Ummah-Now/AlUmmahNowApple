@@ -1886,7 +1886,7 @@
 "widget.audience.about" = "البلدان والأجهزة التي جاءت منها مشاهداتك.";
 "widget.period" = "آخر %@";
 "widget.today" = "اليوم: %@";
-"widget.day" = "%@: %@";
+"widget.day" = "\U200F%@: %@";
 "widget.updated" = "حُدّثت %@";
 "widget.from" = "أرقام %@";
 "widget.before" = "قبلها %@";
@@ -1907,7 +1907,7 @@
 "widget.audience.countries" = "البلدان";
 "widget.audience.devices" = "الأجهزة";
 "widget.audience.other" = "أخرى";
-"widget.audience.mostly" = "%@: %@";
+"widget.audience.mostly" = "\U200F%@: %@";
 "widget.device.phone" = "الهاتف";
 "widget.device.tablet" = "الجهاز اللوحي";
 "widget.device.desktop" = "الحاسوب";
