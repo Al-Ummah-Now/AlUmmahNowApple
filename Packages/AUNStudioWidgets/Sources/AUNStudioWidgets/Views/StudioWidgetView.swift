@@ -11,6 +11,8 @@ public struct StudioWidgetView: View {
     let snapshot: WidgetSnapshot?
     let now: Date
     let art: @Sendable (String) -> URL?
+    /// Nil follows the person's text size.
+    var textScale: Double?
 
     /// `art` gives the file of a saved thumbnail.
     public init(
@@ -37,6 +39,7 @@ public struct StudioWidgetView: View {
             }
             .widgetURL(need.link(snapshot))
             .modifier(look)
+            .modifier(WidgetTextScale(fixed: textScale))
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
@@ -108,6 +111,7 @@ struct WidgetLook: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.fanous, theme)
+            .environment(\.widgetTheme, WidgetTheme(theme))
             .environment(\.l10n, L10n(language))
             .environment(\.locale, language.locale)
             .environment(\.layoutDirection, language.isRTL ? .rightToLeft : .leftToRight)
@@ -130,8 +134,17 @@ struct WidgetMessage: View {
     let kind: StudioWidgetKind
     var channel: String?
     var isSmall = false
+    @Environment(\.widgetTextScale) private var scale
 
     var body: some View {
+        WidgetFit(steps: 1) { step in
+            lines(step).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(DisplayFormat.meta([title, channel, message], l10n.language))
+    }
+
+    private func lines(_ step: Int) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: kind.icon).widgetText(.body, weight: .semibold).foregroundStyle(Fanous.accent)
@@ -147,13 +160,9 @@ struct WidgetMessage: View {
                 if !isSmall, let channel { Text(channel).widgetChannelText(.note).foregroundStyle(Fanous.textSecondary) }
             }
             Spacer(minLength: 0)
-            Image(systemName: state.icon).font(.system(size: 22)).foregroundStyle(Fanous.textMuted).accessibilityHidden(true)
-            Text(message).widgetText(.body, lines: 5)
-                .foregroundStyle(Fanous.textSecondary)
+            if step == 0 { Image(systemName: state.icon).font(.system(size: 22)).foregroundStyle(Fanous.textMuted) }
+            Text(message).widgetText(.body, lines: scale > 1 ? 8 : 5).foregroundStyle(Fanous.textSecondary)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(DisplayFormat.meta([title, channel, message], l10n.language))
     }
 
     private var title: String { l10n("widget.\(kind.name).title") }

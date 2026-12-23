@@ -4,22 +4,22 @@ import SwiftUI
 /// The widget's ground: the theme's surface with a warm light at the top, a thin line of gold along the edge and a star
 /// pattern fading out of the far corner.
 struct WidgetGround: View {
-    @Environment(\.fanous) private var theme
+    @Environment(\.widgetTheme) private var shared
     @Environment(\.layoutDirection) private var direction
 
     var body: some View {
-        let colors = theme.colors
+        let colors = shared.theme.colors
         ZStack {
             LinearGradient(
-                colors: theme.isDark
+                colors: shared.theme.isDark
                     ? [Color(colors.surfaceRaised), Color(colors.background)]
                     : [Color(colors.surfaceRaised), Color(colors.surface)],
                 startPoint: .top, endPoint: .bottom)
             RadialGradient(
-                colors: [Color(colors.primary).opacity(theme.isDark ? 0.18 : 0.24), Color(colors.primary).opacity(0)],
+                colors: [Color(colors.primary).opacity(shared.theme.isDark ? 0.18 : 0.24), Color(colors.primary).opacity(0)],
                 center: .topLeading, startRadius: 0, endRadius: 220)
             StarPattern(color: Color(colors.primary), rtl: direction == .rightToLeft)
-                .opacity(theme.isDark ? 0.24 : 0.42)
+                .opacity(shared.theme.isDark ? 0.24 : 0.42)
             ContainerRelativeShape().strokeBorder(
                 LinearGradient(
                     colors: [Color(colors.primary).opacity(0.65), Color(colors.primary).opacity(0.08)], startPoint: .top,

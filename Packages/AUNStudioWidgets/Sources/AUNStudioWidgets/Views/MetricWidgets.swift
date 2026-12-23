@@ -12,10 +12,12 @@ struct MetricWidget: View {
     private var metric: WidgetMetric { context.kind.metric }
 
     var body: some View {
-        switch size {
-        case .medium: medium
-        case .large: large
-        default: small
+        WidgetFit(steps: size == .large ? 2 : 1) { step in
+            switch size {
+            case .medium: medium(step)
+            case .large: large(step)
+            default: small(step)
+            }
         }
     }
 
@@ -32,7 +34,7 @@ struct MetricWidget: View {
         WidgetChart(values: numbers.values(metric), style: style, lastIsOpen: numbers.lastIsOpen(at: context.now))
     }
 
-    private var small: some View {
+    private func small(_ step: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             WidgetHeader(context: context, showsPeriod: false, showsChannel: false)
             WidgetFigure(text: figure)
@@ -41,7 +43,7 @@ struct MetricWidget: View {
                 changeMark(.body)
                 if !context.namesChannel || context.isOld { note(context.days) }
             }
-            chart.frame(minHeight: 16, maxHeight: .infinity).padding(.top, 2)
+            if step == 0 { chart.frame(minHeight: 16, maxHeight: .infinity).padding(.top, 2) } else { Spacer(minLength: 0) }
             WidgetSmallFooter(context: context)
         }
     }
@@ -59,11 +61,11 @@ struct MetricWidget: View {
         }
     }
 
-    private var medium: some View {
+    private func medium(_ step: Int) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             WidgetHeader(context: context)
             numberRow(.figure)
-            chart.frame(minHeight: 18, maxHeight: .infinity)
+            if step == 0 { chart.frame(minHeight: 18, maxHeight: .infinity) } else { Spacer(minLength: 0) }
             WidgetChartFooter(context: context, numbers: numbers, metric: metric)
         }
     }
@@ -98,7 +100,7 @@ struct MetricWidget: View {
         return average < 10 ? average : average.rounded()
     }
 
-    private var large: some View {
+    private func large(_ step: Int) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             WidgetHeader(context: context)
             numberRow(.largeFigure)
@@ -111,21 +113,26 @@ struct MetricWidget: View {
             )
             .frame(minHeight: 40, maxHeight: .infinity)
             WidgetChartFooter(context: context, numbers: numbers, metric: metric)
-            WidgetDivider().padding(.vertical, 3)
-            HStack(alignment: .top, spacing: 12) {
-                if let best = numbers.best(metric), let day = best.start {
-                    WidgetStat(
-                        label: l10n("widget.best"), value: metric.text(metric.value(best), l10n.language),
-                        note: ChartScale.day(day, l10n.language))
-                }
-                WidgetStat(label: l10n("widget.average"), value: metric.text(average, l10n.language))
-                if let average = numbers.averageView {
-                    WidgetStat(
-                        label: l10n("studio.analytics.averageView"), value: DisplayFormat.duration(average, l10n.language))
-                }
+            if step < 2 {
+                WidgetDivider().padding(.vertical, 3)
+                stats
             }
-            if numbers.days.count > 7 {
-                WeekdayBars(context: context, numbers: numbers, metric: metric).frame(height: 62).padding(.top, 4)
+            if step == 0, numbers.days.count > 7 {
+                WeekdayBars(context: context, numbers: numbers, metric: metric).padding(.top, 4)
+            }
+        }
+    }
+
+    private var stats: some View {
+        HStack(alignment: .top, spacing: 12) {
+            if let best = numbers.best(metric), let day = best.start {
+                WidgetStat(
+                    label: l10n("widget.best"), value: metric.text(metric.value(best), l10n.language),
+                    note: ChartScale.day(day, l10n.language))
+            }
+            WidgetStat(label: l10n("widget.average"), value: metric.text(average, l10n.language))
+            if let average = numbers.averageView {
+                WidgetStat(label: l10n("studio.analytics.averageView"), value: DisplayFormat.duration(average, l10n.language))
             }
         }
     }
@@ -133,14 +140,15 @@ struct MetricWidget: View {
 
 /// The average of each day of the week: which days the channel is watched most.
 struct WeekdayBars: View {
-    @Environment(\.fanous) private var theme
+    @Environment(\.widgetTheme) private var shared
     @Environment(\.l10n) private var l10n
+    @Environment(\.widgetTextScale) private var scale
     let context: WidgetContext
     let numbers: WidgetNumbers
     let metric: WidgetMetric
 
     var body: some View {
-        let gold = WidgetGold(theme)
+        let gold = WidgetGold(shared.theme)
         let days = numbers.weekdays(metric, now: context.now)
         let top = days.map(\.average).max() ?? 0
         VStack(alignment: .leading, spacing: 3) {
@@ -162,6 +170,7 @@ struct WeekdayBars: View {
                 }
             }
         }
+        .frame(height: 62 * max(1, scale))
     }
 }
 
@@ -177,10 +186,12 @@ struct OverviewWidget: View {
     private var gained: Int { Int(numbers.total(.subscribers)) }
 
     var body: some View {
-        switch size {
-        case .medium: medium
-        case .large: large
-        default: small
+        WidgetFit(steps: size == .large ? 1 : 2) { step in
+            switch size {
+            case .medium: medium(step)
+            case .large: large(step)
+            default: small(step)
+            }
         }
     }
 
@@ -197,7 +208,7 @@ struct OverviewWidget: View {
         }
     }
 
-    private var small: some View {
+    private func small(_ step: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 5) {
                 Image(systemName: context.kind.icon).widgetText(.body, weight: .semibold).foregroundStyle(Fanous.accent)
@@ -209,11 +220,13 @@ struct OverviewWidget: View {
                 mark(.views, .note)
                 if context.isOld { Text(context.days).widgetText(.note).foregroundStyle(Fanous.textMuted) }
             }
-            Spacer(minLength: 2)
-            WidgetDivider()
-            Spacer(minLength: 2)
-            line(.subscribers)
-            line(.watchTime)
+            Spacer(minLength: step == 0 ? 2 : 0)
+            if step < 2 {
+                WidgetDivider()
+                Spacer(minLength: step == 0 ? 2 : 0)
+                line(.subscribers)
+            }
+            if step == 0 { line(.watchTime) }
             HStack(spacing: 6) {
                 if !context.isOld { Text(context.days).widgetText(.note).foregroundStyle(Fanous.textMuted) }
                 Spacer(minLength: 0)
@@ -230,7 +243,7 @@ struct OverviewWidget: View {
         }
     }
 
-    private var medium: some View {
+    private func medium(_ step: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             header
             HStack(spacing: 14) {
@@ -240,13 +253,16 @@ struct OverviewWidget: View {
                         mark(.views, .body)
                     }
                     WidgetFigure(text: value(.views))
-                    WidgetChart(values: numbers.values(.views), lastIsOpen: isOpen).frame(minHeight: 18, maxHeight: .infinity)
+                    if step < 2 {
+                        WidgetChart(values: numbers.values(.views), lastIsOpen: isOpen)
+                            .frame(minHeight: 18, maxHeight: .infinity)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Rectangle().fill(Fanous.divider).frame(width: 1)
                 VStack(alignment: .leading, spacing: 6) {
                     side(.subscribers)
-                    side(.watchTime)
+                    if step == 0 { side(.watchTime) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -280,14 +296,16 @@ struct OverviewWidget: View {
         .frame(maxHeight: .infinity, alignment: .leading)
     }
 
-    private var large: some View {
+    private func large(_ step: Int) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             header
             band(.views, .largeFigure, .area)
             WidgetDivider()
             band(.subscribers, .figure, .bars)
-            WidgetDivider()
-            band(.watchTime, .figure, .area)
+            if step == 0 {
+                WidgetDivider()
+                band(.watchTime, .figure, .area)
+            }
             HStack {
                 Text(context.lastDays).widgetText(.note).foregroundStyle(Fanous.textMuted)
                 Spacer(minLength: 0)

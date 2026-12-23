@@ -133,6 +133,9 @@ final class WidgetFrames: XCTestCase {
                 try keep(
                     sheet(snapshot, data.store, dark: true).dynamicTypeSize(.accessibility1), "3-fits",
                     "large-text-\(language.rawValue)", scale: 2)
+                try keep(
+                    sheet(data.snapshot(language, several: true), data.store, dark: true, small: true, channel: FrameData.second)
+                        .dynamicTypeSize(.xxxLarge), "3-fits", "larger-text-smallest-iphone-\(language.rawValue)", scale: 2)
             #endif
             for theme in FanousThemeID.allCases where theme != .lantern {
                 for mode in themes {
