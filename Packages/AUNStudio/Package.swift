@@ -13,9 +13,10 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../AUNCoreBridge"), .package(path: "../AUNDesign"), .package(path: "../AUNAccount"),
+        .package(path: "../AUNStudioWidgets"),
     ],
     targets: [
-        .target(name: "AUNStudio", dependencies: ["AUNCoreBridge", "AUNDesign", "AUNAccount"]),
+        .target(name: "AUNStudio", dependencies: ["AUNCoreBridge", "AUNDesign", "AUNAccount", "AUNStudioWidgets"]),
         .target(name: "AUNStudioCapture", dependencies: ["AUNStudio", "AUNCoreBridge"]),
         .testTarget(name: "AUNStudioTests", dependencies: ["AUNStudio", "AUNStudioCapture"]),
     ]

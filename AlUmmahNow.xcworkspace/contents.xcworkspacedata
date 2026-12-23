@@ -6,6 +6,7 @@
    <FileRef location = "group:Packages/AUNPlayer"></FileRef>
    <FileRef location = "group:Packages/AUNFeatures"></FileRef>
    <FileRef location = "group:Packages/AUNStudio"></FileRef>
+   <FileRef location = "group:Packages/AUNStudioWidgets"></FileRef>
    <FileRef location = "group:Packages/AUNAccount"></FileRef>
    <FileRef location = "group:Packages/AUNViewerClip"></FileRef>
    <FileRef location = "group:docs"></FileRef>

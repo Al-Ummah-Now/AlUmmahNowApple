@@ -42,4 +42,5 @@ Product spec: `docs/native-apps/EPICS.md` in https://github.com/Al-Ummah-Now/AlU
 ## Layout
 `brands/` one folder per brand · `Packages/AUNBrand` the built brand · `AUNCoreBridge` models, protocols, temporary native services · `AUNDesign` Fanous tokens, L10n, components ·
 `AUNPlayer` AVKit wrapper · `AUNFeatures` viewer screens · `AUNStudio` Studio engines and screens ·
+`AUNStudioWidgets` Studio's widgets (drawn by the `Apps/Studio*Widgets` extensions) ·
 `Apps/*` thin app targets · `UITests/*` XCUITest.

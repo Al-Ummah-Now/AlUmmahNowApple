@@ -55,7 +55,12 @@ public enum AppLink: Equatable, Sendable {
             return AppLinkInvocation(link: link, query: query, language: query["lang"])
         }
         guard hosts.contains(host) else { return nil }
-        guard let (link, pathLang) = parseWebPath(url) else { return nil }
+        guard let (parsed, pathLang) = parseWebPath(url) else { return nil }
+        var link = parsed
+        if case .studio(var studio) = link {
+            studio.period = query["period"].flatMap(Int.init).flatMap(AnalyticsRange.init(rawValue:))
+            link = .studio(studio)
+        }
         return AppLinkInvocation(link: link, query: query, language: pathLang ?? query["lang"])
     }
 
@@ -163,21 +168,49 @@ public struct AppLinkInvocation: Equatable, Sendable {
 /// `/studio`, `/studio/<channelId>[/dashboard|/analytics|/content/…|/site|…]` and `/studio/video/<videoId>/<action>`.
 public struct StudioLink: Equatable, Sendable {
     public enum Section: String, Sendable {
-        case home, content, deleted, analytics
+        case home, content, deleted, analytics, live
     }
 
     /// The channel in the address, when it names one.
     public var channelID: String?
     public var section: Section
+    /// The one video whose numbers to open, on top of Analytics.
+    public var videoID: String?
+    /// The analytics period to show (`?period=28`).
+    public var period: AnalyticsRange?
 
-    public init(channelID: String? = nil, section: Section) {
+    public init(channelID: String? = nil, section: Section, videoID: String? = nil, period: AnalyticsRange? = nil) {
         self.channelID = channelID
         self.section = section
+        self.videoID = videoID
+        self.period = period
+    }
+
+    /// The address the widgets open: the web Studio's own for the same page, so it also works in a browser.
+    public func url(host: String) -> URL? {
+        var parts = URLComponents()
+        parts.scheme = "https"
+        parts.host = host
+        var path = ["studio"] + [channelID].compactMap(\.self)
+        switch section {
+        case .home: break
+        case .analytics:
+            if let videoID { path += channelID == nil ? ["video", videoID] : ["content", "videos", videoID] }
+            path.append("analytics")
+        case .live: path += ["content", "live"]
+        case .deleted: path += ["content", "deleted"]
+        case .content: path.append("content")
+        }
+        guard path.allSatisfy(SafeInput.isSafePathSegment) else { return nil }
+        parts.path = "/" + path.joined(separator: "/")
+        if let period { parts.queryItems = [URLQueryItem(name: "period", value: String(period.rawValue))] }
+        return parts.url
     }
 
     static func validated(_ parts: [String]) -> StudioLink? {
         let link = StudioLink(parts)
         if let channelID = link.channelID, !SafeInput.isSafePathSegment(channelID) { return nil }
+        if let videoID = link.videoID, !SafeInput.isSafePathSegment(videoID) { return nil }
         return link
     }
 
@@ -190,10 +223,17 @@ public struct StudioLink: Equatable, Sendable {
         case "go": self.init(section: .home)
         case "video":
             // `/studio/video/<id>/analytics` opens the stats; edit and the other actions open Content.
-            self.init(section: parts.count >= 3 && parts[2] == "analytics" ? .analytics : .content)
+            if parts.count >= 3, parts[2] == "analytics" {
+                self.init(section: .analytics, videoID: parts[1])
+            } else {
+                self.init(section: .content)
+            }
         default:
             let rest = Array(parts.dropFirst())
-            self.init(channelID: first, section: Self.section(rest))
+            let section = Self.section(rest)
+            // `content/videos/<id>/analytics`
+            let isVideo = section == .analytics && rest.count == 4 && rest[1] == "videos"
+            self.init(channelID: first, section: section, videoID: isVideo ? rest[2] : nil)
         }
     }
 
@@ -204,6 +244,7 @@ public struct StudioLink: Equatable, Sendable {
         case "deleted": return .deleted
         case "content":
             if rest.contains("deleted") { return .deleted }
+            if rest.count == 2, rest[1] == "live" { return .live }
             return rest.last == "analytics" ? .analytics : .content
         default: return .home
         }

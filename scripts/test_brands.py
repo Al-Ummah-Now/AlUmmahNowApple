@@ -22,7 +22,9 @@ class Default(unittest.TestCase):
             {k: v for k, v in s.items() if k.endswith("BUNDLE_ID")},
             {"AUN_VIEWER_BUNDLE_ID": "net.alummahnow.viewer", "AUN_VIEWER_CLIP_BUNDLE_ID": "net.alummahnow.viewer.clip",
              "AUN_VIEWER_TV_BUNDLE_ID": "net.alummahnow.viewer.tv", "AUN_VIEWER_MAC_BUNDLE_ID": "net.alummahnow.viewer.mac",
-             "AUN_STUDIO_BUNDLE_ID": "net.alummahnow.studio", "AUN_STUDIO_MAC_BUNDLE_ID": "net.alummahnow.studio.mac"})
+             "AUN_STUDIO_BUNDLE_ID": "net.alummahnow.studio", "AUN_STUDIO_MAC_BUNDLE_ID": "net.alummahnow.studio.mac",
+             "AUN_STUDIO_WIDGETS_BUNDLE_ID": "net.alummahnow.studio.widgets",
+             "AUN_STUDIO_MAC_WIDGETS_BUNDLE_ID": "net.alummahnow.studio.mac.widgets"})
         self.assertEqual(s["AUN_API_BASE_URL"], "https://videos.api.alummahnow.net")
         self.assertEqual(s["AUN_ADMIN_API_BASE_URL"], "https://admin.api.alummahnow.net")
         self.assertEqual(s["AUN_AUTH_ISSUER"], "https://auth.alummahnow.net")
@@ -38,6 +40,9 @@ class Default(unittest.TestCase):
         self.assertEqual(s["AUN_PASSKEY_RP_DOMAIN"], "qa.alummahnow.net")
         # The App Clip belongs to net.alummahnow.viewer.qa, so its app ID starts with that one.
         self.assertEqual(s["AUN_VIEWER_CLIP_BUNDLE_ID"], "net.alummahnow.viewer.qa.clip")
+        # So do the widget extensions of the Studio apps.
+        self.assertEqual(s["AUN_STUDIO_WIDGETS_BUNDLE_ID"], "net.alummahnow.studio.qa.widgets")
+        self.assertEqual(s["AUN_STUDIO_MAC_WIDGETS_BUNDLE_ID"], "net.alummahnow.studio.mac.qa.widgets")
 
 
 class Brands(unittest.TestCase):

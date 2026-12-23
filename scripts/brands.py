@@ -137,6 +137,12 @@ def clip_app_id(listing: dict, entry: dict, qa: bool) -> str:
     return f"{viewer}{listing['qaAppIdSuffix'] if qa else ''}.{own}"
 
 
+def widgets_app_id(listing: dict, app_id: str, qa: bool) -> str:
+    """The app ID of a Studio app's widget extension. As for the App Clip, Apple wants the app's own ID as its prefix, so
+    QA's suffix goes before the extension's part: net.example.studio.qa.widgets."""
+    return f"{app_id}{listing['qaAppIdSuffix'] if qa else ''}.widgets"
+
+
 def xcconfig(brand_id: str, config: str) -> str:
     listing, entry, apple = load(brand_id)
     env = CONFIGS[config]
@@ -151,6 +157,8 @@ def xcconfig(brand_id: str, config: str) -> str:
         ("AUN_VIEWER_BUNDLE_ID", ids["viewer"]), ("AUN_VIEWER_CLIP_BUNDLE_ID", clip_app_id(listing, entry, config == "QA")),
         ("AUN_VIEWER_TV_BUNDLE_ID", ids["viewerTv"]), ("AUN_VIEWER_MAC_BUNDLE_ID", ids["viewerMac"]),
         ("AUN_STUDIO_BUNDLE_ID", ids["studio"]), ("AUN_STUDIO_MAC_BUNDLE_ID", ids["studioMac"]),
+        ("AUN_STUDIO_WIDGETS_BUNDLE_ID", widgets_app_id(listing, ids["studio"], config == "QA")),
+        ("AUN_STUDIO_MAC_WIDGETS_BUNDLE_ID", widgets_app_id(listing, ids["studioMac"], config == "QA")),
         ("AUN_API_BASE_URL", url + hosts["api"]), ("AUN_ADMIN_API_BASE_URL", url + hosts["adminApi"]),
         ("AUN_AUTH_ISSUER", url + hosts["auth"]),
         ("AUN_VIEWER_CLIENT_ID_IOS", clients["viewer"]), ("AUN_VIEWER_CLIENT_ID_MAC", clients["viewerMac"]),

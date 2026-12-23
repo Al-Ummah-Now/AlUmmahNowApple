@@ -13,7 +13,8 @@ for advertising.
 as below and its required-reason APIs: UserDefaults (`CA92.1`) in every app, and in Studio and Admin, which link
 aun-core (Rust: file metadata through `stat`, a monotonic clock for timeouts), file timestamps (`C617.1`) and system boot
 time (`35F9.1`). CI (`scripts/check-store-metadata.py`) fails if a manifest is missing, tracks, lacks those reasons, or
-lists other data types than `app-privacy.json`. A feature that checks free disk space (offline downloads) adds the disk
+lists other data types than `app-privacy.json`. Studio's widget extensions share `Apps/StudioWidgets/PrivacyInfo.xcprivacy`:
+they collect nothing and have no network. A feature that checks free disk space (offline downloads) adds the disk
 space category (`E174.1`) in the same PR.
 
 ## Al Ummah Now (iPhone and iPad, Apple TV, Mac)

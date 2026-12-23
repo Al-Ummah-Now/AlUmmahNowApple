@@ -54,6 +54,11 @@ class BundleTests(unittest.TestCase):
                 os.makedirs(os.path.join(app, d))
             self.assertEqual(embedded_products(app), ["C.app", "E.appex"])
 
+    def test_a_mac_apps_extensions_are_under_contents(self):
+        with tempfile.TemporaryDirectory() as app:
+            os.makedirs(os.path.join(app, "Contents/PlugIns/W.appex/Contents/MacOS"))
+            self.assertEqual(embedded_products(app), ["W.appex"])
+
     def test_another_scheme_keeps_the_other_arguments(self):
         self.assertEqual(with_scheme(["-configuration", "QA", "-scheme", "V", "A=1"], "C"),
                          ["-configuration", "QA", "-scheme", "C", "A=1"])

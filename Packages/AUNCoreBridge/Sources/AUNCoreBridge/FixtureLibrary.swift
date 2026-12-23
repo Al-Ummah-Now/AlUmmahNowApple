@@ -152,6 +152,21 @@ public enum FixtureLibrary {
         today(now).addingTimeInterval(Double(-item.age) * 86_400 + (item.age == 0 ? 10 : 9) * 3600)
     }
 
+    // MARK: Audience
+
+    /// Made-up countries and devices whose parts of `views` add up to all of it.
+    public static func audience(views: Int) -> AudienceStats {
+        func split(_ parts: [(key: String, percent: Int)]) -> [String: Int] {
+            var counts = Dictionary(uniqueKeysWithValues: parts.map { ($0.key, views * $0.percent / 100) })
+            counts[AudienceStats.otherKey] = views - counts.values.reduce(0, +)
+            return counts
+        }
+        return AudienceStats(
+            totalViews: views,
+            countries: split([("EG", 24), ("SA", 19), ("US", 13), ("ID", 11), ("GB", 8), ("MA", 6)]),
+            devices: split([("phone", 61), ("desktop", 22), ("tv", 10), ("tablet", 7)]))
+    }
+
     // MARK: Daily model
 
     /// Views of `item` on each UTC day of its life, indexed by days before today; they add up to 97% of its lifetime

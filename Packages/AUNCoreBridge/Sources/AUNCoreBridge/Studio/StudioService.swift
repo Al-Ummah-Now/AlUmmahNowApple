@@ -66,6 +66,10 @@ public protocol StudioServicing: Sendable {
     // MARK: Analytics
     func channelStats(channelID: String, period: DateInterval) async throws -> ChannelStats
     func channelStats(channelID: String, period: DateInterval, accountID: String?) async throws -> ChannelStats
+    /// The daily numbers alone, without the lifetime view total: a cheaper read for the server.
+    func channelDays(channelID: String, period: DateInterval, accountID: String?) async throws -> ChannelStats
+    /// The videos most watched in the period, with their views and watch time in it.
+    func topVideos(channelID: String, period: DateInterval, limit: Int, accountID: String?) async throws -> [VideoStats]
     func videoStats(videoID: String, period: DateInterval) async throws -> VideoStats
     func videoStats(videoID: String, period: DateInterval, accountID: String?) async throws -> VideoStats
 
@@ -498,6 +502,23 @@ public struct NativeStudioService: StudioServicing {
         try await client.send(
             .get, "/api/analytics/channels/\(try Self.checkedSegment(channelID))", query: range(period), accountID: accountID,
             as: ChannelStats.self)
+    }
+
+    public func channelDays(channelID: String, period: DateInterval, accountID: String?) async throws -> ChannelStats {
+        try await client.send(
+            .get, "/api/analytics/channels/\(try Self.checkedSegment(channelID))",
+            query: range(period) + [URLQueryItem(name: "includeLifetime", value: "false")], accountID: accountID,
+            as: ChannelStats.self)
+    }
+
+    public func topVideos(
+        channelID: String, period: DateInterval, limit: Int, accountID: String?
+    ) async throws -> [VideoStats] {
+        try await client.send(
+            .get, "/api/channels/\(try Self.checkedSegment(channelID))/analytics/top-content",
+            query: range(period) + [URLQueryItem(name: "limit", value: String(limit))], accountID: accountID,
+            as: ResultEnvelope<Page<VideoStats>>.self
+        ).result.items
     }
 
     public func videoStats(videoID: String, period: DateInterval) async throws -> VideoStats {

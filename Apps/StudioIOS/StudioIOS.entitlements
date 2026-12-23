@@ -11,5 +11,9 @@
 	</array>
 	<key>com.apple.developer.devicecheck.appattest-environment</key>
 	<string>production</string>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>$(AUN_WIDGETS_GROUP)</string>
+	</array>
 </dict>
 </plist>

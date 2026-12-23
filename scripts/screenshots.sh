@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # App Store screenshots from the UI tests (UITests/*/StoreScreenshots.swift), on fixture data only:
-#   scripts/screenshots.sh [all|viewer-ios|viewer-tv|viewer-mac|studio-ios|studio-mac] [out-dir]
+#   scripts/screenshots.sh [all|viewer-ios|viewer-tv|viewer-mac|studio-ios|studio-mac|studio-widgets-ios|studio-widgets-mac] [out-dir]
 # `make screenshots` runs all of them; Actions → "Store screenshots" runs them on CI and keeps them as an artifact.
 #
 # Output, in fastlane `deliver`'s layout (it picks the device from the image size):
 #   <out>/<app>/<en-US|ar-SA>/<device>-<NN>-<screen>-<theme>.png
 # Sizes: iPhone 6.9" 1320×2868 (iPhone 17 Pro Max), iPad 13" 2064×2752 (iPad Pro 13-inch (M5)),
 # Apple TV 3840×2160 or 1920×1080, Mac 2880×1800 (the window, scaled and centred on the theme's page colour).
+# studio-widgets-* are review pictures of Studio's widgets (WidgetFrames, WidgetScreenshots), not store frames and not in
+# `all`: <out>/<app>/<folder>/<name>.png.
 # Phones get dark and light; the other devices dark (AUN_SCREENSHOT_THEMES overrides).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -94,6 +96,10 @@ shoot() { # app scheme destination device themes [udid]
   fi
   # One pass per language. On a simulator the system itself switches language (and Eastern Arabic digits), so its own
   # chrome matches the app: the status bar's app name comes from the app's InfoPlist.strings and the clock uses Arabic digits.
+  local only=("-only-testing:${scheme}UITests/StoreScreenshots${AUN_SCREENSHOT_TEST:-}")
+  if [[ "$app" == studio-widgets-* ]]; then
+    only=(-only-testing:AUNStudioWidgetsTests/WidgetFrames "-only-testing:${scheme}UITests/WidgetScreenshots")
+  fi
   local lang
   for lang in ${AUN_SCREENSHOT_LANGUAGES//,/ }; do
     local bundle="$RESULTS/$app-$device-$lang.xcresult"
@@ -142,7 +148,7 @@ shoot() { # app scheme destination device themes [udid]
         TEST_RUNNER_AUN_SCREENSHOT_THEMES="${AUN_SCREENSHOT_THEMES:-$themes}" \
         TEST_RUNNER_AUN_SCREENSHOT_LANGUAGES="$lang" \
         xcodebuild "${test_command[@]}" -destination "$destination" \
-        -collect-test-diagnostics never -only-testing:"${scheme}UITests/StoreScreenshots${AUN_SCREENSHOT_TEST:-}" \
+        -collect-test-diagnostics never "${only[@]}" \
         -resultBundlePath "$bundle"; then
         break
       fi
@@ -157,6 +163,10 @@ shoot() { # app scheme destination device themes [udid]
       fi
     done
     xcrun xcresulttool export attachments --path "$bundle" --output-path "$RESULTS/$app-$device-$lang" >/dev/null
+    if [[ "$app" == studio-widgets-* ]]; then
+      python3 scripts/file-widget-frames.py "$RESULTS/$app-$device-$lang" "$OUT/$app"
+      continue
+    fi
     # A frame with text cut by its edge fails the run at the end, once every pass has filed its frames.
     python3 scripts/file-screenshots.py "$RESULTS/$app-$device-$lang" "$OUT/$app" "$device" || filing_failed=1
   done
@@ -202,6 +212,16 @@ studio_mac() {
   hidpi_display
   shoot studio-mac StudioMac "platform=macOS" mac dark
 }
+studio_widgets_ios() {
+  dyld_cache iOS "$IOS_OS"
+  local udid
+  udid=$(simulator "$IPHONE" iOS "$IOS_OS")
+  shoot studio-widgets-ios StudioIOS "platform=iOS Simulator,id=$udid" iphone "dark,light" "$udid"
+}
+studio_widgets_mac() {
+  hidpi_display
+  shoot studio-widgets-mac StudioMac "platform=macOS" mac "dark,light"
+}
 
 case "$WHAT" in
   all) viewer_ios; viewer_tv; viewer_mac; studio_ios; studio_mac ;;
@@ -210,7 +230,9 @@ case "$WHAT" in
   viewer-mac) viewer_mac ;;
   studio-ios) studio_ios ;;
   studio-mac) studio_mac ;;
-  *) echo "usage: $0 [all|viewer-ios|viewer-tv|viewer-mac|studio-ios|studio-mac] [out-dir]" >&2; exit 2 ;;
+  studio-widgets-ios) studio_widgets_ios ;;
+  studio-widgets-mac) studio_widgets_mac ;;
+  *) echo "usage: $0 [all|viewer-ios|viewer-tv|viewer-mac|studio-ios|studio-mac|studio-widgets-ios|studio-widgets-mac] [out-dir]" >&2; exit 2 ;;
 esac
 find "$OUT" -name "*.png" | sort
 ((filing_failed == 0)) || { echo "::error::some frames failed filing (see the errors above)" >&2; exit 1; }

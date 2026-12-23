@@ -12,6 +12,12 @@
 	<string>$(AUN_ENVIRONMENT)</string>
 	<key>AUNOAuthClientID</key>
 	<string>$(AUN_OAUTH_CLIENT_ID)</string>
+	<key>AUNWidgetsGroup</key>
+	<string>$(AUN_WIDGETS_GROUP)</string>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).widgets</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -43,6 +49,10 @@
 	<string>Your camera shows you in your live stream. Nothing is sent until you press Go live.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Your microphone gives your live stream its sound. Nothing is sent until you press Go live.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIStatusBarStyle</key>

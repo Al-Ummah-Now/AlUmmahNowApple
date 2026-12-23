@@ -103,7 +103,9 @@ From the tag (`scripts/release-version.sh`, tested by `scripts/test-release-vers
 | Al Ummah Now TV | `ViewerTV` | `net.alummahnow.viewer.tv` | `net.alummahnow.viewer.tv.qa` | App Store / TestFlight (tvOS) |
 | Al Ummah Now for Mac | `ViewerMac` | `net.alummahnow.viewer.mac` | `net.alummahnow.viewer.mac.qa` | Mac App Store / TestFlight for Mac |
 | Al Ummah Now Studio (iPhone, iPad) | `StudioIOS` | `net.alummahnow.studio` | `net.alummahnow.studio.qa` | App Store / TestFlight |
+| Studio's widgets (inside the iPhone and iPad app) | `StudioWidgets`, embedded by `StudioIOS` | `net.alummahnow.studio.widgets` | `net.alummahnow.studio.qa.widgets` | with its app, no record of its own |
 | Al Ummah Now Studio for Mac | `StudioMac` | `net.alummahnow.studio.mac` | `net.alummahnow.studio.mac.qa` | Mac App Store / TestFlight for Mac (from v0.1.25; no downloads outside the store) |
+| Studio's widgets (inside the Mac app) | `StudioMacWidgets`, embedded by `StudioMac` | `net.alummahnow.studio.mac.widgets` | `net.alummahnow.studio.mac.qa.widgets` | with its app, no record of its own |
 | Al Ummah Now Admin | see below | | | TestFlight internal only |
 
 ## App Clip
@@ -130,6 +132,26 @@ In TestFlight a clip is tested from the build's page: App Clip Invocations, up t
 [default App Clip experience](https://developer.apple.com/help/app-store-connect/offer-app-clip-experiences/offer-a-default-app-clip-experience)
 (an 1800 × 1200 image, a subtitle of up to 56 characters and a button), possible only after a build with the clip is
 uploaded. Links to the site open the clip only when videos admin → Mobile apps lists the clip's app ID exactly as above.
+
+## Studio's widgets
+
+`StudioIOS` embeds `StudioWidgets.appex` in `PlugIns/`, `StudioMac` embeds `StudioMacWidgets.appex` in
+`Contents/PlugIns/`; the upload of the app carries them. The extension has no sign-in and no network: Studio writes the
+numbers into a folder both share, an [App Group](https://developer.apple.com/documentation/xcode/configuring-app-groups).
+
+- **App ID**: the app's own ID, a dot and one more part, so `.qa` goes before `.widgets` (`scripts/brands.py`).
+- **App Group**: `group.` and the app's ID on iPhone and iPad, which has to be registered (owner checklist step 3); the
+  Team ID, a dot and the app's ID on the Mac, which needs no registration.
+- **Version and build number**: the app's, as for the App Clip.
+
+`release.sh` first signs Studio with its widgets, without uploading, and checks the result
+(`scripts/check_studio_widgets.py --signed`). If Apple refuses the extension or its group, the run says **ships without
+widgets** with Apple's error above it, takes the extension and the group out, signs Studio again and goes on: Studio is
+released as before, with no widgets and no widgets page in its settings. The repository variable `STUDIO_WIDGETS` = `off`
+does the same without trying. No other app is touched. CI (`studio-widgets`) archives both Studios both ways on every pull
+request. Only a **signed_dry_run** or a tag proves the profiles.
+
+Pictures of every widget, size, language and theme: Actions → **Store screenshots** → `studio-widgets`.
 
 ## Store listing files
 
@@ -227,8 +249,25 @@ and tick its capabilities:
 | `net.alummahnow.viewer.clip` (QA: `net.alummahnow.viewer.qa.clip`) | an App Clip ID whose parent is the viewer's App ID; Associated Domains |
 | `net.alummahnow.viewer.tv` | none |
 | `net.alummahnow.viewer.mac` | Associated Domains (App Sandbox is in the app) |
-| `net.alummahnow.studio` | Associated Domains, **App Attest** |
+| `net.alummahnow.studio` | Associated Domains, **App Attest**, App Groups (`group.net.alummahnow.studio`) |
+| `net.alummahnow.studio.widgets` (QA: `net.alummahnow.studio.qa.widgets`) | App Groups (the same group as its app) |
 | `net.alummahnow.studio.mac` | Associated Domains |
+| `net.alummahnow.studio.mac.widgets` (QA: `net.alummahnow.studio.mac.qa.widgets`) | none (App Sandbox is in the extension; the Mac group is not registered) |
+
+**App Groups for Studio's widgets on iPhone and iPad.** It is not known whether an API key can register a group, so make
+them by hand once, before the first tag with widgets:
+
+1. Identifiers → the menu at the top right → **App Groups** → **+** → App Groups → Continue. Description `Studio widgets`,
+   identifier `group.net.alummahnow.studio` → Continue → Register. Again for `Studio widgets QA`,
+   `group.net.alummahnow.studio.qa`.
+2. The menu → **App IDs** → **+** → App IDs → App → Description `Studio widgets`, Bundle ID **Explicit**
+   `net.alummahnow.studio.widgets`, tick **App Groups** → Continue → Register. Again for `Studio widgets QA`,
+   `net.alummahnow.studio.qa.widgets`.
+3. Open each of the four App IDs `net.alummahnow.studio`, `net.alummahnow.studio.widgets`, `net.alummahnow.studio.qa` and
+   `net.alummahnow.studio.qa.widgets` → tick **App Groups** → **Configure** → tick its group (the `.qa` IDs take the `.qa`
+   group) → Continue → Save → Confirm.
+
+Without these steps Studio still ships, without its widgets.
 
 ### 4. App Store Connect records (cannot be created through the API)
 

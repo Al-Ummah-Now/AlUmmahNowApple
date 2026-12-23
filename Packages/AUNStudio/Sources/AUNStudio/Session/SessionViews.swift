@@ -94,6 +94,8 @@ struct AccountsView: View {
                     .accessibilityIdentifier("account-add")
                 }
                 .studioRows()
+                WidgetUpdatesRow()
+                    .studioRows()
                 StudioDiagnosticsSection(telemetry: session.services.telemetry)
                     .studioRows()
                 Section {

@@ -1,0 +1,179 @@
+import AUNCoreBridge
+import AUNDesign
+import SwiftUI
+
+/// The newest public video and how it does next to the channel's average.
+struct LatestWidget: View {
+    @Environment(\.l10n) private var l10n
+    let context: WidgetContext
+    let video: WidgetVideo
+    let size: WidgetSize
+
+    private var average: Int? { context.channel.days?.averageViews }
+    private var art: URL? { video.art.flatMap(context.art) }
+
+    var body: some View {
+        if size == .large { large } else { medium }
+    }
+
+    private var published: String? {
+        video.published.map { l10n("widget.published", DisplayFormat.shortDay($0, l10n.language, now: context.now)) }
+    }
+
+    private var medium: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            WidgetHeader(context: context, showsPeriod: false)
+            HStack(alignment: .top, spacing: 12) {
+                WidgetArt(url: art).aspectRatio(16 / 9, contentMode: .fit).frame(maxWidth: 136)
+                VStack(alignment: .leading, spacing: 1) {
+                    title(lines: 2)
+                    if let published { Text(published).widgetText(.note).foregroundStyle(Fanous.textMuted) }
+                    Spacer(minLength: 0)
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        WidgetFigure(text: DisplayFormat.count(video.views, l10n.language), role: .value).layoutPriority(1)
+                        Text(l10n("studio.analytics.views")).widgetText(.note).foregroundStyle(Fanous.textSecondary)
+                    }
+                    counts
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: .infinity)
+            HStack(spacing: 8) {
+                if let average {
+                    Text(l10n("widget.usual", DisplayFormat.views(average, l10n))).widgetText(.note)
+                        .foregroundStyle(Fanous.textSecondary).layoutPriority(1)
+                }
+                Spacer(minLength: 0)
+                WidgetFreshness(context: context)
+            }
+        }
+    }
+
+    private func title(lines: Int) -> some View {
+        Text(video.displayTitle(l10n.language)).widgetText(size == .large ? .title : .body, weight: .semibold)
+            .lineLimit(lines).foregroundStyle(Fanous.textPrimary)
+    }
+
+    private var counts: some View {
+        HStack(spacing: 10) {
+            count("hand.thumbsup.fill", video.likes)
+            count("text.bubble.fill", video.comments)
+        }
+    }
+
+    private func count(_ icon: String, _ value: Int) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: icon).foregroundStyle(Fanous.accent)
+            Text(DisplayFormat.count(value, l10n.language)).foregroundStyle(Fanous.textSecondary)
+        }
+        .widgetText(.note)
+    }
+
+    private var large: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            WidgetHeader(context: context, showsPeriod: false)
+            WidgetArt(url: art, radius: 12).frame(maxWidth: .infinity, minHeight: 80, maxHeight: .infinity)
+            title(lines: 2)
+            HStack(alignment: .top, spacing: 12) {
+                WidgetStat(label: l10n("studio.analytics.views"), value: DisplayFormat.count(video.views, l10n.language))
+                WidgetStat(label: l10n("studio.analytics.likes"), value: DisplayFormat.count(video.likes, l10n.language))
+                WidgetStat(label: l10n("studio.analytics.comments"), value: DisplayFormat.count(video.comments, l10n.language))
+            }
+            if let average {
+                WidgetDivider()
+                let top = Double(max(1, average, video.views))
+                Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 4) {
+                    bar(l10n("widget.thisVideo"), video.views, top)
+                    bar(l10n("widget.average.video"), average, top)
+                }
+            }
+            HStack {
+                if let published { Text(published).widgetText(.note).foregroundStyle(Fanous.textMuted) }
+                Spacer(minLength: 0)
+                WidgetFreshness(context: context)
+            }
+        }
+    }
+
+    private func bar(_ label: String, _ views: Int, _ top: Double) -> some View {
+        GridRow {
+            Text(label).widgetText(.note).foregroundStyle(Fanous.textSecondary)
+            WidgetShareBar(share: Double(views) / top)
+            Text(DisplayFormat.count(views, l10n.language)).widgetText(.note, weight: .semibold)
+                .foregroundStyle(Fanous.textPrimary).gridColumnAlignment(.trailing)
+        }
+    }
+}
+
+/// The most watched videos of the period. Each row opens its own video's numbers.
+struct TopVideosWidget: View {
+    @Environment(\.l10n) private var l10n
+    let context: WidgetContext
+    let videos: [WidgetVideo]
+    let size: WidgetSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            WidgetHeader(context: context)
+            if videos.isEmpty {
+                Text(l10n("studio.analytics.noVideos")).widgetText(.body).foregroundStyle(Fanous.textSecondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ViewThatFits(in: .vertical) {
+                    if size == .large { rows(5) }
+                    if size == .large { rows(4) }
+                    rows(3)
+                    rows(2)
+                }
+                .frame(maxHeight: .infinity)
+            }
+            if size == .large {
+                HStack {
+                    Spacer(minLength: 0)
+                    WidgetFreshness(context: context)
+                }
+            }
+        }
+    }
+
+    private func rows(_ count: Int) -> some View {
+        VStack(spacing: size == .large ? 7 : 4) {
+            ForEach(Array(videos.prefix(count).enumerated()), id: \.element.id) { index, video in
+                if let link = context.videoLink(video.id) {
+                    Link(destination: link) { row(index + 1, video) }
+                } else {
+                    row(index + 1, video)
+                }
+            }
+            if videos.count < count { Spacer(minLength: 0) }
+        }
+    }
+
+    private func row(_ rank: Int, _ video: WidgetVideo) -> some View {
+        let large = size == .large
+        let top = Double(max(1, videos.first?.views ?? 1))
+        return HStack(spacing: 8) {
+            Text(DisplayFormat.number(rank, l10n.language)).widgetText(.body, weight: .bold).foregroundStyle(Fanous.accent)
+                .frame(width: 12)
+            WidgetArt(url: video.art.flatMap(context.art), radius: 5)
+                .frame(width: large ? 78 : 48, height: large ? 44 : 27)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(video.displayTitle(l10n.language)).widgetText(.body).foregroundStyle(Fanous.textPrimary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(DisplayFormat.count(video.views, l10n.language)).widgetText(.body, weight: .semibold)
+                        .foregroundStyle(Fanous.textPrimary).layoutPriority(1)
+                }
+                if large { WidgetShareBar(share: Double(video.views) / top) }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            DisplayFormat.meta(
+                [
+                    DisplayFormat.number(rank, l10n.language), video.displayTitle(l10n.language),
+                    DisplayFormat.views(video.views, l10n),
+                ],
+                l10n.language))
+    }
+}

@@ -2,20 +2,6 @@ import AUNCoreBridge
 import AUNDesign
 import SwiftUI
 
-@MainActor @Observable
-final class StudioWindowState {
-    var passkeyDialog: PasskeyDialog?
-    var accountsOpen = false
-    var linkedSection: StudioLink.Section?
-    var linkSerial = 0
-
-    func open(_ link: StudioLink, in session: StudioSession) async {
-        linkedSection = link.section
-        linkSerial += 1
-        await session.openChannel(for: link)
-    }
-}
-
 /// Studio's window content on iPhone, iPad and Mac: sign-in until an account is active, then the Studio shell.
 public struct StudioRootView: View {
     @Environment(\.scenePhase) private var scenePhase
@@ -85,6 +71,7 @@ public struct StudioRootView: View {
             guard case .studio(let link) = AppLink.parse(url) else { return }
             Task { await window.open(link, in: session) }
         }
+        .updatesStudioWidgets(session)
     }
 }
 
@@ -258,6 +245,7 @@ struct ChannelGate<Content: View>: View {
             case .home: .home
             case .content, .deleted: .content
             case .analytics: .analytics
+            case .live: .create
             }
         }
 
@@ -564,6 +552,7 @@ struct ChannelGate<Content: View>: View {
             case .content: .content
             case .deleted: .deleted
             case .analytics: .analytics
+            case .live: .live
             }
         }
     }
