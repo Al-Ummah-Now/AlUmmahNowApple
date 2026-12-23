@@ -170,7 +170,7 @@ private struct FanousHeaderBar: ViewModifier {
                 .toolbarBackground(FanousHeader.style(theme), for: .windowToolbar)
                 .toolbarBackground(.visible, for: .windowToolbar)
                 .toolbarColorScheme(.dark, for: .windowToolbar)
-                .background(DarkTitlebar().frame(width: 0, height: 0))
+                .background(DarkTitlebar(text: NSColor(Color(theme.parts.navText))).frame(width: 0, height: 0))
                 .safeAreaInset(edge: .top, spacing: 0) { FanousHeaderEdge() }
         #else
             content.safeAreaInset(edge: .top, spacing: 0) { FanousHeaderEdge() }
@@ -182,10 +182,19 @@ private struct FanousHeaderBar: ViewModifier {
     /// The header is dark in every mode, so the title bar takes the dark appearance: `toolbarColorScheme` only reaches the
     /// toolbar's text, and in light mode the glass behind the title, the sidebar button and menus stayed white.
     private struct DarkTitlebar: NSViewRepresentable {
-        func makeNSView(context: Context) -> NSView { Probe() }
-        func updateNSView(_ nsView: NSView, context: Context) {}
+        /// The colour of what is typed in the toolbar's search field.
+        let text: NSColor
+
+        func makeNSView(context: Context) -> Probe {
+            let probe = Probe()
+            probe.text = text
+            return probe
+        }
+
+        func updateNSView(_ nsView: Probe, context: Context) { nsView.text = text }
 
         final class Probe: NSView {
+            var text: NSColor = .labelColor
             private var observer: NSObjectProtocol?
 
             override func viewDidMoveToWindow() {
@@ -194,14 +203,14 @@ private struct FanousHeaderBar: ViewModifier {
                 if let observer { NotificationCenter.default.removeObserver(observer) }
                 observer = nil
                 guard let window else { return }
-                Self.apply(to: window)
+                Self.apply(to: window, text: text)
                 // The title bar is rebuilt when the toolbar changes (Studio's split view mounts after sign-in) and the
                 // chosen colour scheme resets appearances, so keep asserting it; it only writes when it differs.
                 observer = NotificationCenter.default.addObserver(
                     forName: NSWindow.didUpdateNotification, object: window, queue: .main
-                ) { [weak window] _ in
+                ) { [weak self, weak window] _ in
                     MainActor.assumeIsolated {
-                        if let window { Probe.apply(to: window) }
+                        if let self, let window { Probe.apply(to: window, text: self.text) }
                     }
                 }
             }
@@ -209,7 +218,7 @@ private struct FanousHeaderBar: ViewModifier {
             // The close button sits in the title bar view; its container also holds the split view's sidebar items
             // (where right-to-left windows put the sidebar button). A sheet has no title bar: SwiftUI draws its toolbar
             // and title in a bar view across the top of the sheet's content, so that view takes the dark appearance.
-            @MainActor static func apply(to window: NSWindow) {
+            @MainActor static func apply(to window: NSWindow, text: NSColor) {
                 let bars: [NSView] =
                     if let titlebar = window.standardWindowButton(.closeButton)?.superview {
                         [titlebar.superview ?? titlebar]
@@ -219,6 +228,16 @@ private struct FanousHeaderBar: ViewModifier {
                         } ?? []
                     }
                 for bar in bars where bar.appearance?.name != .darkAqua { bar.appearance = NSAppearance(named: .darkAqua) }
+                // SwiftUI gives the search field the window's scheme: in light mode the typed text was dark on the dark bar.
+                for field in bars.flatMap(searchFields) {
+                    if field.appearance?.name != .darkAqua { field.appearance = NSAppearance(named: .darkAqua) }
+                    if field.textColor != text { field.textColor = text }
+                }
+            }
+
+            @MainActor private static func searchFields(in view: NSView) -> [NSSearchField] {
+                if let field = view as? NSSearchField { return [field] }
+                return view.subviews.flatMap(searchFields)
             }
         }
     }

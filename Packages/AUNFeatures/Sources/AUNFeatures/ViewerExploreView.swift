@@ -17,47 +17,51 @@ struct ViewerExploreView: View {
 
     var body: some View {
         List {
-            Picker(l10n("viewer.explore.language"), selection: $language) {
-                Text(l10n("viewer.search.all")).tag("")
-                Text(l10n("viewer.explore.en")).tag("en")
-                Text(l10n("viewer.explore.ar")).tag("ar")
-            }
-            if let page {
-                ForEach(page.seasonal) { rail in
-                    Section(rail.title.value(for: l10n.language, fallback: rail.id)) {
-                        videoRail(rail.videos)
-                    }
+            Group {
+                Picker(l10n("viewer.explore.language"), selection: $language) {
+                    Text(l10n("viewer.search.all")).tag("")
+                    Text(l10n("viewer.explore.en")).tag("en")
+                    Text(l10n("viewer.explore.ar")).tag("ar")
                 }
-                if let trending, !trending.videos.isEmpty {
-                    Section(l10n("viewer.explore." + trending.id)) {
-                        videoRail(trending.videos)
-                    }
-                }
-                if !streams.isEmpty {
-                    Section(l10n("live.title")) {
-                        ForEach(streams) { stream in Button(stream.title) { openLive(stream.id) } }
-                    }
-                }
-                if !page.categories.isEmpty {
-                    Section(l10n("viewer.explore.categories")) {
-                        ForEach(page.categories, id: \.value) { item in
-                            ExploreTopicRow(topic: item, language: language, service: service, openVideo: openVideo)
+                if let page {
+                    ForEach(page.seasonal) { rail in
+                        Section(rail.title.value(for: l10n.language, fallback: rail.id)) {
+                            videoRail(rail.videos)
                         }
                     }
-                }
-                if !page.newChannels.isEmpty {
-                    Section(l10n("viewer.explore.channels")) {
-                        ForEach(page.newChannels) { channel in
-                            ExploreChannelRow(channel: channel, language: language, service: service, openVideo: openVideo)
+                    if let trending, !trending.videos.isEmpty {
+                        Section(l10n("viewer.explore." + trending.id)) {
+                            videoRail(trending.videos)
                         }
                     }
+                    if !streams.isEmpty {
+                        Section(l10n("live.title")) {
+                            ForEach(streams) { stream in Button(stream.title) { openLive(stream.id) } }
+                        }
+                    }
+                    if !page.categories.isEmpty {
+                        Section(l10n("viewer.explore.categories")) {
+                            ForEach(page.categories, id: \.value) { item in
+                                ExploreTopicRow(topic: item, language: language, service: service, openVideo: openVideo)
+                            }
+                        }
+                    }
+                    if !page.newChannels.isEmpty {
+                        Section(l10n("viewer.explore.channels")) {
+                            ForEach(page.newChannels) { channel in
+                                ExploreChannelRow(channel: channel, language: language, service: service, openVideo: openVideo)
+                            }
+                        }
+                    }
+                } else if failed {
+                    Button(l10n("common.retry")) { retry += 1 }
+                } else {
+                    ProgressView()
                 }
-            } else if failed {
-                Button(l10n("common.retry")) { retry += 1 }
-            } else {
-                ProgressView()
             }
+            .fanousRows()
         }
+        .fanousListPage()
         .navigationTitle(l10n("viewer.explore.title"))
         .task { streams = (try? await live.streams(.live, event: nil)) ?? [] }
         .task(id: language) {
@@ -186,25 +190,29 @@ struct ExploreVideosView: View {
 
     var body: some View {
         List {
-            if !items.isEmpty {
-                ViewerPosterGrid {
-                    ForEach(items, id: \.id) { item in
-                        if let video = item.video {
-                            ViewerPosterButton(video: video.card(id: item.id)) { openVideo(item.id) }
+            Group {
+                if !items.isEmpty {
+                    ViewerPosterGrid {
+                        ForEach(items, id: \.id) { item in
+                            if let video = item.video {
+                                ViewerPosterButton(video: video.card(id: item.id)) { openVideo(item.id) }
+                            }
                         }
                     }
                 }
+                if loading {
+                    ProgressView()
+                } else if failed {
+                    Button(l10n("common.retry")) { revision += 1 }
+                } else if cursor != nil {
+                    Button(l10n("viewer.search.more")) { revision += 1 }
+                } else if items.isEmpty {
+                    Text(l10n("viewer.search.empty"))
+                }
             }
-            if loading {
-                ProgressView()
-            } else if failed {
-                Button(l10n("common.retry")) { revision += 1 }
-            } else if cursor != nil {
-                Button(l10n("viewer.search.more")) { revision += 1 }
-            } else if items.isEmpty {
-                Text(l10n("viewer.search.empty"))
-            }
+            .fanousRows()
         }
+        .fanousListPage()
         .navigationTitle(title)
         .task(id: revision) {
             loading = true

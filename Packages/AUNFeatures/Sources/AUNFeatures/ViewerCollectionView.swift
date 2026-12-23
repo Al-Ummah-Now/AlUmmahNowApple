@@ -154,6 +154,7 @@ struct ViewerCollectionView: View {
             }
             .padding()
         }
+        .fanousPage()
         .navigationTitle(title.isEmpty ? channelName : title)
         #if os(iOS) || os(macOS)
             .fanousHeaderBar()

@@ -72,56 +72,60 @@ struct ViewerSearchView: View {
 
     var body: some View {
         List {
-            if text.isEmpty && !recent.isEmpty {
-                Section(l10n("viewer.search.recent")) {
-                    ForEach(recent, id: \.self) { term in Button(term) { submit(term) } }
-                    Button(l10n("viewer.search.clear")) { history = Data() }
-                }
-            } else if submitted.isEmpty {
-                #if os(tvOS)
-                    if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Button(l10n("viewer.search.run", text)) { submit(text) }
-                            .accessibilityIdentifier("viewer-submit-search")
+            Group {
+                if text.isEmpty && !recent.isEmpty {
+                    Section(l10n("viewer.search.recent")) {
+                        ForEach(recent, id: \.self) { term in Button(term) { submit(term) } }
+                        Button(l10n("viewer.search.clear")) { history = Data() }
                     }
-                #endif
-                ForEach(Array(suggestions.enumerated()), id: \.offset) { _, item in
-                    let title = item.titleLocalized?.value(for: l10n.language, fallback: item.text) ?? item.text
-                    Button(title) { submit(title) }
-                }
-            } else {
-                Picker(l10n("viewer.search.type"), selection: $kind) {
-                    ForEach(["all", "video", "short", "channel", "playlist", "post"], id: \.self) {
-                        Text(l10n("viewer.search." + $0)).tag($0)
+                } else if submitted.isEmpty {
+                    #if os(tvOS)
+                        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            Button(l10n("viewer.search.run", text)) { submit(text) }
+                                .accessibilityIdentifier("viewer-submit-search")
+                        }
+                    #endif
+                    ForEach(Array(suggestions.enumerated()), id: \.offset) { _, item in
+                        let title = item.titleLocalized?.value(for: l10n.language, fallback: item.text) ?? item.text
+                        Button(title) { submit(title) }
                     }
-                }
-                .accessibilityIdentifier("viewer-search-results")
-                .onChange(of: kind) { resetResults() }
-                Button(l10n("viewer.filter.title")) { showingFilters = true }
-                if !results.isEmpty {
-                    ViewerPosterGrid {
-                        ForEach(results.filter { $0.type == "video" }, id: \.identity) { item in
-                            if let video = item.video {
-                                ViewerPosterButton(video: video.card(id: item.id)) { openVideo(item.id) }
+                } else {
+                    Picker(l10n("viewer.search.type"), selection: $kind) {
+                        ForEach(["all", "video", "short", "channel", "playlist", "post"], id: \.self) {
+                            Text(l10n("viewer.search." + $0)).tag($0)
+                        }
+                    }
+                    .accessibilityIdentifier("viewer-search-results")
+                    .onChange(of: kind) { resetResults() }
+                    Button(l10n("viewer.filter.title")) { showingFilters = true }
+                    if !results.isEmpty {
+                        ViewerPosterGrid {
+                            ForEach(results.filter { $0.type == "video" }, id: \.identity) { item in
+                                if let video = item.video {
+                                    ViewerPosterButton(video: video.card(id: item.id)) { openVideo(item.id) }
+                                }
+                            }
+                            ForEach(results.filter { $0.type != "video" }, id: \.identity) { item in
+                                collectionResult(item)
                             }
                         }
-                        ForEach(results.filter { $0.type != "video" }, id: \.identity) { item in
-                            collectionResult(item)
-                        }
+                    }
+                    if loading {
+                        ProgressView()
+                    } else if failed {
+                        Button(l10n("common.retry")) { revision += 1 }
+                    } else if results.isEmpty {
+                        ViewerSearchNothingFound(
+                            query: submitted, service: service, openVideo: openVideo,
+                            clearFilters: isFiltered ? { clearFilters() } : nil)
+                    } else if cursor != nil {
+                        Button(l10n("viewer.search.more")) { revision += 1 }
                     }
                 }
-                if loading {
-                    ProgressView()
-                } else if failed {
-                    Button(l10n("common.retry")) { revision += 1 }
-                } else if results.isEmpty {
-                    ViewerSearchNothingFound(
-                        query: submitted, service: service, openVideo: openVideo,
-                        clearFilters: isFiltered ? { clearFilters() } : nil)
-                } else if cursor != nil {
-                    Button(l10n("viewer.search.more")) { revision += 1 }
-                }
             }
+            .fanousRows()
         }
+        .fanousListPage()
         .onAppear {
             if submitted.isEmpty, UserDefaults.standard.bool(forKey: "AUNUseFixtures"),
                 let term = UserDefaults.standard.string(forKey: "AUNReviewQuery")
@@ -184,22 +188,26 @@ struct ViewerSearchView: View {
     private var filterForm: some View {
         NavigationStack {
             Form {
-                filterPicker("date", ["hour", "today", "week", "month", "year"], selection: $filters.date)
-                if ["all", "video", "short"].contains(kind) {
-                    filterPicker("duration", ["short", "medium", "long"], selection: $filters.duration)
-                }
-                filterPicker("language", ["en", "ar"], selection: $filters.language)
-                Picker(l10n("viewer.filter.category"), selection: $filters.category) {
-                    Text(l10n("viewer.search.all")).tag(nil as String?)
-                    ForEach(categories, id: \.value) { category in
-                        Text(category.label.value(for: l10n.language, fallback: category.value)).tag(Optional(category.value))
+                Group {
+                    filterPicker("date", ["hour", "today", "week", "month", "year"], selection: $filters.date)
+                    if ["all", "video", "short"].contains(kind) {
+                        filterPicker("duration", ["short", "medium", "long"], selection: $filters.duration)
                     }
+                    filterPicker("language", ["en", "ar"], selection: $filters.language)
+                    Picker(l10n("viewer.filter.category"), selection: $filters.category) {
+                        Text(l10n("viewer.search.all")).tag(nil as String?)
+                        ForEach(categories, id: \.value) { category in
+                            Text(category.label.value(for: l10n.language, fallback: category.value)).tag(Optional(category.value))
+                        }
+                    }
+                    filterPicker("sort", ["relevance", "date", "popular"], selection: $filters.sort)
+                    Toggle(l10n("viewer.filter.verified"), isOn: $filters.verified)
+                    Button(l10n("viewer.filter.clear")) { filters = Self.noFilters }
+                    Button(l10n("viewer.filter.apply")) { showingFilters = false }
                 }
-                filterPicker("sort", ["relevance", "date", "popular"], selection: $filters.sort)
-                Toggle(l10n("viewer.filter.verified"), isOn: $filters.verified)
-                Button(l10n("viewer.filter.clear")) { filters = Self.noFilters }
-                Button(l10n("viewer.filter.apply")) { showingFilters = false }
+                .fanousRows()
             }
+            .fanousListPage()
             .navigationTitle(l10n("viewer.filter.title"))
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)

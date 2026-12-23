@@ -14,68 +14,73 @@ struct ViewerMoreView: View {
 
     var body: some View {
         List {
-            Section {
-                if signedIn, let service = core.subscriptions {
-                    NavigationLink {
-                        SubscriptionFeedView(service: service, catalog: core.catalog as? any ViewerCollectionsServing) {
-                            open(.video($0))
-                        }
-                    } label: {
-                        row("viewer.more.subscriptions", icon: "play.rectangle.on.rectangle")
-                    }
-                    .accessibilityIdentifier("viewer-subscriptions")
-                }
-                if features.isOn(.eventCalendar) {
-                    NavigationLink {
-                        ViewerCalendarList(service: core.events) { open(.live($0)) }
-                    } label: {
-                        row("events.title", icon: "calendar")
-                    }
-                    .accessibilityIdentifier("viewer-calendar")
-                }
-                if let service = core.catalog as? any ViewerSearching {
-                    NavigationLink {
-                        ViewerShortsView(
-                            service: service, catalog: core.catalog, environment: core.environment,
-                            openVideo: { open(.video($0)) })
-                    } label: {
-                        row("viewer.search.short", icon: "play.rectangle")
-                    }
-                }
-            }
-            if signedIn || !collections.isEmpty {
+            Group {
                 Section {
-                    if signedIn, let openLibrary {
-                        libraryRows(openLibrary)
-                    } else {
-                        destinations(accountLinks)
-                    }
-                    if !collections.isEmpty, let service = core.duplicates {
+                    if signedIn, let service = core.subscriptions {
                         NavigationLink {
-                            ViewerDuplicateLibrary(service: service, collections: collections) {
-                                collections = []
-                                collections = (try? await core.loadDuplicateLibrary()) ?? []
+                            SubscriptionFeedView(service: service, catalog: core.catalog as? any ViewerCollectionsServing) {
+                                open(.video($0))
                             }
                         } label: {
-                            row("viewer.managePlaylists", icon: "list.bullet.rectangle")
+                            row("viewer.more.subscriptions", icon: "play.rectangle.on.rectangle")
                         }
-                        .accessibilityIdentifier("viewer-manage-playlists")
+                        .accessibilityIdentifier("viewer-subscriptions")
+                    }
+                    if features.isOn(.eventCalendar) {
+                        NavigationLink {
+                            ViewerCalendarList(service: core.events) { open(.live($0)) }
+                        } label: {
+                            row("events.title", icon: "calendar")
+                        }
+                        .accessibilityIdentifier("viewer-calendar")
+                    }
+                    if let service = core.catalog as? any ViewerSearching {
+                        NavigationLink {
+                            ViewerShortsView(
+                                service: service, catalog: core.catalog, environment: core.environment,
+                                openVideo: { open(.video($0)) })
+                        } label: {
+                            row("viewer.search.short", icon: "play.rectangle")
+                        }
+                    }
+                }
+                if signedIn || !collections.isEmpty {
+                    Section {
+                        if signedIn, let openLibrary {
+                            libraryRows(openLibrary)
+                        } else {
+                            destinations(accountLinks)
+                        }
+                        if !collections.isEmpty, let service = core.duplicates {
+                            NavigationLink {
+                                ViewerDuplicateLibrary(service: service, collections: collections) {
+                                    collections = []
+                                    collections = (try? await core.loadDuplicateLibrary()) ?? []
+                                }
+                            } label: {
+                                row("viewer.managePlaylists", icon: "list.bullet.rectangle")
+                            }
+                            .accessibilityIdentifier("viewer-manage-playlists")
+                        }
+                    }
+                }
+                Section {
+                    destinations(settingsLinks)
+                    NavigationLink {
+                        List { Section { destinations(informationLinks) }.fanousRows() }
+                            .fanousListPage()
+                            .navigationTitle(l10n("viewer.more.help"))
+                            #if os(iOS) || os(macOS)
+                                .fanousHeaderBar()
+                            #endif
+                    } label: {
+                        row("viewer.more.help", icon: "questionmark.circle")
                     }
                 }
             }
-            Section {
-                destinations(settingsLinks)
-                NavigationLink {
-                    List { Section { destinations(informationLinks) } }
-                        .navigationTitle(l10n("viewer.more.help"))
-                        #if os(iOS) || os(macOS)
-                            .fanousHeaderBar()
-                        #endif
-                } label: {
-                    row("viewer.more.help", icon: "questionmark.circle")
-                }
-            }
+            .fanousRows()
         }
+        .fanousListPage()
         #if os(macOS)
             .listStyle(.inset)
             .buttonStyle(.plain)
@@ -222,6 +227,7 @@ private struct ViewerCalendarList: View {
                 ProgressView()
             }
         }
+        .fanousPage()
         .navigationTitle(l10n("events.title"))
         #if os(iOS) || os(macOS)
             .fanousHeaderBar()
@@ -333,6 +339,7 @@ private struct SubscriptionFeedView: View {
                 }
             }
         }
+        .fanousPage()
         .navigationTitle(l10n("viewer.more.subscriptions"))
         #if os(iOS) || os(macOS)
             .fanousHeaderBar()
