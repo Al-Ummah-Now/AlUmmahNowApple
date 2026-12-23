@@ -32,6 +32,7 @@ def records(brand_id="default"):
     listed = [
         (name, "iOS", apps["viewer"]), (f"{name} TV", "tvOS", apps["viewerTv"]),
         (f"{name} for Mac", "macOS", apps["viewerMac"]), (f"{name} Studio", "iOS", apps["studio"]),
+        (f"{name} Studio for Mac", "macOS", apps["studioMac"]),
         (f"{platform_name} Admin", "iOS", admin["admin"]), (f"{platform_name} Admin for Mac", "macOS", admin["adminMac"]),
     ]
     qa = shared["qaAppIdSuffix"]

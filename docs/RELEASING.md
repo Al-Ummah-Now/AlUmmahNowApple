@@ -1,7 +1,7 @@
 # Releasing the apps
 
 **Rule:** release builds are made, signed and uploaded **only by CI** (`.github/workflows/release.yml`) from a
-`vX.Y.Z` tag (optionally `-N` for a rebuild of the same version) on a commit on `main`. Nobody signs, notarizes or
+`vX.Y.Z` tag (optionally `-N` for a rebuild of the same version) on a commit on `main`. Nobody signs or
 uploads by hand, and nothing is ever submitted for App Review by CI.
 
 ```sh
@@ -26,13 +26,12 @@ hides another's result, and a job that cannot sign or upload fails with an `::er
 | Job | Does | Needs (else unsigned / skipped, with a notice) |
 |---|---|---|
 | `verify` | version from the tag; table of App Store Connect app records, missing ones marked (`scripts/asc_app_records.py`, read-only) | the API key secrets for the table |
-| `build` StudioMac (Release, QA) | Developer ID signed, notarized, stapled `.dmg` + `.zip` → GitHub release | `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` **and** `DEVELOPER_ID_P12`, `DEVELOPER_ID_P12_PASSWORD` (fails without them, see below) |
-| `build` StudioIOS, ViewerIOS (Release, QA) | archive, distribution signing at export (below), upload to App Store Connect → TestFlight (iPhone + iPad) | the four secrets above + the app record |
+| `build` StudioIOS, ViewerIOS (Release, QA) | archive, distribution signing at export (below), upload to App Store Connect → TestFlight (iPhone + iPad) | `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` + the app record |
 | `build` ViewerTV (Release, QA) | the same for Apple TV → TestFlight (tvOS) | the four secrets above + the app record |
-| `build` ViewerMac (Release, QA) | Mac App Store build → App Store Connect → TestFlight for Mac | the four secrets above + the app record |
+| `build` ViewerMac, StudioMac (Release, QA) | Mac App Store build → App Store Connect → TestFlight for Mac | the four secrets above + the app record |
 | `notes` | What's new per app from the merged pull requests (below); if it fails, builds go on and only the texts wait for a re-run | nothing |
 | `what-to-test` | the same text as TestFlight's What to Test on every build this run uploaded, production and QA (`scripts/asc_testflight.py what-to-test`); waits up to 30 minutes for the builds to appear, then fails naming those without a text. No upload is lost: re-run the job | an upload |
-| `publish` | GitHub release with the Studio for Mac files and `SHA256SUMS.txt`; runs even if other apps failed, but needs both Studio for Mac builds | nothing (unsigned files are marked `-unsigned`) |
+| `publish` | GitHub release with what's new in each app, in English and Arabic; no files | the `notes` job |
 | `listings` (runs even if some builds failed) | per app in `APPLE_LISTINGS`: screenshots generated in the job + `store/apple/<app>/metadata` → App Store Connect for this version (`fastlane deliver`, no binary, **no review submission**) | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` + repository variable `APPLE_LISTINGS` |
 
 ### What's new
@@ -52,8 +51,8 @@ needs the `Release note apps:` line (`viewer-ios`, not «on iPhone» in the Mac 
 Names: `viewer-ios`, `viewer-tv`, `viewer-mac`, `studio-ios`, `studio-mac`; `viewer`, `studio`, `ios`, `tv` and `mac` for
 all of that kind; `admin` for none (staff only). Newest first, whole notes only, the same ones in both languages, at most
 4,000 bytes per language (TestFlight counts bytes; an Arabic letter is two). Notes follow the listings' copy tone and have
-no emoji or `<`. A rebuild (`v1.2.3-2`) repeats the notes since the version before `v1.2.3`. Studio for Mac's notes are in
-the GitHub release. An app without notes gets the checked-in `release_notes.txt`, which stays generic. To correct a note
+no emoji or `<`. A rebuild (`v1.2.3-2`) repeats the notes since the version before `v1.2.3`.
+The GitHub release has every app's notes. An app without notes gets the checked-in `release_notes.txt`, which stays generic. To correct a note
 before a release, edit the pull request's description. To preview (it writes the files; do not commit them):
 `python3 scripts/release_notes.py write --until origin/main --since <last tag>`.
 
@@ -70,11 +69,6 @@ before a release, edit the pull request's description. To preview (it writes the
 - **iPhone, iPad, Apple TV and Mac App Store apps**: `-exportArchive` (method `app-store-connect`, destination
   `upload`) signs with the cloud-managed Apple Distribution certificate and an App Store profile it makes through the
   API key, then uploads. No device is needed (a tvOS development profile would need a registered Apple TV).
-- **Studio for Mac (Developer ID)**: an App Store Connect API key, even with the Admin role, cannot use cloud-managed
-  Developer ID certificates ("Cloud signing permission error"); only the Account Holder's own Xcode session can. So CI
-  needs the exported **Developer ID Application** certificate (`DEVELOPER_ID_P12`). With it, the export still makes a
-  Developer ID provisioning profile through the API key, which keeps universal links, passkeys and push; if no
-  profile can be made it falls back to certificate-only signing without those entitlements and warns.
 - **App records**: an upload to a bundle id with no App Store Connect app record fails at export with "Error
   Downloading App Information". `release.sh` checks the record after archiving and fails that job naming the record
   to create. Actions → **App Store Connect records** → Run workflow prints the same table at any time (read-only).
@@ -86,8 +80,7 @@ unsigned device archives kept as workflow artifacts only. `workflow_dispatch` bu
 never uploads (the API key is blanked for the run) and never creates a release. With **signed_dry_run** ticked it
 keeps the API key and signs and exports every app exactly as a tag does, then checks that each exported bundle kept
 its archived entitlements, is signed by a distribution certificate and that no development certificate was made; it
-never uploads, notarizes or keeps a signed file. Missing app records are reported but do not stop a dry run;
-Studio for Mac still fails without `DEVELOPER_ID_P12`.
+never uploads or keeps a signed file. Missing app records are reported but do not stop a dry run.
 
 ## Version and build number
 
@@ -110,7 +103,7 @@ From the tag (`scripts/release-version.sh`, tested by `scripts/test-release-vers
 | Al Ummah Now TV | `ViewerTV` | `net.alummahnow.viewer.tv` | `net.alummahnow.viewer.tv.qa` | App Store / TestFlight (tvOS) |
 | Al Ummah Now for Mac | `ViewerMac` | `net.alummahnow.viewer.mac` | `net.alummahnow.viewer.mac.qa` | Mac App Store / TestFlight for Mac |
 | Al Ummah Now Studio (iPhone, iPad) | `StudioIOS` | `net.alummahnow.studio` | `net.alummahnow.studio.qa` | App Store / TestFlight |
-| Al Ummah Now Studio for Mac | `StudioMac` | `net.alummahnow.studio.mac` | `net.alummahnow.studio.mac.qa` | Developer ID (GitHub release); listing ready for a later Mac App Store record |
+| Al Ummah Now Studio for Mac | `StudioMac` | `net.alummahnow.studio.mac` | `net.alummahnow.studio.mac.qa` | Mac App Store / TestFlight for Mac (from v0.1.25; no downloads outside the store) |
 | Al Ummah Now Admin | see below | | | TestFlight internal only |
 
 ## App Clip
@@ -179,7 +172,7 @@ centred). Status bar 9:41, full battery. Actions → **Store screenshots** → R
 The signed QA and Release builds of the viewer (iPhone, iPad, Mac) and Studio (iPhone, iPad, Mac) carry
 `com.apple.developer.associated-domains` = `applinks:$(AUN_LINK_HOST)`: `videos.qa.alummahnow.net` for QA builds,
 `videos.alummahnow.net` for Release (`brands/default/*.xcconfig`). Debug builds (CI tests, simulator, ad hoc Mac) and unsigned
-or certificate-only (`DEVELOPER_ID_P12`) Mac builds use entitlements without them, because a restricted entitlement
+Mac builds use entitlements without them, because a restricted entitlement
 without a provisioning profile stops the app from launching. The videos site serves
 `/.well-known/apple-app-site-association` from **videos admin → Mobile apps** (404 until the Team ID is entered).
 
@@ -209,7 +202,7 @@ Everything is built; these are the only things to paste or click. Each one unloc
 Enrol the organisation (needs a D-U-N-S number). Note the **Team ID** (developer.apple.com → Account → Membership
 details, 10 characters).
 
-### 2. App Store Connect API key (unlocks signing, TestFlight uploads, notarization, listings)
+### 2. App Store Connect API key (unlocks signing, TestFlight uploads, listings)
 
 App Store Connect → Users and Access → Integrations → App Store Connect API → **Team Keys** → Generate API Key, access
 **Admin** (it creates App IDs, capabilities, certificates and profiles through `-allowProvisioningUpdates`, uploads
@@ -222,12 +215,6 @@ builds and listings). Download the `.p8` (only once). GitHub → this repo → S
 | `ASC_KEY_ID` | the key's Key ID |
 | `ASC_ISSUER_ID` | the Issuer ID shown above the keys list |
 | `ASC_KEY_P8` | the whole `.p8` file, including the BEGIN/END lines |
-| `DEVELOPER_ID_P12` | `base64 -i developer-id.p12 \| pbcopy`: the **Developer ID Application** certificate and its private key, exported from Keychain Access (Studio for Mac cannot be signed on CI without it) |
-| `DEVELOPER_ID_P12_PASSWORD` | the password chosen for that export |
-
-To make the certificate (Account Holder only): Xcode → Settings → Accounts → the team → Manage Certificates → **+** →
-Developer ID Application. Then Keychain Access → My Certificates → right-click "Developer ID Application: …" →
-Export → `.p12` with a password, and `base64 -i <file>.p12 | pbcopy` into the secret. Delete the `.p12` file afterwards.
 
 ### 3. Identifiers (developer portal → Certificates, Identifiers & Profiles → Identifiers)
 
@@ -254,10 +241,10 @@ App Store Connect → Apps → **+** → New App, one per row, primary language 
 | Al Ummah Now TV | tvOS | `net.alummahnow.viewer.tv` |
 | Al Ummah Now for Mac | macOS | `net.alummahnow.viewer.mac` |
 | Al Ummah Now Studio | iOS | `net.alummahnow.studio` |
-| Al Ummah Now QA, Al Ummah Now TV QA, Al Ummah Now for Mac QA, Al Ummah Now Studio QA | same platforms | the `.qa` ids |
+| Al Ummah Now Studio for Mac | macOS | `net.alummahnow.studio.mac` |
+| Al Ummah Now QA, Al Ummah Now TV QA, Al Ummah Now for Mac QA, Al Ummah Now Studio QA, Al Ummah Now Studio for Mac QA | same platforms | the `.qa` ids |
 
-Studio for Mac ships by Developer ID and needs no record (its listing, `store/apple/studio-mac`, is ready if a Mac App
-Store record `net.alummahnow.studio.mac` is added later). If App Store Connect says a name is taken, change the record's
+If App Store Connect says a name is taken, change the record's
 name and the matching `store/apple/<app>/metadata/*/name.txt` in a PR.
 
 Per production record, once (CI does not set these):
@@ -276,7 +263,7 @@ Per production record, once (CI does not set these):
 ### 5. Turn on listing uploads (optional)
 
 Repository → Settings → Secrets and variables → Actions → **Variables** → `APPLE_LISTINGS` =
-`viewer-ios,viewer-tv,viewer-mac,studio-ios` (any subset of the folders in `store/apple`). From the next tag CI uploads
+`viewer-ios,viewer-tv,viewer-mac,studio-ios,studio-mac` (any subset of the folders in `store/apple`). From the next tag CI uploads
 those apps' texts and screenshots to the version being released. Submitting for review stays a button in App Store
 Connect.
 
@@ -318,11 +305,10 @@ Release; set in `brands/default/*.xcconfig`), and the RP domain serves `/.well-k
 - The App IDs `net.alummahnow.studio(.qa)`, `net.alummahnow.studio.mac(.qa)`, `net.alummahnow.admin(.qa)` and
   `net.alummahnow.admin.mac(.qa)` need the **Associated Domains** capability. The export's automatic distribution signing (`-allowProvisioningUpdates` with the API key) turns it on
   and makes matching profiles by itself.
-- The `DEVELOPER_ID_P12` Mac path signs by hand without a profile, so it builds with
-  `AUN_ENTITLEMENTS_VARIANT=.debug` (no Associated Domains). That build has no native passkeys; "Sign in another
-  way" still works. CI test builds (ad hoc) use the same variant, because macOS will not launch an app that claims a
-  restricted entitlement without a profile. Admin's Mac Debug entitlements leave it out for the same reason; its
-  QA and Release entitlements (and the iOS ones) carry it.
+- CI test builds and unsigned Mac builds (ad hoc) use `AUN_ENTITLEMENTS_VARIANT=.debug` (no Associated Domains), because
+  macOS will not launch an app that claims a restricted entitlement without a profile. They have no native passkeys;
+  "Sign in another way" still works. Admin's Mac Debug entitlements leave it out for the same reason; its QA and Release
+  entitlements (and the iOS ones) carry it.
 
 # Releasing Al Ummah Now Admin (staff only)
 

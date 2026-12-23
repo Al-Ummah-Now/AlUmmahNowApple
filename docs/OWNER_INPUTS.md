@@ -9,11 +9,11 @@ everything unsigned until these exist, and each one unlocks its step on the next
 
 1. Apple Developer Program for the organisation (D-U-N-S number) → **Team ID**.
 2. App Store Connect **team API key, role Admin** → secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`,
-   `ASC_KEY_P8` (optional `DEVELOPER_ID_P12`, `DEVELOPER_ID_P12_PASSWORD` for Studio for Mac).
+   `ASC_KEY_P8`.
 3. App IDs and capabilities (Xcode creates them through the key, else by hand): Associated Domains on the viewer
    (iOS, Mac) and Studio (iOS, Mac) ids; App Attest on `net.alummahnow.studio`(`.qa`).
 4. App Store Connect records: Al Ummah Now (iOS), Al Ummah Now TV (tvOS), Al Ummah Now for Mac (macOS), Al Ummah Now
-   Studio (iOS), and the four QA records; TestFlight groups; App Privacy from `store/apple/app-privacy.md`.
+   Studio (iOS), Al Ummah Now Studio for Mac (macOS), and the five QA records; TestFlight groups; App Privacy from `store/apple/app-privacy.md`.
 5. Optional: repository variable `APPLE_LISTINGS` (e.g. `viewer-ios,viewer-tv,viewer-mac,studio-ios`) to upload the
    store texts and screenshots with each tag.
 6. videos admin → Mobile apps: the **Team ID** (turns on universal links), then **App Attest on** once a signed Studio

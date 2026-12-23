@@ -14,7 +14,7 @@ CODE_SIGN_ENTITLEMENTS, expanded the way Xcode expands it.
 Why: Xcode's automatic signing archives with a development identity, and with an App Store Connect API key on a fresh
 runner that means a new "Apple Development: Created via API" certificate every job until the team hits its
 certificate limit. So the release scripts archive with CODE_SIGNING_ALLOWED=NO and let -exportArchive do all the
-signing (cloud-managed Apple Distribution, or the Developer ID certificate). But the export takes each bundle's
+signing (cloud-managed Apple Distribution). But the export takes each bundle's
 entitlements from the archived signature, and an unsigned bundle has none: universal links, passkeys and push would be
 dropped. Xcode refuses to ad hoc sign an iOS app ("requires a provisioning profile"), so this signs the archived
 bundles itself, innermost first, with the processed entitlements and the hardened runtime where the target asks for it.
@@ -152,7 +152,7 @@ def check(archive, exported):
         if lost:
             print(f"::error::{rel} lost entitlements at export: {', '.join(sorted(lost))}")
             ok = False
-        if "Development" in kind or not kind.startswith(("Apple Distribution", "Developer ID", "TestFlight",
+        if "Development" in kind or not kind.startswith(("Apple Distribution", "TestFlight",
                                                           "3rd Party Mac Developer", "Apple Mac OS Application")):
             print(f"::error::{rel} is signed by {kind}, not a distribution certificate")
             ok = False

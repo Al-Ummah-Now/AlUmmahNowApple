@@ -23,9 +23,9 @@ apps is) and the Korea override.
 |---|---|---|---|
 | Al Ummah Now (iOS), for Mac | 13+ | Photo & Video | Entertainment |
 | Al Ummah Now TV | 13+ | Photo & Video | Entertainment |
-| Al Ummah Now Studio (iOS) | 13+, by **Override to Higher Age Rating** | Photo & Video | none |
+| Al Ummah Now Studio (iOS), Al Ummah Now Studio for Mac | 13+, by **Override to Higher Age Rating** | Photo & Video | none |
 
-Admin and the QA records are TestFlight internal only and have no rating. Studio for Mac is outside the store.
+Admin and the QA records are TestFlight internal only and have no rating.
 
 - **Social media: Yes** on iOS and Mac from the first release. Apple counts a feed people view, like and share, and
   answering Yes now means the rating and the Social Media time allowance don't change when those features ship. TV only

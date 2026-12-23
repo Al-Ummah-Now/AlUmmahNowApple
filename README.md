@@ -15,19 +15,18 @@ Al Ummah Now's native Apple apps in Swift and SwiftUI: the viewer for iPhone, iP
 | Al Ummah Now TV | `ViewerTV` | Apple TV | App Store / TestFlight (tvOS) |
 | Al Ummah Now for Mac | `ViewerMac` | macOS | Mac App Store / TestFlight for Mac |
 | Al Ummah Now Studio | `StudioIOS` | iPhone, iPad | App Store / TestFlight |
-| Al Ummah Now Studio for Mac | `StudioMac` | macOS | Developer ID, on the GitHub release |
+| Al Ummah Now Studio for Mac | `StudioMac` | macOS | Mac App Store / TestFlight for Mac |
 | Al Ummah Now Admin (staff only) | `AdminIOS`, `AdminMac` | iPhone, iPad, macOS | TestFlight internal only, never public |
 
 Minimum OS: iOS and tvOS 17, macOS 14. Every app has a Debug and QA configuration that talks to the QA environment (bundle ids with a `.qa` suffix, installed side by side) and a Release configuration for production.
 
 ## Downloads
 
-There are **no public downloads yet**. The [releases page](https://github.com/Al-Ummah-Now/AlUmmahNowApple/releases) currently holds only the signed update key list that the apps check, not an app build.
+There are **no public downloads yet**. The [releases page](https://github.com/Al-Ummah-Now/AlUmmahNowApple/releases) holds what's new in each version and the signed update key list that the apps check, not app builds.
 
 When a `vX.Y.Z` tag (optionally `-N` for a rebuild) is pushed on `main`, `release.yml` does this:
 
-- **Studio for Mac**: a Developer ID signed, notarised and stapled `.dmg` and `.zip`, attached to the GitHub release. Without the Apple certificate secrets the files are ad hoc signed (first launch: right-click, then Open); without any Apple secrets they are unsigned and marked `-unsigned`.
-- **Viewer for iPhone and iPad, Apple TV and Mac, and Studio for iPhone and iPad**: archived and uploaded to App Store Connect for TestFlight. Without the secrets these are unsigned archives kept as workflow artifacts only.
+- **Viewer for iPhone and iPad, Apple TV and Mac, and Studio for iPhone, iPad and Mac**: archived and uploaded to App Store Connect for TestFlight. Without the secrets these are unsigned archives kept as workflow artifacts only.
 - Store listings (texts in `store/apple/` and freshly generated screenshots) are uploaded to App Store Connect for the apps named in the repository variable `APPLE_LISTINGS`. CI never submits anything for App Review; that stays a button in App Store Connect.
 
 Nothing is signed, notarised or uploaded by hand. `workflow_dispatch` builds the same matrix from any branch and never uploads or releases.
