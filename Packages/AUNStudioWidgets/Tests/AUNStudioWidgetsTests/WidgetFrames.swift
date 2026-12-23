@@ -190,6 +190,7 @@ final class WidgetFrames: XCTestCase {
         let later = FrameData.now.addingTimeInterval(26 * 3600)
         return [
             StateFrame(name: "Old numbers", need: views, snapshot: full, now: later),
+            StateFrame(name: "Old overview", need: WidgetNeed(kind: .overview), snapshot: full, now: later),
             StateFrame(
                 name: "Old, two channels", need: WidgetNeed(kind: .views, channelID: FrameData.second),
                 snapshot: data.snapshot(language, several: true), now: later),

@@ -52,10 +52,14 @@ struct WidgetHeader: View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: context.kind.icon).widgetText(.body, weight: .semibold).foregroundStyle(Fanous.accent)
                 .widgetAccentable()
-            Text(context.namesChannel && !showsChannel ? context.channelName : context.title).widgetText(.title).foregroundStyle(
-                Fanous.textPrimary
-            )
-            .layoutPriority(2)
+            Group {
+                if context.namesChannel, !showsChannel {
+                    Text(context.channelName).widgetChannelText(.title)
+                } else {
+                    Text(context.title).widgetText(.title)
+                }
+            }
+            .foregroundStyle(Fanous.textPrimary).layoutPriority(2)
             if showsPeriod {
                 Text(context.lastDays).widgetText(.note).foregroundStyle(Fanous.textSecondary).layoutPriority(1)
             }
@@ -63,7 +67,7 @@ struct WidgetHeader: View {
             if showsChannel {
                 HStack(spacing: 4) {
                     if let picture = context.picture { WidgetPicture(url: picture, side: 16) }
-                    Text(context.channelName).widgetText(.note).foregroundStyle(Fanous.textSecondary)
+                    Text(context.channelName).widgetChannelText(.note).foregroundStyle(Fanous.textSecondary)
                 }
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
             }
@@ -99,13 +103,14 @@ struct WidgetFreshness: View {
     }
 }
 
-/// The small widget's last line: the period, when it has no other place, and the time.
+/// The small widget's last line: the period, when it has no other place, and the time. Old numbers need the whole line for
+/// their time, so the period stands higher up then.
 struct WidgetSmallFooter: View {
     let context: WidgetContext
 
     var body: some View {
         HStack(spacing: 6) {
-            if context.namesChannel, context.kind.hasPeriod {
+            if context.namesChannel, context.kind.hasPeriod, !context.isOld {
                 Text(context.days).widgetText(.note).foregroundStyle(Fanous.textMuted)
             }
             Spacer(minLength: 0)

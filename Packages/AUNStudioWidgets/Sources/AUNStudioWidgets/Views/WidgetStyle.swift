@@ -68,21 +68,28 @@ private struct WidgetTextStyle: ViewModifier {
     let role: WidgetTextRole
     let weight: Font.Weight?
     let lines: Int
+    let smallest: Double?
 
     func body(content: Content) -> some View {
         content
             .font(theme.font(size: role.size * hundred / 100, weight: weight ?? role.weight, arabic: l10n.language == .ar))
             .monospacedDigit()
             .lineLimit(lines)
-            .minimumScaleFactor(lines == 1 ? 0.6 : 0.8)
+            .minimumScaleFactor(smallest ?? (lines == 1 ? 0.6 : 0.8))
     }
 }
 
 extension View {
     /// `lines` goes in here: a line limit around this one would do nothing.
-    func widgetText(_ role: WidgetTextRole, weight: Font.Weight? = nil, lines: Int = 1) -> some View {
-        modifier(WidgetTextStyle(role: role, weight: weight, lines: lines))
+    /// `smallest` is how far the text may shrink before it is cut.
+    func widgetText(
+        _ role: WidgetTextRole, weight: Font.Weight? = nil, lines: Int = 1, smallest: Double? = nil
+    ) -> some View {
+        modifier(WidgetTextStyle(role: role, weight: weight, lines: lines, smallest: smallest))
     }
+
+    /// A channel's name. A long one is cut while it can still be read.
+    func widgetChannelText(_ role: WidgetTextRole) -> some View { widgetText(role, smallest: 0.85) }
 }
 
 extension EnvironmentValues {
