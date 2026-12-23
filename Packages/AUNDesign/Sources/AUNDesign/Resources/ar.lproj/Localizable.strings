@@ -1417,7 +1417,7 @@
 "viewer.explore.language" = "لغة المحتوى";
 "viewer.explore.en" = "الإنجليزية";
 "viewer.explore.ar" = "العربية";
-"viewer.explore.categories" = "الفئات";
+"viewer.explore.categories" = "التصنيفات";
 "viewer.explore.channels" = "قنوات جديدة";
 "viewer.explore.week" = "رائج هذا الأسبوع";
 "viewer.explore.new" = "جديد هذا الأسبوع";
@@ -1447,7 +1447,7 @@
 "viewer.rail.latest" = "أحدث المرئيات";
 "viewer.rail.featured" = "مرئيات مختارة";
 "viewer.rail.top" = "الأبرز في %@";
-"viewer.filter.title" = "عوامل التصفية";
+"viewer.filter.title" = "المرشحات";
 "viewer.filter.date" = "تاريخ الرفع";
 "viewer.filter.date.hour" = "آخر ساعة";
 "viewer.filter.date.today" = "اليوم";
@@ -1461,13 +1461,13 @@
 "viewer.filter.language" = "اللغة";
 "viewer.filter.language.en" = "الإنجليزية";
 "viewer.filter.language.ar" = "العربية";
-"viewer.filter.category" = "الفئة";
+"viewer.filter.category" = "التصنيف";
 "viewer.filter.sort" = "الترتيب";
 "viewer.filter.sort.relevance" = "الصلة";
 "viewer.filter.sort.date" = "تاريخ الرفع";
 "viewer.filter.sort.popular" = "الأكثر مشاهدة";
 "viewer.filter.verified" = "الموثّق فقط";
-"viewer.filter.clear" = "محو عوامل التصفية";
+"viewer.filter.clear" = "مسح المرشحات";
 "viewer.filter.apply" = "عرض النتائج";
 "viewer.search.post" = "منشورات";
 "viewer.short.previous" = "المقطع القصير السابق";

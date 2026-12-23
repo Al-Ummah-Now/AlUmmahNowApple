@@ -6,7 +6,7 @@ enum ViewerDetailFrames {
         let arabic = language == "ar"
         let channel = arabic ? "الأمة الآن" : "Al Ummah Now"
         let playlist = arabic ? "مرئيات مختارة" : "Selected videos"
-        let filters = arabic ? "عوامل التصفية" : "Filters"
+        let filters = arabic ? "المرشحات" : "Filters"
         let shorts = arabic ? "المقاطع القصيرة" : "Shorts"
         for (query, row, name, index) in [
             (arabic ? "الكهف" : "Kahf", filters, "search-filters", 39), (channel, channel, "channel", 40),
