@@ -23,6 +23,8 @@ struct StudioWidgetUpdaterTests {
         let failure = OSAllocatedUnfairLock<CoreError?>(initialState: nil)
         /// Runs while the server is asked.
         let during = OSAllocatedUnfairLock<(@Sendable () async -> Void)?>(initialState: nil)
+        /// Held as the app holds its own: the session knows the updater only weakly.
+        private var updaters: [StudioWidgetUpdater] = []
 
         isolated deinit { try? FileManager.default.removeItem(at: store.folder) }
 
@@ -34,7 +36,9 @@ struct StudioWidgetUpdaterTests {
             let made = StudioWidgetUpdater(
                 session: session, store: store, system: system, defaults: defaults, language: .en,
                 now: { [weak self] in self?.now ?? Date() }, source: { _ in server })
-            return try #require(made)
+            let updater = try #require(made)
+            updaters.append(updater)
+            return updater
         }
 
         private var source: WidgetSource {

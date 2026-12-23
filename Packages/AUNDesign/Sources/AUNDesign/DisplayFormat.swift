@@ -141,7 +141,7 @@ public enum DisplayFormat {
         return language == .ar ? text.replacingOccurrences(of: "،", with: "") : text
     }
 
-    /// A weekday (1 is Sunday, as `Calendar` counts) in short: "Mon", «الاثنين».
+    /// A weekday (1 is Sunday, as `Calendar` counts) in short: "Mon", «اثنين».
     public static func weekday(_ weekday: Int, _ language: AppLanguage) -> String {
         // 4 January 1970 was a Sunday.
         let day = Date(timeIntervalSince1970: Double(weekday + 2) * 86400)

@@ -75,6 +75,15 @@ status_bar_overrides() { # udid lang
   xcrun simctl status_bar "$1" override "${rest[@]}"
 }
 
+# Why a widget stayed blank: what its extension and the system's widget service said, and the extension's crash reports.
+widget_logs() { # udid folder
+  mkdir -p "$2"
+  xcrun simctl spawn "$1" log show --last 15m --info --debug --style compact --predicate \
+    'process == "StudioWidgets" OR (process == "chronod" AND eventMessage CONTAINS[c] "studio") OR eventMessage CONTAINS "StudioWidgets"' \
+    2>&1 | tail -n 20000 > "$2/widgets.log" || true
+  find "$HOME/Library/Logs/DiagnosticReports" -name "StudioWidgets*" -exec cp {} "$2/" \; 2>/dev/null || true
+}
+
 # Runs one target's StoreScreenshots test and files its attachments as <app>/<locale>/<device>-….png.
 filing_failed=0
 shoot() { # app scheme destination device themes [udid]
@@ -98,7 +107,8 @@ shoot() { # app scheme destination device themes [udid]
   # chrome matches the app: the status bar's app name comes from the app's InfoPlist.strings and the clock uses Arabic digits.
   local only=("-only-testing:${scheme}UITests/StoreScreenshots${AUN_SCREENSHOT_TEST:-}")
   if [[ "$app" == studio-widgets-* ]]; then
-    only=(-only-testing:AUNStudioWidgetsTests/WidgetFrames "-only-testing:${scheme}UITests/WidgetScreenshots")
+    only=("-only-testing:${scheme}UITests/WidgetScreenshots${AUN_SCREENSHOT_TEST:-}")
+    [[ -n "${AUN_SCREENSHOT_TEST:-}" ]] || only+=(-only-testing:AUNStudioWidgetsTests/WidgetFrames)
   fi
   local lang
   for lang in ${AUN_SCREENSHOT_LANGUAGES//,/ }; do
@@ -152,6 +162,7 @@ shoot() { # app scheme destination device themes [udid]
         -resultBundlePath "$bundle"; then
         break
       fi
+      [[ "$app" == studio-widgets-ios ]] && widget_logs "$udid" "$OUT/$app/logs-$lang-$attempt"
       ((attempt == 2)) && return 1
       echo "screenshot pass $app $device $lang failed, retrying once"
       if [[ "$device" == iphone || "$device" == ipad ]]; then
