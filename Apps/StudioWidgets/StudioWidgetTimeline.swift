@@ -10,18 +10,6 @@ struct StudioWidgetEntry: TimelineEntry {
     let snapshot: WidgetSnapshot?
 }
 
-extension WidgetSnapshot {
-    /// What the app left; the sample numbers in the simulator's Debug build, which has no shared folder, so a widget can be
-    /// looked at on a real Home Screen there.
-    fileprivate static func saved() -> WidgetSnapshot? {
-        let store = WidgetSnapshotStore.shared()
-        #if DEBUG && targetEnvironment(simulator)
-            if store?.read() == nil { return WidgetSamples.snapshot() }
-        #endif
-        return store?.read()
-    }
-}
-
 /// Draws what the app left. It has no sign-in and asks no server: the app reads new numbers and then reloads the widgets.
 enum StudioWidgetTimeline {
     static func entry(_ need: WidgetNeed, preview: Bool) -> StudioWidgetEntry {

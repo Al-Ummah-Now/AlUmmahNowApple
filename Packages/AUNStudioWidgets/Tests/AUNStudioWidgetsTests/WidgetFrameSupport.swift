@@ -5,7 +5,7 @@ import XCTest
 
 @testable import AUNStudioWidgets
 
-/// The made-up channel of the review pictures, with thumbnails drawn here.
+/// The made-up channels of the review pictures, with thumbnails and channel pictures drawn here.
 @MainActor
 struct FrameData {
     let store: WidgetSnapshotStore
@@ -20,8 +20,15 @@ struct FrameData {
             XCTAssertTrue(try store.saveArt(FrameImage.png(image), name: "frame-\(index).jpg"))
             names.append("frame-\(index).jpg")
         }
+        for index in 0..<2 {
+            let renderer = ImageRenderer(content: FrameAvatar(index: index).frame(width: 160, height: 160))
+            XCTAssertTrue(try store.saveArt(FrameImage.png(try XCTUnwrap(renderer.cgImage)), name: "avatar-\(index).jpg"))
+        }
         art = names
     }
+
+    /// The second channel's ID (`WidgetSamples`).
+    static let second = "sample-second"
 
     private static let titles: [AppLanguage: [String]] = [
         .en: [
@@ -36,8 +43,12 @@ struct FrameData {
 
     static let now = ISO8601DateFormatter().date(from: "2026-12-23T14:24:00Z")!
 
-    func snapshot(_ language: AppLanguage, theme: FanousThemeID = .lantern, onAir: Bool = true) -> WidgetSnapshot {
-        var snapshot = WidgetSamples.snapshot(language: language, themeID: theme.rawValue, onAir: onAir, now: Self.now)
+    func snapshot(
+        _ language: AppLanguage, theme: FanousThemeID = .lantern, onAir: Bool = true, several: Bool = false
+    ) -> WidgetSnapshot {
+        var snapshot = WidgetSamples.snapshot(
+            language: language, themeID: theme.rawValue, onAir: onAir, several: several, now: Self.now)
+        if several { nameSecond(&snapshot, language) }
         let titles = Self.titles[language] ?? []
         snapshot.channels[0].name = language == .ar ? "حديقة الصباح" : "Morning Garden"
         for period in WidgetNeed.periods {
@@ -52,6 +63,42 @@ struct FrameData {
         snapshot.channels[0].live?.onAir?.title = stream
         for index in 0..<3 { snapshot.channels[0].live?.upcoming[index].title = stream }
         return snapshot
+    }
+
+    private func nameSecond(_ snapshot: inout WidgetSnapshot, _ language: AppLanguage) {
+        let arabic = language == .ar
+        snapshot.channels[0].picture = "avatar-0.jpg"
+        snapshot.channels[1].picture = "avatar-1.jpg"
+        snapshot.channels[1].name = arabic ? "ورشة الخشب والخط العربي" : "The Old Harbour Woodwork Shop"
+        let titles =
+            arabic
+            ? ["صنع كرسي من خشب الزيتون", "أدوات النجار الأولى", "خط الثلث خطوة بخطوة", "ترميم باب قديم", "رف كتب بسيط"]
+            : [
+                "A chair from olive wood", "A joiner’s first tools", "Carving letters by hand", "An old door made new",
+                "A simple shelf",
+            ]
+        for period in WidgetNeed.periods {
+            for index in titles.indices {
+                snapshot.channels[1].top[period.rawValue]?.videos[index].title = titles[index]
+                snapshot.channels[1].top[period.rawValue]?.videos[index].art = art[(index + 2) % art.count]
+            }
+        }
+        snapshot.channels[1].latest?.video?.title = titles[0]
+        snapshot.channels[1].latest?.video?.art = art[2]
+        for index in 0..<3 {
+            snapshot.channels[1].live?.upcoming[index].title = arabic ? "من الورشة مباشرة" : "Live from the workshop"
+        }
+    }
+}
+
+private struct FrameAvatar: View {
+    let index: Int
+
+    var body: some View {
+        ZStack {
+            Color(hue: index == 0 ? 0.36 : 0.08, saturation: 0.55, brightness: index == 0 ? 0.5 : 0.62)
+            Image(systemName: index == 0 ? "leaf.fill" : "hammer.fill").font(.system(size: 84)).foregroundStyle(.white)
+        }
     }
 }
 

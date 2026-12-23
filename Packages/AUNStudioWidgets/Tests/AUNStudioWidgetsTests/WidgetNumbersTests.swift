@@ -193,4 +193,13 @@ struct WidgetDrawingTests {
         #expect(!text.contains("⟦"))
         if language == .ar { #expect(text.rangeOfCharacter(from: CharacterSet(charactersIn: "0123456789")) == nil) }
     }
+
+    @Test func theSampleChannelsDiffer() {
+        let snapshot = WidgetSamples.snapshot(several: true, now: testNow)
+        #expect(!WidgetSamples.snapshot(now: testNow).hasSeveralChannels)
+        #expect(snapshot.hasSeveralChannels)
+        #expect(Set(snapshot.channels.map(\.name)).count == 2)
+        #expect(Set(snapshot.channels.map { $0.days?.numbers(.days28)?.total(.views) }).count == 2)
+        #expect(snapshot.channels.allSatisfy { $0.days?.days.allSatisfy { $0.views > 0 } == true })
+    }
 }

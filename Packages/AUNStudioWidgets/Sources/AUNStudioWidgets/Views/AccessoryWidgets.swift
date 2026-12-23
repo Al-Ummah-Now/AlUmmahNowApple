@@ -53,11 +53,15 @@ struct AccessoryWidget: View {
                 metric == .subscribers
                 ? DisplayFormat.count(channel.days?.subscribers ?? 0, language) : metric.text(numbers.total(metric), language)
             let change = numbers.change(metric).map { DisplayFormat.percent($0, language, signed: true) }
-            detail = DisplayFormat.meta([change, context.days], language)
+            // The channel has taken the place of the widget's name over the number.
+            detail = DisplayFormat.meta([context.namesChannel ? context.title : nil, change, context.days], language)
             values = numbers.values(metric)
             lastIsOpen = numbers.lastIsOpen(at: context.now)
         }
     }
+
+    /// Whose number it is, once there are several channels.
+    private var channel: String? { context.flatMap { $0.namesChannel ? $0.channelName : nil } }
 
     @ViewBuilder private func content(_ facts: Facts) -> some View {
         switch size {
@@ -68,16 +72,21 @@ struct AccessoryWidget: View {
                     Image(systemName: kind.icon).font(.system(size: 13, weight: .semibold))
                     Text(facts.value).font(.system(size: 16, weight: .bold)).monospacedDigit().minimumScaleFactor(0.5)
                         .lineLimit(1).widgetAccentable()
+                    if let channel { Text(channel).font(.system(size: 9)).lineLimit(1) }
                 }
                 .padding(.horizontal, 5)
             }
         case .inline:
-            Label("\(facts.value) \(l10n("widget.\(kind.name).title"))", systemImage: kind.icon)
+            Label(
+                DisplayFormat.meta(["\(facts.value) \(l10n("widget.\(kind.name).title"))", channel], l10n.language),
+                systemImage: kind.icon)
         default:
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Label(l10n("widget.\(kind.name).title"), systemImage: kind.icon).font(.caption).fontWeight(.semibold)
-                        .widgetAccentable()
+                    Label(channel ?? l10n("widget.\(kind.name).title"), systemImage: kind.icon).font(.caption).fontWeight(
+                        .semibold
+                    )
+                    .widgetAccentable()
                     Text(facts.value).font(.title2).fontWeight(.bold).monospacedDigit()
                     Text(facts.detail).font(.caption2).foregroundStyle(.secondary)
                 }

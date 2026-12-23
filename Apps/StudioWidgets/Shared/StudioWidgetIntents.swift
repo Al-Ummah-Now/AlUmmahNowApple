@@ -13,7 +13,6 @@ struct StudioWidgetIntent: WidgetConfigurationIntent {
         LocalizedStringResource("widget.intent.about", defaultValue: "Your channel’s numbers for the period you choose."))
     static let isDiscoverable = false
 
-    /// None follows the channel open in Studio.
     @Parameter(title: LocalizedStringResource("widget.intent.channel", defaultValue: "Channel"))
     var channel: WidgetChannelEntity?
 
@@ -48,22 +47,43 @@ enum WidgetPeriod: Int, AppEnum {
     var range: AnalyticsRange { AnalyticsRange(rawValue: rawValue) ?? .days28 }
 }
 
-/// One of the signed-in person's channels, from what the app saved.
+/// What a widget's channel can be: one of the signed-in person's, from what the app saved, or the one open in Studio.
 struct WidgetChannelEntity: AppEntity {
     static let typeDisplayRepresentation = TypeDisplayRepresentation(
         name: LocalizedStringResource("widget.intent.channel", defaultValue: "Channel"))
     static let defaultQuery = WidgetChannelQuery()
+    /// The channel open in Studio.
+    static let openID = "open"
 
     let id: String
     let name: String
+    /// For the open one, which channel that is now.
+    var detail: String?
+    var picture: Data?
 
-    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+    var displayRepresentation: DisplayRepresentation {
+        let image: DisplayRepresentation.Image? = picture.map { DisplayRepresentation.Image(data: $0, displayStyle: .circular) }
+        let subtitle: LocalizedStringResource? = detail.map { "\($0)" }
+        return DisplayRepresentation(title: "\(name)", subtitle: subtitle, image: image)
+    }
+
+    /// Nil follows Studio.
+    var channelID: String? { id == Self.openID ? nil : id }
 }
 
 struct WidgetChannelQuery: EntityQuery {
+    /// With one channel there is nothing to pick: the list has only that one.
     func suggestedEntities() async throws -> [WidgetChannelEntity] {
-        guard let snapshot = WidgetSnapshotStore.shared()?.read() else { return [] }
-        return snapshot.channels.map { WidgetChannelEntity(id: $0.id, name: $0.displayName(snapshot.language)) }
+        let snapshot = WidgetSnapshot.saved()
+        let open = open(snapshot)
+        guard let snapshot, snapshot.hasSeveralChannels else { return [open] }
+        let store = WidgetSnapshotStore.shared()
+        return [open]
+            + snapshot.channels.filter { $0.canSeeNumbers || $0.canSeeLive }.map { channel in
+                WidgetChannelEntity(
+                    id: channel.id, name: channel.displayName(snapshot.language),
+                    picture: channel.picture.flatMap { store?.artURL($0) }.flatMap { try? Data(contentsOf: $0) })
+            }
     }
 
     /// A channel that is gone keeps its place under its ID: dropping it here would make the widget show another channel's
@@ -72,14 +92,39 @@ struct WidgetChannelQuery: EntityQuery {
         let known = try await suggestedEntities()
         return identifiers.map { id in known.first { $0.id == id } ?? WidgetChannelEntity(id: id, name: "–") }
     }
+
+    func defaultResult() async -> WidgetChannelEntity? { open(.saved()) }
+
+    private func open(_ snapshot: WidgetSnapshot?) -> WidgetChannelEntity {
+        let language = snapshot?.language ?? .device()
+        let channel = snapshot?.channel(nil)?.displayName(language)
+        if let channel, snapshot?.hasSeveralChannels == false {
+            return WidgetChannelEntity(id: WidgetChannelEntity.openID, name: channel)
+        }
+        return WidgetChannelEntity(
+            id: WidgetChannelEntity.openID, name: L10n(language)("widget.intent.channel.open"), detail: channel)
+    }
+}
+
+extension WidgetSnapshot {
+    /// What the app left; the sample numbers of two channels in the simulator's Debug build, which has no shared folder, so
+    /// widgets can be looked at on a real Home Screen there.
+    static func saved() -> WidgetSnapshot? {
+        let snapshot = WidgetSnapshotStore.shared()?.read()
+        #if DEBUG && targetEnvironment(simulator)
+            return snapshot ?? WidgetSamples.snapshot(several: true)
+        #else
+            return snapshot
+        #endif
+    }
 }
 
 extension WidgetNeed {
     init(kind: StudioWidgetKind, intent: StudioWidgetIntent) {
-        self.init(kind: kind, channelID: intent.channel?.id, period: intent.period.range)
+        self.init(kind: kind, channelID: intent.channel?.channelID, period: intent.period.range)
     }
 
     init(kind: StudioWidgetKind, intent: StudioChannelWidgetIntent) {
-        self.init(kind: kind, channelID: intent.channel?.id)
+        self.init(kind: kind, channelID: intent.channel?.channelID)
     }
 }

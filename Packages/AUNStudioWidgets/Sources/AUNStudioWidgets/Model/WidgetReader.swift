@@ -155,13 +155,16 @@ public struct WidgetReader: Sendable {
         return DateInterval(start: calendar.date(byAdding: .day, value: -(count - 1), to: today) ?? today, end: max(today, now))
     }
 
+    /// Saves a channel's picture for the widgets and for the list of channels in their edit sheet.
+    public func savePicture(_ url: URL) async { _ = await saveArt(url, pixels: WidgetSnapshotStore.picturePixels) }
+
     /// The saved file's name; nil when there is no picture or it could not be read. The widget draws its own then.
-    private func saveArt(_ url: URL?) async -> String? {
+    private func saveArt(_ url: URL?, pixels: Int = WidgetSnapshotStore.artPixels) async -> String? {
         guard let url else { return nil }
         let name = WidgetSnapshotStore.artName(url)
         if store.hasArt(name) { return name }
         do {
-            return try store.saveArt(try await source.art(url), name: name) ? name : nil
+            return try store.saveArt(try await source.art(url), name: name, pixels: pixels) ? name : nil
         } catch {
             return nil
         }
