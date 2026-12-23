@@ -47,11 +47,27 @@ struct WidgetHeader: View {
     let context: WidgetContext
     var showsPeriod = true
     var showsChannel = true
+    @Environment(\.widgetTextScale) private var scale
 
     var body: some View {
+        if scale > 1, !context.namesChannel {
+            // The only channel's name is no news, and the icon says what the title does: they go before a word is cut.
+            ViewThatFits(in: .horizontal) {
+                if showsChannel { line(showsChannel: true) }
+                line(showsChannel: false)
+                line(showsChannel: false, showsIcon: false)
+            }
+        } else {
+            line(showsChannel: showsChannel)
+        }
+    }
+
+    private func line(showsChannel: Bool, showsIcon: Bool = true) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: context.kind.icon).widgetText(.body, weight: .semibold).foregroundStyle(Fanous.accent)
-                .widgetAccentable()
+            if showsIcon {
+                Image(systemName: context.kind.icon).widgetText(.body, weight: .semibold).foregroundStyle(Fanous.accent)
+                    .widgetAccentable()
+            }
             Group {
                 if context.namesChannel, !showsChannel {
                     Text(context.channelName).widgetChannelText(.title)
@@ -133,6 +149,7 @@ struct WidgetChange: View {
 }
 
 struct WidgetArrow: View {
+    @Environment(\.widgetTextScale) private var scale
     let text: String
     /// Nil when nothing changed.
     let rises: Bool?
@@ -142,7 +159,7 @@ struct WidgetArrow: View {
         HStack(spacing: 3) {
             if let rises {
                 Image(systemName: rises ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill").imageScale(.small)
-                    .font(.system(size: role.size * 0.7))
+                    .font(.system(size: role.size(scale) * 0.7))
             }
             Text(text).widgetText(role)
         }
@@ -160,19 +177,33 @@ struct WidgetArrow: View {
 
 /// The first day, the time of the numbers, and today's count under a chart.
 struct WidgetChartFooter: View {
+    @Environment(\.widgetTextScale) private var scale
     let context: WidgetContext
     let numbers: WidgetNumbers
     let metric: WidgetMetric
 
     var body: some View {
+        if scale > 1 {
+            // The time of the numbers is never cut: the days beside it make room.
+            ViewThatFits(in: .horizontal) {
+                line()
+                line(showsFirst: false)
+                line(showsFirst: false, showsLast: false)
+            }
+        } else {
+            line()
+        }
+    }
+
+    private func line(showsFirst: Bool = true, showsLast: Bool = true) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            if let first = numbers.days.first?.start {
+            if showsFirst, let first = numbers.days.first?.start {
                 Text(ChartScale.day(first, context.language)).foregroundStyle(Fanous.textMuted)
             }
-            Spacer(minLength: 0)
+            if showsFirst || !showsLast { Spacer(minLength: 0) }
             WidgetFreshness(context: context)
-            Spacer(minLength: 0)
-            if let last = numbers.days.last {
+            if showsLast { Spacer(minLength: 0) }
+            if showsLast, let last = numbers.days.last {
                 Text(lastDay(last)).fontWeight(.semibold).foregroundStyle(Fanous.textSecondary)
             }
         }
@@ -197,23 +228,28 @@ struct WidgetStat: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(label).widgetText(.note).foregroundStyle(Fanous.textSecondary)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value).widgetText(.title).foregroundStyle(Fanous.textPrimary).layoutPriority(1)
-                if let note { Text(note).widgetText(.note).foregroundStyle(Fanous.textMuted) }
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) { figures }
+                VStack(alignment: .leading, spacing: 0) { figures }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var figures: some View {
+        Text(value).widgetText(.title).foregroundStyle(Fanous.textPrimary).layoutPriority(1)
+        if let note { Text(note).widgetText(.note).foregroundStyle(Fanous.textMuted) }
     }
 }
 
 /// A named share as a gold bar on its track.
 struct WidgetShareBar: View {
-    @Environment(\.fanous) private var theme
+    @Environment(\.widgetTheme) private var shared
     /// 0–1.
     let share: Double
 
     var body: some View {
-        let gold = WidgetGold(theme)
+        let gold = WidgetGold(shared.theme)
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule().fill(gold.ghost.opacity(0.25))
@@ -233,14 +269,14 @@ struct WidgetDivider: View {
 
 /// A saved thumbnail, or the theme's pattern when the video has none.
 struct WidgetArt: View {
-    @Environment(\.fanous) private var theme
+    @Environment(\.widgetTheme) private var shared
     @Environment(\.layoutDirection) private var direction
     let url: URL?
     var radius: CGFloat = 8
 
     var body: some View {
         LinearGradient(
-            colors: [Color(theme.colors.surfaceRaised), Color(theme.colors.heroStart)], startPoint: .topLeading,
+            colors: [Color(shared.theme.colors.surfaceRaised), Color(shared.theme.colors.heroStart)], startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
         .overlay {
@@ -251,13 +287,13 @@ struct WidgetArt: View {
                     image.resizable().scaledToFill()
                 }
             } else {
-                StarPattern(color: Color(theme.colors.primary), rtl: direction == .rightToLeft).opacity(0.5)
+                StarPattern(color: Color(shared.theme.colors.primary), rtl: direction == .rightToLeft).opacity(0.5)
                 Image(systemName: "play.fill").foregroundStyle(Fanous.accent)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: radius))
         .overlay {
-            RoundedRectangle(cornerRadius: radius).strokeBorder(Color(theme.colors.primary).opacity(0.35), lineWidth: 0.7)
+            RoundedRectangle(cornerRadius: radius).strokeBorder(Color(shared.theme.colors.primary).opacity(0.35), lineWidth: 0.7)
         }
         .accessibilityHidden(true)
     }

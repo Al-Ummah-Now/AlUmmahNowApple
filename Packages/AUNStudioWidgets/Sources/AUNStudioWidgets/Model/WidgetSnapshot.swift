@@ -324,6 +324,19 @@ public struct WidgetAudience: Codable, Equatable, Sendable {
         self.devices = devices
     }
 
+    /// At most `count` rows. The countries left out are in the last one, the remainder, so the rows still add up.
+    func topCountries(_ count: Int) -> [AudienceStats.Row] {
+        guard countries.count > count, count > 0 else { return countries }
+        // The server's own remainder stays at the end.
+        let named = countries.filter { $0.key != AudienceStats.otherKey }
+        let shown = named.prefix(count - 1)
+        let rest = named.dropFirst(count - 1) + countries.filter { $0.key == AudienceStats.otherKey }
+        return shown + [
+            AudienceStats.Row(
+                key: AudienceStats.otherKey, views: rest.reduce(0) { $0 + $1.views }, share: rest.reduce(0) { $0 + $1.share })
+        ]
+    }
+
     init(_ stats: AudienceStats, readAt: Date) {
         self.init(
             readAt: readAt, totalViews: stats.totalViews,

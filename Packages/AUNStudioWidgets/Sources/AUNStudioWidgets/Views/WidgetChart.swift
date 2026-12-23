@@ -5,7 +5,7 @@ import SwiftUI
 struct WidgetChart: View {
     enum Style { case area, bars }
 
-    @Environment(\.fanous) private var theme
+    @Environment(\.widgetTheme) private var shared
     @Environment(\.layoutDirection) private var direction
     let values: [Double]
     /// The period before, drawn as a quiet line on the same scale.
@@ -23,7 +23,7 @@ struct WidgetChart: View {
         Canvas { context, size in
             let plot = WidgetPlot(
                 values: values, top: max(values.max() ?? 0, previous?.max() ?? 0), size: size, rtl: direction == .rightToLeft)
-            let gold = WidgetGold(theme)
+            let gold = WidgetGold(shared.theme)
             rule(at: plot.floor, gold.rule, dash: [], in: &context, size)
             if showsTop, let highest = values.max(), highest > 0 {
                 rule(at: plot.y(highest), gold.ghost.opacity(0.6), dash: [1.5, 3], in: &context, size)
