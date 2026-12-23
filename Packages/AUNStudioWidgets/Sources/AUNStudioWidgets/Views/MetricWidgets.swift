@@ -39,7 +39,7 @@ struct MetricWidget: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if context.namesChannel { note(context.title) }
                 changeMark(.body)
-                if !context.namesChannel { note(context.days) }
+                if !context.namesChannel || context.isOld { note(context.days) }
             }
             chart.frame(minHeight: 16, maxHeight: .infinity).padding(.top, 2)
             WidgetSmallFooter(context: context)
@@ -92,6 +92,12 @@ struct MetricWidget: View {
 
     // MARK: Large
 
+    /// A day's average. A fraction only says something about a small one.
+    private var average: Double {
+        let average = numbers.average(metric)
+        return average < 10 ? average : average.rounded()
+    }
+
     private var large: some View {
         VStack(alignment: .leading, spacing: 5) {
             WidgetHeader(context: context)
@@ -112,7 +118,7 @@ struct MetricWidget: View {
                         label: l10n("widget.best"), value: metric.text(metric.value(best), l10n.language),
                         note: ChartScale.day(day, l10n.language))
                 }
-                WidgetStat(label: l10n("widget.average"), value: metric.text(numbers.average(metric), l10n.language))
+                WidgetStat(label: l10n("widget.average"), value: metric.text(average, l10n.language))
                 if let average = numbers.averageView {
                     WidgetStat(
                         label: l10n("studio.analytics.averageView"), value: DisplayFormat.duration(average, l10n.language))
@@ -195,12 +201,13 @@ struct OverviewWidget: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 5) {
                 Image(systemName: context.kind.icon).widgetText(.body, weight: .semibold).foregroundStyle(Fanous.accent)
-                Text(context.channelName).widgetText(.title).foregroundStyle(Fanous.textPrimary)
+                Text(context.channelName).widgetChannelText(.title).foregroundStyle(Fanous.textPrimary)
             }
             WidgetFigure(text: value(.views))
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(l10n("studio.analytics.views")).widgetText(.note).foregroundStyle(Fanous.textSecondary)
                 mark(.views, .note)
+                if context.isOld { Text(context.days).widgetText(.note).foregroundStyle(Fanous.textMuted) }
             }
             Spacer(minLength: 2)
             WidgetDivider()
@@ -208,7 +215,7 @@ struct OverviewWidget: View {
             line(.subscribers)
             line(.watchTime)
             HStack(spacing: 6) {
-                Text(context.days).widgetText(.note).foregroundStyle(Fanous.textMuted)
+                if !context.isOld { Text(context.days).widgetText(.note).foregroundStyle(Fanous.textMuted) }
                 Spacer(minLength: 0)
                 WidgetFreshness(context: context, short: true)
             }
@@ -257,7 +264,7 @@ struct OverviewWidget: View {
             Image(systemName: context.kind.icon).widgetText(.body, weight: .semibold).foregroundStyle(Fanous.accent)
                 .widgetAccentable()
             if let picture = context.picture { WidgetPicture(url: picture, side: 18) }
-            Text(context.channelName).widgetText(.title).foregroundStyle(Fanous.textPrimary)
+            Text(context.channelName).widgetChannelText(.title).foregroundStyle(Fanous.textPrimary)
             Spacer(minLength: 0)
         }
     }

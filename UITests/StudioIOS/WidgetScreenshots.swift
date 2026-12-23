@@ -84,8 +84,7 @@ final class WidgetScreenshots: XCTestCase {
             /// Studio's name under its icon.
             let studio: String
             let editWidget: String
-            /// Studio's own words in the edit sheet (`widget.intent.channel`, `.channel.open`, `widget.sample.channel.second`).
-            let channel: String
+            /// Studio's own words in the edit sheet (`widget.intent.channel.open`, `widget.sample.channel.second`).
             let open: String
             let second: String
 
@@ -93,11 +92,10 @@ final class WidgetScreenshots: XCTestCase {
                 language == "ar"
                     ? Words(
                         edit: "تعديل", add: "إضافة", done: "تم", studio: "الاستوديو", editWidget: "تعديل الأداة",
-                        channel: "القناة",
                         open: "القناة المفتوحة", second: "قناة ثانية للمثال")
                     : Words(
                         edit: "Edit", add: "Add Widget", done: "Done", studio: "Studio", editWidget: "Edit Widget",
-                        channel: "Channel", open: "The one open", second: "Second sample channel")
+                        open: "The one open", second: "Second sample channel")
             }
         }
 
@@ -164,8 +162,9 @@ final class WidgetScreenshots: XCTestCase {
             widget.press(forDuration: 1.5)
             try tap(board, words.editWidget)
             let any = board.descendants(matching: .any)
-            let row = any.matching(NSPredicate(format: "label CONTAINS %@", words.channel)).firstMatch
-            try XCTSkipUnless(row.waitForExistence(timeout: 15), "no edit sheet")
+            // The sheet opens before it has read the widget's choice.
+            let row = any.matching(NSPredicate(format: "label CONTAINS %@", words.open)).firstMatch
+            try XCTSkipUnless(row.waitForExistence(timeout: 30), "no channel in the edit sheet")
             RunLoop.current.run(until: Date().addingTimeInterval(2))
             keep(XCUIScreen.main.screenshot(), "5-settings", "real-edit-sheet-\(language)")
             try tap(board, words.open)

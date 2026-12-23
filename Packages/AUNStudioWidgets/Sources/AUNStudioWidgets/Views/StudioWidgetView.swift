@@ -135,10 +135,16 @@ struct WidgetMessage: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: kind.icon).widgetText(.body, weight: .semibold).foregroundStyle(Fanous.accent)
-                Text(isSmall ? channel ?? title : title).widgetText(.title).foregroundStyle(Fanous.textPrimary)
-                    .layoutPriority(1)
+                Group {
+                    if isSmall, let channel {
+                        Text(channel).widgetChannelText(.title)
+                    } else {
+                        Text(title).widgetText(.title)
+                    }
+                }
+                .foregroundStyle(Fanous.textPrimary).layoutPriority(1)
                 Spacer(minLength: 0)
-                if !isSmall, let channel { Text(channel).widgetText(.note).foregroundStyle(Fanous.textSecondary) }
+                if !isSmall, let channel { Text(channel).widgetChannelText(.note).foregroundStyle(Fanous.textSecondary) }
             }
             Spacer(minLength: 0)
             Image(systemName: state.icon).font(.system(size: 22)).foregroundStyle(Fanous.textMuted).accessibilityHidden(true)

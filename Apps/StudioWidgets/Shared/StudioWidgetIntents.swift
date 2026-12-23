@@ -56,15 +56,20 @@ struct WidgetChannelEntity: AppEntity {
     static let openID = "open"
 
     let id: String
-    let name: String
+    /// Nil for the one open in Studio among several: the system reads that title in the language of its own sheet.
+    let name: String?
     /// For the open one, which channel that is now.
     var detail: String?
     var picture: Data?
 
     var displayRepresentation: DisplayRepresentation {
-        let image: DisplayRepresentation.Image? = picture.map { DisplayRepresentation.Image(data: $0, displayStyle: .circular) }
+        let title: LocalizedStringResource =
+            name.map { "\($0)" } ?? LocalizedStringResource("widget.intent.channel.open", defaultValue: "The one open in Studio")
+        let image =
+            picture.map { DisplayRepresentation.Image(data: $0, displayStyle: .circular) }
+            ?? DisplayRepresentation.Image(systemName: "person.crop.circle.fill")
         let subtitle: LocalizedStringResource? = detail.map { "\($0)" }
-        return DisplayRepresentation(title: "\(name)", subtitle: subtitle, image: image)
+        return DisplayRepresentation(title: title, subtitle: subtitle, image: image)
     }
 
     /// Nil follows Studio.
@@ -101,8 +106,7 @@ struct WidgetChannelQuery: EntityQuery {
         if let channel, snapshot?.hasSeveralChannels == false {
             return WidgetChannelEntity(id: WidgetChannelEntity.openID, name: channel)
         }
-        return WidgetChannelEntity(
-            id: WidgetChannelEntity.openID, name: L10n(language)("widget.intent.channel.open"), detail: channel)
+        return WidgetChannelEntity(id: WidgetChannelEntity.openID, name: nil, detail: channel)
     }
 }
 
