@@ -9,12 +9,12 @@ import Testing
 // Pre-encoded renditions (E19 19.3, D11): the rung encoder's output, the pipeline, and how the upload queue runs it.
 
 /// One ordered log shared by the fakes, so tests can check what happened before what.
-private actor CallLog {
+actor CallLog {
     var calls: [String] = []
     func add(_ call: String) { calls.append(call) }
 }
 
-private struct FakePackaging: RenditionPackaging {
+struct FakePackaging: RenditionPackaging {
     var rungs: [HLSRung] = [
         HLSRung(
             name: "360p", width: 640, height: 360, maxrate: 1_000_000, bufsize: 2_000_000, audioBitrate: 96_000,
@@ -66,7 +66,7 @@ private actor LoggingRenditions: RenditionsServicing {
     }
 }
 
-private actor MinimalStudio: StudioServicing {
+actor MinimalStudio: StudioServicing {
     let log: CallLog
     init(log: CallLog) { self.log = log }
 
@@ -92,7 +92,7 @@ private actor MinimalStudio: StudioServicing {
 private let info = SourceVideoInfo(
     codedWidth: 1920, codedHeight: 1080, rotation: 0, fps: 30, hasAudio: true, durationSeconds: 10)
 
-private func preEncoder(
+func preEncoder(
     log: CallLog, packaging: FakePackaging = FakePackaging(), encode: PreEncoder.Encode? = nil
 ) -> PreEncoder {
     var encoder = PreEncoder(
@@ -426,175 +426,5 @@ extension MinimalStudio {
     func channelStats(channelID: String, period: DateInterval) async throws -> ChannelStats { ChannelStats(totalViews: 0) }
     func videoStats(videoID: String, period: DateInterval) async throws -> VideoStats {
         VideoStats(videoID: videoID, title: "", views: 0)
-    }
-}
-
-/// Lets an encode through once opened; until then it waits (and stops when cancelled).
-private final class Gate: @unchecked Sendable {
-    private let lock = NSLock()
-    private var open = false
-    private var began: [String] = []
-    func opens() { lock.withLock { open = true } }
-    var isOpen: Bool { lock.withLock { open } }
-    func begin(_ file: String) { lock.withLock { if !began.contains(file) { began.append(file) } } }
-    var files: [String] { lock.withLock { began } }
-}
-
-/// "Pause new uploads" and "Pause everything now" (the same controls as web and desktop Studio).
-@MainActor
-@Suite(.timeLimit(.minutes(2)))
-struct UploadPauseTests {
-    private func job(_ title: String, account: String = "a1") throws -> UploadJob {
-        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)/\(title).mp4")
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(repeating: 7, count: 300_000).write(to: url)
-        return UploadJob(
-            batchID: UUID(), index: 0, file: url, ownsFile: true, fileSize: 300_000, mimeType: "video/mp4",
-            title: title, settings: UploadSettings(preEncode: true), channelID: "c1", accountID: account)
-    }
-
-    private func gatedEncoder(_ log: CallLog, _ gate: Gate) -> PreEncoder {
-        preEncoder(log: log) { source, rung, output, progress in
-            gate.begin(source.deletingPathExtension().lastPathComponent)
-            await progress(0.4)
-            while !gate.isOpen { try await Task.sleep(for: .milliseconds(10)) }
-            await log.add("encode:\(rung.name)")
-            try Data(repeating: 0, count: 8).write(to: output)
-        }
-    }
-
-    private func queue(
-        _ log: CallLog, encoder: PreEncoder?, transfer: any TUSTransferring = FixtureTUSTransfer(delay: .zero),
-        maxParallel: Int = 1, holds: UserDefaults? = nil
-    ) -> UploadQueue {
-        let queue = UploadQueue(
-            studio: MinimalStudio(log: log), transfer: transfer,
-            store: UploadStore(url: FileManager.default.temporaryDirectory.appending(path: "q-\(UUID().uuidString).json")),
-            maxParallel: maxParallel, preEncoder: encoder, encoderName: "Studio test",
-            holdDefaults: holds ?? UserDefaults(suiteName: "hold-\(UUID().uuidString)"))
-        queue.setSignedInAccounts(["a1"])
-        return queue
-    }
-
-    private func until(_ condition: () -> Bool) async throws {
-        for _ in 0..<300 where !condition() { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(condition())
-    }
-
-    /// The owner's case: files encoded on this computer, one at a time. The first one's encode runs and the second
-    /// waits. Pause new uploads: the first finishes, and the second (its upload and its encode) does not begin.
-    @Test func pauseNewUploadsLetsTheRunningOneFinishAndStartsNoNewEncode() async throws {
-        let log = CallLog()
-        let gate = Gate()
-        let queue = queue(log, encoder: gatedEncoder(log, gate))
-        queue.enqueue([try job("first"), try job("second")])
-        try await until { gate.files == ["first"] }
-
-        queue.pauseNewUploads(for: "a1")
-
-        #expect(queue.uploadHold(for: "a1") == .newWork)
-        #expect(queue.jobs[1].state == .paused)
-        #expect(UploadQueue.isHeld(queue.jobs[1]))
-        #expect(queue.runningUploadCount(for: "a1") == 1)
-        #expect(queue.runningEncodeCount(for: "a1") == 1)
-        gate.opens()
-        try await until { queue.jobs[0].state == .done }
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(queue.jobs[0].preEncode == .ready)
-        #expect(gate.files == ["first"], "an encode began after Pause new uploads")
-        #expect(queue.jobs[1].state == .paused)
-        #expect(queue.jobs[1].preEncode == nil)
-
-        queue.resumeUploads(for: "a1")
-        #expect(queue.uploadHold(for: "a1") == .off)
-        try await until { queue.jobs[1].state == .done }
-        #expect(gate.files == ["first", "second"])
-    }
-
-    @Test func pauseEverythingNowStopsTheUploadAndItsEncodeAndBothGoOnWhenResumed() async throws {
-        let log = CallLog()
-        let gate = Gate()
-        let queue = queue(log, encoder: gatedEncoder(log, gate))
-        queue.enqueue([try job("first"), try job("second")])
-        try await until { gate.files == ["first"] && queue.runningEncodeCount(for: "a1") == 1 }
-
-        queue.pauseEverythingNow(for: "a1")
-
-        #expect(queue.uploadHold(for: "a1") == .everything)
-        #expect(queue.jobs.allSatisfy(UploadQueue.isHeld))
-        try await until { queue.runningUploadCount(for: "a1") == 0 && queue.runningEncodeCount(for: "a1") == 0 }
-        // The encode stopped and waits to begin again from the start
-        try await until { queue.jobs[0].preEncode == nil }
-        #expect(queue.jobs[0].state == .paused)
-
-        gate.opens()
-        queue.resumeUploads(for: "a1")
-        try await until { queue.jobs.allSatisfy { $0.state == .done } }
-        #expect(queue.jobs[0].preEncode == .ready)
-        #expect(queue.jobs[1].preEncode == .ready)
-    }
-
-    @Test func filesAddedWhilePausedWaitAndARowResumedByHandGoes() async throws {
-        let log = CallLog()
-        let queue = queue(log, encoder: nil)
-        queue.pauseNewUploads(for: "a1")
-        queue.enqueue([try job("one"), try job("two")])
-        #expect(queue.jobs.allSatisfy(UploadQueue.isHeld))
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(queue.jobs.allSatisfy { $0.state == .paused })
-
-        queue.resume(queue.jobs[1].id)
-        try await until { queue.jobs[1].state == .done }
-        #expect(queue.jobs[0].state == .paused)
-        #expect(queue.uploadHold(for: "a1") == .newWork)
-    }
-
-    @Test func thePauseIsTheAccountsAndIsKeptForTheNextLaunch() throws {
-        let holds = try #require(UserDefaults(suiteName: "hold-\(UUID().uuidString)"))
-        let log = CallLog()
-        let first = queue(log, encoder: nil, holds: holds)
-        first.pauseEverythingNow(for: "a1")
-
-        let again = queue(log, encoder: nil, holds: holds)
-        #expect(again.uploadHold(for: "a1") == .everything)
-        #expect(again.uploadHold(for: "a2") == .off)
-        again.resumeUploads(for: "a1")
-        #expect(queue(log, encoder: nil, holds: holds).uploadHold(for: "a1") == .off)
-    }
-
-    @Test func theNoteSaysWhatStillRunsAndThatItFinishes() async throws {
-        let log = CallLog()
-        let gate = Gate()
-        let queue = queue(log, encoder: gatedEncoder(log, gate), maxParallel: 2)
-        queue.enqueue([try job("one"), try job("two"), try job("three")])
-        try await until { queue.runningEncodeCount(for: "a1") == 2 }
-
-        queue.pauseNewUploads(for: "a1")
-
-        #expect(
-            UploadQueueSection.holdNote(queue, accountID: "a1", L10n(.en))
-                == "Uploads are paused: nothing new starts, no upload and no encode, until you choose Resume uploads, also after "
-                + "you close the app. Still running, and will finish: 2 files uploading and 2 files encoding.")
-        let arabic = UploadQueueSection.holdNote(queue, accountID: "a1", L10n(.ar))
-        #expect(arabic.contains("ملفان يُرفعان"))
-        #expect(arabic.contains("ملفان يُرمَّزان"))
-        queue.pauseEverythingNow(for: "a1")
-        #expect(UploadQueueSection.holdNote(queue, accountID: "a1", L10n(.en)) == L10n(.en)("studio.upload.hold.everything"))
-        gate.opens()
-    }
-
-    @Test func theEncodePageWaitsWhileUploadsArePaused() async throws {
-        let encodes = EncodeQueue(outputDirectory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
-        encodes.add([URL(fileURLWithPath: "/nowhere/missing.mov")])
-        encodes.follow(.newWork)
-        encodes.start()
-        #expect(encodes.isHeld)
-        #expect(!encodes.isRunning)
-        #expect(encodes.items[0].status == .waiting)
-
-        encodes.follow(.off)
-        #expect(!encodes.isHeld)
-        await encodes.waitUntilFinished()
-        #expect(encodes.items[0].status != .waiting, "resuming uploads goes on where Start left off")
     }
 }
