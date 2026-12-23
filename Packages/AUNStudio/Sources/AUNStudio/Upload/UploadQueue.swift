@@ -383,6 +383,8 @@ public final class UploadQueue {
         guard let job = job(id), !job.completed else { return }
         update(id) { $0.state = .uploading }
         try await sendBytes(id, file: file)
+        // A pause as the last bytes arrive comes too late to stop the request; it must hold here.
+        try checkHeld(id)
         update(id) { $0.state = .finishing }
         // The renditions must be complete before the original is, or the server has already encoded.
         await waitForPreEncode(id)
