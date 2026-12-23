@@ -127,7 +127,7 @@ struct ManageServiceTests {
                 Refusal(code: Refusal.accountPendingDeletion)
             ),
             (
-                403, #"{"success":false,"code":"uploads_by_invitation","error":"Uploads are by invitation"}"#,
+                403, #"{"success":false,"code":"uploads_by_invitation","error":"Uploads are off for this account"}"#,
                 Refusal(code: Refusal.uploadsByInvitation)
             ),
             (

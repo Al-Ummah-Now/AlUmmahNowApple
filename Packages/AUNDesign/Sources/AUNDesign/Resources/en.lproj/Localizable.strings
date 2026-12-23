@@ -196,7 +196,6 @@
 "studio.first.termsTitle" = "Agree to Terms before creating a channel";
 "studio.first.termsBody" = "Before creating your channel, review and accept our Terms of Service and Community Guidelines.";
 "studio.first.invitationTitle" = "This account can’t create a channel yet";
-"studio.first.invitationBody" = "Channels are by invitation for now.";
 "studio.first.unavailableTitle" = "This account can’t create another channel right now";
 "studio.first.unavailableBody" = "Contact us if you need help with this.";
 "studio.first.member" = "If a channel owner adds you to their channel, refresh to open it here.";
