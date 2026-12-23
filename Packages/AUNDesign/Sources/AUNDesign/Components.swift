@@ -416,10 +416,12 @@ extension View {
     }
 
     /// A list's row of video cards: on the page itself and as wide as the list, as the cards are on Home. Give it a
-    /// section of its own, so the rows around it keep their corners.
+    /// section of its own, so the rows around it keep their corners. The section rounds its last row too, so the room
+    /// under the cards keeps the last line of text clear of that curve.
     @ViewBuilder public func fanousCardsRow() -> some View {
         #if os(iOS)
-            listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+            listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: FanousScale.spacingLg, trailing: 0))
         #else
             self
         #endif
