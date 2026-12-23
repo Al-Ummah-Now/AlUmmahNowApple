@@ -72,24 +72,16 @@ struct ViewerSearchView: View {
 
     var body: some View {
         List {
-            Group {
-                if text.isEmpty && !recent.isEmpty {
-                    Section(l10n("viewer.search.recent")) {
-                        ForEach(recent, id: \.self) { term in Button(term) { submit(term) } }
-                        Button(l10n("viewer.search.clear")) { history = Data() }
-                    }
-                } else if submitted.isEmpty {
-                    #if os(tvOS)
-                        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Button(l10n("viewer.search.run", text)) { submit(text) }
-                                .accessibilityIdentifier("viewer-submit-search")
-                        }
-                    #endif
-                    ForEach(Array(suggestions.enumerated()), id: \.offset) { _, item in
-                        let title = item.titleLocalized?.value(for: l10n.language, fallback: item.text) ?? item.text
-                        Button(title) { submit(title) }
-                    }
-                } else {
+            if text.isEmpty && !recent.isEmpty {
+                Section(l10n("viewer.search.recent")) {
+                    ForEach(recent, id: \.self) { term in Button(term) { submit(term) } }
+                    Button(l10n("viewer.search.clear")) { history = Data() }
+                }
+                .fanousRows()
+            } else if submitted.isEmpty {
+                suggestionRows.fanousRows()
+            } else {
+                Group {
                     Picker(l10n("viewer.search.type"), selection: $kind) {
                         ForEach(["all", "video", "short", "channel", "playlist", "post"], id: \.self) {
                             Text(l10n("viewer.search." + $0)).tag($0)
@@ -98,32 +90,11 @@ struct ViewerSearchView: View {
                     .accessibilityIdentifier("viewer-search-results")
                     .onChange(of: kind) { resetResults() }
                     Button(l10n("viewer.filter.title")) { showingFilters = true }
-                    if !results.isEmpty {
-                        ViewerPosterGrid {
-                            ForEach(results.filter { $0.type == "video" }, id: \.identity) { item in
-                                if let video = item.video {
-                                    ViewerPosterButton(video: video.card(id: item.id)) { openVideo(item.id) }
-                                }
-                            }
-                            ForEach(results.filter { $0.type != "video" }, id: \.identity) { item in
-                                collectionResult(item)
-                            }
-                        }
-                    }
-                    if loading {
-                        ProgressView()
-                    } else if failed {
-                        Button(l10n("common.retry")) { revision += 1 }
-                    } else if results.isEmpty {
-                        ViewerSearchNothingFound(
-                            query: submitted, service: service, openVideo: openVideo,
-                            clearFilters: isFiltered ? { clearFilters() } : nil)
-                    } else if cursor != nil {
-                        Button(l10n("viewer.search.more")) { revision += 1 }
-                    }
                 }
+                .fanousRows()
+                if !results.isEmpty { Section { resultCards.fanousCardsRow() } }
+                resultsEnd.fanousRows()
             }
-            .fanousRows()
         }
         .fanousListPage()
         .onAppear {
@@ -182,6 +153,47 @@ struct ViewerSearchView: View {
                 failed = true
             }
             loading = false
+        }
+    }
+
+    @ViewBuilder private var suggestionRows: some View {
+        #if os(tvOS)
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Button(l10n("viewer.search.run", text)) { submit(text) }
+                    .accessibilityIdentifier("viewer-submit-search")
+            }
+        #endif
+        ForEach(Array(suggestions.enumerated()), id: \.offset) { _, item in
+            let title = item.titleLocalized?.value(for: l10n.language, fallback: item.text) ?? item.text
+            Button(title) { submit(title) }
+        }
+    }
+
+    private var resultCards: some View {
+        ViewerPosterGrid {
+            ForEach(results.filter { $0.type == "video" }, id: \.identity) { item in
+                if let video = item.video {
+                    ViewerPosterButton(video: video.card(id: item.id)) { openVideo(item.id) }
+                }
+            }
+            ForEach(results.filter { $0.type != "video" }, id: \.identity) { item in
+                collectionResult(item)
+            }
+        }
+    }
+
+    /// Under the results: the page is loading, failed, found nothing or has more.
+    @ViewBuilder private var resultsEnd: some View {
+        if loading {
+            ProgressView()
+        } else if failed {
+            Button(l10n("common.retry")) { revision += 1 }
+        } else if results.isEmpty {
+            ViewerSearchNothingFound(
+                query: submitted, service: service, openVideo: openVideo,
+                clearFilters: isFiltered ? { clearFilters() } : nil)
+        } else if cursor != nil {
+            Button(l10n("viewer.search.more")) { revision += 1 }
         }
     }
 

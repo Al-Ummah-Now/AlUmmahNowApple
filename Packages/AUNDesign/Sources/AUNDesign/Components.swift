@@ -415,6 +415,16 @@ extension View {
         #endif
     }
 
+    /// A list's row of video cards: on the page itself and as wide as the list, as the cards are on Home. Give it a
+    /// section of its own, so the rows around it keep their corners.
+    @ViewBuilder public func fanousCardsRow() -> some View {
+        #if os(iOS)
+            listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+        #else
+            self
+        #endif
+    }
+
     /// The page colour over the bottom safe area (the home indicator, the floating tab bar, iPadOS's window corner),
     /// so scrolled content never sits under them: the last rows scroll up clear of the bar instead. `corner` adds room
     /// for the iPad window's resize corner, and scroll content ends that much higher again, so the last row's text never
