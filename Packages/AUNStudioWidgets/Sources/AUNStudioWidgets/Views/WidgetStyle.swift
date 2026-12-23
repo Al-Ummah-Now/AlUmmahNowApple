@@ -67,20 +67,27 @@ private struct WidgetTextStyle: ViewModifier {
     @ScaledMetric(relativeTo: .body) private var hundred: CGFloat = 100
     let role: WidgetTextRole
     let weight: Font.Weight?
+    let lines: Int
 
     func body(content: Content) -> some View {
         content
             .font(theme.font(size: role.size * hundred / 100, weight: weight ?? role.weight, arabic: l10n.language == .ar))
             .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
+            .lineLimit(lines)
+            .minimumScaleFactor(lines == 1 ? 0.6 : 0.8)
     }
 }
 
 extension View {
-    func widgetText(_ role: WidgetTextRole, weight: Font.Weight? = nil) -> some View {
-        modifier(WidgetTextStyle(role: role, weight: weight))
+    /// `lines` goes in here: a line limit around this one would do nothing.
+    func widgetText(_ role: WidgetTextRole, weight: Font.Weight? = nil, lines: Int = 1) -> some View {
+        modifier(WidgetTextStyle(role: role, weight: weight, lines: lines))
     }
+}
+
+extension EnvironmentValues {
+    /// Off in pictures: a `Link` is drawn only by the system that opens it.
+    @Entry var hasWidgetLinks = true
 }
 
 /// The one large number, with its unit ("K", "hr", «ألف») small and quiet beside it.

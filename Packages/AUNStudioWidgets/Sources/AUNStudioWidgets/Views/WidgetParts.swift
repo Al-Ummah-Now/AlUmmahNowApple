@@ -75,6 +75,19 @@ struct WidgetFreshness: View {
     }
 }
 
+/// The small widget's last line: the channel and the time. Old numbers need the room for their day.
+struct WidgetSmallFooter: View {
+    let context: WidgetContext
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if !context.isOld { Text(context.channelName).widgetText(.note).foregroundStyle(Fanous.textMuted) }
+            Spacer(minLength: 0)
+            WidgetFreshness(context: context, short: true).layoutPriority(1)
+        }
+    }
+}
+
 /// "▲ 14%": the change against the period before. The arrow says the direction without the colour.
 struct WidgetChange: View {
     @Environment(\.l10n) private var l10n
@@ -82,7 +95,9 @@ struct WidgetChange: View {
     var role: WidgetTextRole = .title
 
     var body: some View {
-        WidgetArrow(text: DisplayFormat.percent(abs(change), l10n.language), rises: change.isZero ? nil : change > 0, role: role)
+        // A change that rounds to 0 % has no direction.
+        let isShown = (abs(change) * 100).rounded() > 0
+        WidgetArrow(text: DisplayFormat.percent(abs(change), l10n.language), rises: isShown ? change > 0 : nil, role: role)
     }
 }
 

@@ -99,10 +99,12 @@ final class WidgetFrames: XCTestCase {
                     "\(period.rawValue)-days-\(language.rawValue)",
                     scale: 2)
             }
-            try keep(
-                sheet(snapshot, data.store, dark: true).dynamicTypeSize(.accessibility1), "3-fits",
-                "large-text-\(language.rawValue)",
-                scale: 2)
+            #if os(iOS)
+                // A Mac has no text size setting for widgets.
+                try keep(
+                    sheet(snapshot, data.store, dark: true).dynamicTypeSize(.accessibility1), "3-fits",
+                    "large-text-\(language.rawValue)", scale: 2)
+            #endif
             for theme in FanousThemeID.allCases where theme != .lantern {
                 for mode in themes {
                     try keep(

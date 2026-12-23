@@ -8,7 +8,7 @@ on:
         description: Which app
         type: choice
         default: all
-        options: [all, viewer-ios, viewer-tv, viewer-mac, studio, studio-ios, studio-mac, studio-widgets]
+        options: [all, viewer-ios, viewer-tv, viewer-mac, studio, studio-ios, studio-mac, studio-widgets, studio-widgets-ios, studio-widgets-mac]
       review:
         description: Review frames too (AUN_REVIEW_SHOTS), not only the store set
         type: boolean
