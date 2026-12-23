@@ -81,15 +81,19 @@ final class WidgetScreenshots: XCTestCase {
             let edit: String
             let add: String
             let done: String
+            /// Studio's name under its icon.
+            let studio: String
 
             static func of(_ language: String) -> Words {
                 language == "ar"
-                    ? Words(edit: "تعديل", add: "إضافة", done: "تم") : Words(edit: "Edit", add: "Add Widget", done: "Done")
+                    ? Words(edit: "تعديل", add: "إضافة", done: "تم", studio: "الاستوديو")
+                    : Words(edit: "Edit", add: "Add Widget", done: "Done", studio: "Studio")
             }
         }
 
         /// Adds widgets the way a person does; the sizes are the pages of the gallery. The gallery is Apple's and its buttons
-        /// change between systems, so a step that isn't there skips the test and says which: the composed pictures stay.
+        /// change between systems, so a step that isn't there skips the test and says which: the composed pictures stay. A
+        /// widget that is there and draws nothing fails it.
         @MainActor
         func testHomeScreen() throws {
             let language = StoreScreenshot.languages.first ?? "en"
@@ -116,10 +120,12 @@ final class WidgetScreenshots: XCTestCase {
                 let search = board.searchFields.firstMatch
                 try XCTSkipUnless(search.waitForExistence(timeout: 15), "no search field in the widget gallery")
                 search.tap()
-                search.typeText("Studio")
-                let row = board.cells.containing(NSPredicate(format: "label CONTAINS[c] %@", "Studio")).firstMatch
+                search.typeText(words.studio)
+                let row = board.cells.containing(NSPredicate(format: "label CONTAINS[c] %@", words.studio)).firstMatch
                 try XCTSkipUnless(row.waitForExistence(timeout: 15), "Studio is not in the widget gallery")
                 row.tap()
+                let middle = CGRect(x: 0.4, y: 0.52, width: 0.2, height: 0.12)
+                XCTAssertTrue(waitForDrawing { Self.contrast(XCUIScreen.main.screenshot(), in: middle) }, "a blank gallery")
                 keep(XCUIScreen.main.screenshot(), "5-settings", "real-gallery-\(index + 1)-\(language)")
                 for _ in 0..<swipes {
                     if language == "ar" { board.swipeRight() } else { board.swipeLeft() }
@@ -128,8 +134,45 @@ final class WidgetScreenshots: XCTestCase {
                 try tap(board, words.add)
                 try tap(board, words.done)
             }
-            RunLoop.current.run(until: Date().addingTimeInterval(3))
+            // The app's own icon has the same name and is smaller.
+            let placed = board.icons.matching(NSPredicate(format: "label CONTAINS[c] %@", words.studio)).allElementsBoundByIndex
+                .filter { $0.isHittable && $0.frame.height > 120 }
+            XCTAssertEqual(placed.count, 2, "Studio's widgets on the Home Screen")
+            for widget in placed {
+                let inside = CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.6)
+                XCTAssertTrue(waitForDrawing { Self.contrast(widget.screenshot(), in: inside) }, "a blank widget")
+            }
             keep(XCUIScreen.main.screenshot(), "1-in-place", "real-home-\(language)")
+        }
+
+        /// A new widget is blank until its extension has drawn it, which takes a while on a busy machine.
+        @MainActor
+        private func waitForDrawing(_ contrast: () -> Int) -> Bool {
+            for _ in 0..<30 {
+                if contrast() > 60 { return true }
+                RunLoop.current.run(until: Date().addingTimeInterval(3))
+            }
+            return false
+        }
+
+        /// The difference between the lightest and the darkest point (0–255) in a part of the picture, given in shares of its
+        /// size. An empty widget has none.
+        @MainActor
+        private static func contrast(_ screenshot: XCUIScreenshot, in part: CGRect) -> Int {
+            guard let whole = screenshot.image.cgImage else { return 0 }
+            let area = CGRect(
+                x: part.minX * CGFloat(whole.width), y: part.minY * CGFloat(whole.height),
+                width: part.width * CGFloat(whole.width), height: part.height * CGFloat(whole.height))
+            let side = 200
+            guard let image = whole.cropping(to: area),
+                let context = CGContext(
+                    data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
+                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            else { return 0 }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            guard let data = context.data else { return 0 }
+            let points = UnsafeRawBufferPointer(start: data, count: side * side)
+            return Int(points.max() ?? 0) - Int(points.min() ?? 0)
         }
 
         /// The last button whose name has `word` in it: the gallery's own lies above the one of the screen behind it.
