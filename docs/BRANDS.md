@@ -52,7 +52,7 @@ form under the key and the masculine one under `<key>.masculine`; `arabicGender`
 - App Store Connect records for the viewer (iPhone and iPad, Apple TV, Mac) and Studio, with TestFlight groups, App
   Privacy and age-rating answers, and the brand's own listing and screenshots. App Review can refuse an app that looks
   like a copy of another (guideline 4.3), so it needs its own content and art.
-- Signing: the same team's distribution and Developer ID certificates work; profiles are made per app ID. If the brand
+- Signing: the same team's distribution certificate works; profiles are made per app ID. If the brand
   belongs to another organization, Apple may require that organization's own account (guideline 4.2.6).
 - `apple-app-site-association` on the brand's site, short-link and sign-in domains with the Team ID and its app IDs.
 - OAuth clients on the brand's own sign-in, with the IDs in `apple.json`.

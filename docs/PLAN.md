@@ -69,7 +69,7 @@ Values come from `brands/<id>/*.xcconfig` (docs/BRANDS.md) through `Info.plist` 
 ## 5. Release (not active until the owner provides an Apple Developer team)
 
 `.github/workflows/release.yml` with `scripts/release.sh`, run only by GitHub Actions from a `vX.Y.Z` tag on a commit
-on `main`: a notarized Mac download on the GitHub release, and TestFlight for iPhone and iPad. Uploading by hand is not
+on `main`: TestFlight for iPhone, iPad, Apple TV and Mac. Uploading by hand is not
 allowed. Without the owner's Apple secrets it builds unsigned artifacts. `docs/RELEASING.md` has the details.
 
 ## 6. Delivery order

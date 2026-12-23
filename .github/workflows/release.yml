@@ -1,15 +1,15 @@
 name: Release
 # A tag vX.Y.Z[-N] on main builds every shipping app, production (Release) and QA (docs/RELEASING.md):
-#   Studio for Mac      → Developer ID .dmg/.zip, attached to the GitHub release
-#   Studio for iPhone and iPad, Al Ummah Now for iPhone and iPad, Apple TV and Mac → App Store Connect (TestFlight)
+#   Studio for iPhone, iPad and Mac, Al Ummah Now for iPhone and iPad, Apple TV and Mac → App Store Connect (TestFlight)
+#   GitHub release      → what's new in each app, no files (every app comes from its store)
 #   store listings      → App Store Connect (metadata + screenshots, never submitted), for the apps in APPLE_LISTINGS;
 #                         categories and age rating for every record (store/apple/age-rating.json)
 #   What's New and TestFlight's What to Test → from the merged pull requests (scripts/release_notes.py)
 # Version and build number come from the tag (scripts/release-version.sh). Without the Apple secrets every step builds
 # unsigned and says which secret is missing; the run stays green. workflow_dispatch builds the same matrix from any
 # branch, keeps the files as workflow artifacts and never uploads or releases anything; with signed_dry_run it also
-# signs and exports every app exactly as a release does (distribution signing only) and checks the result, but uploads,
-# notarizes and keeps nothing signed.
+# signs and exports every app exactly as a release does (distribution signing only) and checks the result, but uploads
+# and keeps nothing signed.
 on:
   push:
     tags: ["v*"]
@@ -32,8 +32,6 @@ env:
   ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
   ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
   APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-  DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
-  DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -79,7 +77,7 @@ jobs:
           print("matrix=" + json.dumps({"include": chosen}, separators=(",", ":"), ensure_ascii=False))
           PY
           if [[ -z "${APPLE_LISTINGS:-}" ]]; then
-            echo "::notice title=Store listings skipped::Repository variable APPLE_LISTINGS is empty (e.g. viewer-ios,viewer-tv,viewer-mac,studio-ios)."
+            echo "::notice title=Store listings skipped::Repository variable APPLE_LISTINGS is empty (e.g. viewer-ios,viewer-tv,viewer-mac,studio-ios,studio-mac)."
           fi
 
   # What's new in each app since the last release, from the merged pull requests. A job of its own, so that GitHub
@@ -148,38 +146,27 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Runs whatever happened to the other apps (each build is its own job): it needs only both Studio for Mac builds.
+  # The GitHub release: what's new in each app, no downloads (every app comes from the App Store or TestFlight).
   publish:
-    needs: [verify, notes, build]
-    if: ${{ !cancelled() && needs.verify.result == 'success' && needs.verify.outputs.release == 'true' }}
+    needs: [verify, notes]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions: {contents: write}
     steps:
+      - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
-        with: {path: dist, pattern: StudioMac-*, merge-multiple: true}
-      - uses: actions/download-artifact@v4
-        continue-on-error: true  # the downloads matter more than their text; the notes job shows its own failure
-        with: {path: notes, name: release-notes}
-      - name: GitHub release with the Studio for Mac downloads
+        with: {path: store/apple, name: release-notes}
+      - name: GitHub release with what's new
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          release=(dist/AlUmmahNowStudio-[0-9]*.dmg) qa=(dist/AlUmmahNowStudio-qa-*.dmg)
-          if ((${#release[@]} != 1 || ${#qa[@]} != 1)); then
-            echo "::error::Studio for Mac Release and QA builds are both needed for the GitHub release (found: ${release[*]:-none} / ${qa[*]:-none}). See the StudioMac jobs."
-            exit 1
-          fi
-          (cd dist && shasum -a 256 -- * > SHA256SUMS.txt)
-          NOTES="Al Ummah Now $TAG. Studio for Mac: download the .dmg (production) or the -qa build (QA). Studio for iPhone and iPad, and Al Ummah Now for iPhone, iPad, Apple TV and Mac: TestFlight."
-          if compgen -G "dist/*unsigned*" >/dev/null; then NOTES="$NOTES Unsigned build: on a Mac, right-click the app and choose Open the first time."; fi
-          for locale in ar-SA en-US; do
-            file="notes/studio-mac/metadata/$locale/release_notes.txt"
-            if [[ -s "$file" ]]; then NOTES="$(cat "$file")"$'\n\n'"$NOTES"; fi
-          done
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes "$NOTES"
+          for app in viewer-ios viewer-tv viewer-mac studio-ios studio-mac; do
+            printf '## %s\n\n' "$(cat "store/apple/$app/metadata/en-US/name.txt")"
+            for locale in en-US ar-SA; do printf '%s\n\n' "$(cat "store/apple/$app/metadata/$locale/release_notes.txt")"; done
+          done > notes.md
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes.md
 
   # TestFlight's What to Test on the builds this run uploaded. Apart from the builds, so a failure here is red but never
   # loses or repeats an upload; re-running it is safe.
@@ -194,7 +181,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: {path: store/apple, name: release-notes}
       - uses: actions/download-artifact@v4
-        with: {path: dist, pattern: "{Viewer,StudioIOS}*", merge-multiple: true}
+        with: {path: dist, pattern: "{Viewer,Studio}*", merge-multiple: true}
       - run: mkdir -p dist && python3 scripts/asc_testflight.py what-to-test --uploaded dist --build "$BUILD"
         env:
           BUILD: ${{ needs.verify.outputs.build }}
@@ -253,7 +240,7 @@ jobs:
       - run: bash scripts/install-xcodegen.sh
       - if: steps.gate.outputs.run == 'true'
         # Only the gate and the upload use the Apple keys: the tools these steps install and run get none.
-        env: {ASC_KEY_ID: '', ASC_ISSUER_ID: '', ASC_KEY_P8: '', DEVELOPER_ID_P12: '', DEVELOPER_ID_P12_PASSWORD: ''}
+        env: {ASC_KEY_ID: '', ASC_ISSUER_ID: '', ASC_KEY_P8: ''}
         run: brew install fastlane && scripts/generate.sh
       - if: steps.gate.outputs.run == 'true'
         id: spmkey
@@ -265,7 +252,7 @@ jobs:
           path: build/DerivedData/SourcePackages
           key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
       - if: steps.gate.outputs.run == 'true'
-        env: {ASC_KEY_ID: '', ASC_ISSUER_ID: '', ASC_KEY_P8: '', DEVELOPER_ID_P12: '', DEVELOPER_ID_P12_PASSWORD: ''}
+        env: {ASC_KEY_ID: '', ASC_ISSUER_ID: '', ASC_KEY_P8: ''}
         run: scripts/screenshots.sh ${{ matrix.screenshots }} build/screenshots
         timeout-minutes: 95
       - if: steps.gate.outputs.run == 'true'

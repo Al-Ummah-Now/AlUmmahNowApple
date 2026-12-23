@@ -45,7 +45,17 @@
       "capabilities": { "unrestrictedWebAccess": false, "userGeneratedContent": true, "socialMedia": false, "socialMediaDisabledUnder13": false, "messagingAndChat": false, "sharedLocation": false, "advertising": false, "datingAndRelationships": false, "contests": false, "gambling": false, "simulatedGambling": false, "lootBoxes": false },
       "content": { "profanityOrCrudeHumor": "none", "horrorOrFearThemes": "none", "alcoholTobaccoDrugs": "none", "medicalOrTreatment": "none", "healthOrWellness": "none", "matureOrSuggestive": "none", "sexualContentOrNudity": "none", "graphicSexualContent": "none", "cartoonViolence": "none", "realisticViolence": "none", "graphicViolence": "none", "gunsOrWeapons": "none" },
       "sources": ["Apps/StudioIOS/Info.plist", "Packages/AUNAccount/Sources/AUNAccount/WebAuthenticator.swift", "Packages/AUNStudio/Sources/AUNStudio/Upload/UploadView.swift"]
+    },
+    "studio-mac": {
+      "rating": "13+",
+      "overrideTo": "13+",
+      "primaryCategory": "PHOTO_AND_VIDEO",
+      "secondaryCategory": null,
+      "controls": { "parentalControls": false, "ageAssurance": false },
+      "capabilities": { "unrestrictedWebAccess": false, "userGeneratedContent": true, "socialMedia": false, "socialMediaDisabledUnder13": false, "messagingAndChat": false, "sharedLocation": false, "advertising": false, "datingAndRelationships": false, "contests": false, "gambling": false, "simulatedGambling": false, "lootBoxes": false },
+      "content": { "profanityOrCrudeHumor": "none", "horrorOrFearThemes": "none", "alcoholTobaccoDrugs": "none", "medicalOrTreatment": "none", "healthOrWellness": "none", "matureOrSuggestive": "none", "sexualContentOrNudity": "none", "graphicSexualContent": "none", "cartoonViolence": "none", "realisticViolence": "none", "graphicViolence": "none", "gunsOrWeapons": "none" },
+      "sources": ["Apps/StudioMac/Info.plist", "Packages/AUNAccount/Sources/AUNAccount/WebAuthenticator.swift", "Packages/AUNStudio/Sources/AUNStudio/Upload/UploadView.swift"]
     }
   },
-  "notInStore": { "studio-mac": "Developer ID download, no App Store record: no rating. If a record is added, use studio-ios." }
+  "notInStore": {}
 }

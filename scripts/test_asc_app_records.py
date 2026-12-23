@@ -61,6 +61,7 @@ class RecordTests(unittest.TestCase):
         existing = {"net.alummahnow.viewer", "net.alummahnow.studio", "net.alummahnow.viewer.tv"}
         missing = missing_records(existing)
         self.assertIn(("Al Ummah Now for Mac", "macOS", "net.alummahnow.viewer.mac"), missing)
+        self.assertIn(("Al Ummah Now Studio for Mac QA", "macOS", "net.alummahnow.studio.mac.qa"), missing)
         self.assertNotIn("net.alummahnow.viewer", [b for _, _, b in missing])
         self.assertEqual(len({b for _, _, b in RECORDS}), len(RECORDS))
 
