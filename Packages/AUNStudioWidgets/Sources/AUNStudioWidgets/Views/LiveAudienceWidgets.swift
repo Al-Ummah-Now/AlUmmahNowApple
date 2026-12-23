@@ -54,11 +54,17 @@ struct LiveWidget: View {
                 }
             }
             if let viewers = stream.viewers {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    WidgetFigure(text: DisplayFormat.count(viewers, l10n.language)).layoutPriority(1)
-                    if size == .medium { watching }
+                let figure = WidgetFigure(text: DisplayFormat.count(viewers, l10n.language))
+                ViewThatFits(in: .horizontal) {
+                    if size == .medium {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            figure; watching
+                        }
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        figure; watching
+                    }
                 }
-                if size == .small { watching }
             }
             Spacer(minLength: 0)
             Text(stream.title).widgetText(.body, weight: .semibold, lines: size == .small ? 1 : 2)
@@ -119,6 +125,8 @@ struct AudienceWidget: View {
     let context: WidgetContext
     let audience: WidgetAudience
     let size: WidgetSize
+    @ScaledMetric(relativeTo: .body) private var nameWidth: CGFloat = 112
+    @ScaledMetric(relativeTo: .body) private var shareWidth: CGFloat = 34
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -181,15 +189,17 @@ struct AudienceWidget: View {
     private func rows(
         _ rows: [AudienceStats.Row], _ count: Int, _ name: @escaping (AudienceStats.Row, L10n) -> String
     ) -> some View {
-        Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: size == .large ? 6 : 5) {
+        // Columns of a fixed width around the bars: every row lines up, whatever its words.
+        VStack(alignment: .leading, spacing: size == .large ? 6 : 5) {
             ForEach(rows.prefix(count)) { row in
-                GridRow {
+                HStack(spacing: 10) {
                     Text(name(row, l10n)).widgetText(.body).foregroundStyle(Fanous.textPrimary)
-                        .frame(maxWidth: 108, maxHeight: size == .large ? .infinity : nil, alignment: .leading)
+                        .frame(width: nameWidth, alignment: .leading)
                     WidgetShareBar(share: row.share)
                     Text(DisplayFormat.percent(row.share, l10n.language)).widgetText(.body, weight: .semibold)
-                        .foregroundStyle(Fanous.textPrimary).gridColumnAlignment(.trailing)
+                        .foregroundStyle(Fanous.textPrimary).frame(width: shareWidth, alignment: .trailing)
                 }
+                .frame(maxHeight: size == .large ? .infinity : nil)
             }
         }
     }

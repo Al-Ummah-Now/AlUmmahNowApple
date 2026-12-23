@@ -17,30 +17,40 @@ public enum WidgetSamples {
     }
 
     static func channel(_ l10n: L10n, onAir: Bool, now: Date) -> WidgetChannel {
-        let views = [12_300, 9_800, 7_400, 5_200, 3_100]
-        let videos = views.enumerated().map { index, count in
+        let days = days(now: now)
+        // The parts of each period's own views, so no widget contradicts another.
+        func total(_ period: AnalyticsRange) -> Int { days.suffix(period.rawValue).reduce(0) { $0 + $1.views } }
+        func video(_ number: Int, views: Int) -> WidgetVideo {
             WidgetVideo(
-                id: "sample-\(index + 1)",
-                title: l10n("widget.sample.video", DisplayFormat.number(index + 1, l10n.language)), views: count)
+                id: "sample-\(number)", title: l10n("widget.sample.video", DisplayFormat.number(number, l10n.language)),
+                views: views)
         }
-        var latest = videos[1]
+        func top(_ period: AnalyticsRange) -> WidgetTop {
+            let shares = [0.285, 0.227, 0.171, 0.12, 0.072]
+            return WidgetTop(
+                readAt: now,
+                videos: shares.enumerated().map { video($0 + 1, views: Int(Double(total(period)) * $1)) })
+        }
+        func audience(_ period: AnalyticsRange) -> WidgetAudience {
+            let countries = [("EG", 0.31), ("SA", 0.22), ("GB", 0.14), ("ID", 0.11), ("US", 0.08), ("other", 0.14)]
+            let devices = [("phone", 0.63), ("desktop", 0.21), ("tv", 0.1), ("tablet", 0.06)]
+            let views = total(period)
+            return WidgetAudience(
+                readAt: now, totalViews: views, countries: countries.map { row($0, views) },
+                devices: devices.map { row($0, views) })
+        }
+        var latest = video(2, views: 9_800)
         latest.likes = 640
         latest.comments = 87
         latest.published = now.addingTimeInterval(-3 * 86400)
-        let total = days(now: now).suffix(28).reduce(0) { $0 + $1.views }
-        let countries = [("EG", 0.31), ("SA", 0.22), ("GB", 0.14), ("ID", 0.11), ("US", 0.08), ("other", 0.14)]
-        let devices = [("phone", 0.63), ("desktop", 0.21), ("tv", 0.1), ("tablet", 0.06)]
-        let audience = WidgetAudience(
-            readAt: now, totalViews: total, countries: countries.map { row($0, total) }, devices: devices.map { row($0, total) })
         let title = l10n("widget.sample.stream")
         let tomorrow = Calendar.current.startOfDay(for: now).addingTimeInterval((24 + 19) * 3600)
         return WidgetChannel(
             id: "sample", name: l10n("widget.sample.channel"),
-            days: WidgetDays(readAt: now, subscribers: 12_345, videos: 120, averageViews: 4_200, days: days(now: now)),
+            days: WidgetDays(readAt: now, subscribers: 12_345, videos: 120, averageViews: 4_200, days: days),
             latest: WidgetLatest(readAt: now, video: latest),
-            top: Dictionary(
-                uniqueKeysWithValues: WidgetNeed.periods.map { ($0.rawValue, WidgetTop(readAt: now, videos: videos)) }),
-            audience: Dictionary(uniqueKeysWithValues: WidgetNeed.periods.map { ($0.rawValue, audience) }),
+            top: Dictionary(uniqueKeysWithValues: WidgetNeed.periods.map { ($0.rawValue, top($0)) }),
+            audience: Dictionary(uniqueKeysWithValues: WidgetNeed.periods.map { ($0.rawValue, audience($0)) }),
             live: WidgetLive(
                 readAt: now,
                 onAir: onAir ? .init(title: title, viewers: 1_234, startedAt: now.addingTimeInterval(-47 * 60)) : nil,
