@@ -158,7 +158,9 @@ struct FramedWidget: View {
         StudioWidgetView(need: need, size: size, snapshot: snapshot, now: now) { [store] in store.artURL($0) }
             .padding(size.isAccessory ? 0 : 16)
             .frame(width: box.width, height: box.height)
-            .background { if !size.isAccessory { WidgetGround().modifier(look) } }
+            .background {
+                if !size.isAccessory { WidgetGround(kind: need.kind, size: size).modifier(look).modifier(WidgetTextScale()) }
+            }
             .containerShape(shape)
             .clipShape(size.isAccessory ? AnyShape(Rectangle()) : AnyShape(shape))
             .environment(\.colorScheme, dark ? .dark : .light)

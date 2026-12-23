@@ -1,6 +1,7 @@
 import AUNCoreBridge
 import AUNDesign
 import SwiftUI
+import WidgetKit
 import XCTest
 
 @testable import AUNStudioWidgets
@@ -143,6 +144,75 @@ final class WidgetFrames: XCTestCase {
                         sheet(data.snapshot(language, theme: theme), data.store, dark: mode.dark), "3-fits",
                         "theme-\(theme.rawValue)-\(language.rawValue)-\(mode.name)", scale: 2)
                 }
+            }
+        }
+    }
+
+    /// The ground by itself and close up, and the pattern in place of a missing thumbnail.
+    func testBackground() throws {
+        let data = try FrameData()
+        for language in languages {
+            var bare = data.snapshot(language)
+            bare.channels[0].latest?.video?.art = nil
+            for index in 0..<5 { bare.channels[0].top[AnalyticsRange.days28.rawValue]?.videos[index].art = nil }
+            for theme in themes {
+                let name = "\(language.rawValue)-\(theme.name)"
+                let look = WidgetLook(language: language, theme: FanousTheme(.lantern, dark: theme.dark))
+                for size in [WidgetSize.small, .medium, .large] {
+                    let ground = WidgetGround(kind: size == .large ? .overview : .views, size: size).modifier(look)
+                        .frame(width: size.box().width, height: size.box().height)
+                        .containerShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    try keep(ground, "6-background", "ground-\(size.rawValue)-\(name)", scale: 4)
+                }
+                let sheet = VStack(alignment: .leading, spacing: 18) {
+                    ForEach([StudioWidgetKind.latest, .topVideos], id: \.self) { kind in
+                        HStack(alignment: .top, spacing: 18) {
+                            ForEach([WidgetSize.medium, .large], id: \.self) { size in
+                                FramedWidget(
+                                    need: WidgetNeed(kind: kind), size: size, snapshot: bare, box: size.box(), dark: theme.dark,
+                                    store: data.store)
+                            }
+                        }
+                    }
+                }
+                try keep(
+                    sheet.padding(24).background(theme.dark ? Color(white: 0.12) : Color(white: 0.8)), "6-background",
+                    "no-thumbnail-\(name)", scale: 2)
+            }
+        }
+    }
+
+    /// Where the pattern is left out: the rendering modes in which the system recolours a widget, and the settings for a
+    /// plainer screen. The recolouring itself is imitated: only the system does it.
+    func testPlainModes() throws {
+        let data = try FrameData()
+        for language in languages {
+            let snapshot = data.snapshot(language)
+            func row(dark: Bool) -> some View {
+                HStack(alignment: .top, spacing: 18) {
+                    ForEach([WidgetSize.small, .medium, .large], id: \.self) { size in
+                        FramedWidget(
+                            need: WidgetNeed(kind: .views), size: size, snapshot: snapshot, box: size.box(), dark: dark,
+                            store: data.store)
+                    }
+                }
+                .padding(24)
+            }
+            for theme in themes {
+                let name = "\(language.rawValue)-\(theme.name)"
+                let ground = theme.dark ? Color(white: 0.12) : Color(white: 0.8)
+                for (mode, words) in [(WidgetRenderingMode.accented, "tinted"), (.vibrant, "vibrant")] {
+                    let recoloured = row(dark: theme.dark).environment(\.widgetRenderingMode, mode).grayscale(1)
+                    try keep(
+                        recoloured.colorMultiply(mode == .accented ? Color(red: 0.7, green: 0.85, blue: 1) : .white)
+                            .background(ground), "7-plain", "imitated-\(words)-\(name)", scale: 2)
+                }
+                try keep(
+                    row(dark: theme.dark).environment(\._colorSchemeContrast, .increased).background(ground), "7-plain",
+                    "increased-contrast-\(name)", scale: 2)
+                try keep(
+                    row(dark: theme.dark).environment(\._accessibilityReduceTransparency, true).background(ground), "7-plain",
+                    "reduced-transparency-\(name)", scale: 2)
             }
         }
     }

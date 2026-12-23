@@ -270,7 +270,6 @@ struct WidgetDivider: View {
 /// A saved thumbnail, or the theme's pattern when the video has none.
 struct WidgetArt: View {
     @Environment(\.widgetTheme) private var shared
-    @Environment(\.layoutDirection) private var direction
     let url: URL?
     var radius: CGFloat = 8
 
@@ -287,7 +286,7 @@ struct WidgetArt: View {
                     image.resizable().scaledToFill()
                 }
             } else {
-                StarPattern(color: Color(shared.theme.colors.primary), rtl: direction == .rightToLeft).opacity(0.5)
+                StarPattern(color: StarPattern.gold(shared.theme), place: .middle)
                 Image(systemName: "play.fill").foregroundStyle(Fanous.accent)
             }
         }

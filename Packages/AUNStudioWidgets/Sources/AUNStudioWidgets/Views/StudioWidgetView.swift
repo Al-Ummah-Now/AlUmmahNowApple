@@ -35,7 +35,10 @@ public struct StudioWidgetView: View {
     public var body: some View {
         content
             .containerBackground(for: .widget) {
-                if !size.isAccessory { WidgetGround().modifier(look) }
+                if !size.isAccessory {
+                    WidgetGround(kind: need.kind, size: size).modifier(look).modifier(WidgetTextScale(fixed: textScale))
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                }
             }
             .widgetURL(need.link(snapshot))
             .modifier(look)
