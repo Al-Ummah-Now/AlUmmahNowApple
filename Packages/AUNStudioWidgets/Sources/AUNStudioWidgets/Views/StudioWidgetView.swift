@@ -128,7 +128,7 @@ struct WidgetMessage: View {
             }
             Spacer(minLength: 0)
             Image(systemName: state.icon).font(.system(size: 22)).foregroundStyle(Fanous.textMuted).accessibilityHidden(true)
-            Text(l10n(state.key ?? "widget.state.waiting")).widgetText(.body).lineLimit(5)
+            Text(l10n(state.key ?? "widget.state.waiting")).widgetText(.body, lines: 5)
                 .foregroundStyle(Fanous.textSecondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

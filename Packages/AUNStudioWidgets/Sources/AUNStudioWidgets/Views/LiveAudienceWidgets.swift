@@ -15,7 +15,10 @@ struct LiveWidget: View {
         VStack(alignment: .leading, spacing: 3) {
             WidgetHeader(context: context, showsPeriod: false, showsChannel: size == .medium)
             if let onAir = live.onAir, live.isCurrent(at: context.now) {
-                self.onAir(onAir)
+                HStack(alignment: .top, spacing: 14) {
+                    self.onAir(onAir)
+                    list("widget.live.next", next.prefix(2))
+                }
             } else if live.onAir != nil {
                 message(l10n("widget.live.old"))
             } else if let first = next.first {
@@ -23,16 +26,19 @@ struct LiveWidget: View {
             } else {
                 message(l10n("widget.live.none"))
             }
-            HStack(spacing: 6) {
-                if size == .small { Text(context.channelName).widgetText(.note).foregroundStyle(Fanous.textMuted) }
-                Spacer(minLength: 0)
-                WidgetFreshness(context: context, short: size == .small).layoutPriority(1)
+            if size == .small {
+                WidgetSmallFooter(context: context)
+            } else {
+                HStack {
+                    Spacer(minLength: 0)
+                    WidgetFreshness(context: context)
+                }
             }
         }
     }
 
     private func message(_ text: String) -> some View {
-        Text(text).widgetText(.body).lineLimit(4).foregroundStyle(Fanous.textSecondary)
+        Text(text).widgetText(.body, lines: 4).foregroundStyle(Fanous.textSecondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
@@ -55,7 +61,7 @@ struct LiveWidget: View {
                 if size == .small { watching }
             }
             Spacer(minLength: 0)
-            Text(stream.title).widgetText(.body, weight: .semibold).lineLimit(size == .small ? 1 : 2)
+            Text(stream.title).widgetText(.body, weight: .semibold, lines: size == .small ? 1 : 2)
                 .foregroundStyle(Fanous.textPrimary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -72,25 +78,30 @@ struct LiveWidget: View {
                 WidgetFigure(text: time(stream.starts), role: .figure)
                 Text(day(stream.starts)).widgetText(.body, weight: .semibold).foregroundStyle(Fanous.accent)
                 Spacer(minLength: 0)
-                Text(stream.title).widgetText(.body).lineLimit(size == .small ? 2 : 1).foregroundStyle(Fanous.textPrimary)
+                Text(stream.title).widgetText(.body, lines: size == .small ? 2 : 1).foregroundStyle(Fanous.textPrimary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if size == .medium, next.count > 1 {
-                Rectangle().fill(Fanous.divider).frame(width: 1)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(l10n("widget.live.after")).widgetText(.note).foregroundStyle(Fanous.textSecondary)
-                    ForEach(next.dropFirst(), id: \.starts) { later in
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(later.title).widgetText(.body).foregroundStyle(Fanous.textPrimary)
-                            Text(DisplayFormat.meta([day(later.starts), time(later.starts)], l10n.language)).widgetText(.note)
-                                .foregroundStyle(Fanous.textMuted)
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            list("widget.live.after", next.dropFirst())
         }
         .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    /// The medium widget's far side: the streams still to come.
+    @ViewBuilder private func list(_ heading: String, _ streams: ArraySlice<WidgetLive.Upcoming>) -> some View {
+        if size == .medium, !streams.isEmpty {
+            Rectangle().fill(Fanous.divider).frame(width: 1)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(l10n(heading)).widgetText(.note).foregroundStyle(Fanous.textSecondary)
+                ForEach(streams, id: \.starts) { later in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(later.title).widgetText(.body).foregroundStyle(Fanous.textPrimary)
+                        Text(DisplayFormat.meta([day(later.starts), time(later.starts)], l10n.language)).widgetText(.note)
+                            .foregroundStyle(Fanous.textMuted)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     private func time(_ date: Date) -> String { DisplayFormat.date(date, .dateTime.hour().minute(), l10n.language) }
@@ -152,7 +163,7 @@ struct AudienceWidget: View {
                 Text(l10n("studio.analytics.views")).widgetText(.body).foregroundStyle(Fanous.textSecondary)
             }
             section("widget.audience.countries")
-            rows(audience.countries, 6, Self.country).frame(maxHeight: .infinity)
+            rows(audience.countries, 6, Self.country)
             WidgetDivider()
             section("widget.audience.devices")
             DeviceStrip(devices: audience.devices)
@@ -174,7 +185,7 @@ struct AudienceWidget: View {
             ForEach(rows.prefix(count)) { row in
                 GridRow {
                     Text(name(row, l10n)).widgetText(.body).foregroundStyle(Fanous.textPrimary)
-                        .frame(maxWidth: 108, alignment: .leading)
+                        .frame(maxWidth: 108, maxHeight: size == .large ? .infinity : nil, alignment: .leading)
                     WidgetShareBar(share: row.share)
                     Text(DisplayFormat.percent(row.share, l10n.language)).widgetText(.body, weight: .semibold)
                         .foregroundStyle(Fanous.textPrimary).gridColumnAlignment(.trailing)

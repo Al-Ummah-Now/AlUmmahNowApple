@@ -23,19 +23,18 @@ struct LatestWidget: View {
     private var medium: some View {
         VStack(alignment: .leading, spacing: 6) {
             WidgetHeader(context: context, showsPeriod: false)
-            HStack(alignment: .top, spacing: 12) {
-                WidgetArt(url: art).aspectRatio(16 / 9, contentMode: .fit).frame(maxWidth: 136)
-                VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 12) {
+                WidgetArt(url: art).aspectRatio(16 / 9, contentMode: .fit).frame(maxWidth: 144)
+                VStack(alignment: .leading, spacing: 2) {
                     title(lines: 2)
                     if let published { Text(published).widgetText(.note).foregroundStyle(Fanous.textMuted) }
-                    Spacer(minLength: 0)
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         WidgetFigure(text: DisplayFormat.count(video.views, l10n.language), role: .value).layoutPriority(1)
                         Text(l10n("studio.analytics.views")).widgetText(.note).foregroundStyle(Fanous.textSecondary)
                     }
                     counts
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: .infinity)
             HStack(spacing: 8) {
@@ -50,8 +49,8 @@ struct LatestWidget: View {
     }
 
     private func title(lines: Int) -> some View {
-        Text(video.displayTitle(l10n.language)).widgetText(size == .large ? .title : .body, weight: .semibold)
-            .lineLimit(lines).foregroundStyle(Fanous.textPrimary)
+        Text(video.displayTitle(l10n.language))
+            .widgetText(size == .large ? .title : .body, weight: .semibold, lines: lines).foregroundStyle(Fanous.textPrimary)
     }
 
     private var counts: some View {
@@ -108,6 +107,7 @@ struct LatestWidget: View {
 /// The most watched videos of the period. Each row opens its own video's numbers.
 struct TopVideosWidget: View {
     @Environment(\.l10n) private var l10n
+    @Environment(\.hasWidgetLinks) private var hasLinks
     let context: WidgetContext
     let videos: [WidgetVideo]
     let size: WidgetSize
@@ -139,13 +139,16 @@ struct TopVideosWidget: View {
     private func rows(_ count: Int) -> some View {
         VStack(spacing: size == .large ? 7 : 4) {
             ForEach(Array(videos.prefix(count).enumerated()), id: \.element.id) { index, video in
-                if let link = context.videoLink(video.id) {
-                    Link(destination: link) { row(index + 1, video) }
-                } else {
-                    row(index + 1, video)
+                Group {
+                    if hasLinks, let link = context.videoLink(video.id) {
+                        Link(destination: link) { row(index + 1, video) }
+                    } else {
+                        row(index + 1, video)
+                    }
                 }
+                .frame(maxHeight: .infinity)
             }
-            if videos.count < count { Spacer(minLength: 0) }
+            ForEach(videos.count..<max(count, videos.count), id: \.self) { _ in Color.clear }
         }
     }
 

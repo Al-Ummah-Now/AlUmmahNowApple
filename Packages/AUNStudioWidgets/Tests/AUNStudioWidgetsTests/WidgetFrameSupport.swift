@@ -115,6 +115,7 @@ struct FramedWidget: View {
             .containerShape(shape)
             .clipShape(size.isAccessory ? AnyShape(Rectangle()) : AnyShape(shape))
             .environment(\.colorScheme, dark ? .dark : .light)
+            .environment(\.hasWidgetLinks, false)
     }
 }
 

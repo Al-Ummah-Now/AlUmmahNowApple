@@ -44,6 +44,9 @@ final class WidgetScreenshots: XCTestCase {
         let row = any["accounts-widgets"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15))
         #if os(macOS)
+            // The list goes on under the sheet's button bar.
+            app.sheets.firstMatch.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -160)
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
             row.click()
         #else
             for _ in 0..<4 where !row.isHittable { app.swipeUp() }

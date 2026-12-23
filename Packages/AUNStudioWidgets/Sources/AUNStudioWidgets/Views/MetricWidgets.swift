@@ -41,11 +41,7 @@ struct MetricWidget: View {
                 Text(context.days).widgetText(.note).foregroundStyle(Fanous.textSecondary)
             }
             chart.frame(minHeight: 16, maxHeight: .infinity).padding(.top, 2)
-            HStack(spacing: 6) {
-                Text(context.channelName).widgetText(.note).foregroundStyle(Fanous.textMuted)
-                Spacer(minLength: 0)
-                WidgetFreshness(context: context, short: true).layoutPriority(1)
-            }
+            WidgetSmallFooter(context: context)
         }
     }
 

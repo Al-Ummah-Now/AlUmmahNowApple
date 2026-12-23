@@ -1880,7 +1880,7 @@
 "widget.latest.about" = "Your newest video next to your channel’s average.";
 "widget.topVideos.title" = "Top videos";
 "widget.topVideos.about" = "The videos watched most in the period.";
-"widget.live.title" = "Live now";
+"widget.live.title" = "Live";
 "widget.live.about" = "Who is watching your live stream, or when the next one starts.";
 "widget.audience.title" = "Audience";
 "widget.audience.about" = "The countries and devices your views came from.";

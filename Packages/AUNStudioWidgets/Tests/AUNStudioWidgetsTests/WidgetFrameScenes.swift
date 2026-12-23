@@ -146,7 +146,7 @@ struct FrameDesktop: View {
     let store: WidgetSnapshotStore
     let dark: Bool
 
-    static let size = CGSize(width: 1440, height: 900)
+    static let size = CGSize(width: 1232, height: 740)
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -165,7 +165,7 @@ struct FrameDesktop: View {
                 }
                 VStack(spacing: 20) {
                     widget(.latest, .medium)
-                    widget(.audience, .large)
+                    widget(.topVideos, .large)
                 }
             }
             .padding(.top, 56).padding(.leading, 40)
