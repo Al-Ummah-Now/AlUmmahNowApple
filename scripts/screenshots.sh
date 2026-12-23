@@ -89,7 +89,11 @@ filing_failed=0
 shoot() { # app scheme destination device themes [udid]
   local app="$1" scheme="$2" destination="$3" device="$4" themes="$5" udid="${6:-}"
   local signing=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO)
-  [[ "$destination" == "platform=macOS" ]] && signing=(CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM=)
+  # Signed for this machine, as Xcode does: the system hands a widget its settings (App Intents) only when the extension's
+  # signature names its bundle ID.
+  if [[ "$destination" == "platform=macOS" || "$app" == studio-widgets-ios ]]; then
+    signing=(CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM=)
+  fi
   local test_command=(test-without-building "${COMMON[@]}" -scheme "$scheme" "${signing[@]}")
   if [[ -n "${AUN_TEST_XCTESTRUN:-}" ]]; then
     [[ -f "$AUN_TEST_XCTESTRUN" ]] || return 1
