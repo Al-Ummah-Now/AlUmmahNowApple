@@ -14,6 +14,10 @@ enum ViewerDetailFrames {
         ] {
             var arguments = ["-AUNReviewDestination", query.isEmpty ? "more" : "search"]
             if !query.isEmpty { arguments += ["-AUNReviewQuery", query] }
+            #if os(macOS)
+                // The banner and the channel's first row of cards, whole: they end at 793, the second row starts at 807.
+                if index == 40 { arguments += ["-AUNWindowHeight", "804"] }
+            #endif
             let app = StoreScreenshot.launch(language, theme, extra: arguments)
             ViewerNavigationFrames.open(app.buttons[row].firstMatch, in: app)
             if index == 40 || index == 41 {

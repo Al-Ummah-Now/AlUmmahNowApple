@@ -53,6 +53,9 @@ enum StoreScreenshot {
         /// The height that holds the hero and both Trending rows whole (cards to 872, the next heading at about 897).
         static let viewerTrendingHeight: CGFloat = 882
 
+        /// The watch window's height that ends between the second and third Up next cards.
+        static let viewerWatchHeight: CGFloat = 922
+
         /// Whether the front window opened at `height` points (`-AUNWindowHeight`): a window that reopened at another
         /// height would move every frame edge.
         @MainActor
