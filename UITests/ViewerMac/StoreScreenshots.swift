@@ -14,7 +14,7 @@ final class StoreScreenshots: XCTestCase {
     /// lower, so the window can no longer end between the first and second cards without cutting a chapter.
     /// Measured with the scroll indicators off (screenshot runs), which gives the content the scroller's width back.
     private let homeHeight = StoreScreenshot.viewerHomeHeight
-    private let watchHeight: CGFloat = 922
+    private let watchHeight = StoreScreenshot.viewerWatchHeight
     private var size: [String] {
         ["-AUNWindowHeight", "\(Int(homeHeight))", "-AUNWatchWindowHeight", "\(Int(watchHeight))"]
     }
