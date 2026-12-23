@@ -19,6 +19,9 @@ enum FrameEdges {
     /// The daily chart's blank band above its top value label.
     static let chartTopPadding: CGFloat = 12
 
+    /// The blank padding above and below a Mac sidebar row's line (FanousSidebarRow), which is part of the button.
+    static let sidebarRowPadding: CGFloat = 6
+
     struct Reading {
         var cuts: [String] = []
         var layout: [String] = []
@@ -73,7 +76,10 @@ enum FrameEdges {
         if item.elementType == .button, item.frame.height > 60 { return [] }
         // A row whose lines are their own elements is checked line by line, through them.
         if item.children.contains(where: { isText($0.elementType) }) { return [] }
-        return line(item.frame, top: top, bottom: bottom, crop: crop)
+        // A Mac sidebar row is a button with padding round its line: only the line shows text, so only it can be cut.
+        let isSidebarRow = crop && item.identifier.hasPrefix("section-")
+        let frame = isSidebarRow ? item.frame.insetBy(dx: 0, dy: sidebarRowPadding) : item.frame
+        return line(frame, top: top, bottom: bottom, crop: crop)
     }
 
     /// A Studio content card on the Mac: whole with its border and shadow, or not at all.

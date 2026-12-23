@@ -13,8 +13,9 @@ final class StoreScreenshots: XCTestCase {
     /// (680 is the default): a launch without one once opened at the previous launch's height. A section with a
     /// `scrollTo` opens in its own launch with `-AUNScrollTo`, so the landing never touches another section.
     private let sections: [(name: String, height: CGFloat, scrollTo: String?)] = [
-        // Between Recent uploads (to 584) and Drafts and scheduled (from 600).
-        ("home", 592, nil),
+        // Between Recent uploads (to 584) and Drafts and scheduled (from 600), and above the line of the sidebar's
+        // Editor row (the row from 584, its line from 590).
+        ("home", 590, nil),
         // Videos opens on All: ten videos. The cards are 82 points apart, but each takes 84 with its border and
         // shadow, so no window edge falls between two of them. The frame lands on the fourth card and ends on the
         // list's last one: seven cards whole, the last card's shadow ending above the window bottom.
