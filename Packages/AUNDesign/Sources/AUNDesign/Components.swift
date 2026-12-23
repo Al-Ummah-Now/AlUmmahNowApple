@@ -396,6 +396,25 @@ extension View {
     /// The page wash behind a whole screen, under the safe areas.
     public func fanousPage() -> some View { modifier(FanousPageBackground()) }
 
+    /// The page wash behind a `List` or `Form`, in place of the system's own black, grey or white. Its rows take
+    /// `fanousRows`. On Apple TV a list has no background of its own to hide.
+    public func fanousListPage() -> some View {
+        #if os(tvOS)
+            fanousPage()
+        #else
+            scrollContentBackground(.hidden).fanousPage()
+        #endif
+    }
+
+    /// The rows of a grouped list on the theme's raised surface. The Mac's lists have no cards: their rows lie on the page.
+    @ViewBuilder public func fanousRows() -> some View {
+        #if os(iOS)
+            listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
+        #else
+            self
+        #endif
+    }
+
     /// The page colour over the bottom safe area (the home indicator, the floating tab bar, iPadOS's window corner),
     /// so scrolled content never sits under them: the last rows scroll up clear of the bar instead. `corner` adds room
     /// for the iPad window's resize corner, and scroll content ends that much higher again, so the last row's text never

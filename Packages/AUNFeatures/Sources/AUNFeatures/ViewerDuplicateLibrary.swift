@@ -37,9 +37,10 @@ struct ViewerDuplicateLibrary: View {
             #if os(tvOS)
                 .buttonStyle(TVRowButtonStyle())
             #endif
+            .fanousRows()
             .accessibilityIdentifier(collection.id == .watchLater ? "duplicates-watch-later" : "duplicates-personal")
         }
-        .fanousPage()
+        .fanousListPage()
         .navigationTitle(l10n("viewer.managePlaylists"))
         #if os(iOS) || os(macOS)
             .fanousHeaderBar()
