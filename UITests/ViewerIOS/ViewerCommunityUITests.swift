@@ -120,8 +120,10 @@ final class ViewerCommunityUITests: XCTestCase {
         XCTAssertTrue(element(app, "comments-count").exists)
         XCTAssertTrue(element(app, "comment-c-2").exists)
 
-        // Post a comment: the terms come first, then it shows at the top of the list.
-        type("A kind reminder, thank you", into: field)
+        // Post a comment: the terms come first, then it shows at the top of the list. A tap in the room above the
+        // letters, still inside the line, starts typing.
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: -12)).tap()
+        field.typeText("A kind reminder, thank you")
         element(app, "comment-send").tap()
         acceptTermsIfAsked(app)
         let mine = element(app, prefix: "comment-text-mine-")

@@ -243,7 +243,7 @@ struct LiveTitleField: View {
                 .accessibilityHidden(true)
             TextField(l10n("studio.live.field.title"), text: $model.draft.title, prompt: Text(verbatim: ""))
                 .textFieldStyle(.plain)
-                .fanousFont(.body).foregroundStyle(Fanous.part(\.formInputText))
+                .fanousFieldFont(.body).foregroundStyle(Fanous.part(\.formInputText))
                 .fanousFieldAlignment()
                 .submitLabel(.done)
                 .liveField()
@@ -319,7 +319,7 @@ struct LiveNote: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
             Image(systemName: "info.circle").foregroundStyle(Fanous.accent).accessibilityHidden(true)
-            Text(text).foregroundStyle(Fanous.textSecondary).fixedSize(horizontal: false, vertical: true)
+            Text(text).fanousFont(.caption).foregroundStyle(Fanous.textSecondary).fixedSize(horizontal: false, vertical: true)
         }
         .fanousFont(.caption)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -338,7 +338,7 @@ struct LiveProblemView: View {
         VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
             HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
                 Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
-                Text(l10n(key)).fixedSize(horizontal: false, vertical: true)
+                Text(l10n(key)).fanousFont(.label).fixedSize(horizontal: false, vertical: true)
             }
             .fanousFont(.label)
             .foregroundStyle(Fanous.errorText)
@@ -472,7 +472,7 @@ struct LiveChatPanel: View {
                 l10n("studio.live.chat.write"), text: $model.reply, prompt: fanousPrompt(l10n("studio.live.chat.write"))
             )
             .textFieldStyle(.plain)
-            .fanousFont(.body).foregroundStyle(Fanous.part(\.formInputText))
+            .fanousFieldFont(.body).foregroundStyle(Fanous.part(\.formInputText))
             .fanousFieldAlignment()
             .submitLabel(.send)
             .onSubmit(send)

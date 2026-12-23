@@ -445,7 +445,8 @@
                     .fill(Fanous.primary)
                     .opacity(item.isRead ? 0 : 1)
                     .frame(width: 8, height: 8)
-                    .padding(.top, 6)
+                    // Level with the title's first line.
+                    .padding(.top, 10)
                     .accessibilityLabel(l10n("notifications.unread"))
                     .accessibilityHidden(item.isRead)
                 VStack(alignment: .leading, spacing: 4) {

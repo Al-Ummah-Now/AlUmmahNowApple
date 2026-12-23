@@ -91,14 +91,17 @@ public enum FanousTypeface {
 
     /// The face's own line height at `size`: ascent, descent and leading.
     private static func naturalLine(family: String?, size: Double) -> CGFloat {
-        register()
-        let font: CTFont? =
-            family.map {
-                let descriptor = CTFontDescriptorCreateWithAttributes([kCTFontFamilyNameAttribute: $0] as CFDictionary)
-                return CTFontCreateWithFontDescriptor(descriptor, size, nil)
-            } ?? CTFontCreateUIFontForLanguage(.system, size, nil)
-        guard let font else { return size }
+        let font = face(family: family, size: size)
         return CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font)
+    }
+
+    /// The bundled face of `family`, or the system's.
+    private static func face(family: String?, size: Double) -> CTFont {
+        register()
+        let system = family == nil ? CTFontCreateUIFontForLanguage(.system, size, nil) : nil
+        if let system { return system }
+        let attributes = family.map { [kCTFontFamilyNameAttribute: $0] } ?? [:]
+        return CTFontCreateWithFontDescriptor(CTFontDescriptorCreateWithAttributes(attributes as CFDictionary), size, nil)
     }
 
     /// How tall one line of `style` in `family` is drawn: the scale's line height, or the face's own when that is taller.
@@ -142,6 +145,7 @@ extension FanousTheme {
 private struct FanousFontModifier: ViewModifier {
     @Environment(\.fanous) private var theme
     @Environment(\.locale) private var locale
+    @Environment(\.displayScale) private var displayScale
     /// 100 at the default text size, scaled by Dynamic Type as the role's text style is: the factor for the system face
     /// and for the line spacing, tracking and exact line box.
     @ScaledMetric private var hundred: CGFloat
@@ -164,21 +168,189 @@ private struct FanousFontModifier: ViewModifier {
         if #available(iOS 26.0, macOS 26.0, tvOS 26.0, *) {
             // Every line, the first included, is the role's line box: the taller of the theme's Latin and Arabic
             // lines. English and Arabic rows are then the same height everywhere, so a screen lines up in both.
-            styled.lineHeight(.exact(points: FanousTypeface.scaledLineBox(theme.lineBox(role), percent: hundred)))
+            let box = FanousTypeface.scaledLineBox(theme.lineBox(role), percent: hundred)
+            let drop = FanousTypeface.centringDrop(
+                family: family, arabic: arabic, size: style.size * scale, box: box, displayScale: displayScale)
+            styled.lineHeight(.exact(points: box)).modifier(LineBoxCentring(drop: drop))
         } else {
             styled.lineSpacing(FanousTypeface.extraLeading(family: family, style: style) * scale)
         }
     }
 }
 
+/// Moves text down inside its exact line box, so its letters are at the box's centre. The box keeps its height.
+///
+/// `baselineOffset` moves the letters but not the baseline SwiftUI aligns by, so what is aligned with the text would
+/// stay behind: a `Label`'s icon and the text's own guides follow here. In a baseline-aligned row put `fanousFont` on
+/// the texts, not on the row: the row's icons cannot see an offset that only its texts take.
+private struct LineBoxCentring: ViewModifier {
+    let drop: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .baselineOffset(-drop)
+            .labelStyle(DroppedIconLabelStyle(drop: drop))
+            .alignmentGuide(.firstTextBaseline) { $0[.firstTextBaseline] + drop }
+            .alignmentGuide(.lastTextBaseline) { $0[.lastTextBaseline] + drop }
+    }
+}
+
+/// The label style already in place, with the icon moved as far as the title: SwiftUI lines the two up by a rule of its
+/// own, which no alignment guide changes. Set `.iconOnly` inside `fanousFont` and any other style
+/// around it: an icon alone is already centred.
+private struct DroppedIconLabelStyle: LabelStyle {
+    /// Set once an icon is moved: a `fanousFont` around the label's own must not move it again.
+    @Environment(\.labelIconIsDropped) private var isDropped
+    let drop: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        Label {
+            configuration.title
+        } icon: {
+            configuration.icon.offset(y: isDropped ? 0 : drop)
+        }
+        .environment(\.labelIconIsDropped, true)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry fileprivate var labelIconIsDropped = false
+}
+
 extension FanousTypeface {
+    /// How far to move text of `size` down in an exact line box of `box` points, in whole pixels.
+    ///
+    /// An exact line height puts the first baseline one font size below the top of the box, whatever the face and the
+    /// box, and leaves the rest of the box under the letters.
+    static func centringDrop(
+        family: String?, arabic: Bool, size: CGFloat, box: CGFloat, displayScale: CGFloat
+    ) -> CGFloat {
+        let baseline = centredBaseline(family: family, arabic: arabic, size: size, box: box)
+        let pixels = max(1, displayScale)
+        return max(0, ((baseline - size) * pixels).rounded() / pixels)
+    }
+
+    /// The baseline, from the top of a box, that puts a line's letters at the box's centre.
+    static func centredBaseline(family: String?, arabic: Bool, size: CGFloat, box: CGFloat) -> CGFloat {
+        box / 2 + opticalCentre(family: family, arabic: arabic) * size
+    }
+
+    /// The room above and below the face's own line that makes it `box` points tall with its letters at the centre.
+    static func fieldInsets(family: String?, arabic: Bool, size: CGFloat, box: CGFloat) -> (top: CGFloat, bottom: CGFloat) {
+        let font = face(family: family, size: size)
+        let (ascent, descent) = (CTFontGetAscent(font), CTFontGetDescent(font))
+        let spare = max(0, box - ascent - descent)
+        let top = min(spare, max(0, centredBaseline(family: family, arabic: arabic, size: size, box: box) - ascent))
+        return (top, spare - top)
+    }
+
+    /// How far above the baseline a line of the face looks centred, for a font size of 1: half a capital in Latin. An
+    /// Arabic line hangs lower: half way from the top of an alif to the bottom of a waw, which is the middle of the
+    /// drawn letters in half of the apps' own Arabic labels.
+    static func opticalCentre(family: String?, arabic: Bool) -> CGFloat {
+        let key = CentreKey(family: family, arabic: arabic)
+        if let known = centres.withLock({ $0[key] }) { return known }
+        let size = 100.0
+        let sample = NSAttributedString(
+            string: arabic ? "\u{0627}\u{0648}" : "H",
+            attributes: [NSAttributedString.Key(kCTFontAttributeName as String): face(family: family, size: size)])
+        let ink = CTLineGetBoundsWithOptions(CTLineCreateWithAttributedString(sample), .useGlyphPathBounds)
+        let value = ink.midY / size
+        centres.withLock { $0[key] = value }
+        return value
+    }
+
+    private struct CentreKey: Hashable {
+        let family: String?
+        let arabic: Bool
+    }
+
+    private static let centres = OSAllocatedUnfairLock<[CentreKey: CGFloat]>(initialState: [:])
+
     /// A line box at the reader's Dynamic Type size, in whole points.
     static func scaledLineBox(_ box: CGFloat, percent: CGFloat) -> CGFloat { (box * percent / 100).rounded(.up) }
 }
 
 extension View {
-    /// Text in a token type role, in the site theme's typeface and the language's scale.
+    /// Text in a token type role, in the site theme's typeface and the language's scale. A text field takes
+    /// `fanousFieldFont`.
     public func fanousFont(_ role: FanousTextRole) -> some View { modifier(FanousFontModifier(role: role)) }
+}
+
+/// `fanousFont` for a text field. The system draws the typed text and SwiftUI the placeholder, and the two do not agree on
+/// where an exact line height puts a line: the text sat at the centre and the placeholder above it. Here both keep the
+/// face's own line, and the rest of the line box goes around it.
+private struct FanousFieldFontModifier: ViewModifier {
+    @Environment(\.fanous) private var theme
+    @Environment(\.locale) private var locale
+    @ScaledMetric private var hundred: CGFloat
+    @FocusState private var isEditing: Bool
+    let role: FanousTextRole
+
+    init(role: FanousTextRole) {
+        self.role = role
+        _hundred = ScaledMetric(wrappedValue: 100, relativeTo: role.textStyle)
+    }
+
+    func body(content: Content) -> some View {
+        let scale = hundred / 100
+        let arabic = locale.language.languageCode == .arabic
+        let style = role.style(arabic: arabic)
+        let styled =
+            content
+            .font(theme.font(role, arabic: arabic, scale: scale))
+            .tracking(style.letterSpacing * scale)
+            .modifier(NaturalLine())
+        #if os(macOS)
+            // An AppKit field is one natural line tall, centred by the box around it.
+            styled
+        #else
+            let family = FanousTypeface.family(arabic ? theme.tokens.font.arabic : theme.tokens.font.latin)
+            let insets = FanousTypeface.fieldInsets(
+                family: family, arabic: arabic, size: style.size * scale,
+                box: FanousTypeface.scaledLineBox(theme.lineBox(role), percent: hundred))
+            let field =
+                styled
+                .lineSpacing(insets.top + insets.bottom)
+                .focused($isEditing)
+                .padding(.top, insets.top)
+                .padding(.bottom, insets.bottom)
+            #if os(iOS)
+                // The room around the line is part of the field: a tap there starts typing too.
+                field.background {
+                    Color.clear.contentShape(.rect).onTapGesture { isEditing = true }.accessibilityHidden(true)
+                }
+            #else
+                field
+            #endif
+        #endif
+    }
+}
+
+/// The face's own line, whatever a `fanousFont` further out sets.
+private struct NaturalLine: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, macOS 26.0, tvOS 26.0, *) {
+            content.baselineOffset(0).lineHeight(nil)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// `fanousFont` for a `TextField`: its text and its placeholder at the centre of the same line box.
+    public func fanousFieldFont(_ role: FanousTextRole) -> some View { modifier(FanousFieldFontModifier(role: role)) }
+
+    /// `fanousFont` for the label of a toolbar button. On the Mac AppKit draws that label and centres it, without the
+    /// line height but with the offset that goes with it, which put the text below the centre.
+    @ViewBuilder public func fanousToolbarFont(_ role: FanousTextRole) -> some View {
+        #if os(macOS)
+            fanousFieldFont(role)
+        #else
+            fanousFont(role)
+        #endif
+    }
 }
 
 extension FanousTheme {
