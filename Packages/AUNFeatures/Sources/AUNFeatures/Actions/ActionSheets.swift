@@ -325,7 +325,7 @@
                 prompt: fanousPrompt(l10n("viewer.playlist.titlePlaceholder"))
             )
             .fanousFieldAlignment()
-            .fanousFont(.body)
+            .fanousFieldFont(.body)
             .foregroundStyle(Fanous.textPrimary)
             .onChange(of: title) { _, new in
                 if ViewerText.length(new) > ViewerText.playlistTitleLimit {
@@ -470,7 +470,7 @@
             )
             .fanousFieldAlignment()
             .lineLimit(3...8)
-            .fanousFont(.body)
+            .fanousFieldFont(.body)
             .foregroundStyle(Fanous.textPrimary)
             .accessibilityLabel(l10n("viewer.report.details"))
             .accessibilityIdentifier("report-details")

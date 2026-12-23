@@ -125,7 +125,7 @@ private struct FirstChannelCard: View {
             TextField(
                 l10n("studio.first.name"), text: Binding(get: { model.name }, set: model.rename), prompt: Text(verbatim: "")
             )
-            .textFieldStyle(.plain).fanousFont(.body).foregroundStyle(Fanous.part(\.formInputText))
+            .textFieldStyle(.plain).fanousFieldFont(.body).foregroundStyle(Fanous.part(\.formInputText))
             .autocorrectionDisabled().fanousFieldAlignment().focused($editing)
             .submitLabel(.done).onSubmit { editing = false }
             .liveField()

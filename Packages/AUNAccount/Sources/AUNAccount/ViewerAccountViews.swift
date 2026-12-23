@@ -27,7 +27,7 @@
                     if session.isSigningIn {
                         ProgressView().accessibilityLabel(l10n("studio.signIn.progress"))
                     } else {
-                        Text(l10n("viewer.account.signIn")).fanousFont(.label).fontWeight(.semibold)
+                        Text(l10n("viewer.account.signIn")).fanousToolbarFont(.label).fontWeight(.semibold)
                             .foregroundStyle(Fanous.part(\.navIcon))
                     }
                 }

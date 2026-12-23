@@ -35,8 +35,8 @@ struct NoticeView: View {
         if let notice = session.notice {
             HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
                 Image(systemName: notice.isError ? "exclamationmark.circle" : "checkmark.circle").accessibilityHidden(true)
-                Text(text(notice)).frame(maxWidth: .infinity, alignment: .leading)
-                Button(l10n("common.dismiss")) { session.notice = nil }.buttonStyle(.borderless)
+                Text(text(notice)).fanousFont(.label).frame(maxWidth: .infinity, alignment: .leading)
+                Button(l10n("common.dismiss")) { session.notice = nil }.buttonStyle(.borderless).fanousFont(.label)
             }
             .fanousFont(.label)
             .foregroundStyle(notice.isError ? Fanous.errorText : Fanous.textPrimary)
