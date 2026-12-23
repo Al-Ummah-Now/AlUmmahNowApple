@@ -62,7 +62,8 @@ struct WidgetUpdatesView: View {
             }
             .studioRows()
             Section {
-                Text(l10n(Self.howToAdd)).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
+                Text(l10n(updater.hasSeveralChannels ? Self.howToAdd : "\(Self.howToAdd).one")).fanousFont(.body).foregroundStyle(
+                    Fanous.textSecondary)
             } header: {
                 Text(l10n("widget.add.heading")).fanousFont(.label).fanousSectionText()
             }

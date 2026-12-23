@@ -37,12 +37,17 @@ struct MetricWidget: View {
             WidgetHeader(context: context, showsPeriod: false, showsChannel: false)
             WidgetFigure(text: figure)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if context.namesChannel { note(context.title) }
                 changeMark(.body)
-                Text(context.days).widgetText(.note).foregroundStyle(Fanous.textSecondary)
+                if !context.namesChannel { note(context.days) }
             }
             chart.frame(minHeight: 16, maxHeight: .infinity).padding(.top, 2)
             WidgetSmallFooter(context: context)
         }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).widgetText(.note).foregroundStyle(Fanous.textSecondary)
     }
 
     @ViewBuilder private func changeMark(_ role: WidgetTextRole) -> some View {
@@ -251,6 +256,7 @@ struct OverviewWidget: View {
         HStack(spacing: 6) {
             Image(systemName: context.kind.icon).widgetText(.body, weight: .semibold).foregroundStyle(Fanous.accent)
                 .widgetAccentable()
+            if let picture = context.picture { WidgetPicture(url: picture, side: 18) }
             Text(context.channelName).widgetText(.title).foregroundStyle(Fanous.textPrimary)
             Spacer(minLength: 0)
         }

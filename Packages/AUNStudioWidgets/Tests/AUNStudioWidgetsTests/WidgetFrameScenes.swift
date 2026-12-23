@@ -85,6 +85,13 @@ struct FramePhone: View {
                         widget(.views, .small); widget(.subscribers, .small)
                     }
                     widget(.latest, .large)
+                } else if page == 2 {
+                    widget(.overview, .medium)
+                    widget(.overview, .medium, FrameData.second)
+                    HStack(spacing: 24) {
+                        widget(.views, .small); widget(.views, .small, FrameData.second)
+                    }
+                    widget(.topVideos, .medium, FrameData.second)
                 } else {
                     widget(.views, .large)
                     HStack(spacing: 24) {
@@ -106,8 +113,10 @@ struct FramePhone: View {
         }
     }
 
-    private func widget(_ kind: StudioWidgetKind, _ size: WidgetSize) -> some View {
-        FramedWidget(need: WidgetNeed(kind: kind), size: size, snapshot: data, box: size.box(), dark: dark, store: store)
+    private func widget(_ kind: StudioWidgetKind, _ size: WidgetSize, _ channel: String? = nil) -> some View {
+        FramedWidget(
+            need: WidgetNeed(kind: kind, channelID: channel), size: size, snapshot: data, box: size.box(), dark: dark,
+            store: store)
     }
 }
 
@@ -126,18 +135,28 @@ struct FrameLockScreen: View {
                     widget(.watchTime, .circular)
                     widget(.views, .rectangular)
                 }
-                HStack(spacing: 14) {
-                    widget(.live, .rectangular)
-                    widget(.live, .circular)
-                    widget(.views, .circular)
+                if data.hasSeveralChannels {
+                    HStack(spacing: 14) {
+                        widget(.views, .rectangular, FrameData.second)
+                        widget(.views, .circular)
+                        widget(.views, .circular, FrameData.second)
+                    }
+                } else {
+                    HStack(spacing: 14) {
+                        widget(.live, .rectangular)
+                        widget(.live, .circular)
+                        widget(.views, .circular)
+                    }
                 }
             }
             .foregroundStyle(.white)
         }
     }
 
-    private func widget(_ kind: StudioWidgetKind, _ size: WidgetSize) -> some View {
-        FramedWidget(need: WidgetNeed(kind: kind), size: size, snapshot: data, box: size.box(), dark: true, store: store)
+    private func widget(_ kind: StudioWidgetKind, _ size: WidgetSize, _ channel: String? = nil) -> some View {
+        FramedWidget(
+            need: WidgetNeed(kind: kind, channelID: channel), size: size, snapshot: data, box: size.box(), dark: true,
+            store: store)
     }
 }
 
@@ -152,27 +171,54 @@ struct FrameDesktop: View {
         ZStack(alignment: .topLeading) {
             FrameWallpaper(dark: dark)
             Rectangle().fill(.black.opacity(0.25)).frame(height: 28)
-            HStack(alignment: .top, spacing: 20) {
-                VStack(spacing: 20) {
-                    widget(.overview, .large)
-                    HStack(spacing: 24) {
-                        widget(.live, .small); widget(.subscribers, .small)
-                    }
-                }
-                VStack(spacing: 20) {
-                    widget(.views, .large)
-                    widget(.watchTime, .medium)
-                }
-                VStack(spacing: 20) {
-                    widget(.latest, .medium)
-                    widget(.topVideos, .large)
-                }
+            Group {
+                if data.hasSeveralChannels { channels } else { one }
             }
             .padding(.top, 56).padding(.leading, 40)
         }
     }
 
-    private func widget(_ kind: StudioWidgetKind, _ size: WidgetSize) -> some View {
-        FramedWidget(need: WidgetNeed(kind: kind), size: size, snapshot: data, box: size.box(), dark: dark, store: store)
+    private var one: some View {
+        HStack(alignment: .top, spacing: 20) {
+            VStack(spacing: 20) {
+                widget(.overview, .large)
+                HStack(spacing: 24) {
+                    widget(.live, .small); widget(.subscribers, .small)
+                }
+            }
+            VStack(spacing: 20) {
+                widget(.views, .large)
+                widget(.watchTime, .medium)
+            }
+            VStack(spacing: 20) {
+                widget(.latest, .medium)
+                widget(.topVideos, .large)
+            }
+        }
+    }
+
+    /// The same widgets for two channels, side by side.
+    private var channels: some View {
+        HStack(alignment: .top, spacing: 20) {
+            ForEach([String?.none, FrameData.second], id: \.self) { channel in
+                VStack(spacing: 20) {
+                    widget(.views, .large, channel)
+                    HStack(spacing: 24) {
+                        widget(.subscribers, .small, channel); widget(.watchTime, .small, channel)
+                    }
+                }
+            }
+            VStack(spacing: 20) {
+                widget(.topVideos, .medium)
+                widget(.topVideos, .medium, FrameData.second)
+                widget(.latest, .medium, FrameData.second)
+            }
+        }
+    }
+
+    private func widget(_ kind: StudioWidgetKind, _ size: WidgetSize, _ channel: String? = nil) -> some View {
+        FramedWidget(
+            need: WidgetNeed(kind: kind, channelID: channel), size: size, snapshot: data, box: size.box(), dark: dark,
+            store: store)
     }
 }

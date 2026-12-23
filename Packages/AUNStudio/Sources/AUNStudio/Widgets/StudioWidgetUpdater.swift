@@ -44,12 +44,14 @@ public final class StudioWidgetUpdater {
         }
     }
     public private(set) var isReading = false
-    /// The last reading that brought everything.
+    /// Since when every placed channel has its numbers: the oldest of their last readings.
     public private(set) var lastRead: Date?
-    /// The last try failed; the widgets still show the numbers before it.
+    /// A channel's last try failed; its widgets still show the numbers before it.
     public private(set) var hasFailed = false
     /// No widget is placed, so nothing is read.
     public private(set) var hasNoWidgets = false
+    /// The person can pick a channel for each widget.
+    var hasSeveralChannels: Bool { session.channels.count > 1 }
 
     @ObservationIgnored private let session: StudioSession
     @ObservationIgnored private let store: WidgetSnapshotStore
@@ -59,14 +61,18 @@ public final class StudioWidgetUpdater {
     @ObservationIgnored private let source: (_ accountID: String) -> WidgetSource
     @ObservationIgnored private var language: AppLanguage
     @ObservationIgnored private var themeID = FanousThemeID.fallback.rawValue
-    @ObservationIgnored private var failures = 0
-    @ObservationIgnored private var notBefore = Date.distantPast
+    /// By channel.
+    @ObservationIgnored private var rounds: [String: Round] = [:]
+    @ObservationIgnored private var askedPictures: Set<URL> = []
     @ObservationIgnored private var lastReload = Date.distantPast
+    /// What was saved looks different from what is drawn.
+    @ObservationIgnored private var reloadIsNeeded = false
+    /// Only the time of the numbers moved on.
     @ObservationIgnored private var reloadIsDue = false
     @ObservationIgnored private var reading: Task<Void, Never>?
-    /// The readings one after another while Studio is open. Kept here and not by a view: on the Mac they go on after the
+    /// Keeps the numbers fresh while Studio is open. Kept here and not by a view: on the Mac they go on after the
     /// window is closed.
-    @ObservationIgnored private var rounds: Task<Void, Never>?
+    @ObservationIgnored private var watch: Task<Void, Never>?
     @ObservationIgnored private var isOpen = false
     #if os(macOS)
         @ObservationIgnored private lazy var screen = ScreenWatch(onChange: { [weak self] in self?.restart() })
@@ -112,7 +118,7 @@ public final class StudioWidgetUpdater {
         reading?.cancel()
         reading = nil
         isReading = false
-        (lastRead, failures, notBefore, hasFailed) = (nil, 0, .distantPast, false)
+        (lastRead, rounds, hasFailed) = (nil, [:], false)
         if status == .signedOut { system.wake(nil) }
         do {
             try store.clear(leaving: empty(status))
@@ -136,11 +142,8 @@ public final class StudioWidgetUpdater {
             if store.read() != empty(.signedOut) { clear(leaving: .signedOut) }
         case .signedIn:
             guard session.channelsState == .loaded else { return }
-            let saved = store.read()
-            let next = context(over: saved)
-            // Widgets that follow the open channel have to follow at once.
-            if failures == 0, next.currentChannelID != saved?.currentChannelID { notBefore = .distantPast }
-            save(next)
+            save(context(over: store.read()))
+            redrawIfNeeded()
         }
     }
 
@@ -148,7 +151,7 @@ public final class StudioWidgetUpdater {
         var snapshot = empty(.signedIn)
         snapshot.currentChannelID = session.channel?.id
         snapshot.channels = session.channels.map { channel in
-            var next = WidgetChannel(channel)
+            var next = blank(channel)
             guard let known = saved?.channels.first(where: { $0.id == channel.id }) else { return next }
             // A refusal by the server stands until a reading succeeds; the role alone would bring back empty widgets.
             next.canSeeNumbers = next.canSeeNumbers && known.canSeeNumbers
@@ -170,30 +173,45 @@ public final class StudioWidgetUpdater {
             return
         }
         if snapshot.withoutTimes != saved?.withoutTimes || now().timeIntervalSince(lastReload) >= Self.redrawEvery {
-            reload()
+            reloadIsNeeded = true
         } else {
             reloadIsDue = true
         }
     }
 
+    /// Once for everything that was saved in one go: each redrawing is one of all widgets.
+    private func redrawIfNeeded() {
+        if reloadIsNeeded { reload() }
+    }
+
     private func reload() {
         lastReload = now()
-        reloadIsDue = false
+        (reloadIsNeeded, reloadIsDue) = (false, false)
         system.reload()
     }
 
     // MARK: Reading
 
+    /// Which channels a reading is for; those that failed always wait for their next try, except in `all`.
+    private enum Reach {
+        /// "Update now": every placed channel.
+        case all
+        /// Studio was opened or woken: all but those read a moment ago.
+        case opened
+        /// Only those whose time has come by the person's choice.
+        case due
+    }
+
     /// Reads new numbers if they are due. `force` is the person's "Update now": it does not wait after a failure.
-    public func refresh(force: Bool = false) async {
+    public func refresh(force: Bool = false) async { await refresh(force ? .all : .opened) }
+
+    private func refresh(_ reach: Reach) async {
         if let reading {
             await reading.value
-            guard force else { return }
+            guard reach == .all else { return }
         }
-        guard session.phase == .signedIn, session.channelsState == .loaded, let accountID = session.account?.id,
-            force || now() >= notBefore
-        else { return }
-        let task = Task { await self.read(accountID: accountID, force: force) }
+        guard session.phase == .signedIn, session.channelsState == .loaded, let accountID = session.account?.id else { return }
+        let task = Task { await self.read(accountID: accountID, reach) }
         reading = task
         isReading = true
         await task.value
@@ -203,32 +221,42 @@ public final class StudioWidgetUpdater {
         }
     }
 
-    private func read(accountID: String, force: Bool) async {
-        let needs = await system.needs()
+    /// One channel after the other, the open one first, each once for all its widgets. A channel no widget shows is not
+    /// asked for, and one that fails holds up no other.
+    private func read(accountID: String, _ reach: Reach) async {
+        let placed = await system.needs()
         guard isCurrent(accountID) else { return }
-        hasNoWidgets = needs.isEmpty
-        guard !needs.isEmpty else { return schedule(after: nil) }
-        let started = now()
+        hasNoWidgets = placed.isEmpty
+        let needs = Dictionary(grouping: placed, by: { $0.channelID ?? session.channel?.id })
+        let open = session.channel?.id
+        let channels = session.channels.filter { needs[$0.id] != nil }.sorted { $0.id == open && $1.id != open }
+        rounds = rounds.filter { round in channels.contains { $0.id == round.key } }
+        defer { redrawIfNeeded() }
         let reader = WidgetReader(source: source(accountID), store: store)
-        let current = session.channel?.id
-        var failure: (any Error)?
-        do {
-            for (channelID, wanted) in Dictionary(grouping: needs, by: { $0.channelID ?? current }) {
-                guard let channelID, let role = session.channels.first(where: { $0.id == channelID }) else { continue }
-                let result = try await reader.read(known(role), for: Set(wanted), everything: force, now: started)
+        let started = now()
+        for role in channels {
+            let wanted = Set((needs[role.id] ?? []).map { WidgetNeed(kind: $0.kind, channelID: role.id, period: $0.period) })
+            guard isDue(role.id, wanted, reach) else { continue }
+            var failure: (any Error)?
+            do {
+                let result = try await reader.read(known(role), for: wanted, everything: reach == .all, now: started)
                 guard isCurrent(accountID) else { return }
-                if failure == nil { failure = result.failure }
+                failure = result.failure
                 put(result.channel)
+            } catch {
+                guard isCurrent(accountID) else { return }
+                if (error as? CoreError) == .signInRequired { return clear(leaving: .signedOut) }
+                failure = error
             }
-        } catch {
-            guard isCurrent(accountID) else { return }
-            if (error as? CoreError) == .signInRequired { return clear(leaving: .signedOut) }
-            failure = error
+            if let failure, (failure as? CoreError) != .cancelled {
+                AUNLog.studio.error("Reading the widgets' numbers failed: \(failure)")
+            }
+            finish(role.id, wanted, failure, at: started)
         }
-        if let failure, (failure as? CoreError) != .cancelled {
-            AUNLog.studio.error("Reading the widgets' numbers failed: \(failure)")
-        }
-        schedule(after: failure)
+        hasFailed = rounds.values.contains { $0.failures > 0 }
+        lastRead = rounds.values.contains { $0.readAt == nil } ? nil : rounds.values.compactMap(\.readAt).min()
+        redrawIfNeeded()
+        await readPictures(reader, accountID)
     }
 
     private func isCurrent(_ accountID: String) -> Bool { !Task.isCancelled && session.account?.id == accountID }
@@ -236,11 +264,18 @@ public final class StudioWidgetUpdater {
     /// The channel with the numbers saved for it, but the role's own rights: this reading finds out whether a refusal still
     /// stands.
     private func known(_ role: StudioChannel) -> WidgetChannel {
-        var channel = WidgetChannel(role)
+        var channel = blank(role)
         if let saved = store.read()?.channels.first(where: { $0.id == channel.id }) {
             (channel.days, channel.latest, channel.top, channel.audience, channel.live) =
                 (saved.days, saved.latest, saved.top, saved.audience, saved.live)
         }
+        return channel
+    }
+
+    /// A channel of the session with its saved picture and no numbers.
+    private func blank(_ role: StudioChannel) -> WidgetChannel {
+        var channel = WidgetChannel(role)
+        channel.picture = role.avatarURL.flatMap(store.savedArt)
         return channel
     }
 
@@ -252,27 +287,61 @@ public final class StudioWidgetUpdater {
         save(snapshot)
     }
 
-    /// When the next reading is due. After a failure one minute, then two, four… up to an hour, and never sooner than the
-    /// person's own choice.
-    private func schedule(after failure: (any Error)?) {
-        hasFailed = failure != nil
-        if failure == nil {
-            failures = 0
-            if !hasNoWidgets { lastRead = now() }
-            notBefore = now().addingTimeInterval(Self.freshFor)
-        } else {
-            failures += 1
-            notBefore = now().addingTimeInterval(Self.pause(afterFailures: failures))
+    /// The channels' pictures, for the widgets and for the list in their edit sheet: only once there are widgets, and each
+    /// address once while Studio runs.
+    private func readPictures(_ reader: WidgetReader, _ accountID: String) async {
+        guard !hasNoWidgets, session.channels.count > 1 else { return }
+        let missing = session.channels.compactMap(\.avatarURL).filter { !askedPictures.contains($0) && store.savedArt($0) == nil }
+        guard !missing.isEmpty else { return }
+        for url in missing {
+            askedPictures.insert(url)
+            await reader.savePicture(url)
+            guard isCurrent(accountID) else { return }
         }
+        save(context(over: store.read()))
+    }
+
+    // MARK: When
+
+    /// How the readings of one channel went.
+    private struct Round {
+        /// What its widgets showed at the last try.
+        var needs: Set<WidgetNeed> = []
+        /// The last reading that brought everything.
+        var readAt: Date?
+        var failures = 0
+        var notBefore = Date.distantPast
+    }
+
+    private func isDue(_ id: String, _ wanted: Set<WidgetNeed>, _ reach: Reach) -> Bool {
+        guard reach != .all, let round = rounds[id] else { return true }
+        if round.failures > 0 { return now() >= round.notBefore }
+        // A widget placed since then has nothing to show yet.
+        guard wanted.isSubset(of: round.needs), let readAt = round.readAt else { return true }
+        let pause = reach == .opened ? Self.freshFor : frequency.openInterval ?? .infinity
+        return now().timeIntervalSince(readAt) >= pause
+    }
+
+    /// After a failure this channel waits one minute, then two, four… up to an hour. The others keep their own times.
+    private func finish(_ id: String, _ needs: Set<WidgetNeed>, _ failure: (any Error)?, at time: Date) {
+        var round = rounds[id] ?? Round()
+        round.needs = needs
+        if failure == nil {
+            (round.readAt, round.failures, round.notBefore) = (time, 0, .distantPast)
+        } else {
+            round.failures += 1
+            round.notBefore = now().addingTimeInterval(Self.pause(afterFailures: round.failures))
+        }
+        rounds[id] = round
     }
 
     static func pause(afterFailures failures: Int) -> TimeInterval { min(3600, 60 * pow(2, Double(min(failures, 7) - 1))) }
 
-    /// How long to wait for the next reading while Studio is open; nil when the person wants none.
+    /// How long to wait for the next channel's turn while Studio is open; nil when the person wants none.
     func wait() -> TimeInterval? {
         guard let interval = frequency.openInterval else { return nil }
-        let due = max(notBefore, (lastRead ?? now()).addingTimeInterval(interval))
-        return max(1, due.timeIntervalSince(now()))
+        let times = rounds.values.map { $0.failures > 0 ? $0.notBefore : ($0.readAt ?? now()).addingTimeInterval(interval) }
+        return max(1, (times.min() ?? now().addingTimeInterval(interval)).timeIntervalSince(now()))
     }
 
     // MARK: Open, closed, woken
@@ -285,21 +354,22 @@ public final class StudioWidgetUpdater {
     }
 
     private func restart() {
-        rounds?.cancel()
-        rounds = nil
+        watch?.cancel()
+        watch = nil
         guard isOpen else { return }
         #if os(macOS)
             guard screen.isInUse else { return }
         #endif
-        rounds = Task { [weak self] in await self?.keepFresh() }
+        watch = Task { [weak self] in await self?.keepFresh() }
     }
 
     /// Reads at once, then as often as the person chose, until it is cancelled.
     func keepFresh() async {
+        await refresh()
         while !Task.isCancelled {
-            await refresh()
             guard let wait = wait() else { return }
             do { try await Task.sleep(for: .seconds(wait)) } catch { return }
+            await refresh(.due)
         }
     }
 
@@ -313,7 +383,8 @@ public final class StudioWidgetUpdater {
         guard session.phase == .signedIn, !hasNoWidgets, let interval = frequency.backgroundInterval else {
             return system.wake(nil)
         }
-        system.wake(max(notBefore, now().addingTimeInterval(interval)))
+        let earliest = rounds.values.map(\.notBefore).min() ?? .distantPast
+        system.wake(max(earliest, now().addingTimeInterval(interval)))
     }
 
     /// The system woke Studio in the background: ask for the next time first, in case this one is cut short.

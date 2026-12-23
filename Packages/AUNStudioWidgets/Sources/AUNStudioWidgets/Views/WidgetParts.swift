@@ -18,6 +18,11 @@ struct WidgetContext {
     var readAt: Date { channel.readAt(need) ?? now }
     var isOld: Bool { now.timeIntervalSince(readAt) > snapshot.frequency.oldAfter }
     var channelName: String { channel.displayName(language) }
+    /// The channel's name leads a small widget once there are several; its kind is then told by the icon and the line under
+    /// the number.
+    var namesChannel: Bool { snapshot.hasSeveralChannels }
+    var title: String { l10n("widget.\(kind.name).title") }
+    var picture: URL? { namesChannel ? channel.picture.flatMap(art) : nil }
     var days: String { DisplayFormat.days(period.rawValue, l10n) }
     var lastDays: String { l10n("widget.period", days) }
 
@@ -36,7 +41,8 @@ struct WidgetContext {
     }
 }
 
-/// The widget's name with its icon, the period quietly beside it, and the channel on the far side.
+/// The widget's name with its icon, the period quietly beside it, and the channel on the far side. Without room for a far
+/// side (`showsChannel` off) the channel takes the name's place once there are several.
 struct WidgetHeader: View {
     let context: WidgetContext
     var showsPeriod = true
@@ -46,15 +52,33 @@ struct WidgetHeader: View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: context.kind.icon).widgetText(.body, weight: .semibold).foregroundStyle(Fanous.accent)
                 .widgetAccentable()
-            Text(context.l10n("widget.\(context.kind.name).title")).widgetText(.title).foregroundStyle(Fanous.textPrimary)
-                .layoutPriority(2)
+            Text(context.namesChannel && !showsChannel ? context.channelName : context.title).widgetText(.title).foregroundStyle(
+                Fanous.textPrimary
+            )
+            .layoutPriority(2)
             if showsPeriod {
                 Text(context.lastDays).widgetText(.note).foregroundStyle(Fanous.textSecondary).layoutPriority(1)
             }
             Spacer(minLength: 0)
             if showsChannel {
-                Text(context.channelName).widgetText(.note).foregroundStyle(Fanous.textSecondary)
+                HStack(spacing: 4) {
+                    if let picture = context.picture { WidgetPicture(url: picture, side: 16) }
+                    Text(context.channelName).widgetText(.note).foregroundStyle(Fanous.textSecondary)
+                }
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
             }
+        }
+    }
+}
+
+/// A channel's picture as a small circle.
+struct WidgetPicture: View {
+    let url: URL
+    let side: CGFloat
+
+    var body: some View {
+        if let image = WidgetArt.image(url) {
+            image.resizable().scaledToFill().frame(width: side, height: side).clipShape(Circle()).accessibilityHidden(true)
         }
     }
 }
@@ -75,13 +99,15 @@ struct WidgetFreshness: View {
     }
 }
 
-/// The small widget's last line: the channel and the time. Old numbers need the room for their day.
+/// The small widget's last line: the period, when it has no other place, and the time.
 struct WidgetSmallFooter: View {
     let context: WidgetContext
 
     var body: some View {
         HStack(spacing: 6) {
-            if !context.isOld { Text(context.channelName).widgetText(.note).foregroundStyle(Fanous.textMuted) }
+            if context.namesChannel, context.kind.hasPeriod {
+                Text(context.days).widgetText(.note).foregroundStyle(Fanous.textMuted)
+            }
             Spacer(minLength: 0)
             WidgetFreshness(context: context, short: true).layoutPriority(1)
         }

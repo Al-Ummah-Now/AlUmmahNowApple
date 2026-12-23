@@ -83,11 +83,21 @@ final class WidgetScreenshots: XCTestCase {
             let done: String
             /// Studio's name under its icon.
             let studio: String
+            let editWidget: String
+            /// Studio's own words in the edit sheet (`widget.intent.channel`, `.channel.open`, `widget.sample.channel.second`).
+            let channel: String
+            let open: String
+            let second: String
 
             static func of(_ language: String) -> Words {
                 language == "ar"
-                    ? Words(edit: "تعديل", add: "إضافة", done: "تم", studio: "الاستوديو")
-                    : Words(edit: "Edit", add: "Add Widget", done: "Done", studio: "Studio")
+                    ? Words(
+                        edit: "تعديل", add: "إضافة", done: "تم", studio: "الاستوديو", editWidget: "تعديل الأداة",
+                        channel: "القناة",
+                        open: "القناة المفتوحة", second: "قناة ثانية للمثال")
+                    : Words(
+                        edit: "Edit", add: "Add Widget", done: "Done", studio: "Studio", editWidget: "Edit Widget",
+                        channel: "Channel", open: "The one open", second: "Second sample channel")
             }
         }
 
@@ -143,6 +153,32 @@ final class WidgetScreenshots: XCTestCase {
                 XCTAssertTrue(waitForDrawing { Self.contrast(widget.screenshot(), in: inside) }, "a blank widget")
             }
             keep(XCUIScreen.main.screenshot(), "1-in-place", "real-home-\(language)")
+            try pickAnotherChannel(placed[0], board, words, language)
+        }
+
+        /// The edit sheet of one widget: the other channel, so that two stand side by side.
+        @MainActor
+        private func pickAnotherChannel(
+            _ widget: XCUIElement, _ board: XCUIApplication, _ words: Words, _ language: String
+        ) throws {
+            widget.press(forDuration: 1.5)
+            try tap(board, words.editWidget)
+            let any = board.descendants(matching: .any)
+            let row = any.matching(NSPredicate(format: "label CONTAINS %@", words.channel)).firstMatch
+            try XCTSkipUnless(row.waitForExistence(timeout: 15), "no edit sheet")
+            RunLoop.current.run(until: Date().addingTimeInterval(2))
+            keep(XCUIScreen.main.screenshot(), "5-settings", "real-edit-sheet-\(language)")
+            try tap(board, words.open)
+            let second = any.matching(NSPredicate(format: "label CONTAINS %@", words.second)).firstMatch
+            try XCTSkipUnless(second.waitForExistence(timeout: 15), "no list of channels")
+            RunLoop.current.run(until: Date().addingTimeInterval(2))
+            keep(XCUIScreen.main.screenshot(), "5-settings", "real-channel-list-\(language)")
+            second.tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(2))
+            keep(XCUIScreen.main.screenshot(), "5-settings", "real-edit-sheet-picked-\(language)")
+            XCUIDevice.shared.press(.home)
+            RunLoop.current.run(until: Date().addingTimeInterval(10))
+            keep(XCUIScreen.main.screenshot(), "1-in-place", "real-home-two-channels-\(language)")
         }
 
         /// A new widget is blank until its extension has drawn it, which takes a while on a busy machine.

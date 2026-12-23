@@ -39,6 +39,9 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         if let id { return channels.first { $0.id == id } }
         return channels.first { $0.id == currentChannelID } ?? channels.first(where: \.canSeeNumbers) ?? channels.first
     }
+
+    /// Then every widget says whose numbers it shows.
+    public var hasSeveralChannels: Bool { channels.count > 1 }
 }
 
 extension WidgetSnapshot {
@@ -62,6 +65,8 @@ public struct WidgetChannel: Codable, Equatable, Sendable, Identifiable {
     public var id: String
     public var name: String
     public var nameLocalized: LocalizedText?
+    /// The file of its picture in the shared folder.
+    public var picture: String?
     /// The person's role may see Analytics. Without it nothing is read, and the widget says so.
     public var canSeeNumbers: Bool
     /// The person's role manages live streams.
@@ -115,7 +120,8 @@ public struct WidgetChannel: Codable, Equatable, Sendable, Identifiable {
 
     /// The pictures the channel's widgets draw.
     var artNames: Set<String> {
-        Set(([latest?.video].compactMap(\.self) + top.values.flatMap(\.videos)).compactMap(\.art))
+        let videos = [latest?.video].compactMap(\.self) + top.values.flatMap(\.videos)
+        return Set((videos.map(\.art) + [picture]).compactMap(\.self))
     }
 }
 

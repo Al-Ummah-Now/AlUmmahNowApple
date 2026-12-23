@@ -61,12 +61,21 @@ public struct StudioWidgetView: View {
                 filled(context).modifier(Spoken(text: spoken))
             }
         } else {
-            WidgetMessage(state: state, kind: need.kind)
+            WidgetMessage(state: state, kind: need.kind, channel: channelName, isSmall: size == .small)
         }
     }
 
     private var spoken: String {
-        context.map(WidgetSpeech.text) ?? L10n(language)(state.key ?? "widget.state.waiting")
+        if let context { return WidgetSpeech.text(context) }
+        let l10n = L10n(language)
+        return DisplayFormat.meta(
+            [l10n("widget.\(need.kind.name).title"), channelName, l10n(state.key ?? "widget.state.waiting")], language)
+    }
+
+    /// For the widgets without numbers: which of several channels has none.
+    private var channelName: String? {
+        guard let snapshot, snapshot.hasSeveralChannels else { return nil }
+        return snapshot.channel(need.channelID)?.displayName(language)
     }
 
     @ViewBuilder private func filled(_ context: WidgetContext) -> some View {
@@ -119,19 +128,28 @@ struct WidgetMessage: View {
     @Environment(\.l10n) private var l10n
     let state: WidgetState
     let kind: StudioWidgetKind
+    var channel: String?
+    var isSmall = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: kind.icon).widgetText(.body, weight: .semibold).foregroundStyle(Fanous.accent)
-                Text(l10n("widget.\(kind.name).title")).widgetText(.title).foregroundStyle(Fanous.textPrimary)
+                Text(isSmall ? channel ?? title : title).widgetText(.title).foregroundStyle(Fanous.textPrimary)
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
+                if !isSmall, let channel { Text(channel).widgetText(.note).foregroundStyle(Fanous.textSecondary) }
             }
             Spacer(minLength: 0)
             Image(systemName: state.icon).font(.system(size: 22)).foregroundStyle(Fanous.textMuted).accessibilityHidden(true)
-            Text(l10n(state.key ?? "widget.state.waiting")).widgetText(.body, lines: 5)
+            Text(message).widgetText(.body, lines: 5)
                 .foregroundStyle(Fanous.textSecondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(DisplayFormat.meta([title, channel, message], l10n.language))
     }
+
+    private var title: String { l10n("widget.\(kind.name).title") }
+    private var message: String { l10n(state.key ?? "widget.state.waiting") }
 }

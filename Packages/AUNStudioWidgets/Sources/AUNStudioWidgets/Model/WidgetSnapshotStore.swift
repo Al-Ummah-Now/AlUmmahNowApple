@@ -68,6 +68,8 @@ public struct WidgetSnapshotStore: Sendable {
 
     /// The longest side of a saved thumbnail in pixels: a widget has about 30 MB for everything it draws.
     static let artPixels = 640
+    /// The same for a channel's picture, which is drawn as a small circle.
+    static let picturePixels = 160
 
     /// The file name for a thumbnail's address.
     static func artName(_ url: URL) -> String {
@@ -78,14 +80,20 @@ public struct WidgetSnapshotStore: Sendable {
 
     public func artURL(_ name: String) -> URL { artFolder.appending(path: name) }
 
+    /// The saved file of the picture at `url`, if there is one.
+    public func savedArt(_ url: URL) -> String? {
+        let name = Self.artName(url)
+        return hasArt(name) ? name : nil
+    }
+
     func hasArt(_ name: String) -> Bool { FileManager.default.fileExists(atPath: artURL(name).path) }
 
     /// Saves a small copy of a picture. False when the data is no picture.
-    func saveArt(_ data: Data, name: String) throws -> Bool {
+    func saveArt(_ data: Data, name: String, pixels: Int = artPixels) throws -> Bool {
         let options =
             [
                 kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: Self.artPixels,
+                kCGImageSourceThumbnailMaxPixelSize: pixels,
             ] as CFDictionary
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
             let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options)

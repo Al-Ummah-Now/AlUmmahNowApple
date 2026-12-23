@@ -21,6 +21,8 @@ struct StudioWidgetUpdaterTests {
         let store = WidgetSnapshotStore(folder: .temporaryDirectory.appending(path: "studio-widgets-\(UUID().uuidString)"))
         let asked = OSAllocatedUnfairLock(initialState: [String]())
         let failure = OSAllocatedUnfairLock<CoreError?>(initialState: nil)
+        /// For one channel only.
+        let failing = OSAllocatedUnfairLock<[String: CoreError]>(initialState: [:])
         /// Runs while the server is asked.
         let during = OSAllocatedUnfairLock<(@Sendable () async -> Void)?>(initialState: nil)
         /// Held as the app holds its own: the session knows the updater only weakly.
@@ -42,35 +44,36 @@ struct StudioWidgetUpdaterTests {
         }
 
         private var source: WidgetSource {
-            let (asked, failure, during) = (asked, failure, during)
+            let (asked, failure, failing, during) = (asked, failure, failing, during)
             return WidgetSource(
                 stats: { channel, period in
                     asked.withLock { $0.append(channel) }
                     await during.withLock { $0 }?()
-                    if let error = failure.withLock({ $0 }) { throw error }
-                    return Self.stats(period)
+                    if let error = failure.withLock({ $0 }) ?? failing.withLock({ $0[channel] }) { throw error }
+                    return Self.stats(channel, period)
                 },
                 days: { channel, period in
                     asked.withLock { $0.append("\(channel) days") }
-                    return Self.stats(period)
+                    return Self.stats(channel, period)
                 },
                 top: { _, _, _ in [] }, latest: { _ in nil }, streams: { _ in [] },
                 liveState: { _, _ in throw CoreError.notFound }, art: { _ in Data() })
         }
 
-        nonisolated static func stats(_ period: DateInterval) -> ChannelStats {
+        /// 10 views a day for channel "a", 20 for any other.
+        nonisolated static func stats(_ channel: String, _ period: DateInterval) -> ChannelStats {
             let count = Int(period.duration / 86400) + 1
             let days = (0..<count).map { index in
                 DailyMetric(
                     date: period.start.addingTimeInterval(Double(index) * 86400).formatted(.iso8601.year().month().day()),
-                    views: 10)
+                    views: channel == "a" ? 10 : 20)
             }
             return ChannelStats(totalViews: 100, totalVideos: 2, daily: days)
         }
     }
 
     /// A person with two channels of their own and one they only moderate.
-    private func session() async -> StudioSession {
+    static func session() async -> StudioSession {
         let studio = TermsStudioStub(.terms(true))
         await studio.channels([
             StudioChannel(id: "a", name: "A", isMain: true), StudioChannel(id: "b", name: "B"),
@@ -85,7 +88,7 @@ struct StudioWidgetUpdaterTests {
 
     /// Signed in, channels read, one reading done.
     private func ready() async throws -> (Desk, StudioSession, StudioWidgetUpdater) {
-        let (desk, session) = (Desk(), await session())
+        let (desk, session) = (Desk(), await Self.session())
         let updater = try desk.updater(session)
         await session.start()
         updater.update(language: .en, themeID: "lantern")
@@ -95,7 +98,8 @@ struct StudioWidgetUpdaterTests {
 
     @Test func withoutTheSharedFolderThereAreNoWidgets() async {
         let updater = StudioWidgetUpdater(
-            session: await session(), store: nil, system: .init(needs: { [] }, reload: {}, wake: { _ in }), defaults: .standard)
+            session: await Self.session(), store: nil, system: .init(needs: { [] }, reload: {}, wake: { _ in }),
+            defaults: .standard)
         #expect(updater == nil)
     }
 
@@ -114,7 +118,7 @@ struct StudioWidgetUpdaterTests {
     }
 
     @Test func noWidgetsMeansNoRequests() async throws {
-        let (desk, session) = (Desk(), await session())
+        let (desk, session) = (Desk(), await Self.session())
         desk.needs = []
         let updater = try desk.updater(session)
         await session.start()
@@ -147,7 +151,7 @@ struct StudioWidgetUpdaterTests {
     /// The app starts again with the same account: the widgets keep what they show until the next reading.
     @Test func startingAgainKeepsTheNumbers() async throws {
         let (desk, _, _) = try await ready()
-        let next = await session()
+        let next = await Self.session()
         let updater = try desk.updater(next)
         await next.start()
         updater.update(language: .ar, themeID: "zujaj")
@@ -242,7 +246,7 @@ struct StudioWidgetUpdaterTests {
     }
 
     @Test func aLinkOpensItsPeriodOnce() async {
-        let (session, window) = (await session(), StudioWindowState())
+        let (session, window) = (await Self.session(), StudioWindowState())
         await window.open(StudioLink(channelID: "c", section: .analytics, period: .days90), in: session)
         #expect(window.takeAnalytics(for: "other") == nil)
         #expect(window.takeAnalytics(for: "c")?.period == .days90)

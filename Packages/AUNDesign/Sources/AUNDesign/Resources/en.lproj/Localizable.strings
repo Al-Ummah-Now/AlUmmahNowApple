@@ -1920,12 +1920,14 @@
 "widget.state.noChannel" = "Create a channel in Studio to see its numbers here.";
 "widget.state.noVideos" = "No public videos yet. Your numbers appear after the first one.";
 "widget.sample.channel" = "Sample channel";
+"widget.sample.channel.second" = "Second sample channel";
 "widget.sample.video" = "Sample video %@";
 "widget.sample.stream" = "Sample live stream";
 "widget.intent.title" = "Studio widget";
 "widget.intent.about" = "Your channel’s numbers for the period you choose.";
 "widget.intent.about.channel" = "The channel this widget shows.";
 "widget.intent.channel" = "Channel";
+"widget.intent.channel.open" = "The one open in Studio";
 "widget.intent.period" = "Period";
 "widget.intent.days7" = "Last 7 days";
 "widget.intent.days28" = "Last 28 days";
@@ -1949,5 +1951,7 @@
 "widget.updates.waiting" = "Not updated yet.";
 "widget.updates.failed" = "The last update didn’t work. Studio will try again.";
 "widget.add.heading" = "Add a widget";
-"widget.add.ios" = "Touch and hold the Home Screen, tap Edit, then Add Widget, and look for Studio. To change the channel or the period, touch and hold the widget and tap Edit Widget.";
-"widget.add.mac" = "Control-click the desktop, choose Edit Widgets, and look for Studio. To change the channel or the period, Control-click the widget and choose Edit Widget.";
+"widget.add.ios" = "Touch and hold the Home Screen, tap Edit, then Add Widget, and look for Studio. To change the channel or the period, touch and hold the widget and tap Edit Widget. Every widget has its own channel: add the same one again for another channel.";
+"widget.add.ios.one" = "Touch and hold the Home Screen, tap Edit, then Add Widget, and look for Studio. To change the period, touch and hold the widget and tap Edit Widget.";
+"widget.add.mac" = "Control-click the desktop, choose Edit Widgets, and look for Studio. To change the channel or the period, Control-click the widget and choose Edit Widget. Every widget has its own channel: add the same one again for another channel.";
+"widget.add.mac.one" = "Control-click the desktop, choose Edit Widgets, and look for Studio. To change the period, Control-click the widget and choose Edit Widget.";

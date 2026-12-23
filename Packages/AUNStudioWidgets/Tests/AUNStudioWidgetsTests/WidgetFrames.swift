@@ -41,12 +41,17 @@ final class WidgetFrames: XCTestCase {
         for language in languages {
             for theme in themes {
                 let snapshot = data.snapshot(language)
+                let two = data.snapshot(language, several: true)
                 let arabic = language == .ar
                 #if os(macOS)
                     try keep(
                         ComposedScene(size: FrameDesktop.size, arabic: arabic) {
                             FrameDesktop(data: snapshot, store: data.store, dark: theme.dark)
                         }, "1-in-place", "composed-desktop-\(language.rawValue)-\(theme.name)")
+                    try keep(
+                        ComposedScene(size: FrameDesktop.size, arabic: arabic) {
+                            FrameDesktop(data: two, store: data.store, dark: theme.dark)
+                        }, "1-in-place", "composed-desktop-two-channels-\(language.rawValue)-\(theme.name)")
                 #else
                     for page in 0..<2 {
                         try keep(
@@ -54,6 +59,10 @@ final class WidgetFrames: XCTestCase {
                                 FramePhone(data: snapshot, store: data.store, dark: theme.dark, page: page)
                             }, "1-in-place", "composed-home-\(page + 1)-\(language.rawValue)-\(theme.name)")
                     }
+                    try keep(
+                        ComposedScene(size: FramePhone.size, arabic: arabic) {
+                            FramePhone(data: two, store: data.store, dark: theme.dark, page: 2)
+                        }, "1-in-place", "composed-home-two-channels-\(language.rawValue)-\(theme.name)")
                 #endif
             }
             #if os(iOS)
@@ -61,6 +70,10 @@ final class WidgetFrames: XCTestCase {
                     ComposedScene(size: CGSize(width: 440, height: 520), arabic: language == .ar) {
                         FrameLockScreen(data: data.snapshot(language), store: data.store)
                     }, "1-in-place", "composed-lock-\(language.rawValue)")
+                try keep(
+                    ComposedScene(size: CGSize(width: 440, height: 520), arabic: language == .ar) {
+                        FrameLockScreen(data: data.snapshot(language, several: true), store: data.store)
+                    }, "1-in-place", "composed-lock-two-channels-\(language.rawValue)")
             #endif
         }
     }
@@ -83,6 +96,22 @@ final class WidgetFrames: XCTestCase {
                     sheet(snapshot, data.store, dark: theme.dark), "2-each-widget", "all-\(language.rawValue)-\(theme.name)",
                     scale: 2)
             }
+        }
+    }
+
+    /// Every widget of a channel with a long name, once there are several.
+    func testSeveralChannels() throws {
+        let data = try FrameData()
+        for language in languages {
+            let two = data.snapshot(language, several: true)
+            for theme in themes {
+                try keep(
+                    sheet(two, data.store, dark: theme.dark, channel: FrameData.second), "2-each-widget",
+                    "all-long-name-\(language.rawValue)-\(theme.name)", scale: 2)
+            }
+            try keep(
+                sheet(two, data.store, dark: true, small: true, channel: FrameData.second), "3-fits",
+                "smallest-iphone-long-name-\(language.rawValue)", scale: 2)
         }
     }
 
@@ -156,9 +185,16 @@ final class WidgetFrames: XCTestCase {
             return copy
         }
         let views = WidgetNeed(kind: .views)
+        var two = data.snapshot(language, several: true)
+        two.channels[1].canSeeNumbers = false
         let later = FrameData.now.addingTimeInterval(26 * 3600)
         return [
             StateFrame(name: "Old numbers", need: views, snapshot: full, now: later),
+            StateFrame(
+                name: "Old, two channels", need: WidgetNeed(kind: .views, channelID: FrameData.second),
+                snapshot: data.snapshot(language, several: true), now: later),
+            StateFrame(
+                name: "No access to one", need: WidgetNeed(kind: .views, channelID: FrameData.second), snapshot: two),
             StateFrame(
                 name: "Signed out", need: views,
                 snapshot: changed {
@@ -180,14 +216,14 @@ final class WidgetFrames: XCTestCase {
     /// Every widget and size on one sheet.
     private func sheet(
         _ snapshot: WidgetSnapshot, _ store: WidgetSnapshotStore, dark: Bool, small: Bool = false,
-        period: AnalyticsRange = .days28
+        period: AnalyticsRange = .days28, channel: String? = nil
     ) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             ForEach(StudioWidgetKind.allCases, id: \.self) { kind in
                 HStack(alignment: .top, spacing: 18) {
                     ForEach(kind.sizes.filter { !$0.isAccessory }, id: \.self) { size in
                         FramedWidget(
-                            need: WidgetNeed(kind: kind, period: period), size: size, snapshot: snapshot,
+                            need: WidgetNeed(kind: kind, channelID: channel, period: period), size: size, snapshot: snapshot,
                             box: size.box(small: small),
                             dark: dark, store: store)
                     }

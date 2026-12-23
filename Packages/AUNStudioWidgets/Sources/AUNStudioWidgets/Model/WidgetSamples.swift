@@ -5,24 +5,29 @@ import Foundation
 /// The numbers in the widget gallery, before a widget belongs to anyone. The channel and the videos are named as samples,
 /// so nobody takes them for their own.
 public enum WidgetSamples {
+    /// One channel, or two with different numbers.
     public static func snapshot(
         language: AppLanguage = .device(), themeID: String = FanousThemeID.fallback.rawValue, onAir: Bool = true,
-        now: Date = Date()
+        several: Bool = false, now: Date = Date()
     ) -> WidgetSnapshot {
         let l10n = L10n(language)
+        var channels = [channel(l10n, onAir: onAir, now: now)]
+        if several { channels.append(channel(l10n, isSecond: true, onAir: false, now: now)) }
         return WidgetSnapshot(
             status: .signedIn, language: language, themeID: themeID, host: AppLink.hosts.sorted().first ?? "",
             currentChannelID: "sample",
-            channels: [channel(l10n, onAir: onAir, now: now)])
+            channels: channels)
     }
 
-    static func channel(_ l10n: L10n, onAir: Bool, now: Date) -> WidgetChannel {
-        let days = days(now: now)
+    static func channel(_ l10n: L10n, isSecond: Bool = false, onAir: Bool, now: Date) -> WidgetChannel {
+        // The second channel is younger and grows faster.
+        let days = isSecond ? days(from: 90, rise: 3.1, phase: 2, now: now) : days(now: now)
+        let id = isSecond ? "sample-second" : "sample"
         // The parts of each period's own views, so no widget contradicts another.
         func total(_ period: AnalyticsRange) -> Int { days.suffix(period.rawValue).reduce(0) { $0 + $1.views } }
         func video(_ number: Int, views: Int) -> WidgetVideo {
             WidgetVideo(
-                id: "sample-\(number)", title: l10n("widget.sample.video", DisplayFormat.number(number, l10n.language)),
+                id: "\(id)-\(number)", title: l10n("widget.sample.video", DisplayFormat.number(number, l10n.language)),
                 views: views)
         }
         func top(_ period: AnalyticsRange) -> WidgetTop {
@@ -39,15 +44,17 @@ public enum WidgetSamples {
                 readAt: now, totalViews: views, countries: countries.map { row($0, views) },
                 devices: devices.map { row($0, views) })
         }
-        var latest = video(2, views: 9_800)
-        latest.likes = 640
-        latest.comments = 87
+        var latest = video(2, views: isSecond ? 2_150 : 9_800)
+        latest.likes = isSecond ? 210 : 640
+        latest.comments = isSecond ? 34 : 87
         latest.published = now.addingTimeInterval(-3 * 86400)
         let title = l10n("widget.sample.stream")
         let tomorrow = Calendar.current.startOfDay(for: now).addingTimeInterval((24 + 19) * 3600)
         return WidgetChannel(
-            id: "sample", name: l10n("widget.sample.channel"),
-            days: WidgetDays(readAt: now, subscribers: 12_345, videos: 120, averageViews: 4_200, days: days),
+            id: id, name: l10n(isSecond ? "widget.sample.channel.second" : "widget.sample.channel"),
+            days: WidgetDays(
+                readAt: now, subscribers: isSecond ? 1_860 : 12_345, videos: isSecond ? 31 : 120,
+                averageViews: isSecond ? 1_300 : 4_200, days: days),
             latest: WidgetLatest(readAt: now, video: latest),
             top: Dictionary(uniqueKeysWithValues: WidgetNeed.periods.map { ($0.rawValue, top($0)) }),
             audience: Dictionary(uniqueKeysWithValues: WidgetNeed.periods.map { ($0.rawValue, audience($0)) }),
@@ -62,14 +69,14 @@ public enum WidgetSamples {
     }
 
     /// Half a year of days with a weekly rhythm and a slow rise, the same on every device.
-    static func days(now: Date) -> [WidgetDay] {
+    static func days(from start: Double = 900, rise: Double = 4, phase: Double = 0, now: Date) -> [WidgetDay] {
         let count = AnalyticsRange.days90.rawValue * 2
         let first = WidgetReader.lastDays(count, now: now).start
         return (0..<count).map { index in
             let day = Double(index)
-            let shape = 1 + 0.22 * sin(day * 2 * .pi / 7) + 0.12 * sin(day * 1.7) + 0.07 * cos(day * 3.1)
+            let shape = 1 + 0.22 * sin(day * 2 * .pi / 7 + phase) + 0.12 * sin(day * 1.7) + 0.07 * cos(day * 3.1)
             let part = index == count - 1 ? 0.45 : 1
-            let views = (900 + day * 4) * shape * part
+            let views = (start + day * rise) * shape * part
             return WidgetDay(
                 // The wire form of a day, as the server sends it.
                 // swiftlint:disable:next display_format

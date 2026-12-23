@@ -165,6 +165,23 @@ struct WidgetReaderTests {
 }
 
 struct WidgetSnapshotStoreTests {
+    @Test func aChannelsPictureIsSavedSmallAndKept() async throws {
+        try await withStore { store in
+            let url = try #require(URL(string: "https://example.com/avatar.jpg"))
+            #expect(store.savedArt(url) == nil)
+            await WidgetReader(source: FakeSource().source, store: store).savePicture(url)
+            let name = try #require(store.savedArt(url))
+            let source = try #require(CGImageSourceCreateWithURL(store.artURL(name) as CFURL, nil))
+            #expect(try #require(CGImageSourceCreateImageAtIndex(source, 0, nil)).width == 160)
+            var channel = WidgetChannel(id: "a", name: "A")
+            channel.picture = name
+            try store.write(testSnapshot([channel]))
+            #expect(store.savedArt(url) == name)
+            try store.write(testSnapshot([]))
+            #expect(store.savedArt(url) == nil)
+        }
+    }
+
     @Test func whatIsWrittenIsRead() async throws {
         try await withStore { store in
             #expect(store.read() == nil)

@@ -164,8 +164,9 @@ struct TopVideosWidget: View {
                 .frame(width: height * 16 / 9, height: height)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(video.displayTitle(l10n.language)).widgetText(.body).foregroundStyle(Fanous.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    // Two lines where there is room: titles that shrink to one line each get a size of their own.
+                    Text(video.displayTitle(l10n.language)).widgetText(.body, lines: large ? 2 : 1)
+                        .foregroundStyle(Fanous.textPrimary).frame(maxWidth: .infinity, alignment: .leading)
                     Text(DisplayFormat.count(video.views, l10n.language)).widgetText(.body, weight: .semibold)
                         .foregroundStyle(Fanous.textPrimary).layoutPriority(1)
                 }
