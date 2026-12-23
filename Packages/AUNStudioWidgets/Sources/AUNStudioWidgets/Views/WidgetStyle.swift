@@ -132,7 +132,7 @@ struct WidgetFigure: View {
 
     /// The digits (with their decimal mark and colon) and what is around them. A number that is only a word, «ألفان»,
     /// is all number.
-    static func parts(_ text: String) -> [Part] {
+    nonisolated static func parts(_ text: String) -> [Part] {
         guard text.contains(where: \.isNumber) else { return [Part(text: text, isUnit: false)] }
         return text.reduce(into: [Part]()) { parts, character in
             let isUnit = !(character.isNumber || ".,٫:".contains(character))

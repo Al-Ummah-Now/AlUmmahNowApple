@@ -123,6 +123,9 @@ shoot() { # app scheme destination device themes [udid]
       local locale="en_US"
       [[ "$lang" == ar ]] && locale="ar_SA@calendar=gregorian;numbers=arab"
       xcrun simctl shutdown "$udid" 2>/dev/null || true
+      # Widgets stay on the Home Screen with the settings and words of the language they were placed in, so each language
+      # starts on an empty one. Only on CI: a person's own simulator keeps what is on it.
+      if [[ "$app" == studio-widgets-ios && -n "${CI:-}" ]]; then xcrun simctl erase "$udid"; fi
       # plutil edits the file in place (as fastlane snapshot does); `defaults write` on a path goes through cfprefsd's
       # cache and the booted simulator never saw it. The log line proves which language the pass runs in.
       [[ -f "$prefs" ]] || { mkdir -p "$(dirname "$prefs")"; plutil -create xml1 "$prefs"; }
