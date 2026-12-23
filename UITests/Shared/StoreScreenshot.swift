@@ -50,11 +50,22 @@ enum StoreScreenshot {
         /// The Mac viewer's window height at which Home ends below the first Trending row, never through a card.
         static let viewerHomeHeight: CGFloat = 634
 
+        /// The height that holds the hero and both Trending rows whole (cards to 872, the next heading at about 897).
+        static let viewerTrendingHeight: CGFloat = 882
+
         /// Whether the front window opened at `height` points (`-AUNWindowHeight`): a window that reopened at another
         /// height would move every frame edge.
         @MainActor
         static func frontWindow(_ app: XCUIApplication, isTall height: CGFloat) -> Bool {
             abs(app.windows.firstMatch.frame.height - height) < 1
+        }
+    #endif
+
+    #if os(iOS)
+        /// Home scrolled so that the last title drawn on a card's art is whole above the bottom edge: the second
+        /// Trending card's above the iPhone's floating tab bar, the third row's on iPad.
+        static var viewerHomeScroll: [String] {
+            ["-AUNScrollTo", UIDevice.current.userInterfaceIdiom == .pad ? "home-hero+38" : "home-hero+204"]
         }
     #endif
 

@@ -7,10 +7,7 @@ final class StoreScreenshots: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// Position the iPhone rail so its next title is fully visible above the floating tab bar.
-    private var home: [String] {
-        UIDevice.current.userInterfaceIdiom == .pad ? [] : ["-AUNScrollTo", "home-hero+154"]
-    }
+    private var home: [String] { StoreScreenshot.viewerHomeScroll }
 
     @MainActor
     func testExploreReviewFrames() throws {
