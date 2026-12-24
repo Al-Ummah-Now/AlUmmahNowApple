@@ -63,8 +63,6 @@ struct LiveKeyCard: View {
                 }
             }
         }
-        // A new card, not a taller one: on the Mac the old card's background could keep its short height.
-        .id(ingest != nil)
         // Another stream's key starts covered.
         .onChange(of: ingest) { _, _ in (showsKey, answer) = (false, nil) }
     }
