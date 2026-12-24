@@ -165,26 +165,38 @@ public struct FanousSurface: View {
         let shadows = rtl ? self.shadows.map(\.mirrored) : self.shadows
         ZStack {
             if blur != nil { shape.fill(.ultraThinMaterial) }
-            Canvas { context, size in
-                let rect = CGRect(x: bleed, y: bleed, width: size.width - 2 * bleed, height: size.height - 2 * bleed)
-                guard rect.width > 0, rect.height > 0 else { return }
-                FanousPaint.outerShadows(shadows, shape: shape, rect: rect, in: context)
-                let inner = border.isEmpty ? shape.path(in: rect) : shape.path(in: rect, expand: -1)
-                FanousPaint.fill(fills, path: inner, rect: rect, rtl: rtl, mirrorsAll: mirrorsAll, in: context)
-                if !border.isEmpty {
-                    var ring = shape.path(in: rect)
-                    ring.addPath(inner)
-                    var edge = context
-                    edge.clip(to: ring, style: FillStyle(eoFill: true))
-                    FanousPaint.fill(
-                        border, path: shape.path(in: rect), rect: rect, rtl: rtl, mirrorsAll: mirrorsAll, in: edge)
+            #if os(macOS)
+                // On the Mac a card that grew or shrank sometimes kept the drawing of its old size, short of its content
+                // or under the next card. Each size gets a canvas of its own.
+                GeometryReader { box in
+                    canvas(shadows, bleed: bleed, rtl: rtl).id([box.size.width, box.size.height]).transition(.identity)
                 }
-                FanousPaint.insetShadows(shadows, shape: shape, rect: rect, in: context)
-            }
-            .padding(-bleed)
+            #else
+                canvas(shadows, bleed: bleed, rtl: rtl)
+            #endif
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private func canvas(_ shadows: [FanousBoxShadow], bleed: CGFloat, rtl: Bool) -> some View {
+        Canvas { context, size in
+            let rect = CGRect(x: bleed, y: bleed, width: size.width - 2 * bleed, height: size.height - 2 * bleed)
+            guard rect.width > 0, rect.height > 0 else { return }
+            FanousPaint.outerShadows(shadows, shape: shape, rect: rect, in: context)
+            let inner = border.isEmpty ? shape.path(in: rect) : shape.path(in: rect, expand: -1)
+            FanousPaint.fill(fills, path: inner, rect: rect, rtl: rtl, mirrorsAll: mirrorsAll, in: context)
+            if !border.isEmpty {
+                var ring = shape.path(in: rect)
+                ring.addPath(inner)
+                var edge = context
+                edge.clip(to: ring, style: FillStyle(eoFill: true))
+                FanousPaint.fill(
+                    border, path: shape.path(in: rect), rect: rect, rtl: rtl, mirrorsAll: mirrorsAll, in: edge)
+            }
+            FanousPaint.insetShadows(shadows, shape: shape, rect: rect, in: context)
+        }
+        .padding(-bleed)
     }
 }
 
