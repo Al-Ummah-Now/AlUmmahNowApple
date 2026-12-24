@@ -13,9 +13,11 @@ struct BoardTests {
     }
 
     func model(_ role: FixtureReviewService.Role = .admin, _ state: AdminSampleBoard.State = .usual) async throws -> BoardModel {
-        BoardModel(
-            source: { AdminSampleBoard.board($0, state: state) }, language: .en, profile: try await profile(role),
-            toasts: ToastCenter())
+        let model = BoardModel(
+            figures: SampleAdminFigures(state: state), source: { AdminSampleBoard.board($0, state: state) }, language: .en,
+            profile: try await profile(role), toasts: ToastCenter())
+        await model.loadOverview()
+        return model
     }
 
     @Test func anAdminSeesEverySection() async throws {
@@ -72,7 +74,8 @@ struct BoardTests {
     @Test func everyCountMatchesItsPage() async throws {
         for state in [AdminSampleBoard.State.usual, .trouble] {
             let model = try await model(.admin, state)
-            let counted = Dictionary(uniqueKeysWithValues: (model.board.figures.waiting.value ?? []).map { ($0.kind, $0.count) })
+            let counted = Dictionary(
+                uniqueKeysWithValues: (model.overview.value?.waiting.value ?? []).map { ($0.kind, $0.count) })
             for (kind, count) in counted {
                 if let decision = kind.decision { #expect(model.count(decision) == count, "\(kind)") }
             }

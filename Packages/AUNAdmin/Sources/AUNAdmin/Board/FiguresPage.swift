@@ -1,3 +1,4 @@
+import AUNAdminWidgets
 import AUNCoreBridge
 import AUNDesign
 import AUNWidgetParts
@@ -8,69 +9,75 @@ struct FiguresPage: View {
     @Environment(\.l10n) private var l10n
     @Bindable var model: BoardModel
 
-    private var figures: AdminFigures { model.board.figures }
-
     var body: some View {
         BoardPage {
-            switch model.figure {
-            case .costs: if let costs = figures.costs.value { CostCards(costs: costs) }
-            case .visits:
-                if let visits = figures.visits.value {
-                    trend(visits.visits, "visits")
-                    shares("admin.visits.sources", "arrow.down.forward.circle", visits.sources, "admin.source")
-                    shares("admin.visits.landing", "doc.text", visits.landing, "admin.landing")
-                    shares("admin.visits.devices", "iphone", visits.devices, "admin.device")
-                }
-            case .views:
-                if let views = figures.views.value {
-                    trend(views.views, "views")
-                    top(views.top)
-                }
-            case .users:
-                if let users = figures.users.value {
-                    trend(users.joined, "users", style: .bars)
-                    facts([
-                        ("admin.users.total", DisplayFormat.number(users.total, l10n.language), false),
-                        ("admin.users.creators", DisplayFormat.number(users.creators, l10n.language), false),
-                        (
-                            "admin.users.withoutTier", DisplayFormat.number(users.withoutTier, l10n.language),
-                            users.withoutTier > 0
-                        ),
-                    ])
-                }
-            case .playback:
-                if let playback = figures.playback.value {
-                    trend(playback.plays, "playback")
-                    quality(playback)
-                    trend(playback.errors, "errors", style: .bars, moreIsWorse: true)
-                }
-            case .content:
-                if let content = figures.content.value {
-                    trend(content.added, "content", style: .bars)
-                    facts([
+            FetchedContent(source: model.figures, retry: { await model.loadFigures() }, content: page)
+        }
+        .refreshable { await model.loadFigures() }
+        .task(id: model.figureAsked) { await model.loadFigures() }
+        .safeAreaInset(edge: .top, spacing: 0) { filter }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("page-figures")
+    }
+
+    @ViewBuilder private func page(_ figures: AdminFigures) -> some View {
+        switch model.figure {
+        case .costs: PartContent(part: figures.costs) { costs in CostCards(costs: costs) }
+        case .visits:
+            PartContent(part: figures.visits) { visits in
+                trend(visits.visits, "visits")
+                shares("admin.visits.sources", "arrow.down.forward.circle", visits.sources, "admin.source")
+                shares("admin.visits.landing", "doc.text", visits.landing, "admin.landing")
+                shares("admin.visits.devices", "iphone", visits.devices, "admin.device")
+            }
+        case .views:
+            PartContent(part: figures.views) { views in
+                trend(views.views, "views")
+                top(views.top)
+            }
+        case .users:
+            PartContent(part: figures.users) { users in
+                trend(users.joined, "users", style: .bars)
+                facts([
+                    ("admin.users.total", DisplayFormat.number(users.total, l10n.language), false),
+                    ("admin.users.creators", number(users.creators), false),
+                    (
+                        "admin.users.withoutTier", number(users.withoutTier), (users.withoutTier ?? 0) > 0
+                    ),
+                ])
+            }
+        case .playback:
+            PartContent(part: figures.playback) { playback in
+                trend(playback.plays, "playback")
+                quality(playback)
+                trend(playback.errors, "errors", style: .bars, moreIsWorse: true)
+            }
+        case .content:
+            PartContent(part: figures.content) { content in
+                trend(content.added, "content", style: .bars)
+                facts(
+                    [
                         ("admin.content.videos", DisplayFormat.number(content.videos, l10n.language), false),
                         ("admin.content.shorts", DisplayFormat.number(content.shorts, l10n.language), false),
                         ("admin.content.channels", DisplayFormat.number(content.channels, l10n.language), false),
-                        ("admin.content.storage", DisplayFormat.fileSize(content.storageBytes, l10n.language), false),
-                    ])
-                }
-            case .newsletter:
-                if let letter = figures.newsletter.value {
-                    trend(letter.joined, "newsletter", style: .bars)
-                    facts([
-                        ("admin.newsletter.total", DisplayFormat.number(letter.total, l10n.language), false),
-                        ("admin.newsletter.english", DisplayFormat.number(letter.english, l10n.language), false),
-                        ("admin.newsletter.arabic", DisplayFormat.number(letter.arabic, l10n.language), false),
-                        (
-                            "admin.newsletter.sent",
-                            letter.lastSentAt.map { Figures.ago($0, figures.asOf, l10n.language) } ?? l10n("admin.never"), false
-                        ),
-                    ])
-                }
+                    ]
+                        + (content.storageBytes.map {
+                            [("admin.content.storage", DisplayFormat.fileSize($0, l10n.language), false)]
+                        } ?? []))
+            }
+        case .newsletter:
+            PartContent(part: figures.newsletter) { letter in
+                trend(letter.joined, "newsletter", style: .bars)
+                facts([
+                    ("admin.newsletter.total", DisplayFormat.number(letter.total, l10n.language), false),
+                    ("admin.newsletter.english", DisplayFormat.number(letter.english, l10n.language), false),
+                    ("admin.newsletter.arabic", DisplayFormat.number(letter.arabic, l10n.language), false),
+                    (
+                        "admin.newsletter.sent",
+                        letter.lastSentAt.map { Figures.ago($0, figures.asOf, l10n.language) } ?? l10n("admin.never"), false
+                    ),
+                ])
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) { filter }
-        .accessibilityElement(children: .contain).accessibilityIdentifier("page-figures")
     }
 
     private var filter: some View {
@@ -82,6 +89,12 @@ struct FiguresPage: View {
         .background { FanousSurfaceKind(kind: .page, shape: .rect) }
     }
 
+    private func number(_ value: Int?) -> String {
+        value.map { DisplayFormat.number($0, l10n.language) } ?? l10n("admin.state.unknown")
+    }
+
+    private var periodNote: String { l10n("widget.period", DisplayFormat.days(model.period, l10n)) }
+
     private func trend(
         _ days: AdminDays, _ name: String, style: WidgetChart.Style = .area, moreIsWorse: Bool = false
     ) -> some View {
@@ -89,7 +102,7 @@ struct FiguresPage: View {
     }
 
     private func shares(_ title: String, _ icon: String, _ shares: [AdminShare], _ names: String) -> some View {
-        BoardCard(title: l10n(title), icon: icon, note: l10n("widget.period", DisplayFormat.days(30, l10n))) {
+        BoardCard(title: l10n(title), icon: icon, note: periodNote) {
             ShareRows(shares: shares, names: names)
         }
     }
@@ -103,7 +116,7 @@ struct FiguresPage: View {
     }
 
     private func top(_ videos: [AdminTopVideo]) -> some View {
-        BoardCard(title: l10n("admin.views.top"), icon: "trophy", note: l10n("widget.period", DisplayFormat.days(30, l10n))) {
+        BoardCard(title: l10n("admin.views.top"), icon: "trophy", note: periodNote) {
             DividedRows(items: videos) { video in
                 BoardRow(title: video.title) {
                     VStack(alignment: .trailing, spacing: 0) {
@@ -122,7 +135,7 @@ struct FiguresPage: View {
 
     private func quality(_ playback: AdminPlaybackFigures) -> some View {
         BoardCard(
-            title: l10n("admin.playback.quality"), icon: "speedometer", note: l10n("widget.period", DisplayFormat.days(7, l10n))
+            title: l10n("admin.playback.quality"), icon: "speedometer", note: periodNote
         ) {
             VStack(spacing: FanousScale.spacingSm) {
                 FactLine(
@@ -131,15 +144,16 @@ struct FiguresPage: View {
                 FactLine(name: l10n("admin.playback.startBefore"), value: seconds(playback.startSecondsBefore))
                 FactLine(
                     name: l10n("admin.playback.buffering"),
-                    value: SiteCard.uptime(playback.buffering, l10n.language))
+                    value: playback.buffering.map { SiteCard.uptime($0, l10n.language) } ?? l10n("admin.state.unknown"))
                 FactLine(
                     name: l10n("admin.playback.neverStarted"), value: DisplayFormat.number(playback.neverStarted, l10n.language))
             }
         }
     }
 
-    private func seconds(_ value: Double) -> String {
-        l10n("admin.seconds", DisplayFormat.number(value, l10n.language, fraction: 1...1))
+    private func seconds(_ value: Double?) -> String {
+        value.map { l10n("admin.seconds", DisplayFormat.number($0, l10n.language, fraction: 1...1)) }
+            ?? l10n("admin.state.unknown")
     }
 }
 
@@ -154,9 +168,11 @@ private struct TrendCard: View {
 
     var body: some View {
         let shown = days.last(period)
+        let before = Array(days.counts.dropLast(period).suffix(period))
+        let hasBefore = style == .area && before.count == period
         BoardCard(title: l10n("admin.trend.\(name)"), icon: "chart.xyaxis.line") {
             Picker(l10n("admin.period"), selection: $period) {
-                ForEach([7, 30, 90], id: \.self) { Text(DisplayFormat.days($0, l10n)).tag($0) }
+                ForEach(AdminPeriod.all, id: \.self) { Text(DisplayFormat.days($0, l10n)).tag($0) }
             }
             .pickerStyle(.segmented).labelsHidden()
             HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
@@ -168,9 +184,9 @@ private struct TrendCard: View {
                     .foregroundStyle(Fanous.textSecondary)
             }
             DayChart(
-                days: shown, previous: style == .area ? Array(days.counts.dropLast(period).suffix(period)) : nil,
+                days: shown, previous: hasBefore ? before : nil,
                 style: style, label: l10n("admin.trend.\(name)"))
-            if style == .area {
+            if hasBefore {
                 Text(l10n("admin.trend.before")).fanousFont(.caption).foregroundStyle(Fanous.textMuted)
             }
         }
@@ -189,12 +205,17 @@ private struct CostCards: View {
         BoardCard(title: l10n("admin.costs.vendors"), icon: "building.2", note: l10n("admin.costs.month")) {
             ShareRows(shares: costs.vendors, names: "admin.vendor", money: true)
         }
+        if !costs.meters.isEmpty { meters }
+        Text(l10n("admin.costs.estimate")).fanousFont(.caption).foregroundStyle(Fanous.textMuted)
+    }
+
+    private var meters: some View {
         BoardCard(title: l10n("admin.costs.meters"), icon: "gauge.with.dots.needle.50percent", note: l10n("admin.costs.month")) {
             VStack(spacing: FanousScale.spacingMd) {
                 ForEach(costs.meters.sorted { $0.used / $0.included > $1.used / $1.included }) { meter in
                     VStack(spacing: 5) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(l10n("admin.meter.\(meter.id)")).foregroundStyle(Fanous.textPrimary)
+                            Text(l10n.name("admin.meter", meter.id)).foregroundStyle(Fanous.textPrimary)
                             Spacer()
                             Text(
                                 l10n(
@@ -210,6 +231,5 @@ private struct CostCards: View {
                 }
             }
         }
-        Text(l10n("admin.costs.estimate")).fanousFont(.caption).foregroundStyle(Fanous.textMuted)
     }
 }

@@ -191,12 +191,18 @@ public final class AdminSession {
             profile = nil
             phase = .notStaff
         } catch CoreError.signInRequired {
-            await signOut()
-            notice = "admin.signIn.expired"
+            await signInEnded()
         } catch {
             AUNLog.admin.error("Staff check failed: \(error)")
             phase = .unverified
         }
+    }
+
+    /// The server no longer accepts the sign-in: back to the first page, which says so.
+    func signInEnded() async {
+        guard account != nil else { return }
+        await signOut()
+        notice = "admin.signIn.expired"
     }
 
     /// Signs out here, removes this device from push and revokes the refresh token.

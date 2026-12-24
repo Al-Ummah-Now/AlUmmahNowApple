@@ -4,12 +4,22 @@ import AUNWidgetParts
 import Foundation
 import Observation
 
+/// What the figures page shows.
+struct FigureAsked: Hashable {
+    let figure: AdminFigure
+    let period: Int
+}
+
 /// The cards of the first page, in their usual order.
 enum OverviewCard: CaseIterable { case needs, site, costs, today, live, jobs }
 
 /// Where the person is in the app, what they filtered and what they decided.
 @MainActor @Observable
 final class BoardModel {
+    /// The figures of the first page, the site's status and the live streams.
+    let overview = Fetched<AdminFigures>()
+    /// The figures page: the kind and period shown now.
+    let figures = Fetched<AdminFigures>()
     private(set) var board: AdminBoard
     let access: AdminAccess
     var section: AdminSection {
@@ -23,7 +33,10 @@ final class BoardModel {
     var showsJobs = false
     var jobState: AdminJob.State?
     var showsChannels = false
-    var figure: AdminFigure = .costs
+    var figure: AdminFigure = .costs {
+        // The old kind's answer says nothing about the new one.
+        didSet { if figure != oldValue { figures.clear() } }
+    }
     var period = 30
     var search = ""
     /// Which alerts this person gets, and how often the widgets get new numbers.
@@ -32,13 +45,18 @@ final class BoardModel {
     private(set) var checks: [AdminCheck.Kind: AdminCheck.State]
     /// Answered here, and so out of the lists.
     private(set) var answered: Set<String> = []
+    private let reader: any AdminFigureReading
+    private(set) var language: AppLanguage
     private let source: @Sendable (AppLanguage) -> AdminBoard
     @ObservationIgnored let toasts: ToastCenter
 
     init(
-        source: @escaping @Sendable (AppLanguage) -> AdminBoard, language: AppLanguage, profile: StaffProfile?,
-        toasts: ToastCenter
+        figures reader: any AdminFigureReading, source: @escaping @Sendable (AppLanguage) -> AdminBoard,
+        language: AppLanguage, profile: StaffProfile?, toasts: ToastCenter,
+        onFailure: @escaping (AdminFailure) -> Void = { _ in }
     ) {
+        self.reader = reader
+        self.language = language
         self.source = source
         self.toasts = toasts
         let board = source(language)
@@ -49,24 +67,48 @@ final class BoardModel {
         tab = access.sections.first ?? .decisions
         figure = access.figures.first ?? .visits
         showsJobs = !access.seesErrors
+        overview.onFailure = onFailure
+        figures.onFailure = onFailure
     }
 
-    func reload(_ language: AppLanguage) { board = source(language) }
+    /// The server names parts and titles in one language, so a change of language reads them again.
+    func reload(_ language: AppLanguage) async {
+        self.language = language
+        board = source(language)
+        await loadOverview()
+        if figures.value != nil { await loadFigures() }
+    }
+
+    // MARK: Figures
+
+    func loadOverview(ifOlderThan seconds: TimeInterval = 0) async {
+        guard overview.isOlder(than: seconds) || overview.failure != nil else { return }
+        await overview.load { [reader, language] in try await reader.overview(language) }
+    }
+
+    /// Costs are of the month, whatever period is chosen.
+    var figureAsked: FigureAsked { FigureAsked(figure: figure, period: figure == .costs ? 30 : period) }
+
+    func loadFigures() async {
+        let asked = figureAsked
+        await figures.load { [reader, language] in try await reader.figures(asked.figure, days: asked.period, language) }
+    }
 
     // MARK: Overview
 
-    var siteIsTroubled: Bool { board.figures.site.value?.parts.contains { $0.health != .operational } ?? false }
-    var costsAreOver: Bool { board.figures.costs.value.map { $0.projected > $0.budget } ?? false }
+    var siteIsTroubled: Bool { overview.value?.site.value?.parts.contains { $0.health != .operational } ?? false }
+    var costsAreOver: Bool { overview.value?.costs.value?.isOver ?? false }
 
     /// The first page's cards this account may see: a broken site and costs over the budget come before everything else.
     var overviewCards: [OverviewCard] {
+        guard let figures = overview.value else { return [] }
         let seen = OverviewCard.allCases.filter {
             switch $0 {
             case .needs, .today: true
-            case .site: access.seesSite && board.figures.site.value != nil
-            case .costs: access.figures.contains(.costs) && board.figures.costs.value != nil
-            case .live: board.figures.live.value != nil
-            case .jobs: access.seesJobs && board.figures.jobs.value != nil
+            case .site: access.seesSite && figures.site.value != nil
+            case .costs: access.figures.contains(.costs) && figures.costs.value != nil
+            case .live: figures.live.value != nil
+            case .jobs: access.seesJobs && figures.jobs.value != nil
             }
         }
         return seen.filter(isAlarm) + seen.filter { !isAlarm($0) }
@@ -97,17 +139,11 @@ final class BoardModel {
     func count(_ kind: AdminDecision.Kind) -> Int { open.count { $0.kind == kind } }
     func decision(_ id: String) -> AdminDecision? { board.decisions.first { $0.id == id } }
 
-    /// The rows of "Needs you now", each with what is really left of it.
+    /// The rows of "Needs you now", as the server counts them.
     var waiting: [AdminWaiting] {
-        (board.figures.waiting.value ?? []).compactMap { row in
-            guard access.sees(row.kind) else { return nil }
-            var row = row
-            if let kind = row.kind.decision { row.count = count(kind) }
-            if row.kind == .errors { row.count = causes.count }
-            if row.kind == .jobs { row.count = failedJobs.count }
-            return row.isEmpty ? nil : row
+        (overview.value?.waiting.value ?? []).filter { access.sees($0.kind) && !$0.isEmpty }.sorted {
+            ($0.overdue > 0 ? 0 : 1, -$0.count) < ($1.overdue > 0 ? 0 : 1, -$1.count)
         }
-        .sorted { ($0.overdue > 0 ? 0 : 1, -$0.count) < ($1.overdue > 0 ? 0 : 1, -$1.count) }
     }
 
     func answer(_ item: AdminDecision, _ answer: AdminAnswer, _ l10n: L10n) {

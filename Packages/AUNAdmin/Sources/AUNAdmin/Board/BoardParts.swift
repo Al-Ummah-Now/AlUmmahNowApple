@@ -1,3 +1,4 @@
+import AUNAdminWidgets
 import AUNCoreBridge
 import AUNDesign
 import AUNWidgetParts
@@ -267,7 +268,7 @@ struct ShareRows: View {
             ForEach(shares) { share in
                 VStack(spacing: 5) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(l10n("\(names).\(share.id)")).foregroundStyle(Fanous.textPrimary)
+                        Text(l10n.name(names, share.id)).foregroundStyle(Fanous.textPrimary)
                         Spacer()
                         Text(
                             money
@@ -383,10 +384,13 @@ struct ChoiceChips<Value: Hashable>: View {
 struct CountPill: View {
     @Environment(\.l10n) private var l10n
     let count: Int
+    /// The server stopped counting there.
+    var hasMore = false
     var isAlert = false
 
     var body: some View {
-        Text(DisplayFormat.number(count, l10n.language)).fanousFont(.label).fontWeight(.bold).monospacedDigit()
+        Text(DisplayFormat.number(count, l10n.language) + (hasMore ? "+" : "")).fanousFont(.label).fontWeight(.bold)
+            .monospacedDigit()
             .foregroundStyle(isAlert ? AnyShapeStyle(Fanous.onBadge) : AnyShapeStyle(Fanous.textPrimary))
             .padding(.horizontal, 10).frame(minWidth: 34, minHeight: 26)
             .background(Capsule().fill(isAlert ? AnyShapeStyle(Fanous.badge) : AnyShapeStyle(Fanous.divider)))

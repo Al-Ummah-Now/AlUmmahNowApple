@@ -17,6 +17,9 @@ let package = Package(
             ]),
         .testTarget(
             name: "AUNCoreBridgeTests", dependencies: ["AUNCoreBridge"],
-            resources: [.copy("Resources/app-update-versions.json")]),
+            resources: [
+                .copy("Resources/app-update-versions.json"), .copy("Resources/admin-summary.json"),
+                .copy("Resources/admin-summary-moderator.json"),
+            ]),
     ]
 )

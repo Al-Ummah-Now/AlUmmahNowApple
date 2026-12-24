@@ -99,6 +99,7 @@ extension AdminSampleBoard {
                         AdminStream(id: "s-2", title: titles[5], startedAt: ago(47), viewers: 312, peak: 340),
                         AdminStream(id: "s-3", title: nil, startedAt: ago(9), viewers: 4, peak: 5),
                     ],
+                total: state == .quiet ? 0 : 3,
                 next: [
                     AdminStream(id: "s-4", title: titles[1], startedAt: ago(-300), viewers: 0, peak: 0),
                     AdminStream(id: "s-5", title: titles[6], startedAt: ago(-60 * 27), viewers: 0, peak: 0),

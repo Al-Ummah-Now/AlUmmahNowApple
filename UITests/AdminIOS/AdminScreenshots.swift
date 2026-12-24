@@ -18,6 +18,8 @@ final class AdminScreenshots: XCTestCase {
         var identifier: String
         var board = "usual"
         var role = "admin"
+        /// `-AUNFixtureBoardFailure`: the figures cannot be read.
+        var failure = ""
         /// A second picture further down.
         var scrolls = false
     }
@@ -28,6 +30,9 @@ final class AdminScreenshots: XCTestCase {
         Page(name: "03-overview-quiet", path: "overview", identifier: "page-overview", board: "quiet"),
         Page(name: "04-site", path: "site", identifier: "page-site", board: "trouble", scrolls: true),
         Page(name: "05-live", path: "live", identifier: "page-live"),
+        Page(name: "06-overview-offline", path: "overview", identifier: "page-overview", failure: "offline"),
+        Page(name: "07-figures-failed", path: "users", identifier: "page-figures", failure: "server"),
+        Page(name: "08-site-no-permission", path: "site", identifier: "page-site", failure: "forbidden"),
         // The live app's queue, which has no header behind its bar: the title lies on the page (#277).
         Page(name: "09-review-queue", path: "", identifier: "queue-tabs", board: ""),
     ]
@@ -76,6 +81,7 @@ final class AdminScreenshots: XCTestCase {
                     language, "dark",
                     extra: [
                         "-AUNFixtureSignedIn", "YES", "-AUNFixtureRole", page.role, "-AUNFixtureBoard", page.board,
+                        "-AUNFixtureBoardFailure", page.failure,
                         "-AUNAdminPage", page.path, "-AUNFixtureCapturable", "YES", "-AUNWindowWidth", "1280",
                         "-AUNWindowHeight", "800",
                     ])

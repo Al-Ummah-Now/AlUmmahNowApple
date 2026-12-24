@@ -5,7 +5,7 @@ import Foundation
 /// reviewer|senior|viewer|moderator|admin` picks who is signed in, `-AUNFixtureSignedIn YES` starts signed in and
 /// `-AUNFixtureOffline YES` starts with the device offline, `-AUNFixturePasskey success|cancel|noCredential|stepUp|rateLimited`
 /// picks how passkey calls answer. `-AUNFixtureBoard usual|trouble|quiet` opens the whole app on made-up figures and items
-/// instead of the review queue alone.
+/// instead of the review queue alone, and `-AUNFixtureBoardFailure offline|forbidden|server` lets its reading fail.
 public enum AdminBootstrap {
     public static let callbackScheme = AdminApp.urlScheme
 
@@ -41,7 +41,7 @@ public enum AdminBootstrap {
             return AdminServices(
                 accounts: accounts, review: review, push: review,
                 passkeys: FixturePasskeyService(outcome: passkey ?? .success),
-                board: sampleBoard(defaults))
+                figures: sampleFigures(defaults), board: sampleBoard(defaults))
         }
         let environment = environment(for: brand, bundle: bundle)
         let bundleID = bundleID(bundle)
@@ -62,7 +62,15 @@ public enum AdminBootstrap {
         CrashTelemetryHook.install(service: telemetry)
         return AdminServices(
             accounts: accounts, review: native, push: native, telemetry: telemetry,
-            passkeys: NativePasskeyService(), authIssuer: environment.authIssuer)
+            passkeys: NativePasskeyService(), authIssuer: environment.authIssuer,
+            figures: NativeAdminFigures(adminAPI: environment.adminAPIBaseURL, accounts: accounts))
+    }
+
+    private static func sampleFigures(_ defaults: UserDefaults) -> SampleAdminFigures {
+        let failures: [String: CoreError] = ["offline": .offline, "forbidden": .forbidden, "server": .http(status: 500)]
+        return SampleAdminFigures(
+            state: defaults.string(forKey: "AUNFixtureBoard").flatMap(AdminSampleBoard.State.init) ?? .usual,
+            failure: defaults.string(forKey: "AUNFixtureBoardFailure").flatMap { failures[$0] })
     }
 
     private static func sampleBoard(_ defaults: UserDefaults) -> (@Sendable (AppLanguage) -> AdminBoard)? {
