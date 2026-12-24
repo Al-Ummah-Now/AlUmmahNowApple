@@ -77,6 +77,37 @@ struct UploadServiceTests {
             channelID: "c1")
     }
 
+    @Test func processAgainPostsTheVideoAndReadsTheOutcome() async throws {
+        let outcome = try await service { request in
+            #expect(request.httpMethod == "POST")
+            #expect(request.url?.path() == "/api/channels/c1/content/reprocess")
+            let body = try JSONDecoder().decode([String: String].self, from: StubURLProtocol.body(of: request))
+            #expect(body == ["videoId": "v1"])
+            let reply = #"{"success":true,"result":{"results":[{"videoId":"v1","outcome":"cooldown"}],"cursor":null}}"#
+            return (200, [:], Data(reply.utf8))
+        }.reprocessVideo("v1", channelID: "c1", accountID: nil)
+        #expect(outcome == .cooldown)
+    }
+
+    @Test func publishAgainPostsToTheVideo() async throws {
+        try await service { request in
+            #expect(request.httpMethod == "POST")
+            #expect(request.url?.path() == "/api/videos/v1/publish-now")
+            #expect(request.value(forHTTPHeaderField: "channelId") == "c1")
+            return (200, [:], Data(#"{"success":true}"#.utf8))
+        }.publishNow("v1", channelID: "c1", accountID: nil)
+    }
+
+    @Test func aFailedVideoKeepsItsReason() throws {
+        let json = """
+            {"id":"v","title":"T","studioStatus":"failed",
+             "processingFailure":{"reason":"stalled","recovery":"process_again"}}
+            """
+        let video = try JSONDecoder().decode(StudioVideo.self, from: Data(json.utf8))
+        #expect(video.failureReason == "stalled")
+        #expect(video.failureRecovery == "process_again")
+    }
+
     @Test func playlistsFollowTheCursor() async throws {
         let playlists = try await service { request in
             // The real server refuses an empty cursor, as QA does.
