@@ -175,10 +175,10 @@
         private var cameraOff: some View {
             VStack(spacing: FanousScale.spacingMd) {
                 Text(l10n(model.isCameraStarting ? "studio.live.camera.starting" : "studio.live.camera.off"))
-                    .fanousFont(.body).foregroundStyle(Color(theme.player.icon))
+                    .fanousFont(.body).foregroundStyle(Fanous.textPrimary)
                     .multilineTextAlignment(.center)
                 if model.isCameraStarting {
-                    ProgressView().controlSize(.small).tint(Color(theme.player.icon))
+                    ProgressView().controlSize(.small).tint(Fanous.textPrimary)
                 } else {
                     Button(l10n("studio.live.camera.turnOn")) { Task { await model.openCamera() } }
                         .buttonStyle(FanousButtonStyle(.primary))

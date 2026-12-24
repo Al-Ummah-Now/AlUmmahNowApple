@@ -114,6 +114,8 @@ extension StoreScreenshots {
         // list's title and its first stream (to 709 and from 725).
         let height: CGFloat = 780
         let formHeight: CGFloat = 732
+        // With the note above Go live the streams sit lower (the first to 757, the second from 773).
+        let cameraOffHeight: CGFloat = 765
         let refusedHeight: CGFloat = 720
         let encoderHeight: CGFloat = 1020
         for language in StoreScreenshot.languages {
@@ -122,10 +124,15 @@ extension StoreScreenshots {
                     StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: index, name: name))
                 }
 
+                let off = launch(language, theme, height: cameraOffHeight)
+                off.openLive()
+                off.typeLiveTitle(language)
+                shoot(off, 38, "live-camera-off")
+                off.terminate()
+
                 let setup = launch(language, theme, height: formHeight)
                 setup.openLive()
                 setup.typeLiveTitle(language)
-                shoot(setup, 38, "live-camera-off")
                 setup.turnOnLiveCamera()
                 shoot(setup, 30, "live-setup")
                 setup.terminate()
