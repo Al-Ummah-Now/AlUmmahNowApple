@@ -6,6 +6,7 @@
 "common.settings" = "الإعدادات";
 "common.language" = "اللغة";
 "common.theme" = "المظهر";
+"common.themeAndLanguage" = "المظهر واللغة";
 "common.loading" = "جارٍ التحميل";
 "language.device.en" = "مطابقة الجهاز (الإنجليزية)";
 "language.device.ar" = "مطابقة الجهاز (العربية)";
