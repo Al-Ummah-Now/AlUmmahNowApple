@@ -8,8 +8,9 @@ relationships, `ageRatingDeclarations` including social media, messaging and cha
 dating, shared location and the override), then reads them back and prints them. It runs at every release
 (`release.yml`, job `listings-info`) and on demand from `main` (Actions → **Category and age rating**, with a dry-run
 option). It only sends what differs; a record that doesn't exist yet (for Mac) is skipped and set on the first run after
-it is created. App Information is editable only while a version is being prepared: when the live version is the only
-one, the run fails with "App Information locked" until the next version exists. `scripts/check-store-metadata.py` (CI)
+it is created. App Information is changed only while a version is being prepared or was rejected. In review, waiting for
+release or live it is only compared: a notice when it matches, an error when it differs. After such an error, run the
+workflow once the next version is being prepared. `scripts/check-store-metadata.py` (CI)
 checks that no question is missing and that the cited files exist.
 
 How the answers map: content frequencies none/infrequent/frequent → `NONE`/`INFREQUENT`/`FREQUENT`; Health or wellness

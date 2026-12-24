@@ -220,28 +220,26 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with: {path: store/apple, name: release-notes}
+      # Before the long part: while Apple holds the version (waiting for review and the like) nothing is made or sent. The
+      # job ends green, and the notice and the run summary say which listing was not updated.
+      - id: gate
+        name: Can the listing be updated? (read-only)
+        run: python3 scripts/asc_listing_gate.py ${{ matrix.dir }}
       # The iOS frames use Xcode 27.2 and the iOS 27.2 simulator, as Store screenshots and the CI test jobs do: the
       # image pins a booted iOS 27.0 simulator (actions/runner-images#15553) and 27.0 wedges on slow runners. On 27.0
       # the v0.1.11 listings never finished (run 50358363011: viewer-ios hit the 2-hour limit, studio-ios lost its
       # runner after 50 minutes); on 27.2 Store screenshots makes the same sets in 46 and 67 minutes.
-      - if: matrix.platform == 'ios'
+      - if: steps.gate.outputs.run == 'true' && matrix.platform == 'ios'
         run: echo "XCODE_VERSION=27.2" >> "$GITHUB_ENV"
-      - if: matrix.screenshots == 'viewer-tv'
+      - if: steps.gate.outputs.run == 'true' && matrix.screenshots == 'viewer-tv'
         run: bash scripts/tvos-xcode.sh
-      - name: Xcode ${{ env.XCODE_VERSION }}
-        run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app" && xcodebuild -version && xcrun swift --version
-      - id: gate
-        run: |
-          missing=()
-          for name in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do [[ -n "${!name:-}" ]] || missing+=("$name"); done
-          if ((${#missing[@]})); then
-            echo "::notice title=${{ matrix.dir }} listing skipped::Missing secret(s): ${missing[*]}."
-          else
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          fi
-      - run: bash scripts/install-xcodegen.sh
       - if: steps.gate.outputs.run == 'true'
-        # Only the gate and the upload use the Apple keys: the tools these steps install and run get none.
+        name: Xcode ${{ env.XCODE_VERSION }}
+        run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app" && xcodebuild -version && xcrun swift --version
+      - if: steps.gate.outputs.run == 'true'
+        run: bash scripts/install-xcodegen.sh
+      - if: steps.gate.outputs.run == 'true'
+        # Only the two gates and the upload use the Apple keys: the tools these steps install and run get none.
         env: {ASC_KEY_ID: '', ASC_ISSUER_ID: '', ASC_KEY_P8: ''}
         run: brew install fastlane && scripts/generate.sh
       - if: steps.gate.outputs.run == 'true'
@@ -258,10 +256,20 @@ jobs:
         run: scripts/screenshots.sh ${{ matrix.screenshots }} build/screenshots
         timeout-minutes: 95
       - if: steps.gate.outputs.run == 'true'
+        id: upload
+        name: Can it still be updated? (read-only)
+        # Someone may have submitted the version while the pictures were being made.
+        run: python3 scripts/asc_listing_gate.py ${{ matrix.dir }} --before-upload
+      - if: steps.upload.outputs.run == 'true'
         name: fastlane deliver (metadata + screenshots, no binary, no review)
         # From the app's store folder: `fastlane deliver` treats a directory without a Deliverfile or ./metadata as
         # new and asks whether to set deliver up, which fails non-interactively before anything is uploaded (v0.1.12,
         # run 50564419946). store/apple/<app>/metadata is that ./metadata; every path below is absolute.
+        # deliver edits the open version or creates one. It counts a version that is waiting for review as open, and
+        # asks for a second one beside any other locked version, so it only ever runs after the gate.
+        # --reject_if_possible would take a version out of review: false is its default, said here so that neither a new
+        # default nor an environment variable turns it on. --overwrite_screenshots deletes the version's screenshots
+        # before it uploads the new ones (docs/RELEASING.md, "When Apple holds the version").
         working-directory: store/apple/${{ matrix.dir }}
         env:
           VERSION: ${{ needs.verify.outputs.version }}
@@ -273,5 +281,5 @@ jobs:
           fastlane deliver --api_key_path "$KEY" --app_identifier "${{ matrix.bundle }}" --platform "${{ matrix.platform }}" \
             --app_version "$VERSION" --metadata_path "$PWD/metadata" \
             --screenshots_path "$GITHUB_WORKSPACE/build/screenshots/${{ matrix.screenshots }}" --overwrite_screenshots true \
-            --skip_binary_upload true --submit_for_review false --automatic_release false \
+            --skip_binary_upload true --submit_for_review false --reject_if_possible false --automatic_release false \
             --run_precheck_before_submit false --force true

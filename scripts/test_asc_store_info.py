@@ -1,8 +1,10 @@
 import json
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from asc_store_info import QUESTIONS, Unanswerable, declaration, differences, editable
+import asc_store_info
+from asc_store_info import QUESTIONS, Unanswerable, choose, declaration, differences
 
 RATINGS = json.loads((Path(__file__).resolve().parent.parent / "store/apple/age-rating.json").read_text())
 
@@ -48,12 +50,86 @@ class DeclarationTests(unittest.TestCase):
         self.assertEqual(differences(current, {"violenceRealistic": "NONE"}), {"violenceRealistic": "NONE"})
 
 
-class EditableTests(unittest.TestCase):
+def info(state):
+    return {"id": state, "attributes": {"state": state}}
+
+
+class ChooseTests(unittest.TestCase):
     def test_prefers_the_version_being_prepared(self):
-        infos = [{"id": "live", "attributes": {"state": "READY_FOR_DISTRIBUTION"}},
-                 {"id": "next", "attributes": {"state": "PREPARE_FOR_SUBMISSION"}}]
-        self.assertEqual(editable(infos)["id"], "next")
-        self.assertIsNone(editable(infos[:1]))
+        infos = [info("READY_FOR_DISTRIBUTION"), info("PREPARE_FOR_SUBMISSION")]
+        self.assertEqual(choose(infos), (infos[1], True))
+
+    def test_a_locked_record_is_read_only_and_beats_the_live_one(self):
+        for state in ("WAITING_FOR_REVIEW", "IN_REVIEW", "PENDING_RELEASE", "READY_FOR_REVIEW", "ACCEPTED"):
+            infos = [info("READY_FOR_DISTRIBUTION"), info(state)]
+            self.assertEqual(choose(infos), (infos[1], False), state)
+
+    def test_only_live_is_read_only(self):
+        self.assertEqual(choose([info("READY_FOR_DISTRIBUTION")])[1], False)
+
+    def test_unknown_state_or_no_app_information_fails(self):
+        for infos in ([info("SOMETHING_NEW"), info("PREPARE_FOR_SUBMISSION")], [info(None)], []):
+            with self.assertRaises(RuntimeError):
+                choose(infos)
+
+
+class SyncTests(unittest.TestCase):
+    """sync() against a record that only answers GETs unless it is editable."""
+
+    def sync(self, state, stale=False, dry_run=False, error=None):
+        answers = RATINGS["apps"]["viewer-ios"]
+        attributes = declaration(answers) | ({"violenceRealistic": "NONE"} if stale else {})
+        record = info(state) | {"relationships": {
+            k: {"data": {"id": answers[k]}} for k in ("primaryCategory", "secondaryCategory")}}
+        self.sent = []
+
+        def call(method, path, jwt, body=None):
+            if error:
+                raise RuntimeError(error)
+            if method != "GET":
+                self.sent.append(path)
+                attributes.update(body["data"]["attributes"])
+                return {}
+            if "ageRatingDeclaration" in path:
+                return {"data": {"id": "rating", "attributes": dict(attributes)}}
+            return {"data": [] if "territory" in path else record}
+
+        with mock.patch.object(asc_store_info, "call", call), \
+                mock.patch.object(asc_store_info, "get_all", lambda path, jwt: [record]):
+            lines, ok = asc_store_info.sync("viewer-ios", answers, "42", "jwt", dry_run)
+        return "\n".join(lines), ok
+
+    def test_locked_and_matching_is_a_notice(self):
+        text, ok = self.sync("WAITING_FOR_REVIEW")
+        self.assertTrue(ok)
+        self.assertNotIn("::error", text)
+        self.assertIn("::notice title=viewer-ios: category and age rating not updated::", text)
+        self.assertIn("WAITING_FOR_REVIEW", text)
+        # The run summary leaves out the workflow commands, so the skip is said there too.
+        self.assertIn("not updated", "\n".join(x for x in text.splitlines() if not x.startswith("::")))
+        self.assertEqual(self.sent, [])
+
+    def test_locked_with_other_answers_is_an_error_and_sends_nothing(self):
+        text, ok = self.sync("WAITING_FOR_REVIEW", stale=True)
+        self.assertFalse(ok)
+        self.assertIn("::error", text)
+        self.assertIn("violenceRealistic", text)
+        self.assertEqual(self.sent, [])
+
+    def test_editable_is_set_as_before(self):
+        text, ok = self.sync("PREPARE_FOR_SUBMISSION", stale=True)
+        self.assertTrue(ok)
+        self.assertEqual(self.sent, ["/v1/ageRatingDeclarations/rating"])
+        self.assertNotIn("not updated", text)
+
+    def test_dry_run_sends_nothing(self):
+        _, ok = self.sync("PREPARE_FOR_SUBMISSION", stale=True, dry_run=True)
+        self.assertTrue(ok)
+        self.assertEqual(self.sent, [])
+
+    def test_api_error_on_a_locked_record_is_raised(self):
+        with self.assertRaises(RuntimeError):
+            self.sync("WAITING_FOR_REVIEW", error="HTTP 500")
 
 
 if __name__ == "__main__":

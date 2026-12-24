@@ -8,8 +8,10 @@
 App Store Connect API 4.6: PATCH /v1/appInfos/{id} (primaryCategory, secondaryCategory) and
 PATCH /v1/ageRatingDeclarations/{id} (every question of the 2025 questionnaire, the override and the Age Suitability
 URL). Idempotent: only the values that differ are sent. A bundle without a record (the Mac viewer until it is created)
-is skipped with a notice and picked up by the first run after it exists. Exits 1 when a change is refused or the read
-back differs from age-rating.json. Needs ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8; prints no secret and no personal data.
+is skipped with a notice and picked up by the first run after it exists. A record Apple holds (in review) or that is only
+live is compared, not changed: a notice when it already matches. Exits 1 when a change is refused, the state is unknown
+or the read back differs from age-rating.json. Needs ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_P8; prints no secret and no
+personal data.
 """
 
 import argparse
@@ -59,9 +61,12 @@ QUESTIONS = {
 OVERRIDES = {None: "NONE", "9+": "NINE_PLUS", "13+": "THIRTEEN_PLUS", "16+": "SIXTEEN_PLUS", "18+": "EIGHTEEN_PLUS"}
 RATINGS = {"FOUR_PLUS": "4+", "NINE_PLUS": "9+", "THIRTEEN_PLUS": "13+", "SIXTEEN_PLUS": "16+", "EIGHTEEN_PLUS": "18+",
            "SEVENTEEN_PLUS": "17+", "UNRATED": "unrated"}
-# App Information can be edited while a version is being prepared or was rejected; a live record's is read-only.
-LOCKED = {"READY_FOR_DISTRIBUTION", "REPLACED_WITH_NEW_INFO", "ACCEPTED", "PENDING_RELEASE", "IN_REVIEW",
-          "WAITING_FOR_REVIEW", "READY_FOR_REVIEW"}
+# Every AppInfo state of App Store Connect API 4.6 (AppInfo.Attributes, `state`). App Information is changed only while a
+# version is being prepared or was rejected. In the locked states a version is on its way through review or approved and
+# not released yet; it is never changed there. The live states are read-only until the next version exists.
+EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED"}
+LOCKED = {"WAITING_FOR_REVIEW", "IN_REVIEW", "READY_FOR_REVIEW", "ACCEPTED", "PENDING_RELEASE"}
+LIVE = {"READY_FOR_DISTRIBUTION", "REPLACED_WITH_NEW_INFO"}
 
 
 class Unanswerable(ValueError):
@@ -103,10 +108,17 @@ def differences(current, wanted):
     return {k: v for k, v in wanted.items() if SYNONYMS.get(current.get(k), current.get(k)) != v}
 
 
-def editable(app_infos):
-    """The App Information that can be changed: the one being prepared, never the live one."""
-    open_ = [i for i in app_infos if i["attributes"].get("state") not in LOCKED]
-    return open_[0] if open_ else None
+def choose(app_infos):
+    """The App Information to work on and whether it can be changed: the one being prepared, else the one Apple holds,
+    else the live one."""
+    states = [i["attributes"].get("state") for i in app_infos]
+    unknown = [str(state) for state in states if state not in EDITABLE | LOCKED | LIVE]
+    if unknown or not states:
+        raise RuntimeError(f"App Information state unknown to scripts/asc_store_info.py: {', '.join(unknown) or 'none'}")
+    for group in (EDITABLE, LOCKED, {"READY_FOR_DISTRIBUTION"}, LIVE):
+        for info, state in zip(app_infos, states):
+            if state in group:
+                return info, group is EDITABLE
 
 
 def call(method, path, jwt, body=None):
@@ -135,28 +147,29 @@ def sync(name, answers, app_id, jwt, dry_run):
     lines, ok = [], True
     query = "?include=primaryCategory,secondaryCategory&fields[appInfos]=state,primaryCategory,secondaryCategory"
     infos = get_all(f"/v1/apps/{app_id}/appInfos{query}", jwt)
-    info = editable(infos)
-    if not info:
-        states = ", ".join(sorted({i["attributes"].get("state", "?") for i in infos})) or "none"
-        return [f"::error title={name}: App Information locked::No App Information in an editable state ({states}); "
-                "create the next version in App Store Connect first."], False
+    info, can_change = choose(infos)
+    state = info["attributes"]["state"]
+    change = can_change and not dry_run
+    if not can_change:
+        reason = f"App Information is {state}, so it cannot be changed now"
+        lines.append(f"  not updated: {reason}; compared only")
 
     categories = {"primaryCategory": answers["primaryCategory"], "secondaryCategory": answers.get("secondaryCategory")}
     changes = {k: v for k, v in categories.items() if relationship_id(info, k) != v}
-    if changes and not dry_run:
+    if changes and change:
         rel = {k: {"data": {"type": "appCategories", "id": v} if v else None} for k, v in changes.items()}
         call("PATCH", f"/v1/appInfos/{info['id']}", jwt, {"data": {"type": "appInfos", "id": info["id"],
                                                                   "relationships": rel}})
-    lines.append(f"  categories: {'set ' + ', '.join(changes) if changes and not dry_run else 'unchanged'}"
-                 + (f" (dry run: would set {', '.join(changes)})" if changes and dry_run else ""))
+    lines.append(f"  categories: {'set ' + ', '.join(changes) if changes and change else 'unchanged'}"
+                 + (f" (not set: {', '.join(changes)})" if changes and not change else ""))
 
     rating = call("GET", f"/v1/appInfos/{info['id']}/ageRatingDeclaration", jwt)["data"]
     wanted = declaration(answers)
     diff = differences(rating.get("attributes", {}), wanted)
-    if diff and not dry_run:
+    if diff and change:
         call("PATCH", f"/v1/ageRatingDeclarations/{rating['id']}", jwt,
              {"data": {"type": "ageRatingDeclarations", "id": rating["id"], "attributes": diff}})
-    lines.append(f"  age rating answers: {len(diff)} {'to change (dry run)' if dry_run else 'changed'}"
+    lines.append(f"  age rating answers: {len(diff)} {'changed' if change else 'to change (not sent)'}"
                  + (f" ({', '.join(sorted(diff))})" if diff else ""))
 
     # Read back everything from App Store Connect, not from what was sent.
@@ -184,7 +197,12 @@ def sync(name, answers, app_id, jwt, dry_run):
             mismatched["rating"] = answers["rating"]
         if mismatched:
             ok = False
-            lines.append(f"::error title={name}: read back differs::{', '.join(sorted(mismatched))}")
+            hint = "" if can_change else (f". {reason}; run Actions → Category and age rating once the next version is "
+                                          "being prepared")
+            lines.append(f"::error title={name}: read back differs::{', '.join(sorted(mismatched))}{hint}")
+        elif not can_change:
+            lines.append(f"::notice title={name}: category and age rating not updated::{name}: {reason}. It already "
+                         "matches age-rating.json.")
     return lines, ok
 
 

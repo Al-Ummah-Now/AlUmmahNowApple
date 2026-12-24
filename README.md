@@ -27,7 +27,7 @@ There are **no public downloads yet**. The [releases page](https://github.com/Al
 When a `vX.Y.Z` tag (optionally `-N` for a rebuild) is pushed on `main`, `release.yml` does this:
 
 - **Viewer for iPhone and iPad, Apple TV and Mac, and Studio for iPhone, iPad and Mac**: archived and uploaded to App Store Connect for TestFlight. Without the secrets these are unsigned archives kept as workflow artifacts only.
-- Store listings (texts in `store/apple/` and freshly generated screenshots) are uploaded to App Store Connect for the apps named in the repository variable `APPLE_LISTINGS`. CI never submits anything for App Review; that stays a button in App Store Connect.
+- Store listings (texts in `store/apple/` and freshly generated screenshots) are uploaded to App Store Connect for the apps named in the repository variable `APPLE_LISTINGS`. A listing whose version is in review is skipped with a notice. CI never submits anything for App Review; that stays a button in App Store Connect.
 
 Nothing is signed, notarised or uploaded by hand. `workflow_dispatch` builds the same matrix from any branch and never uploads or releases.
 
