@@ -5,6 +5,7 @@ import SwiftUI
 /// Studio's Videos: tabs by status, search with live suggestions, edit one video, act on many.
 struct ContentView: View {
     @Environment(\.l10n) private var l10n
+    @Environment(StudioWindowState.self) private var window
     let session: StudioSession
     @State private var model: ContentModel
     @State private var showDuplicates = false
@@ -44,6 +45,8 @@ struct ContentView: View {
         model.canEdit = { [weak session] in session?.channel?.can("video.edit") == true }
         model.canDelete = { [weak session] in session?.channel?.can("video.delete") == true }
         model.canManagePlaylists = { [weak session] in session?.channel?.can("playlist.manage") == true }
+        model.canUpload = { [weak session] in session?.channel?.can("video.upload") == true }
+        model.canPublish = { [weak session] in session?.channel?.can("video.schedule") == true }
         // Fixtures (UI tests, review frames) can open on a web URL's filters: `-AUNVideoFilters "status=drafts"`.
         if UserDefaults.standard.bool(forKey: "AUNUseFixtures"),
             let query = UserDefaults.standard.string(forKey: "AUNVideoFilters")
@@ -93,6 +96,7 @@ struct ContentView: View {
             }
         #endif
         .onSubmit(of: .search) { model.reload() }
+        .task(id: window.linkSerial) { openLinked() }
         .task { if model.state == .idle { model.reload() } }
         // Back from Recently deleted (or another tab), the list may have changed.
         .onAppear { if model.state != .idle { model.reload() } }
@@ -265,6 +269,7 @@ struct ContentView: View {
                                     AttentionChips(video: video) { open($0, of: video) }
                                 }
                                 // Under the row, so the title keeps the whole width (owner review of the frames).
+                                FailureNotice(model: model, video: video)
                                 if offersReupload(video) {
                                     UploadAgainAction(video: video, session: session) { uploadAgain(video) }
                                 }
@@ -353,7 +358,9 @@ struct ContentView: View {
         if model.list == .needsAttention && model.activeFilters.isEmpty && model.searchText.isEmpty {
             EmptyStateView(title: l10n("studio.attention.empty"), message: l10n("studio.attention.emptyMessage"))
         } else if model.activeFilters.isEmpty && model.searchText.isEmpty {
-            EmptyStateView(title: l10n("studio.content.empty"), message: l10n("studio.content.emptyMessage"))
+            EmptyStateView(
+                title: l10n("studio.content.empty"),
+                message: l10n(model.status.map { "studio.content.empty.\($0.rawValue)" } ?? "studio.content.emptyMessage"))
         } else {
             VStack(spacing: FanousScale.spacingMd) {
                 EmptyStateView(title: l10n("studio.filter.noMatch"), message: l10n("studio.filter.noMatchMessage"))
@@ -432,6 +439,16 @@ extension ContentView {
         session.showsUpload
             && (video.needsUploadAgain
                 || ReuploadModel.activeJob(for: video.id, accountID: session.account?.id, in: session.uploads.jobs) != nil)
+    }
+
+    /// What the Dashboard asked for: a tile's list, and the video whose row was opened there.
+    private func openLinked() {
+        guard let content = window.takeContent(for: model.channelID) else { return }
+        #if os(iOS)
+            editMode = .inactive
+        #endif
+        model.show(content.list)
+        if model.canEdit() { editing = content.video }
     }
 
     /// Opens Upload again, from the list or (closing it first) the editor.

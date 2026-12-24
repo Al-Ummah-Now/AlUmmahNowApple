@@ -135,6 +135,14 @@ final class ContentModel {
         list = defaultList
     }
 
+    /// Shows one whole list, as the Dashboard counted it: whatever was filtered or searched for is cleared.
+    func show(_ next: ContentList) {
+        filters = VideoFilters()
+        searchText = ""
+        list = next == .all ? defaultList : next
+        reload()
+    }
+
     /// Something for Clear all to clear.
     var hasAnythingToClear: Bool { setCount > 0 || !searchText.isEmpty }
 
@@ -290,6 +298,8 @@ final class ContentModel {
     @ObservationIgnored var canEdit: () -> Bool = { true }
     @ObservationIgnored var canDelete: () -> Bool = { true }
     @ObservationIgnored var canManagePlaylists: () -> Bool = { true }
+    @ObservationIgnored var canUpload: () -> Bool = { true }
+    @ObservationIgnored var canPublish: () -> Bool = { true }
 
     /// An action failed: say why, unless the account banner already does.
     private func fail(_ error: any Error) {
@@ -333,6 +343,36 @@ final class ContentModel {
             try await services.studio.addToPlaylist(playlistID, videoIDs: ids, channelID: channelID, accountID: accountID)
             message = ("studio.content.addedToPlaylist", [String(ids.count)])
             selection = []
+        } catch {
+            fail(error)
+        }
+    }
+
+    /// The failed videos being sent to processing or published again.
+    private(set) var retrying: Set<String> = []
+
+    /// Process again or Try publishing again, where this role may, as on the web.
+    func retryOffered(_ video: StudioVideo) -> StudioVideo.FailureRetry? {
+        switch video.failureRetry {
+        case .processAgain where canUpload(): .processAgain
+        case .publishAgain where canPublish(): .publishAgain
+        default: nil
+        }
+    }
+
+    func retry(_ video: StudioVideo) async {
+        guard let retry = retryOffered(video), retrying.insert(video.id).inserted else { return }
+        defer { retrying.remove(video.id) }
+        do {
+            switch retry {
+            case .processAgain:
+                let outcome = try await services.studio.reprocessVideo(video.id, channelID: channelID, accountID: accountID)
+                message = (FailureText.outcomeKey(outcome), [])
+            case .publishAgain:
+                try await services.studio.publishNow(video.id, channelID: channelID, accountID: accountID)
+                message = ("studio.failure.published", [])
+            }
+            reload()
         } catch {
             fail(error)
         }

@@ -53,10 +53,14 @@ struct VideoEditView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if model.retryOffered(video) != nil || (FailureText.reason(video, l10n) != nil && !video.needsUploadAgain) {
+                    Section { FailureNotice(model: model, video: video) { dismiss() } }.studioRows()
+                }
                 if let onUploadAgain, video.needsUploadAgain {
                     // The editor offers it too, as Desktop's does.
                     Section {
-                        Text(l10n("studio.reupload.editBanner")).fanousFont(.body).foregroundStyle(Fanous.errorText)
+                        Text(FailureText.reason(video, l10n) ?? l10n("studio.reupload.editBanner"))
+                            .fanousFont(.body).foregroundStyle(Fanous.errorText)
                         Button {
                             onUploadAgain(video)
                         } label: {

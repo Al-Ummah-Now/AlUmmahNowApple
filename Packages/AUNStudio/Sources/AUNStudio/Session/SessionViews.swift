@@ -385,19 +385,19 @@ struct DashboardContent: View {
     @ViewBuilder private var recentSection: some View {
         DashboardSection(
             title: l10n("studio.home.recent"), phase: model.recentPhase, empty: l10n("studio.home.recentEmpty"),
-            identifier: "dashboard-recent", seeAll: openContent, retry: { Task { await model.loadRecent() } }
+            identifier: "dashboard-recent", links: [DashboardLink(id: "all", title: l10n("studio.home.seeAll")) { open(.all) }],
+            retry: { Task { await model.loadRecent() } }
         ) {
-            ForEach(model.recent) { VideoRow(video: $0, showsStatus: true) }
+            ForEach(model.recent) { DashboardVideoRow(video: $0, open: open) }
         }
     }
 
     @ViewBuilder private var queueSection: some View {
         DashboardSection(
             title: l10n("studio.home.queue"), phase: model.queuePhase, empty: l10n("studio.home.queueEmpty"),
-            identifier: "dashboard-queue", seeAll: openContent, retry: { Task { await model.loadQueue() } }
+            identifier: "dashboard-queue", links: queueLinks, retry: { Task { await model.loadQueue() } }
         ) {
-            Text(queueSummary).fanousFont(.label).foregroundStyle(Fanous.accent)
-            ForEach(model.scheduled + model.drafts) { VideoRow(video: $0, showsStatus: true) }
+            ForEach(model.scheduled + model.drafts) { DashboardVideoRow(video: $0, open: open) }
         }
     }
 
@@ -409,25 +409,61 @@ struct DashboardContent: View {
             columns: [GridItem(.adaptive(minimum: 104), spacing: FanousScale.spacingMd)], spacing: FanousScale.spacingMd
         ) {
             ForEach(statuses, id: \.self) { status in
-                KPITile(label: l10n("studio.tab.\(status.rawValue)"), value: model.counts[status] ?? 0, alert: status == .failed)
+                KPITile(
+                    label: l10n("studio.tab.\(status.rawValue)"), value: model.counts[status] ?? 0, alert: status == .failed
+                ) { open(.status(status)) }
+                .accessibilityIdentifier("dashboard-count-\(status.rawValue)")
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("dashboard-counts")
     }
 
-    private var queueSummary: String {
-        let language = l10n.language
-        let drafts = model.counts[.drafts] ?? model.drafts.count
-        let scheduled = model.counts[.scheduled] ?? model.scheduled.count
-        return DisplayFormat.meta(
-            [
-                "\(l10n("studio.tab.drafts")) \(DisplayFormat.count(drafts, language))",
-                "\(l10n("studio.tab.scheduled")) \(DisplayFormat.count(scheduled, language))",
-            ], language)
+    /// Drafts and Scheduled, each with its count, to its own list.
+    private var queueLinks: [DashboardLink] {
+        [(StudioStatus.drafts, model.drafts.count), (.scheduled, model.scheduled.count)].map { status, loaded in
+            DashboardLink(
+                id: status.rawValue, title: l10n("studio.tab.\(status.rawValue)"),
+                count: DisplayFormat.count(model.counts[status] ?? loaded, l10n.language)
+            ) { open(.status(status)) }
+        }
     }
 
-    private func openContent() { Task { await window.open(StudioLink(section: .content), in: session) } }
+    /// The channel's Videos on one list, and one video's editor for a row.
+    private func open(_ list: ContentList) { open(list, video: nil) }
+
+    private func open(_ video: StudioVideo) { open(video.studioStatus.map(ContentList.status) ?? .all, video: video) }
+
+    private func open(_ list: ContentList, video: StudioVideo?) {
+        Task { await window.openContent(list, video: video, of: channel.id, in: session) }
+    }
+}
+
+/// A video on the Dashboard: a tap opens it in Videos.
+private struct DashboardVideoRow: View {
+    let video: StudioVideo
+    let open: (StudioVideo) -> Void
+
+    var body: some View {
+        Button {
+            open(video)
+        } label: {
+            HStack(spacing: FanousScale.spacingSm) {
+                VideoRow(video: video, showsStatus: true)
+                OpensChevron()
+            }
+        }
+        .buttonStyle(OpensButtonStyle(material: nil))
+        .accessibilityIdentifier("dashboard-video-\(video.id)")
+    }
+}
+
+/// A link in a Dashboard card's footer: See all, or a list with its count.
+struct DashboardLink: Identifiable {
+    let id: String
+    let title: String
+    var count: String?
+    let open: () -> Void
 }
 
 /// One Dashboard card: its title, then a spinner while it loads, its rows, a plain empty line, or Retry. Hidden
@@ -438,21 +474,23 @@ struct DashboardSection<Rows: View>: View {
     let phase: LoadPhase
     let empty: String
     let identifier: String
-    var seeAll: (() -> Void)?
+    var links: [DashboardLink] = []
     let retry: () -> Void
     @ViewBuilder let rows: () -> Rows
 
     var body: some View {
         if phase != .hidden {
             Group {
-                if let seeAll, phase == .ready {
+                if !links.isEmpty, phase == .ready {
                     // Owner rule: a card's buttons sit in its footer, at the trailing end.
                     FanousCard {
                         content
                     } actions: {
-                        Button(l10n("studio.home.seeAll"), action: seeAll)
-                            .buttonStyle(FanousButtonStyle(.ghost))
-                            .accessibilityIdentifier("\(identifier)-all")
+                        // One under the other when large text leaves no room side by side.
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 0) { footer }
+                            VStack(alignment: .trailing, spacing: 0) { footer }
+                        }
                     }
                 } else {
                     FanousCard { content }
@@ -460,6 +498,21 @@ struct DashboardSection<Rows: View>: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(identifier)
+        }
+    }
+
+    private var footer: some View {
+        ForEach(links) { link in
+            Button(action: link.open) {
+                HStack(spacing: FanousScale.spacingXs) {
+                    Text([link.title, link.count].compactMap(\.self).joined(separator: " "))
+                    OpensChevron()
+                }
+            }
+            .buttonStyle(FanousButtonStyle(.ghost))
+            .accessibilityLabel(link.title)
+            .accessibilityValue(link.count ?? "")
+            .accessibilityIdentifier("\(identifier)-\(link.id)")
         }
     }
 

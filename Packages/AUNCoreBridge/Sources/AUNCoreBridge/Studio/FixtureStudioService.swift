@@ -8,6 +8,7 @@ actor FixtureContentStore {
         videos[i].studioStatus = failed ? .failed : .processing
         videos[i].failureKind = failed ? "upload" : nil
         videos[i].failureRecovery = failed ? "upload_again" : nil
+        videos[i].failureReason = failed ? "upload_missing" : nil
         videos[i].attention.removeAll { $0 == .failed }
         if failed { videos[i].attention.append(.failed) }
     }
@@ -35,8 +36,8 @@ actor FixtureContentStore {
         if UserDefaults.standard.bool(forKey: "AUNFixtureFailedUploads") { videos += Self.failedUploads(now: now) }
     }
 
-    /// Two failed uploads that only sending the file again fixes (`-AUNFixtureFailedUploads YES`, Upload again's UI
-    /// tests and review frames): one whose original name and size the server kept, one with only its title.
+    /// Failed videos (`-AUNFixtureFailedUploads YES`, UI tests and review frames): two that only sending the file again
+    /// fixes, one whose original name and size the server kept and one with only its title, and one to process again.
     static func failedUploads(now: Date) -> [StudioVideo] {
         [
             StudioVideo(
@@ -45,13 +46,19 @@ actor FixtureContentStore {
                 thumbnailURL: FixtureLibrary.thumbnail("khutbah"), channelID: "fixture-channel", durationSeconds: 1_840,
                 dateCreated: now.addingTimeInterval(-2 * 86_400), uploadStatus: "failed", studioStatus: .failed,
                 failureKind: "upload", attention: [.failed], originalFilename: "khutbah-2026-12-06.mp4",
-                fileSize: 734_003_200, failureRecovery: "upload_again"),
+                fileSize: 734_003_200, failureRecovery: "upload_again", failureReason: "half_written"),
             StudioVideo(
                 id: "fixture-failed-adhkar", title: "Morning adhkar",
                 titleLocalized: LocalizedText(en: "Morning adhkar", ar: "أذكار الصباح"),
                 thumbnailURL: FixtureLibrary.thumbnail("ramadan"), channelID: "fixture-channel", durationSeconds: 420,
                 dateCreated: now.addingTimeInterval(-3 * 86_400), uploadStatus: "failed", studioStatus: .failed,
-                failureKind: "upload", attention: [.failed], failureRecovery: "upload_again"),
+                failureKind: "upload", attention: [.failed], failureRecovery: "upload_again", failureReason: "upload_missing"),
+            StudioVideo(
+                id: "fixture-failed-seerah", title: "Seerah: the first revelation",
+                titleLocalized: LocalizedText(en: "Seerah: the first revelation", ar: "السيرة: نزول الوحي"),
+                thumbnailURL: FixtureLibrary.thumbnail("khutbah"), channelID: "fixture-channel", durationSeconds: 1_260,
+                dateCreated: now.addingTimeInterval(-4 * 86_400), uploadStatus: "failed", studioStatus: .failed,
+                failureKind: "upload", attention: [.failed], failureRecovery: "process_again", failureReason: "attempt_timeout"),
         ]
     }
 
@@ -416,6 +423,15 @@ public struct FixtureStudioService: StudioServicing {
 
     public func reportUploadFailure(videoID: String, reason: String, channelID: String, accountID: String?) async throws {
         await store.markReupload(videoID, failed: true)
+    }
+
+    public func reprocessVideo(_ id: String, channelID: String, accountID: String?) async throws -> ReprocessOutcome {
+        await store.markReupload(id, failed: false)
+        return .queued
+    }
+
+    public func publishNow(_ id: String, channelID: String, accountID: String?) async throws {
+        _ = await store.apply([id]) { ($0.studioStatus, $0.failureKind) = (.published, nil) }
     }
 
     public func completeUpload(videoID: String, fileSize: Int64, channelID: String) async throws {}
