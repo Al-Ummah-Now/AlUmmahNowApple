@@ -289,6 +289,24 @@ struct LiveStudioModelTests {
         #expect(model.stage == .ended)
     }
 
+    @Test func theStepsSayWhichButtonOfOBSSendsTheStream() {
+        func way(_ transport: String) -> LiveEncoderWay {
+            LiveEncoderWay(LiveIngest(transport: transport, url: "", streamKey: LiveStreamKey("k")))
+        }
+        for language in [AppLanguage.en, .ar] {
+            let l10n = L10n(language)
+            for way in LiveEncoderWay.allCases {
+                #expect(way.steps.count == 3)
+                for key in way.steps + [way.next] { #expect(l10n(key) != key) }
+            }
+            #expect(l10n(way("rtmp").steps[2]).contains("Start Streaming"))
+            #expect(!l10n(way("rtmp").steps[2]).contains("Start Recording"))
+            #expect(l10n(way("https-hls").steps[2]).contains("Start Recording"))
+            #expect(l10n(way("https-hls").next).contains("Start Recording"))
+            for part in way("srt").steps + [way("srt").next] { #expect(!l10n(part).contains("OBS")) }
+        }
+    }
+
     @Test func anEndThatWasNotConfirmedStaysOnAir() async {
         let model = model(.encoder, broadcast: FakeLiveService(endings: [.offline, nil]))
         studio.state.value = StudioLiveState(status: .live, isReceiving: true)

@@ -3,8 +3,8 @@ import Foundation
 /// The fixture channel's live streams, shared by every copy of one `FixtureStudioService`. Nothing is sent anywhere.
 actor FixtureLiveStore {
     /// What UI tests ask for (`-AUNFixtureLive`): this month's hours are used, the encoder is already sending, the
-    /// recording is ready, or the live service cannot take the app's own picture.
-    enum Mode: String { case normal, hoursUsed, encoderSending, recordingReady, encoderOnly }
+    /// recording is ready, the live service cannot take the app's own picture, or it gives encoders an HTTPS address.
+    enum Mode: String { case normal, hoursUsed, encoderSending, recordingReady, encoderOnly, encoderHTTPS }
 
     static var launchMode: Mode {
         UserDefaults.standard.string(forKey: "AUNFixtureLive").flatMap(Mode.init(rawValue:)) ?? .normal
@@ -71,7 +71,7 @@ actor FixtureLiveStore {
 
     func ingest(_ id: String, app: Bool) throws -> LiveIngest? {
         guard try stream(id).status != .ended else { return nil }
-        if app, mode != .encoderOnly {
+        if app ? mode != .encoderOnly : mode == .encoderHTTPS {
             return LiveIngest(
                 transport: LiveIngest.httpsHLS, url: "https://live.example.test/ingest",
                 streamKey: LiveStreamKey("fixture-stream-key"))
