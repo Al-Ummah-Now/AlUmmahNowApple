@@ -24,7 +24,22 @@ extension StoreScreenshots {
         frames.press(team, "team-remove-fixture-editor")
         frames.shoot(team, 61, "team-remove", waitingFor: "confirm-action")
         frames.press(team, "confirm-cancel")
+        #if os(macOS)
+            // The Mac's window ends the frame: at this height the whole form fits above it, with whole rows at the top.
+            team.terminate()
+            inviteFrames(frames, openTeam(frames, height: 830))
+        #else
+            inviteFrames(frames, team)
+        #endif
 
+        let log = openTeam(frames)
+        frames.openActivity(log)
+        frames.shoot(log, 65, "team-activity", waitingFor: "team-activity-fixture-activity-1")
+        log.terminate()
+    }
+
+    @MainActor
+    private func inviteFrames(_ frames: TeamFrames, _ team: XCUIApplication) {
         frames.reveal(team, "team-invite-send")
         frames.shoot(team, 62, "team-invite", waitingFor: "team-invite-form")
         frames.type(team, "@hu")
@@ -35,17 +50,14 @@ extension StoreScreenshots {
         frames.press(team, "team-invite-send")
         frames.shoot(team, 64, "team-refused", waitingFor: "team-invite-message")
         team.terminate()
-
-        let log = openTeam(frames)
-        frames.openActivity(log)
-        frames.shoot(log, 65, "team-activity", waitingFor: "team-activity-fixture-activity-1")
-        log.terminate()
     }
 
     @MainActor
     private func otherTeamFrames(_ frames: TeamFrames) {
         // An admin manages editors and moderators only, and can leave.
-        let admin = openTeam(frames, extra: ["-AUNFixtureChannelRole", "admin", "-AUNFixtureTeamRefusal", "rate_limited"])
+        // The Mac's window ends below the second invitation.
+        let admin = openTeam(
+            frames, height: 784, extra: ["-AUNFixtureChannelRole", "admin", "-AUNFixtureTeamRefusal", "rate_limited"])
         frames.reveal(admin, "team-cancel-fixture-invite-1")
         frames.press(admin, "team-cancel-fixture-invite-1")
         frames.shoot(admin, 66, "team-admin-refused", waitingFor: "team-message")
@@ -80,18 +92,18 @@ extension StoreScreenshots {
     }
 
     @MainActor
-    private func start(_ frames: TeamFrames, extra: [String] = []) -> XCUIApplication {
+    private func start(_ frames: TeamFrames, height: CGFloat = 760, extra: [String] = []) -> XCUIApplication {
         #if os(macOS)
-            return launch(frames.language, frames.theme, height: 760, extra: extra)
+            return launch(frames.language, frames.theme, height: height, extra: extra)
         #else
             return launch(frames.language, frames.theme, scrollTo: nil, extra: extra)
         #endif
     }
 
     @MainActor
-    private func openTeam(_ frames: TeamFrames, extra: [String] = []) -> XCUIApplication {
+    private func openTeam(_ frames: TeamFrames, height: CGFloat = 760, extra: [String] = []) -> XCUIApplication {
         #if os(macOS)
-            let app = start(frames, extra: extra)
+            let app = start(frames, height: height, extra: extra)
             let section = app.descendants(matching: .any)["section-permissions"].firstMatch
             XCTAssertTrue(section.waitForExistence(timeout: 20))
             section.click()
