@@ -14,10 +14,8 @@ public enum AdminSampleBoard {
 
     public static func board(_ language: AppLanguage, state: State = .usual, now: Date = .now) -> AdminBoard {
         let words = Words(arabic: language == .ar, now: now)
-        let quiet = state == .quiet
         return AdminBoard(
-            figures: figures(words, state),
-            causes: quiet ? [] : words.causes, jobs: quiet ? [] : words.jobs, people: words.people, channels: words.channels)
+            figures: figures(words, state), people: words.people, channels: words.channels)
     }
 
     // MARK: Figures

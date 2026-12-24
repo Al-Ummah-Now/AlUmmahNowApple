@@ -112,56 +112,6 @@ extension AdminSampleBoard {
                 ])
         }
 
-        var causes: [AdminCause] {
-            [
-                AdminCause(
-                    id: "c-1", title: say("Videos cannot be prepared for playing", "تعذّر تجهيز مرئيات للتشغيل"),
-                    reason: say(
-                        "The file ends early: the upload stopped before it was complete.",
-                        "الملف ناقص: توقّف الرفع قبل أن يكتمل."),
-                    part: say("Transcoding", "ترميز المرئيات"), items: [titles[2], titles[4], titles[6]], count: 5, retryable: 3,
-                    times: 14, firstSeen: ago(30 * 60), lastSeen: ago(12)),
-                AdminCause(
-                    id: "c-2", title: say("Captions are not translated", "لا تُترجم الترجمات"),
-                    reason: say("The translation service answered too slowly.", "تأخرت خدمة الترجمة في الرد."),
-                    part: say("Captions", "التفريغ والترجمة"), items: [titles[0], titles[5]], count: 2, retryable: 2, times: 6,
-                    firstSeen: ago(300), lastSeen: ago(44)),
-                AdminCause(
-                    id: "c-3", title: say("An email was not sent", "لم تُرسل رسالة بريد"),
-                    reason: say("The address does not exist.", "العنوان غير موجود."), part: say("Email", "البريد الإلكتروني"),
-                    items: [say("Welcome email", "رسالة الترحيب")], count: 1, retryable: 0, times: 1, firstSeen: ago(70),
-                    lastSeen: ago(70)),
-            ]
-        }
-
-        var jobs: [AdminJob] {
-            [
-                AdminJob(
-                    id: "j-1", pipeline: "media", title: titles[2], channel: oldCity, state: .failed,
-                    reason: say("The file ends early.", "الملف ناقص."), attempt: 3, updatedAt: ago(12),
-                    lines: [
-                        AdminJob.Line(id: 0, at: ago(21), text: say("Started, third try", "بدأت، المحاولة الثالثة")),
-                        AdminJob.Line(id: 1, at: ago(20), text: say("File read from storage", "قُرئ الملف من التخزين")),
-                        AdminJob.Line(id: 2, at: ago(14), text: say("Making the small sizes, 38%", "تجهيز الأحجام الصغيرة، ٣٨٪")),
-                        AdminJob.Line(id: 3, at: ago(12), text: say("Stopped: the file ends early", "توقفت: الملف ناقص")),
-                    ]),
-                AdminJob(
-                    id: "j-2", pipeline: "imports", title: titles[4], channel: kitchen, state: .failed,
-                    reason: say("The source page no longer has the video.", "لم يعد المرئي في صفحة المصدر."), attempt: 3,
-                    updatedAt: ago(270)),
-                AdminJob(
-                    id: "j-3", pipeline: "media", title: titles[3], channel: say("City Mosques", "مساجد المدن"), state: .running,
-                    progress: 0.72, updatedAt: ago(1)),
-                AdminJob(
-                    id: "j-4", pipeline: "captions", title: titles[1], channel: garden, state: .running, progress: 0.41,
-                    updatedAt: ago(2)),
-                AdminJob(
-                    id: "j-5", pipeline: "captions", title: titles[5], channel: garden, state: .waiting,
-                    reason: say("Tries again in 8 minutes.", "تُعاد المحاولة بعد ٨ دقائق."), attempt: 2, updatedAt: ago(6)),
-                AdminJob(id: "j-6", pipeline: "media", title: titles[6], channel: relief, state: .queued, updatedAt: ago(11)),
-            ]
-        }
-
         var people: [AdminPerson] {
             [
                 AdminPerson(

@@ -67,7 +67,7 @@ private struct DecisionContent: View {
             if let item = detail.value { AnswerSheet(item: item, answer: answer, decisions: decisions) }
         }
         .task(id: l10n.language) {
-            decisions.forgetRefusal()
+            decisions.action.forgetRefusal()
             await decisions.loadDetail(id)
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("page-decision")
@@ -185,7 +185,7 @@ private struct AnswerBar: View {
     var body: some View {
         let (first, more) = decisions.answers(item)
         VStack(spacing: FanousScale.spacingSm) {
-            if let refusal = decisions.refusal, refusal.id == item.id { RefusalLine(key: refusal.key) }
+            RefusalLine(id: item.id, action: decisions.action)
             if let closed = decisions.closed(item) {
                 Label(l10n(closed), systemImage: "lock").fanousFont(.label).foregroundStyle(Fanous.textSecondary)
                     .accessibilityIdentifier("answers-closed")
@@ -194,7 +194,7 @@ private struct AnswerBar: View {
                     ForEach(Array(first.enumerated()), id: \.element) { index, answer in button(answer, isFirst: index == 0) }
                     if !more.isEmpty { menu(more) }
                 }
-                .disabled(decisions.sending != nil)
+                .disabled(decisions.action.sending != nil)
             }
         }
         // Its texts have no fixed height: on the Mac that, at no width, is the least height of the window.
@@ -206,7 +206,7 @@ private struct AnswerBar: View {
 
     private func give(_ answer: AdminAnswer) {
         if answer.isAskedAgain(item) || item.needs(answer) != .nothing {
-            decisions.forgetRefusal()
+            decisions.action.forgetRefusal()
             ask(answer)
         } else {
             Task { await decisions.answer(item, answer, l10n) }
@@ -244,12 +244,15 @@ private struct AnswerBar: View {
 
 struct RefusalLine: View {
     @Environment(\.l10n) private var l10n
-    let key: String
+    let id: String
+    let action: ServerAction
 
     var body: some View {
-        Label(l10n(key), systemImage: "exclamationmark.triangle").fanousFont(.label).foregroundStyle(Fanous.errorText)
-            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityIdentifier("answer-refused")
+        if let refusal = action.refusal, refusal.id == id {
+            Label(l10n(refusal.key), systemImage: "exclamationmark.triangle").fanousFont(.label)
+                .foregroundStyle(Fanous.errorText).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("answer-refused")
+        }
     }
 }
 
@@ -294,7 +297,7 @@ private struct AnswerSheet: View {
             .frame(maxWidth: .infinity)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { buttons }
-        .interactiveDismissDisabled(decisions.sending != nil || !written.isEmpty)
+        .interactiveDismissDisabled(decisions.action.sending != nil || !written.isEmpty)
         .fanousPage()
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         #if os(iOS)
@@ -330,7 +333,7 @@ private struct AnswerSheet: View {
 
     private var buttons: some View {
         VStack(spacing: FanousScale.spacingSm) {
-            if let refusal = decisions.refusal, refusal.id == item.id { RefusalLine(key: refusal.key) }
+            RefusalLine(id: item.id, action: decisions.action)
             HStack(spacing: FanousScale.spacingMd) {
                 Button {
                     dismiss()
@@ -347,14 +350,14 @@ private struct AnswerSheet: View {
                     }
                 } label: {
                     ZStack {
-                        Text(l10n("admin.answer.\(answer.rawValue)")).opacity(decisions.sending == nil ? 1 : 0)
-                        if decisions.sending != nil { ProgressView().accessibilityLabel(l10n("common.loading")) }
+                        Text(l10n("admin.answer.\(answer.rawValue)")).opacity(decisions.action.sending == nil ? 1 : 0)
+                        if decisions.action.sending != nil { ProgressView().accessibilityLabel(l10n("common.loading")) }
                     }
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(FanousButtonStyle(.primary)).disabled(!isReady).accessibilityIdentifier("answer-send")
             }
-            .disabled(decisions.sending != nil)
+            .disabled(decisions.action.sending != nil)
         }
         .frame(maxWidth: 560)
         .padding(FanousScale.spacingLg)

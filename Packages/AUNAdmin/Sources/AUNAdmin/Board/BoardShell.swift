@@ -25,8 +25,8 @@ struct BoardShell: View {
         ) { [weak session] failure in
             if failure == .signedOut { Task { await session?.signInEnded() } }
         }
-        model.decisions.signInAgain = { [weak session] in await session?.requireRecentSignIn(force: true) ?? false }
-        model.decisions.isOffline = { [weak session] in session?.isOffline ?? false }
+        model.action.signInAgain = { [weak session] in await session?.requireRecentSignIn(force: true) ?? false }
+        model.action.isOffline = { [weak session] in session?.isOffline ?? false }
         if let page = UserDefaults.standard.string(forKey: "AUNAdminPage").flatMap(AdminPage.init(path:)) { model.open(page) }
         _model = State(initialValue: model)
     }
@@ -120,7 +120,7 @@ private struct BoardFrame: View {
     private func badge(_ section: AdminSection) -> Int {
         switch section {
         case .decisions: model.decisionCount
-        case .errors: model.causes.count + model.failedJobs.count
+        case .errors: model.brokenCount
         default: 0
         }
     }
@@ -243,9 +243,8 @@ private struct BoardRoutePage: View {
     var body: some View {
         switch route {
         case .decision(let id): DecisionPage(id: id, model: model, session: session)
-        case .cause(let id):
-            if let cause = model.board.causes.first(where: { $0.id == id }) { CausePage(cause: cause, model: model) }
-        case .job(let id): if let job = model.board.jobs.first(where: { $0.id == id }) { JobPage(job: job, model: model) }
+        case .cause(let id): CausePage(id: id, work: model.work)
+        case .job(let id): JobPage(id: id, work: model.work)
         case .person(let id):
             if let person = model.board.people.first(where: { $0.id == id }) { PersonPage(person: person, model: model) }
         case .channel(let id):

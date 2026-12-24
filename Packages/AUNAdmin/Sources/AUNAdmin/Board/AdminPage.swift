@@ -54,13 +54,15 @@ public enum AdminPage: Equatable, Sendable {
     /// `decisions/kids`, `costs`, `site`: the path after `page/`.
     public init?(path: String) {
         let parts = path.split(separator: "/").map(String.init)
-        guard let first = parts.first else { return nil }
+        guard let first = parts.first, parts.count < 3 else { return nil }
         if parts.count > 1 {
             if first == "decisions", let kind = AdminDecision.Kind(rawValue: parts[1]) {
                 self = .decisions(kind)
             } else if first == "decision", AdminDecision.parse(parts[1]) != nil {
                 self = .item(first, parts[1])
-            } else if ["cause", "job", "person", "channel"].contains(first), ReviewID.isValid(parts[1]) {
+            } else if first == "job", AdminJob.isValidID(parts[1]) {
+                self = .item(first, parts[1])
+            } else if ["cause", "person", "channel"].contains(first), ReviewID.isValid(parts[1]) {
                 self = .item(first, parts[1])
             } else {
                 return nil

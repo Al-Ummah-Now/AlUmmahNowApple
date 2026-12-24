@@ -285,77 +285,6 @@ public struct AdminCheck: Sendable, Identifiable {
     }
 }
 
-/// A reason things fail, with everything it stopped.
-public final class AdminCause: Sendable, Identifiable {
-    public let id: String
-    public let title: String
-    public let reason: String
-    public let part: String
-    public let items: [String]
-    public let count: Int
-    public let retryable: Int
-    public let times: Int
-    public let firstSeen: Date
-    public let lastSeen: Date
-
-    init(
-        id: String, title: String, reason: String, part: String, items: [String], count: Int, retryable: Int, times: Int,
-        firstSeen: Date, lastSeen: Date
-    ) {
-        self.id = id
-        self.title = title
-        self.reason = reason
-        self.part = part
-        self.items = items
-        self.count = count
-        self.retryable = retryable
-        self.times = times
-        self.firstSeen = firstSeen
-        self.lastSeen = lastSeen
-    }
-}
-
-public final class AdminJob: Sendable, Identifiable {
-    public enum State: String, CaseIterable, Sendable { case failed, running, queued, waiting }
-
-    public struct Line: Sendable, Identifiable {
-        public var id: Int
-        public var at: Date
-        public var text: String
-    }
-
-    public let id: String
-    /// `media`, `captions`: named in the strings as `admin.pipeline.<id>`.
-    public let pipeline: String
-    public let title: String
-    public let channel: String?
-    public let state: State
-    public let reason: String?
-    public let attempt: Int
-    public let attempts: Int
-    /// 0–1 while it runs.
-    public let progress: Double?
-    public let updatedAt: Date
-    public let lines: [Line]
-
-    init(
-        id: String, pipeline: String, title: String, channel: String?, state: State, reason: String? = nil, attempt: Int = 1,
-        attempts: Int = 3, progress: Double? = nil, updatedAt: Date, lines: [Line] = []
-    ) {
-        self.id = id
-        self.pipeline = pipeline
-        self.title = title
-        self.channel = channel
-        self.state = state
-        self.reason = reason
-        self.attempt = attempt
-        self.attempts = attempts
-        self.progress = progress
-        self.updatedAt = updatedAt
-        self.lines = lines
-    }
-}
-
 public final class AdminPerson: Sendable, Identifiable {
     public let id: String
     public let name: String
@@ -421,18 +350,13 @@ public final class AdminChannel: Sendable, Identifiable {
 /// Everything the Admin app shows besides the video review page, by reference.
 public final class AdminBoard: Sendable {
     public let figures: AdminFigures
-    public let causes: [AdminCause]
-    public let jobs: [AdminJob]
     public let people: [AdminPerson]
     public let channels: [AdminChannel]
 
     init(
-        figures: AdminFigures, causes: [AdminCause], jobs: [AdminJob],
-        people: [AdminPerson], channels: [AdminChannel]
+        figures: AdminFigures, people: [AdminPerson], channels: [AdminChannel]
     ) {
         self.figures = figures
-        self.causes = causes
-        self.jobs = jobs
         self.people = people
         self.channels = channels
     }

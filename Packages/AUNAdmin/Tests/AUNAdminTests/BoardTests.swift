@@ -16,12 +16,15 @@ struct BoardTests {
         let review = FixtureReviewService(role: role)
         let services = AdminServices(
             accounts: FixtureAccountService(), review: review, push: review, figures: SampleAdminFigures(state: state),
-            decisions: SampleAdminDecisions(state: state), checks: SampleAdminChecks())
+            decisions: SampleAdminDecisions(state: state), checks: SampleAdminChecks(),
+            work: SampleAdminWork(state: state))
         let model = BoardModel(
             services: services, source: { AdminSampleBoard.board($0, state: state) }, language: .en,
             profile: try await profile(role), toasts: ToastCenter())
         await model.loadOverview()
         await model.decisions.load()
+        await model.work.loadCauses()
+        await model.work.loadJobs()
         return model
     }
 
@@ -56,11 +59,13 @@ struct BoardTests {
         func plain(_ text: String) -> String {
             String(text.unicodeScalars.filter { !(0x2066...0x2069).contains($0.value) && ![0x200E, 0x200F].contains($0.value) })
         }
-        let cause = try #require(try await model().causes.first { $0.retryable > 0 && $0.retryable < $0.count })
+        let cause = try #require(
+            try await model().work.causes.value?.causes.first { $0.retryable > 0 && $0.retryable < $0.count })
         #expect(plain(cause.state(L10n(.en))) == "5 items stopped · 3 can be tried again")
         #expect(plain(cause.retryTitle(L10n(.en))) == "Retry 3")
         #expect(plain(cause.retryTitle(L10n(.ar))) == "إعادة ٣")
-        let whole = try #require(try await model().causes.first { $0.retryable > 1 && $0.retryable == $0.count })
+        let whole = try #require(
+            try await model().work.causes.value?.causes.first { $0.retryable > 1 && $0.retryable == $0.count })
         #expect(whole.retryTitle(L10n(.en)).hasPrefix("Retry all"))
         #expect(!whole.state(L10n(.en)).contains("tried again"))
     }
@@ -74,8 +79,8 @@ struct BoardTests {
             for (kind, count) in counted {
                 if let decision = kind.decision { #expect(model.decisions.count(decision) == count, "\(kind)") }
             }
-            #expect(counted[.errors] == model.causes.count)
-            #expect(counted[.jobs] == model.failedJobs.count)
+            #expect(counted[.errors] == model.work.causes.value?.total)
+            #expect(counted[.jobs] == model.work.jobs.value?.failed)
         }
     }
 
@@ -92,6 +97,8 @@ struct BoardTests {
         #expect(AdminPage(path: "costs") == .figure(.costs))
         #expect(AdminPage(path: "somewhere") == nil)
         #expect(AdminPage(path: "decision/../me") == nil)
+        #expect(AdminPage(path: "job/transcode:1") == .item("job", "transcode:1"))
+        #expect(AdminPage(path: "job/a/b") == nil)
     }
 
     /// Texts whose keys are put together at run time.
@@ -121,7 +128,6 @@ struct BoardTests {
         keys += (AdminRefusal.known + ["failed", "offline", "unconfirmed", "signIn", "forbidden", "gone", "reply_not_sent"]).map {
             "admin.refused.\($0)"
         }
-        let board = AdminSampleBoard.board(language, state: .trouble)
         for (check, states) in [AdminCheck.Kind.videos, .kids].map({ ($0, AdminCheck(kind: $0, state: .on).states) })
             + [(.text, [.off, .recording, .on])]
         {
@@ -145,7 +151,11 @@ struct BoardTests {
         keys += ["verify", "unverify", "suspend", "restore"].flatMap { name in
             ["", ".about", ".done"].map { "admin.channel.do.\(name)\($0)" }
         }
-        keys += board.jobs.map { "admin.pipeline.\($0.pipeline)" }
+        keys += AdminJob.Action.allCases.flatMap { action in
+            ["asked", "rejected", "lost"].map { "admin.job.\($0).\(action.rawValue)" }
+        }
+        keys += ["permission", "unsupported", "erasure", "pipeline_off", "actions_off", "pending"].map { "admin.job.why.\($0)" }
+        keys += AdminCause.titles.map { "admin.causeTitle.\($0.1)" } + AdminCause.shapes.map { "admin.causeReason.\($0.1)" }
         for key in keys { #expect(!l10n(key).hasPrefix("⟦"), "\(key)") }
     }
 }

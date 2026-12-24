@@ -165,12 +165,14 @@ struct ChecksPage: View {
             if !model.access.isAdmin {
                 Label(l10n("admin.checks.readOnly"), systemImage: "lock").fanousFont(.label).foregroundStyle(Fanous.textSecondary)
             }
-            if decisions.checkRefused { RefusalLine(key: "admin.checks.refused") }
             FetchedContent(source: decisions.checks, retry: decisions.loadChecks) { checks in
                 ForEach(checks) { check in card(check) }
             }
         }
-        .task { await decisions.loadChecks() }
+        .task {
+            decisions.action.forgetRefusal()
+            await decisions.loadChecks()
+        }
         .sheet(item: $asked) { change in
             let state = l10n("admin.checks.state.\(change.state.rawValue)")
             BoardConfirm(
@@ -192,6 +194,7 @@ struct ChecksPage: View {
             if !check.isAllowedHere {
                 Text(l10n("admin.checks.notHere")).fanousFont(.label).foregroundStyle(Fanous.textSecondary)
             }
+            RefusalLine(id: name, action: decisions.action)
             ForEach(check.states, id: \.self) { state in
                 BoardDivider()
                 ChoiceRow(
@@ -200,7 +203,7 @@ struct ChecksPage: View {
                 ) {
                     if check.state != state { asked = Change(check: check.kind, state: state) }
                 }
-                .disabled(!model.access.isAdmin || !check.isAllowedHere || decisions.checkBeingSet != nil)
+                .disabled(!model.access.isAdmin || !check.isAllowedHere || decisions.action.sending != nil)
                 .accessibilityIdentifier("check-\(name)-\(state.rawValue)")
             }
         }
