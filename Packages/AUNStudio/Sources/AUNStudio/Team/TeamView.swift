@@ -329,7 +329,7 @@ struct TeamActivityView: View {
             if model.activityLoading {
                 TeamLoading(text: l10n("studio.team.activityLoading"))
             } else if model.activityFailed {
-                TeamLoadFailure(key: "studio.team.error.loadFailed") {
+                TeamLoadFailure(key: "studio.team.error.activityLoadFailed") {
                     Task { await model.loadActivity(more: !entries.isEmpty && model.cursor != nil) }
                 }
             } else if model.cursor != nil {

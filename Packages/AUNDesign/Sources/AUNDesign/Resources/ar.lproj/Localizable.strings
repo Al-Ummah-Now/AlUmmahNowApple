@@ -2151,6 +2151,8 @@
 "studio.team.error.inviteNotFound" = "هذه الدعوة لم تعد متاحة.";
 "studio.team.error.invalidEmail" = "أدخل بريدًا إلكترونيًا صحيحًا أو معرّفًا @.";
 "studio.team.error.loadFailed" = "تعذّر تحميل الفريق. حاول مرة أخرى.";
+"studio.team.error.activityLoadFailed" = "تعذّر تحميل النشاط. حاول مرة أخرى.";
+"studio.team.error.invitationsLoadFailed" = "تعذّر تحميل دعواتك. حاول مرة أخرى.";
 "studio.team.error.generic" = "حدث خطأ ما. حاول مرة أخرى.";
 "studio.team.viaStudio" = "عبر %@ في الاستوديو";
 "studio.team.via" = "عبر %@";
