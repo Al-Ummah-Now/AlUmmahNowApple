@@ -1863,6 +1863,10 @@
 "studio.live.titleRequired" = "Add a title.";
 "studio.live.microphone.none" = "No microphone";
 "studio.live.camera.none" = "No camera";
+"studio.live.camera.off" = "Your camera and microphone are off.";
+"studio.live.camera.turnOn" = "Turn on camera";
+"studio.live.camera.starting" = "Turning on the camera…";
+"studio.live.camera.needed" = "Turn on your camera to go live.";
 "studio.live.soundLevel" = "Sound level";
 "studio.live.openSettings" = "Open Settings";
 "studio.live.source" = "Picture from";

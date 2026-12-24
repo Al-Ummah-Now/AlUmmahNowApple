@@ -21,9 +21,20 @@ extension XCUIApplication {
         title.typeText(language == "ar" ? "أذكار المساء" : "Evening adhkar")
     }
 
+    /// The camera is off until it is asked for.
+    @MainActor
+    func turnOnLiveCamera() {
+        let button = buttons["live-camera-on"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        XCTAssertFalse(buttons["live-go"].firstMatch.isEnabled)
+        button.click()
+        XCTAssertTrue(live("live-camera").waitForExistence(timeout: 10))
+    }
+
     @MainActor
     func goLiveFromThisMac(_ language: String) {
         openLive()
+        turnOnLiveCamera()
         typeLiveTitle(language)
         buttons["live-go"].firstMatch.click()
         XCTAssertTrue(buttons["live-end"].waitForExistence(timeout: 20), "never went on air")
@@ -114,15 +125,13 @@ extension StoreScreenshots {
                 let setup = launch(language, theme, height: formHeight)
                 setup.openLive()
                 setup.typeLiveTitle(language)
+                shoot(setup, 38, "live-camera-off")
+                setup.turnOnLiveCamera()
                 shoot(setup, 30, "live-setup")
                 setup.terminate()
 
                 let app = launch(language, theme, height: height)
-                app.openLive()
-                app.typeLiveTitle(language)
-                app.buttons["live-go"].firstMatch.click()
-                XCTAssertTrue(app.buttons["live-end"].waitForExistence(timeout: 20))
-                XCTAssertTrue(app.live("live-viewers").waitForExistence(timeout: 15))
+                app.goLiveFromThisMac(language)
                 shoot(app, 31, "live-on-air")
                 app.buttons["live-end"].click()
                 XCTAssertTrue(app.buttons["live-end-confirm"].waitForExistence(timeout: 10))
