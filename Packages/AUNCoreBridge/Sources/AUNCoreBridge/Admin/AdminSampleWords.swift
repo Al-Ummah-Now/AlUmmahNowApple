@@ -111,43 +111,5 @@ extension AdminSampleBoard {
                         id: "s-7", title: titles[4], startedAt: ago(60 * 51), viewers: 0, peak: 233, endedAt: ago(60 * 50)),
                 ])
         }
-
-        var people: [AdminPerson] {
-            [
-                AdminPerson(
-                    id: "p-1", name: say("Mariam Siddiq", "مريم صدّيق"), handle: "mariam", email: "mariam@example.org",
-                    joined: ago(60 * 24 * 212), tier: say("Viewer", "مشاهد"), comments: 38),
-                AdminPerson(
-                    id: "p-2", name: say("Yusuf Haddad", "يوسف حداد"), handle: "yusuf.h", email: "yusuf@example.org",
-                    joined: ago(60 * 24 * 540), tier: say("Creator", "صانع محتوى"), warnings: 1, videos: 124, comments: 310,
-                    channels: ["ch-1", "ch-2"]),
-                AdminPerson(
-                    id: "p-3", name: say("Quick Prizes", "جوائز سريعة"), handle: "prizes4u", email: "prizes@example.org",
-                    joined: ago(60 * 24 * 3), tier: say("Viewer", "مشاهد"), isBanned: true, warnings: 2, comments: 57),
-                AdminPerson(
-                    id: "p-4", name: say("Bilal Osman", "بلال عثمان"), handle: "bilal", email: "bilal@example.org",
-                    joined: ago(60 * 24 * 88), tier: say("Creator", "صانع محتوى"), videos: 31, comments: 12, channels: ["ch-3"]),
-                AdminPerson(
-                    id: "p-5", name: say("Sana Rahman", "سناء رحمن"), handle: "sana", email: "sana@example.org",
-                    joined: ago(60 * 24 * 19), tier: say("Viewer", "مشاهد"), comments: 4),
-            ]
-        }
-
-        var channels: [AdminChannel] {
-            [
-                AdminChannel(
-                    id: "ch-1", name: oldCity, handle: "oldcity", ownerID: "p-2", subscribers: 48_210, views: 2_940_300,
-                    videos: 96, isVerified: true, openReports: 1, created: ago(60 * 24 * 500)),
-                AdminChannel(
-                    id: "ch-2", name: kitchen, handle: "familykitchen", ownerID: "p-2", subscribers: 12_840, views: 611_700,
-                    videos: 28, created: ago(60 * 24 * 260)),
-                AdminChannel(
-                    id: "ch-3", name: garden, handle: "morninggarden", ownerID: "p-4", subscribers: 3120, views: 88_400,
-                    videos: 31, created: ago(60 * 24 * 80)),
-                AdminChannel(
-                    id: "ch-4", name: say("Cooking for beginners", "الطبخ للمبتدئين"), handle: "cook.now", ownerID: "p-5",
-                    subscribers: 41, views: 1260, videos: 5, isSuspended: true, openReports: 2, created: ago(60 * 24 * 9)),
-            ]
-        }
     }
 }

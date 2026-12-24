@@ -428,9 +428,10 @@ public struct AdminServices: Sendable {
     public var checks: any AdminCheckServicing
     /// What failed, and the site's jobs.
     public var work: any AdminWorkServicing
-    /// The rest of the app: people and channels. Nil keeps the app to the review queue: only
-    /// fixtures have it until the pages are read from admin-api.
-    public var board: (@Sendable (AppLanguage) -> AdminBoard)?
+    /// Users and channels.
+    public var people: any AdminPeopleServicing
+    /// The whole app instead of the review queue alone: only with fixtures until every page is read from admin-api.
+    public var isWhole: Bool
 
     public init(
         accounts: any AccountServicing, review: any ReviewServicing, push: any PushRegistering,
@@ -440,7 +441,7 @@ public struct AdminServices: Sendable {
         figures: any AdminFigureReading = SampleAdminFigures(),
         decisions: any AdminDecisionServicing = SampleAdminDecisions(), checks: any AdminCheckServicing = SampleAdminChecks(),
         work: any AdminWorkServicing = SampleAdminWork(),
-        board: (@Sendable (AppLanguage) -> AdminBoard)? = nil
+        people: any AdminPeopleServicing = SampleAdminPeople(), isWhole: Bool = false
     ) {
         self.accounts = accounts
         self.review = review
@@ -453,7 +454,8 @@ public struct AdminServices: Sendable {
         self.decisions = decisions
         self.checks = checks
         self.work = work
-        self.board = board
+        self.people = people
+        self.isWhole = isWhole
     }
 }
 

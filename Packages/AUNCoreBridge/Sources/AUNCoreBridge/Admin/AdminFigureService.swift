@@ -54,7 +54,7 @@ public struct SampleAdminFigures: AdminFigureReading {
 
     public func overview(_ language: AppLanguage) async throws -> AdminFigures {
         if let failure { throw failure }
-        return AdminSampleBoard.board(language, state: state).figures
+        return AdminSampleBoard.figures(language, state: state)
     }
 
     public func figures(_ figure: AdminFigure, days: Int, _ language: AppLanguage) async throws -> AdminFigures {

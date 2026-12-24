@@ -79,20 +79,27 @@ struct FetchedTests {
 
     @Test func anotherKindOfFiguresNeverShowsTheOldOnes() async {
         let model = BoardModel(
-            services: services(SampleAdminFigures()), source: { AdminSampleBoard.board($0, state: .usual) }, language: .en,
-            profile: nil,
-            toasts: ToastCenter())
+            services: services(SampleAdminFigures()), language: .en, profile: nil, toasts: ToastCenter())
         await model.loadFigures()
         #expect(model.figures.value != nil)
         model.figure = model.figure == .users ? .visits : .users
         #expect(model.figures.value == nil)
     }
 
+    /// An answer to another question is not shown under this one.
+    @Test func theOldAnswerGoesWhenItIsAboutSomethingElse() async {
+        let source = Fetched<Int>()
+        await source.load { 1 }
+        await source.load { throw CoreError.offline }
+        #expect((source.value, source.failure) == (1, .offline))
+        await source.load(keepsOld: false) { throw CoreError.offline }
+        #expect((source.value, source.failure) == (nil, .offline))
+    }
+
     /// The page waits for its figures, and says why there are none.
     @Test func theFirstPageHasNoCardsWithoutFigures() async {
         let model = BoardModel(
-            services: services(SampleAdminFigures(failure: .offline)), source: { AdminSampleBoard.board($0, state: .usual) },
-            language: .en, profile: nil, toasts: ToastCenter())
+            services: services(SampleAdminFigures(failure: .offline)), language: .en, profile: nil, toasts: ToastCenter())
         await model.loadOverview()
         #expect(model.overviewCards.isEmpty)
         #expect(model.waiting.isEmpty)

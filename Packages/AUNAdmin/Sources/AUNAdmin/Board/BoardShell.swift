@@ -14,14 +14,13 @@ struct BoardShell: View {
     @State private var model: BoardModel
 
     init(
-        session: AdminSession, capture: CaptureMonitor, push: AdminPush, language: AppLanguage,
-        source: @escaping @Sendable (AppLanguage) -> AdminBoard
+        session: AdminSession, capture: CaptureMonitor, push: AdminPush, language: AppLanguage
     ) {
         self.session = session
         self.capture = capture
         self.push = push
         let model = BoardModel(
-            services: session.services, source: source, language: language, profile: session.profile, toasts: ToastCenter()
+            services: session.services, language: language, profile: session.profile, toasts: ToastCenter()
         ) { [weak session] failure in
             if failure == .signedOut { Task { await session?.signInEnded() } }
         }
@@ -234,7 +233,7 @@ private struct BoardSectionPage: View {
     }
 }
 
-/// A page over a section's first one. An item that is gone closes its page (`BoardModel.finish`).
+/// A page over a section's first one. An item that is gone closes its page (`BoardModel.close`).
 private struct BoardRoutePage: View {
     let route: AdminRoute
     let model: BoardModel
@@ -245,10 +244,8 @@ private struct BoardRoutePage: View {
         case .decision(let id): DecisionPage(id: id, model: model, session: session)
         case .cause(let id): CausePage(id: id, work: model.work)
         case .job(let id): JobPage(id: id, work: model.work)
-        case .person(let id):
-            if let person = model.board.people.first(where: { $0.id == id }) { PersonPage(person: person, model: model) }
-        case .channel(let id):
-            if let channel = model.board.channels.first(where: { $0.id == id }) { ChannelPage(channel: channel, model: model) }
+        case .person(let id): PersonPage(id: id, model: model)
+        case .channel(let id): ChannelPage(id: id, model: model)
         case .site: SitePage(model: model)
         case .live: LivePage(model: model)
         case .checks: ChecksPage(model: model)

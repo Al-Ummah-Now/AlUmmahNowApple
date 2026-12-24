@@ -48,8 +48,9 @@ final class Fetched<Value: Sendable> {
     @ObservationIgnored var onFailure: (AdminFailure) -> Void = { _ in }
     @ObservationIgnored private var asked = 0
 
-    /// The newest call wins: an answer that comes after a later question is dropped.
-    func load(_ read: @Sendable () async throws -> Value) async {
+    /// The newest call wins: an answer that comes after a later question is dropped. Without `keepsOld` the last answer goes
+    /// away when this one fails, because it is about something else.
+    func load(keepsOld: Bool = true, _ read: @Sendable () async throws -> Value) async {
         asked += 1
         let mine = asked
         isLoading = true
@@ -67,7 +68,7 @@ final class Fetched<Value: Sendable> {
                 AUNLog.admin.error("Reading failed: \(why.name, privacy: .public)")
                 failure = why
                 // What a person may no longer see goes away at once.
-                if why == .forbidden || why == .signedOut { value = nil }
+                if why == .forbidden || why == .signedOut || !keepsOld { value = nil }
                 onFailure(why)
             }
         }

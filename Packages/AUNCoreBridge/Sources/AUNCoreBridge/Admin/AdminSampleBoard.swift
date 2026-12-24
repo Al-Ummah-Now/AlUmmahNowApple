@@ -12,10 +12,8 @@ public enum AdminSampleBoard {
         case quiet
     }
 
-    public static func board(_ language: AppLanguage, state: State = .usual, now: Date = .now) -> AdminBoard {
-        let words = Words(arabic: language == .ar, now: now)
-        return AdminBoard(
-            figures: figures(words, state), people: words.people, channels: words.channels)
+    public static func figures(_ language: AppLanguage, state: State = .usual, now: Date = .now) -> AdminFigures {
+        figures(Words(arabic: language == .ar, now: now), state)
     }
 
     // MARK: Figures

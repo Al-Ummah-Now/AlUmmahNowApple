@@ -22,9 +22,9 @@ final class BoardModel {
     let figures = Fetched<AdminFigures>()
     let decisions: DecisionsModel
     let work: WorkModel
+    let people: PeopleModel
     /// What is on its way to the server, on whatever page.
     let action: ServerAction
-    private(set) var board: AdminBoard
     let access: AdminAccess
     let site: URL
     var section: AdminSection {
@@ -44,25 +44,18 @@ final class BoardModel {
     /// Which alerts this person gets, and how often the widgets get new numbers.
     var alerts: Set<AdminAlert> = [.reviews, .errors, .approvals, .costBudget, .costSpike]
     var frequency = WidgetFrequency.often
-    /// Answered here, and so out of the lists.
-    private(set) var answered: Set<String> = []
     private let reader: any AdminFigureReading
     private(set) var language: AppLanguage
-    private let source: @Sendable (AppLanguage) -> AdminBoard
     @ObservationIgnored let toasts: ToastCenter
 
     init(
-        services: AdminServices, source: @escaping @Sendable (AppLanguage) -> AdminBoard,
-        language: AppLanguage, profile: StaffProfile?, toasts: ToastCenter,
+        services: AdminServices, language: AppLanguage, profile: StaffProfile?, toasts: ToastCenter,
         onFailure: @escaping (AdminFailure) -> Void = { _ in }
     ) {
         reader = services.figures
         site = services.site
         self.language = language
-        self.source = source
         self.toasts = toasts
-        let board = source(language)
-        self.board = board
         access = AdminAccess(profile)
         action = ServerAction(onFailure: onFailure)
         decisions = DecisionsModel(
@@ -70,6 +63,9 @@ final class BoardModel {
             toasts: toasts, onFailure: onFailure)
         work = WorkModel(
             service: services.work, action: action, access: access, language: language, toasts: toasts, onFailure: onFailure)
+        people = PeopleModel(
+            service: services.people, action: action, access: access, language: language, toasts: toasts,
+            onFailure: onFailure)
         section = access.sections.first ?? .decisions
         tab = access.sections.first ?? .decisions
         figure = access.figures.first ?? .visits
@@ -89,11 +85,11 @@ final class BoardModel {
     /// The server names parts and titles in one language, so a change of language reads them again.
     func reload(_ language: AppLanguage) async {
         self.language = language
-        board = source(language)
         await loadOverview()
         if figures.value != nil { await loadFigures() }
         await decisions.reload(language)
         await work.reload(language)
+        await people.reload(language)
     }
 
     // MARK: Figures
@@ -159,13 +155,6 @@ final class BoardModel {
     /// Leaves the page of something that is gone.
     private func close(_ route: AdminRoute) {
         for section in paths.keys { paths[section]?.removeAll { $0 == route } }
-    }
-
-    /// Takes something out of the lists, with a way back.
-    func finish(_ id: String, _ text: String, _ l10n: L10n) {
-        answered.insert(id)
-        paths[section]?.removeAll { $0 == .person(id) || $0 == .channel(id) }
-        toasts.show(text, actionTitle: l10n("admin.undo")) { [weak self] in self?.answered.remove(id) }
     }
 
     // MARK: Errors, jobs

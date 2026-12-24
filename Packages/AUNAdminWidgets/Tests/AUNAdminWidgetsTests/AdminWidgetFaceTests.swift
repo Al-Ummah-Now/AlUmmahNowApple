@@ -13,7 +13,7 @@ struct AdminWidgetFaceTests {
         _ language: AppLanguage = .en, _ state: AdminSampleBoard.State = .usual, preset: AdminWidgetPreset = .all
     ) -> AdminWidgetFaces {
         AdminWidgetFaces(
-            figures: AdminSampleBoard.board(language, state: state, now: Self.now).figures, period: 30, preset: preset,
+            figures: AdminSampleBoard.figures(language, state: state, now: Self.now), period: 30, preset: preset,
             l10n: L10n(language))
     }
 
