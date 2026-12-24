@@ -15,6 +15,27 @@ extension XCUIApplication {
         ).firstMatch
     }
 
+    /// The identity menu's "Permissions", "Channel invitations (…)" and "Leave channel" items, as for `accountsMenuItem`.
+    var permissionsMenuItem: XCUIElement {
+        buttons.matching(NSPredicate(format: "identifier == 'channel-permissions' OR label IN {'Permissions', 'الأذونات'}"))
+            .firstMatch
+    }
+
+    var invitationsMenuItem: XCUIElement {
+        buttons.matching(
+            NSPredicate(
+                format: "identifier == 'channel-invitations' OR label BEGINSWITH 'Channel invitations' "
+                    + "OR label BEGINSWITH 'دعوات القنوات'")
+        ).firstMatch
+    }
+
+    var leaveMenuItem: XCUIElement {
+        buttons.matching(
+            NSPredicate(format: "identifier == 'channel-leave' OR label IN {'Leave this channel', 'مغادرة هذه القناة'}")
+        )
+        .firstMatch
+    }
+
     /// The Accounts sheet's "Delete account" row, scrolled into the list's rendered rows (it is the last section).
     @MainActor
     func accountDeleteButton() -> XCUIElement {
