@@ -29,6 +29,8 @@ SIM_FAILURE = re.compile(
     r"|Invalid parameter not satisfying: devicePair"
     # The UI test runner never started: testmanagerd on the simulator did not answer.
     r"|The test runner timed out while preparing to run tests"
+    # The same stall, ended by XCTest's own stall handler (2026-12-24, run 51551944563). Any other crash stays red.
+    r"|The test runner crashed while preparing to run tests: .*handleStalledWait"
     r"|Timed out after [0-9.]+s while initiating control session with daemon"
     r"|Test runner exited before starting test execution"
     r"|The test runner failed to initialize for UI testing"

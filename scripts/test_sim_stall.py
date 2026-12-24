@@ -58,6 +58,14 @@ class VerdictTests(unittest.TestCase):
         ]
         self.assertTrue(sim_stall.verdict(lines)[0])
 
+    def test_a_ui_test_runner_that_stalled_at_start_is_retried(self):
+        line = (
+            "\tViewerIOSUITests-Runner (5942) encountered an error (The test runner crashed while preparing to run "
+            "tests: ViewerIOSUITests-Runner at %s)"
+        )
+        self.assertTrue(sim_stall.verdict([line % "-[XCTWaiter(StallHandling) handleStalledWait:]"])[0])
+        self.assertFalse(sim_stall.verdict([line % "-[LaunchTests setUp]"])[0])
+
     def test_launch_progress_after_the_allowance(self):
         line = (
             "/w/UITests/StudioIOS/StudioSmokeTests.swift:15: error: -[StudioIOSUITests.StudioSignInTests "
