@@ -331,12 +331,10 @@ public final class StudioWidgetUpdater {
             (round.readAt, round.failures, round.notBefore) = (time, 0, .distantPast)
         } else {
             round.failures += 1
-            round.notBefore = now().addingTimeInterval(Self.pause(afterFailures: round.failures))
+            round.notBefore = now().addingTimeInterval(WidgetFrequency.pause(afterFailures: round.failures))
         }
         rounds[id] = round
     }
-
-    static func pause(afterFailures failures: Int) -> TimeInterval { min(3600, 60 * pow(2, Double(min(failures, 7) - 1))) }
 
     /// How long to wait for the next channel's turn while Studio is open; nil when the person wants none.
     func wait() -> TimeInterval? {

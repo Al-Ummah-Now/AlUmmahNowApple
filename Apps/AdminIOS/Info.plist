@@ -12,6 +12,12 @@
 	<string>$(AUN_ENVIRONMENT)</string>
 	<key>AUNOAuthClientID</key>
 	<string>$(AUN_OAUTH_CLIENT_ID)</string>
+	<key>AUNWidgetsGroup</key>
+	<string>$(AUN_WIDGETS_GROUP)</string>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).widgets</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -57,6 +63,7 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
+		<string>fetch</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>

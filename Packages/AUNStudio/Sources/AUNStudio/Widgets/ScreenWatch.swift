@@ -3,14 +3,14 @@
 
     /// Whether somebody can see the Mac's screen: it is on, unlocked and shows this person's session.
     @MainActor
-    final class ScreenWatch {
-        var isInUse: Bool { away.isEmpty }
+    public final class ScreenWatch {
+        public var isInUse: Bool { away.isEmpty }
         private var away: Set<String> = []
         private var observers: [(NotificationCenter, any NSObjectProtocol)] = []
 
         private let onChange: () -> Void
 
-        init(onChange: @escaping () -> Void) {
+        public init(onChange: @escaping () -> Void) {
             self.onChange = onChange
             let workspace = NSWorkspace.shared.notificationCenter
             watch(workspace, "asleep", NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification)

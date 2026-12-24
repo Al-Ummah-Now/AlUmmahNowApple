@@ -76,7 +76,7 @@ public enum AdminBootstrap {
             work: NativeAdminWork(adminAPI: environment.adminAPIBaseURL, accounts: accounts),
             people: NativeAdminPeople(adminAPI: environment.adminAPIBaseURL, accounts: accounts),
             alerts: NativeAdminAlerts(adminAPI: environment.adminAPIBaseURL, accounts: accounts),
-            isWhole: isWhole(environment), hasWidgets: false)
+            isWhole: isWhole(environment))
     }
 
     /// Production keeps the review queue alone until the whole app has been tried against QA.

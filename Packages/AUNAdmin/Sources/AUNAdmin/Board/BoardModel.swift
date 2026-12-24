@@ -1,6 +1,5 @@
 import AUNCoreBridge
 import AUNDesign
-import AUNWidgetParts
 import Foundation
 import Observation
 
@@ -44,8 +43,6 @@ final class BoardModel {
     }
     var period = 30
     var search = ""
-    /// How often the widgets get new numbers.
-    var frequency = WidgetFrequency.often
     private let reader: any AdminFigureReading
     private(set) var language: AppLanguage
     @ObservationIgnored let toasts: ToastCenter

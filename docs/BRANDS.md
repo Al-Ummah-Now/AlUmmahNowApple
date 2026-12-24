@@ -50,7 +50,7 @@ form under the key and the masculine one under `<key>.masculine`; `arabicGender`
   TV; Push Notifications on the iPhone viewer and both Studio apps; App Attest on iPhone Studio. The App Clip belongs to
   the iPhone viewer and its ID starts with the viewer's, so its QA ID ends in `.qa.clip`, not `.clip.qa`. Studio's widgets are the same
   (`<Studio's ID>.widgets`, `….qa.widgets`, on iPhone and on Mac), and on iPhone they need the App Group `group.<Studio's
-  ID>` on both IDs (`docs/RELEASING.md`, Studio's widgets).
+  ID>` on both IDs (`docs/RELEASING.md`, Widgets).
 - App Store Connect records for the viewer (iPhone and iPad, Apple TV, Mac) and Studio, with TestFlight groups, App
   Privacy and age-rating answers, and the brand's own listing and screenshots. App Review can refuse an app that looks
   like a copy of another (guideline 4.3), so it needs its own content and art.

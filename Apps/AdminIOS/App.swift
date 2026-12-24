@@ -3,6 +3,7 @@ import AUNCoreBridge
 import AUNCoreKit
 import AUNDesign
 import AUNStudio
+import AUNWidgetParts
 import SwiftUI
 import UIKit
 @preconcurrency import UserNotifications
@@ -55,6 +56,7 @@ struct AdminIOSApp: App {
     @State private var capture = CaptureMonitor(forcedCapture: UserDefaults.standard.bool(forKey: "AUNFixtureCaptured"))
     @State private var push: AdminPush
     @State private var workspace: AdminWorkspace
+    @State private var widgets: AdminWidgetUpdater?
     private var desk: AdminWorkspace.Desk { workspace.desk }
 
     init() {
@@ -84,6 +86,8 @@ struct AdminIOSApp: App {
             }
         }
         _workspace = State(initialValue: workspace)
+        _widgets = State(
+            initialValue: MainActor.assumeIsolated { AdminAppWidgets.updater(workspace: workspace, fixtures: fixtures) })
         MainActor.assumeIsolated { AdminAppDelegate.push = push }
     }
 
@@ -92,6 +96,7 @@ struct AdminIOSApp: App {
             AdminRootView(session: desk.session, capture: capture, push: push)
                 .fanousRoot(desk.settings, siteTheme: desk.siteTheme, brand: desk.brand.brand)
                 .environment(desk.settings)
+                .environment(widgets)
                 // Another brand is another sign-in: nothing on screen carries over.
                 .id(desk.brand.id)
                 .task(id: desk.session.phase == .ready) {
@@ -101,5 +106,6 @@ struct AdminIOSApp: App {
                     }
                 }
         }
+        .backgroundTask(.appRefresh(WidgetSystem.wakeID)) { await widgets?.woken() }
     }
 }

@@ -11,8 +11,10 @@ public enum AdminPart<Value: Sendable>: Sendable {
     public var value: Value? { if case .ok(let value) = self { value } else { nil } }
 }
 
+extension AdminPart: Codable where Value: Codable {}
+
 /// A count each day, oldest first; the last day has only begun.
-public struct AdminDays: Sendable, Equatable {
+public struct AdminDays: Codable, Sendable, Equatable {
     /// The first day, at midnight UTC.
     public var start: Date
     public var counts: [Double]
@@ -44,12 +46,12 @@ public struct AdminDays: Sendable, Equatable {
 }
 
 /// A named share of a total: a source, a page, a vendor.
-public struct AdminShare: Sendable, Identifiable, Equatable {
+public struct AdminShare: Codable, Sendable, Identifiable, Equatable {
     public var id: String
     public var amount: Double
 }
 
-public struct AdminUserFigures: Sendable {
+public struct AdminUserFigures: Codable, Sendable {
     public var total: Int
     public var joined: AdminDays
     /// Nil while the server still counts them.
@@ -57,7 +59,7 @@ public struct AdminUserFigures: Sendable {
     public var withoutTier: Int?
 }
 
-public struct AdminVisitFigures: Sendable {
+public struct AdminVisitFigures: Codable, Sendable {
     public var visits: AdminDays
     /// Of the last 30 days.
     public var sources: [AdminShare]
@@ -65,26 +67,26 @@ public struct AdminVisitFigures: Sendable {
     public var devices: [AdminShare]
 }
 
-public struct AdminTopVideo: Sendable, Identifiable {
+public struct AdminTopVideo: Codable, Sendable, Identifiable {
     public var id: String
     public var title: String
     public var views: Int
     public var change: Double?
 }
 
-public struct AdminViewFigures: Sendable {
+public struct AdminViewFigures: Codable, Sendable {
     public var views: AdminDays
     public var top: [AdminTopVideo]
 }
 
-public struct AdminMeter: Sendable, Identifiable {
+public struct AdminMeter: Codable, Sendable, Identifiable {
     /// `workers_requests`, `kv_writes`: the server's name of a line on the bill.
     public var id: String
     public var used: Double
     public var included: Double
 }
 
-public struct AdminCostFigures: Sendable {
+public struct AdminCostFigures: Codable, Sendable {
     /// Dollars a day, this month.
     public var days: AdminDays
     public var monthToDate: Double
@@ -97,7 +99,7 @@ public struct AdminCostFigures: Sendable {
     public var isOver: Bool { budget.map { projected > $0 } ?? false }
 }
 
-public struct AdminPlaybackFigures: Sendable {
+public struct AdminPlaybackFigures: Codable, Sendable {
     public var plays: AdminDays
     public var errors: AdminDays
     public var watchSeconds: Double
@@ -109,7 +111,7 @@ public struct AdminPlaybackFigures: Sendable {
     public var neverStarted: Int
 }
 
-public struct AdminNewsletterFigures: Sendable {
+public struct AdminNewsletterFigures: Codable, Sendable {
     public var total: Int
     public var english: Int
     public var arabic: Int
@@ -117,7 +119,7 @@ public struct AdminNewsletterFigures: Sendable {
     public var lastSentAt: Date?
 }
 
-public struct AdminContentFigures: Sendable {
+public struct AdminContentFigures: Codable, Sendable {
     public var videos: Int
     public var shorts: Int
     public var channels: Int
@@ -126,23 +128,23 @@ public struct AdminContentFigures: Sendable {
     public var storageBytes: Int64?
 }
 
-public enum AdminHealth: String, Sendable { case operational, maintenance, degraded, partial, major }
+public enum AdminHealth: String, Codable, Sendable { case operational, maintenance, degraded, partial, major }
 
-public struct AdminSitePart: Sendable, Identifiable {
+public struct AdminSitePart: Codable, Sendable, Identifiable {
     public var id: String
     public var name: String
     public var health: AdminHealth
     public var milliseconds: Int?
 }
 
-public struct AdminIncident: Sendable, Identifiable {
+public struct AdminIncident: Codable, Sendable, Identifiable {
     public var id: String
     public var title: String
     public var status: String
     public var startedAt: Date
 }
 
-public struct AdminSiteFigures: Sendable {
+public struct AdminSiteFigures: Codable, Sendable {
     public var parts: [AdminSitePart]
     /// 0–1, the last 90 days; nil when nothing was measured.
     public var uptime: Double?
@@ -153,7 +155,7 @@ public struct AdminSiteFigures: Sendable {
     public var working: Int { parts.filter { $0.health == .operational }.count }
 }
 
-public struct AdminStream: Sendable, Identifiable {
+public struct AdminStream: Codable, Sendable, Identifiable {
     public var id: String
     /// Nil for a stream that is not public.
     public var title: String?
@@ -164,7 +166,7 @@ public struct AdminStream: Sendable, Identifiable {
     public var endedAt: Date?
 }
 
-public struct AdminLiveFigures: Sendable {
+public struct AdminLiveFigures: Codable, Sendable {
     public var onAir: [AdminStream]
     /// How many are on air: the list stops after the most watched ones.
     public var total: Int
@@ -174,14 +176,14 @@ public struct AdminLiveFigures: Sendable {
     public var watching: Int { onAir.reduce(0) { $0 + ($1.viewers ?? 0) } }
 }
 
-public struct AdminPipeline: Sendable, Identifiable {
+public struct AdminPipeline: Codable, Sendable, Identifiable {
     public var id: String
     public var running: Int
     public var queued: Int
     public var failed: Int
 }
 
-public struct AdminJobFigures: Sendable {
+public struct AdminJobFigures: Codable, Sendable {
     public var running: Int
     public var queued: Int
     public var waiting: Int
@@ -193,8 +195,8 @@ public struct AdminJobFigures: Sendable {
 }
 
 /// What waits for a person, by kind.
-public struct AdminWaiting: Sendable, Identifiable {
-    public enum Kind: String, CaseIterable, Sendable {
+public struct AdminWaiting: Codable, Sendable, Identifiable {
+    public enum Kind: String, CaseIterable, Codable, Sendable {
         case reviews, appeals, kids, reports, signals, access, approvals, contact, categories, errors, jobs
     }
 
@@ -223,8 +225,8 @@ public enum AdminPeriod {
 }
 
 /// Everything the app and its widgets show in figures, by reference: a view that held it by value would carry it on the
-/// main thread's 1 MB stack.
-public final class AdminFigures: Sendable {
+/// main thread's 1 MB stack. The app saves them for its widgets.
+public final class AdminFigures: Codable, Sendable {
     public let asOf: Date
     public let waiting: AdminPart<[AdminWaiting]>
     public let users: AdminPart<AdminUserFigures>

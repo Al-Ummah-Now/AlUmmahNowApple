@@ -1,6 +1,7 @@
 import AUNCoreBridge
 import AUNDesign
 import AUNStudioWidgets
+import AUNWidgetParts
 import SwiftUI
 import WidgetKit
 
@@ -19,23 +20,6 @@ struct StudioWidgets: WidgetBundle {
 }
 
 extension StudioWidgetKind {
-    fileprivate var families: [WidgetFamily] {
-        sizes.compactMap { size in
-            switch size {
-            case .small: .systemSmall
-            case .medium: .systemMedium
-            case .large: .systemLarge
-            #if os(iOS)
-                case .circular: .accessoryCircular
-                case .rectangular: .accessoryRectangular
-                case .inline: .accessoryInline
-            #else
-                case .circular, .rectangular, .inline: nil
-            #endif
-            }
-        }
-    }
-
     @MainActor
     fileprivate func periodWidget() -> some WidgetConfiguration {
         described(
@@ -61,7 +45,7 @@ extension StudioWidgetKind {
             widget
             .configurationDisplayName(l10n("widget.\(name).title"))
             .description(l10n("widget.\(name).about"))
-            .supportedFamilies(families)
+            .supportedFamilies(sizes.families)
     }
 }
 

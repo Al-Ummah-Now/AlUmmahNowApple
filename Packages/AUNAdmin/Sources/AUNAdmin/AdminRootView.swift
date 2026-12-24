@@ -49,6 +49,8 @@ public struct AdminRootView: View {
             PasskeyDialogSheet(dialog: dialog) { action in Task { await session.perform(action) } }
                 .adminPrivacy(capture)
         }
+        .updatesAdminWidgets(session)
+        .onOpenURL { url in if session.services.isWhole { push.open(url) } }
         .task {
             await session.start()
             await session.services.telemetry.flush()

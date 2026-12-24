@@ -2017,6 +2017,7 @@
 "widget.intent.period" = "الفترة";
 "widget.intent.days7" = "آخر ٧ أيام";
 "widget.intent.days28" = "آخر ٢٨ يومًا";
+"widget.intent.days30" = "آخر ٣٠ يومًا";
 "widget.intent.days90" = "آخر ٩٠ يومًا";
 "widget.updates.title" = "الأدوات";
 "widget.updates.heading" = "تحديث الأدوات";
@@ -3237,6 +3238,11 @@
 "admin.preset.minimal" = "المختصر";
 "admin.widgets.which" = "الأدوات";
 "admin.widgets.presets" = "تعرض النظرة العامة";
+"admin.widgets.none" = "لا أدوات لهذا التطبيق على هذا الجهاز بعد.";
+"admin.widgets.failed" = "لم ينجح آخر تحديث. سيحاول التطبيق مرة أخرى.";
+"admin.widget.intent.title" = "أداة الإدارة";
+"admin.widget.intent.about" = "الأرقام في المدة التي تختارها.";
+"admin.widget.intent.about.overview" = "الأرقام التي تعرضها النظرة العامة.";
 "admin.meter.logs_events" = "أحداث Workers Logs";
 "admin.meter.logpush_requests" = "الطلبات المفعَّل لها Logpush";
 "admin.meter.d1_rows_read" = "صفوف D1 المقروءة";

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Checks the widget extension inside a built Studio app, or takes it out.
+"""Checks the widget extension inside a built Studio or Admin app, or takes it out.
 
-    scripts/check_studio_widgets.py <Studio .app>            the extension is in PlugIns/, with the app's ID, version, brand
-    scripts/check_studio_widgets.py --signed <Studio .app>   also the App Group both need, in both signatures
-    scripts/check_studio_widgets.py --remove <Studio .app>   takes the extension out of an archived app, which then has to be
-                                                             signed again (adhoc_sign_archive.py --without-app-groups)
-    scripts/check_studio_widgets.py --absent <Studio .app>   nothing of the widgets is left, so Studio hides its widgets page
+    scripts/check_widgets.py <.app>            the extension is in PlugIns/, with the app's ID, version, brand
+    scripts/check_widgets.py --signed <.app>   also the App Group both need, in both signatures
+    scripts/check_widgets.py --remove <.app>   takes the extension out of an archived app, which then has to be signed
+                                               again (adhoc_sign_archive.py --without-app-groups)
+    scripts/check_widgets.py --absent <.app>   nothing of the widgets is left, so the app hides its widgets page
 
-The widgets show what Studio wrote into a folder both share. That folder is an App Group: `group.` and the app's ID on
+The widgets show what the app wrote into a folder both share. That folder is an App Group: `group.` and the app's ID on
 iPhone and iPad (registered on Apple's developer site), the team's ID and the app's ID on the Mac (needs no registration).
 https://developer.apple.com/documentation/xcode/configuring-app-groups
 """
@@ -19,7 +19,10 @@ import shutil
 import subprocess
 import sys
 
-NAMES = {"StudioIOS.app": "StudioWidgets.appex", "StudioMac.app": "StudioMacWidgets.appex"}
+NAMES = {
+    "StudioIOS.app": "StudioWidgets.appex", "StudioMac.app": "StudioMacWidgets.appex",
+    "AdminIOS.app": "AdminWidgets.appex", "AdminMac.app": "AdminMacWidgets.appex",
+}
 POINT = "com.apple.widgetkit-extension"
 GROUPS = "com.apple.security.application-groups"
 SANDBOX = "com.apple.security.app-sandbox"
@@ -129,7 +132,7 @@ def main(args: list[str]) -> int:
         if mode == "--signed" and not problems:
             problems = signing_problems(info(app)[KEY], entitlements(app), entitlements(extension(app)), is_mac(app))
     for problem in problems:
-        print(f"::error title=Studio widgets::{app.name}: {problem}")
+        print(f"::error title=Widgets::{app.name}: {problem}")
     if not problems:
         print(f"{app.name}: " + ("no widgets" if mode == "--absent" else
                                  f"{NAMES[app.name]} {info(extension(app))['CFBundleIdentifier']}"

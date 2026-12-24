@@ -14,5 +14,9 @@
 	<string>production</string>
 	<key>com.apple.developer.usernotifications.time-sensitive</key>
 	<true/>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>$(AUN_WIDGETS_GROUP)</string>
+	</array>
 </dict>
 </plist>

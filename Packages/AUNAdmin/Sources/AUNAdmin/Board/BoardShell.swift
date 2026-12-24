@@ -56,20 +56,13 @@ struct BoardShell: View {
                     push.pendingReviewID = nil
                 }
             }
-            .onOpenURL { url in open(url) }
-    }
-
-    /// `<scheme>://page/<name>` opens a page (`AdminPage`), from a widget or a tile; `<scheme>://review/<id>` one item, in
-    /// the brand `?tenant=<id>` names.
-    private func open(_ url: URL) {
-        guard url.scheme == AdminApp.urlScheme else { return }
-        let path = url.pathComponents.filter { $0 != "/" }.joined(separator: "/")
-        if url.host == "page", let page = AdminPage(path: path) {
-            model.open(page)
-        } else if url.host == "review", ReviewID.isValid(path) {
-            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-            push.open(reviewID: path, tenant: items.first { $0.name == "tenant" }?.value ?? push.brandID)
-        }
+            // Also when the shell appears: a widget is mostly tapped while the app is locked.
+            .onChange(of: push.pendingPage, initial: true) { _, page in
+                if let page {
+                    model.open(page)
+                    push.pendingPage = nil
+                }
+            }
     }
 }
 
@@ -260,7 +253,7 @@ private struct BoardRoutePage: View {
         case .live: LivePage(model: model)
         case .checks: ChecksPage(model: model)
         case .alerts: AlertsPage(model: model)
-        case .widgets: WidgetsPage(model: model)
+        case .widgets: WidgetsPage()
         }
     }
 }

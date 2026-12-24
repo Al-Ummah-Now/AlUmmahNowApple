@@ -13,11 +13,14 @@ public struct AdminWidgetView: View {
     let preset: AdminWidgetPreset
     let state: AdminWidgetState
     let language: AppLanguage
+    let themeID: FanousThemeID
+    let oldAfter: TimeInterval
     let now: Date
 
     public init(
         kind: AdminWidgetKind, size: WidgetSize, period: Int = 30, preset: AdminWidgetPreset = .all, state: AdminWidgetState,
-        language: AppLanguage, now: Date
+        language: AppLanguage, themeID: FanousThemeID = .fallback, oldAfter: TimeInterval = WidgetFrequency.often.oldAfter,
+        now: Date
     ) {
         self.kind = kind
         self.size = size
@@ -25,6 +28,8 @@ public struct AdminWidgetView: View {
         self.preset = preset
         self.state = state
         self.language = language
+        self.themeID = themeID
+        self.oldAfter = oldAfter
         self.now = now
     }
 
@@ -39,7 +44,7 @@ public struct AdminWidgetView: View {
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
-    private var look: WidgetLook { WidgetLook(language: language, theme: FanousTheme(.fallback, dark: colorScheme == .dark)) }
+    private var look: WidgetLook { WidgetLook(language: language, theme: FanousTheme(themeID, dark: colorScheme == .dark)) }
 
     /// The ground with its star pattern, quieter under the last line.
     public static func ground(_ size: WidgetSize) -> WidgetGround {
@@ -65,7 +70,7 @@ public struct AdminWidgetView: View {
         }
     }
 
-    private func isOld(_ figures: AdminFigures) -> Bool { now.timeIntervalSince(figures.asOf) > 3 * 3600 }
+    private func isOld(_ figures: AdminFigures) -> Bool { now.timeIntervalSince(figures.asOf) > oldAfter }
 }
 
 /// The states without numbers: what the widget is, and one plain sentence.

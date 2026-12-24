@@ -1,4 +1,5 @@
 import AUNCoreBridge
+import AUNWidgetParts
 import CryptoKit
 import Foundation
 import ImageIO
@@ -6,43 +7,25 @@ import UniformTypeIdentifiers
 
 /// The folder the app and its widget extension share: one file with the numbers, and small copies of the thumbnails.
 public struct WidgetSnapshotStore: Sendable {
-    /// The Info.plist key with the App Group, in the app and in the extension.
-    static let groupKey = "AUNWidgetsGroup"
+    private let shared: WidgetFolder
+    public var folder: URL { shared.url }
 
-    public let folder: URL
+    public init(folder: URL) { shared = WidgetFolder(url: folder) }
 
-    public init(folder: URL) { self.folder = folder }
-
-    /// The shared folder, or nil in a build that has none: one signed without the App Group, or without a team at all
-    /// (there the Mac's group starts with a dot). The app then says nothing about widgets.
+    /// Nil in a build without the shared folder (`WidgetFolder.shared`).
     public static func shared(bundle: Bundle = .main) -> WidgetSnapshotStore? {
-        guard let group = bundle.object(forInfoDictionaryKey: groupKey) as? String, !group.isEmpty, !group.hasPrefix("."),
-            let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
-        else { return nil }
-        return WidgetSnapshotStore(folder: container.appending(path: "Library/Widgets", directoryHint: .isDirectory))
+        WidgetFolder.shared(bundle: bundle).map { WidgetSnapshotStore(folder: $0.url) }
     }
 
-    private var file: URL { folder.appending(path: "snapshot.json") }
     private var artFolder: URL { folder.appending(path: "art", directoryHint: .isDirectory) }
 
     public func read() -> WidgetSnapshot? {
-        guard let data = try? Data(contentsOf: file),
-            let snapshot = try? JSONDecoder().decode(WidgetSnapshot.self, from: data),
-            snapshot.version == WidgetSnapshot.currentVersion
-        else { return nil }
-        return snapshot
+        shared.read(WidgetSnapshot.self).flatMap { $0.version == WidgetSnapshot.currentVersion ? $0 : nil }
     }
 
-    /// Replaces the file in one step, so a widget never reads half of it, and drops pictures nothing shows any more.
+    /// Replaces the numbers, and drops pictures nothing shows any more.
     public func write(_ snapshot: WidgetSnapshot) throws {
-        try makeFolder(folder)
-        #if os(iOS)
-            // Readable on the Lock Screen, from the first unlock after a restart.
-            let options: Data.WritingOptions = [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
-        #else
-            let options: Data.WritingOptions = .atomic
-        #endif
-        try JSONEncoder().encode(snapshot).write(to: file, options: options)
+        try shared.write(snapshot)
         let used = snapshot.channels.reduce(into: Set<String>()) { $0.formUnion($1.artNames) }
         for name in (try? FileManager.default.contentsOfDirectory(atPath: artFolder.path)) ?? [] where !used.contains(name) {
             try? FileManager.default.removeItem(at: artFolder.appending(path: name))
@@ -50,19 +33,7 @@ public struct WidgetSnapshotStore: Sendable {
     }
 
     /// Deletes everything that was saved, then leaves `snapshot`, which has no numbers in it.
-    public func clear(leaving snapshot: WidgetSnapshot) throws {
-        if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
-        try write(snapshot)
-    }
-
-    private func makeFolder(_ url: URL) throws {
-        guard !FileManager.default.fileExists(atPath: url.path) else { return }
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        var url = url
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try? url.setResourceValues(values)
-    }
+    public func clear(leaving snapshot: WidgetSnapshot) throws { try shared.clear(leaving: snapshot) }
 
     // MARK: Pictures
 
@@ -104,8 +75,8 @@ public struct WidgetSnapshotStore: Sendable {
         }
         CGImageDestinationAddImage(target, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
         guard CGImageDestinationFinalize(target) else { return false }
-        try makeFolder(folder)
-        try makeFolder(artFolder)
+        try shared.make()
+        try shared.make("art")
         try (output as Data).write(to: artURL(name), options: .atomic)
         return true
     }

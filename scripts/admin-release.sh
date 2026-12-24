@@ -40,30 +40,34 @@ case "$PLATFORM" in
 esac
 ARCHIVE="$WORK/$SCHEME.xcarchive"
 
+# TestFlight's internal testers only: never offered to external ones, never sent to review.
+EXPORT_EXTRA="
+  <key>testFlightInternalTestingOnly</key><true/>"
+source scripts/release-export.sh
+
+# Production keeps the review queue alone until the whole app has been tried against QA (AdminBootstrap.isWhole), and its
+# widgets with it: the repository variable ADMIN_WIDGETS = "on" adds them there, "off" leaves them out everywhere.
+no_widgets_because() {
+  if [[ "${AUN_ADMIN_WIDGETS:-}" == off ]]; then
+    echo "the repository variable ADMIN_WIDGETS is off"
+  elif [[ "$CONFIG" == Release && "${AUN_ADMIN_WIDGETS:-}" != on ]]; then
+    echo "production has no widgets until the repository variable ADMIN_WIDGETS is on"
+  fi
+}
+
 if [[ $SIGNED == 1 ]]; then
-  EXTRA=()
-  [[ $PLATFORM == mac ]] && EXTRA=(ENABLE_HARDENED_RUNTIME=YES)
-  ARGS=("${COMMON[@]}" -scheme "$SCHEME" -destination "$DEST" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" "${EXTRA[@]}")
-  xcodebuild archive "${ARGS[@]}" -archivePath "$ARCHIVE" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
-  python3 scripts/adhoc_sign_archive.py "$ARCHIVE" "${ARGS[@]}"
-  cat > "$WORK/ExportOptions.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>method</key><string>app-store-connect</string>
-  <key>destination</key><string>upload</string>
-  <key>signingStyle</key><string>automatic</string>
-  <key>teamID</key><string>$APPLE_TEAM_ID</string>
-  <key>testFlightInternalTestingOnly</key><true/>
-  <key>manageAppVersionAndBuildNumber</key><false/>
-</dict></plist>
-PLIST
-  # Uploads to App Store Connect; the build is for internal TestFlight testers only and never goes to review.
-  xcodebuild -exportArchive "${AUTH[@]}" -archivePath "$ARCHIVE" -exportPath "$WORK/export" \
-    -exportOptionsPlist "$WORK/ExportOptions.plist"
+  ARCHIVE_ARGS=("${COMMON[@]}" -scheme "$SCHEME" -destination "$DEST" DEVELOPMENT_TEAM="$APPLE_TEAM_ID")
+  [[ $PLATFORM == mac ]] && ARCHIVE_ARGS+=(ENABLE_HARDENED_RUNTIME=YES)
+  xcodebuild archive "${ARCHIVE_ARGS[@]}" -archivePath "$ARCHIVE" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+  python3 scripts/adhoc_sign_archive.py "$ARCHIVE" "${ARCHIVE_ARGS[@]}"
+  settle_widgets "$(no_widgets_because)"
+  export_options app-store-connect upload
+  export_archive
   echo "uploaded $SCHEME $VERSION ($BUILD) $CONFIG to TestFlight (internal only)"
 else
   xcodebuild archive "${COMMON[@]}" -scheme "$SCHEME" -destination "$DEST" -archivePath "$ARCHIVE" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+  # The Mac group needs a team, which an unsigned build has not.
+  if [[ $PLATFORM == ios ]]; then python3 scripts/check_widgets.py "$(archived_app)"; fi
   echo "built $SCHEME $VERSION ($BUILD) $CONFIG unsigned; nothing kept (no Apple secrets)"
 fi

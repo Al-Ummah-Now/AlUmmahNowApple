@@ -21,6 +21,8 @@ public final class AdminPush: NSObject {
 
     /// The review a notification asked to open; the shell selects it.
     public var pendingReviewID: String?
+    /// The page a widget or a tile asked for, until the shell is there to open it.
+    var pendingPage: AdminPage?
     /// The brand open in the app (``AdminWorkspace``), and how to open another one.
     @ObservationIgnored var brandID = AdminBrand.defaultID
     @ObservationIgnored var hasSeveralBrands = false
@@ -129,6 +131,7 @@ public final class AdminPush: NSObject {
         brandID = id
         session = nil
         pendingReviewID = nil
+        pendingPage = nil
         isOn = !isOff
     }
 
@@ -143,6 +146,19 @@ public final class AdminPush: NSObject {
         if tenant != brandID, openBrand?(tenant) != true { return false }
         pendingReviewID = reviewID
         return true
+    }
+
+    /// `<scheme>://page/<name>` opens a page (`AdminPage`), from a widget or a tile; `<scheme>://review/<id>` one item, in
+    /// the brand `?tenant=<id>` names.
+    func open(_ url: URL) {
+        guard url.scheme == AdminApp.urlScheme else { return }
+        let path = url.pathComponents.filter { $0 != "/" }.joined(separator: "/")
+        if url.host == "page" {
+            pendingPage = AdminPage(path: path)
+        } else if url.host == "review", ReviewID.isValid(path) {
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            open(reviewID: path, tenant: items.first { $0.name == "tenant" }?.value ?? brandID)
+        }
     }
 
     private func registerIfReady() async {

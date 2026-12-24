@@ -160,25 +160,44 @@ In TestFlight a clip is tested from the build's page: App Clip Invocations, up t
 (an 1800 × 1200 image, a subtitle of up to 56 characters and a button), possible only after a build with the clip is
 uploaded. Links to the site open the clip only when videos admin → Mobile apps lists the clip's app ID exactly as above.
 
-## Studio's widgets
+## Widgets
 
-`StudioIOS` embeds `StudioWidgets.appex` in `PlugIns/`, `StudioMac` embeds `StudioMacWidgets.appex` in
-`Contents/PlugIns/`; the upload of the app carries them. The extension has no sign-in and no network: Studio writes the
-numbers into a folder both share, an [App Group](https://developer.apple.com/documentation/xcode/configuring-app-groups).
+Studio and Admin have widgets. Each app embeds one extension, which the upload of the app carries:
 
-- **App ID**: the app's own ID, a dot and one more part, so `.qa` goes before `.widgets` (`scripts/brands.py`).
-- **App Group**: `group.` and the app's ID on iPhone and iPad, which has to be registered (owner checklist step 3); the
-  Team ID, a dot and the app's ID on the Mac, which needs no registration.
+| App | Extension | Where | App Group |
+|---|---|---|---|
+| `StudioIOS` | `StudioWidgets.appex` | `PlugIns/` | `group.net.alummahnow.studio`, QA `group.net.alummahnow.studio.qa` |
+| `StudioMac` | `StudioMacWidgets.appex` | `Contents/PlugIns/` | Team ID, a dot and the app's ID |
+| `AdminIOS` | `AdminWidgets.appex` | `PlugIns/` | `group.net.alummahnow.admin`, QA `group.net.alummahnow.admin.qa` |
+| `AdminMac` | `AdminMacWidgets.appex` | `Contents/PlugIns/` | Team ID, a dot and the app's ID |
+
+An extension has no sign-in and no network: the app writes the numbers into a folder both share, an
+[App Group](https://developer.apple.com/documentation/xcode/configuring-app-groups).
+
+- **App ID**: the app's own ID, a dot and one more part, so `.qa` goes before `.widgets` (`scripts/brands.py` for Studio,
+  `project.yml` for Admin).
+- **App Group**: on iPhone and iPad it has to be registered (owner checklist step 3); on the Mac it needs no registration.
 - **Version and build number**: the app's, as for the App Clip.
 
-`release.sh` first signs Studio with its widgets, without uploading, and checks the result
-(`scripts/check_studio_widgets.py --signed`). If Apple refuses the extension or its group, the run says **ships without
-widgets** with Apple's error above it, takes the extension and the group out, signs Studio again and goes on: Studio is
-released as before, with no widgets and no widgets page in its settings. The repository variable `STUDIO_WIDGETS` = `off`
-does the same without trying. No other app is touched. CI (`studio-widgets`) archives both Studios both ways on every pull
-request. Only a **signed_dry_run** or a tag proves the profiles.
+`release.sh` and `admin-release.sh` first sign the app with its widgets, without uploading, and check the result
+(`settle_widgets` in `scripts/release-export.sh`, `scripts/check_widgets.py --signed`). If Apple refuses the extension or its
+group, the run says **ships without widgets** with Apple's error above it, takes the extension and the group out, signs the
+app again and goes on: it is released as before, with no widgets and no widgets page in its settings. No other app is
+touched. CI (`studio-widgets`, `admin-widgets`) archives the apps both ways on every pull request. Only a
+**signed_dry_run** (Studio) or a tag proves the profiles.
 
-Pictures of every widget, size, language and theme: Actions → **Store screenshots** → `studio-widgets`.
+Repository variables:
+
+| Variable | Not set | `off` | `on` |
+|---|---|---|---|
+| `STUDIO_WIDGETS` | widgets in every build | no widgets, without trying | as not set |
+| `ADMIN_WIDGETS` | widgets in the QA app only | no widgets, without trying | in the production app too |
+
+Admin's production app opens the review queue alone until the whole app has been tried against QA
+(`AdminBootstrap.isWhole`). Its widgets belong to the whole app, so set `ADMIN_WIDGETS` to `on` with the release that
+switches it on, not before.
+
+Pictures of every widget, size, language and theme: Actions → **Store screenshots** → `studio-widgets` or `admin`.
 
 ## Store listing files
 
@@ -280,8 +299,10 @@ and tick its capabilities:
 | `net.alummahnow.studio.widgets` (QA: `net.alummahnow.studio.qa.widgets`) | App Groups (the same group as its app) |
 | `net.alummahnow.studio.mac` | Associated Domains |
 | `net.alummahnow.studio.mac.widgets` (QA: `net.alummahnow.studio.mac.qa.widgets`) | none (App Sandbox is in the extension; the Mac group is not registered) |
+| `net.alummahnow.admin.widgets` (QA: `net.alummahnow.admin.qa.widgets`) | App Groups (the same group as its app, `group.net.alummahnow.admin`) |
+| `net.alummahnow.admin.mac.widgets` (QA: `net.alummahnow.admin.mac.qa.widgets`) | none |
 
-**App Groups for Studio's widgets on iPhone and iPad.** It is not known whether an API key can register a group, so make
+**App Groups for the widgets on iPhone and iPad.** It is not known whether an API key can register a group, so make
 them by hand once, before the first tag with widgets:
 
 1. Identifiers → the menu at the top right → **App Groups** → **+** → App Groups → Continue. Description `Studio widgets`,
@@ -294,7 +315,11 @@ them by hand once, before the first tag with widgets:
    `net.alummahnow.studio.qa.widgets` → tick **App Groups** → **Configure** → tick its group (the `.qa` IDs take the `.qa`
    group) → Continue → Save → Confirm.
 
-Without these steps Studio still ships, without its widgets.
+The same for Admin: description `Admin widgets`, group `group.net.alummahnow.admin`, App IDs `net.alummahnow.admin` and
+`net.alummahnow.admin.widgets`; and `Admin widgets QA`, `group.net.alummahnow.admin.qa`, `net.alummahnow.admin.qa` and
+`net.alummahnow.admin.qa.widgets`.
+
+Without these steps the apps still ship, without their widgets.
 
 ### 4. App Store Connect records (cannot be created through the API)
 
@@ -403,7 +428,8 @@ every 60 days.
 - **Capabilities on each App ID**: Push Notifications and **Time Sensitive Notifications**
   (`com.apple.developer.usernotifications.time-sensitive`). The Mac ones also need App Sandbox with outgoing network.
   Critical Alerts are not used.
-- **Provisioning**: App Store distribution profiles for the four ids (created by Xcode through the API key, or by hand
+- **Widgets**: the App Groups and the App IDs of the extensions ("Widgets" above, owner checklist step 3).
+- **Provisioning**: App Store distribution profiles for the ids (created by Xcode through the API key, or by hand
   in the developer portal if the key's role cannot).
 - **App Store Connect records**: "Al Ummah Now Admin" and "Al Ummah Now Admin QA" for iOS, and the same two for macOS,
   with an internal testing group of staff (up to 100 App Store Connect users). Never submitted for review or external

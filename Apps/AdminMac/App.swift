@@ -50,6 +50,7 @@ struct AdminMacApp: App {
     @State private var capture = CaptureMonitor()
     @State private var push: AdminPush
     @State private var workspace: AdminWorkspace
+    @State private var widgets: AdminWidgetUpdater?
     private var desk: AdminWorkspace.Desk { workspace.desk }
 
     init() {
@@ -80,6 +81,8 @@ struct AdminMacApp: App {
         }
         MainActor.assumeIsolated { AppKitLayoutDirection.match(workspace.desk.settings.language) }
         _workspace = State(initialValue: workspace)
+        _widgets = State(
+            initialValue: MainActor.assumeIsolated { AdminAppWidgets.updater(workspace: workspace, fixtures: fixtures) })
         MainActor.assumeIsolated { AdminMacDelegate.push = push }
     }
 
@@ -88,6 +91,7 @@ struct AdminMacApp: App {
             AdminRootView(session: desk.session, capture: capture, push: push)
                 .fanousRoot(desk.settings, siteTheme: desk.siteTheme, brand: desk.brand.brand)
                 .environment(desk.settings)
+                .environment(widgets)
                 // Another brand is another sign-in: nothing on screen carries over.
                 .id(desk.brand.id)
                 .task(id: desk.session.phase == .ready) {
