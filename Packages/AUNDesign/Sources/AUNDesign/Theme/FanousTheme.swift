@@ -2,22 +2,36 @@ import SwiftUI
 
 /// The theme a window draws with: the site theme an admin set, in the light or dark mode the person chose.
 /// Every value comes from the generated registry (`Generated/FanousThemes.swift`), never from literals here.
+///
+/// It points at the theme's one shared set of tokens instead of holding them. The tokens are 12 KB, and a view that
+/// reads the theme keeps it inside itself, as does every view around that one, so the home hero alone needed more than
+/// 100 KB of stack for each step of its layout. An iPhone's main thread has 1 MB: the app ran out of it and stopped as
+/// home appeared, while a Mac and a simulator (8 MB) never did.
 public struct FanousTheme: Sendable, Equatable {
-    public let tokens: FanousThemeTokens
+    private final class Shared: Sendable {
+        let tokens: FanousThemeTokens
+        init(_ id: FanousThemeID) { tokens = id.tokens }
+    }
+    private static let shared = Dictionary(uniqueKeysWithValues: FanousThemeID.allCases.map { ($0, Shared($0)) })
+
+    private let shared: Shared
     public let isDark: Bool
 
     public init(_ id: FanousThemeID, dark: Bool) {
-        tokens = id.tokens
+        shared = Self.shared[id] ?? Shared(id)
         isDark = dark
     }
 
-    public var id: FanousThemeID { tokens.id }
-    public var mode: FanousModeTokens { tokens.mode(dark: isDark) }
-    public var colors: FanousPalette { mode.colors }
-    public var parts: FanousParts { mode.parts }
-    public var material: FanousMaterial { mode.material }
-    public var player: FanousPlayerTokens { tokens.player }
-    public var radius: FanousRadii { tokens.radius }
+    public var tokens: FanousThemeTokens { shared.tokens }
+
+    public var id: FanousThemeID { shared.tokens.id }
+    public var mode: FanousModeTokens { isDark ? shared.tokens.dark : shared.tokens.light }
+    // Straight from the shared tokens, so that reading one part never copies the whole mode
+    public var colors: FanousPalette { isDark ? shared.tokens.dark.colors : shared.tokens.light.colors }
+    public var parts: FanousParts { isDark ? shared.tokens.dark.parts : shared.tokens.light.parts }
+    public var material: FanousMaterial { isDark ? shared.tokens.dark.material : shared.tokens.light.material }
+    public var player: FanousPlayerTokens { shared.tokens.player }
+    public var radius: FanousRadii { shared.tokens.radius }
 
     public static func == (lhs: FanousTheme, rhs: FanousTheme) -> Bool { lhs.id == rhs.id && lhs.isDark == rhs.isDark }
 }
