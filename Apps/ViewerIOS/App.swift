@@ -38,7 +38,7 @@ final class ViewerAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
 
 @main
 struct ViewerIOSApp: App {
-    static let revocationsRefreshTaskID = "\(AppBrand.current.apps.viewer).downloads.revocations"
+    nonisolated static let revocationsRefreshTaskID = "\(AppBrand.current.apps.viewer).downloads.revocations"
 
     @UIApplicationDelegateAdaptor(ViewerAppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var scenePhase
@@ -143,22 +143,26 @@ struct ViewerIOSApp: App {
         }
     }
 
-    private static func registerRevocationsBackgroundTask(coordinator: CoreOfflineDownloadSyncCoordinator) {
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: revocationsRefreshTaskID, using: nil) { task in
+    /// The system calls the handler on its own queue. `App` is main-actor isolated and so was a closure written here, which
+    /// Swift stops the app for when it runs anywhere else; `@Sendable` keeps it off the main actor.
+    private nonisolated static func registerRevocationsBackgroundTask(coordinator: CoreOfflineDownloadSyncCoordinator) {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: revocationsRefreshTaskID, using: nil) { @Sendable task in
             guard let refreshTask = task as? BGAppRefreshTask else {
                 task.setTaskCompleted(success: false)
                 return
             }
             scheduleRevocationsRefresh()
+            // A BGTask may be completed from any thread; Swift does not know that
+            nonisolated(unsafe) let refresh = refreshTask
             let work = Task {
                 let report = await coordinator.syncBackground()
-                refreshTask.setTaskCompleted(success: report.succeeded)
+                refresh.setTaskCompleted(success: report.succeeded)
             }
             refreshTask.expirationHandler = { work.cancel() }
         }
     }
 
-    private static func scheduleRevocationsRefresh() {
+    private nonisolated static func scheduleRevocationsRefresh() {
         let request = BGAppRefreshTaskRequest(identifier: revocationsRefreshTaskID)
         request.earliestBeginDate = Date(timeIntervalSinceNow: 60 * 60)
         try? BGTaskScheduler.shared.submit(request)
