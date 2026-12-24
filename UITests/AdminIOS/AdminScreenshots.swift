@@ -38,9 +38,9 @@ final class AdminScreenshots: XCTestCase {
     ]
     private let deciding: [Page] = [
         Page(name: "10-decisions", path: "decisions", identifier: "page-decisions"),
-        Page(name: "11-decision-report", path: "decision/d-report-1", identifier: "page-decision"),
-        Page(name: "12-decision-kids", path: "decision/d-kids-1", identifier: "page-decision"),
-        Page(name: "13-decision-request", path: "decision/d-access-1", identifier: "page-decision"),
+        Page(name: "11-decision-report", path: "decision/reports-comment-1", identifier: "page-decision"),
+        Page(name: "12-decision-kids", path: "decision/kids-1", identifier: "page-decision"),
+        Page(name: "13-decision-request", path: "decision/access-1", identifier: "page-decision"),
         Page(name: "14-check-off", path: "decisions/videos", identifier: "page-decisions"),
         Page(name: "15-reviewer-only", path: "decisions", identifier: "page-decisions", role: "reviewer"),
     ]

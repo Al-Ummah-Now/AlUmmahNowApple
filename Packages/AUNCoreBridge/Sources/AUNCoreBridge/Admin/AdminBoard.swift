@@ -261,74 +261,28 @@ public final class AdminFigures: Sendable {
     }
 }
 
-/// One thing a person decides, whichever queue of admin-api it is in.
-public final class AdminDecision: Sendable, Identifiable {
-    public enum Kind: String, CaseIterable, Sendable {
-        case videos, appeals, kids, reports, text, access, approvals, messages, categories
-    }
-
-    /// A line of what the check or the person said, and where in the video it was.
-    public struct Evidence: Sendable, Identifiable {
-        public var id: Int
-        public var text: String
-        /// Who said it, or nil for the item's own words.
-        public var by: String?
-        public var seconds: Double?
-    }
-
-    public let id: String
-    public let kind: Kind
-    public let title: String
-    /// The channel, the author or the person asking.
-    public let by: String
-    /// Codes with a name in the strings: `admin.why.<code>`.
-    public let reasons: [String]
-    public let evidence: [Evidence]
-    public let since: Date
-    public let due: Date?
-    /// How many people reported it, 0 where that says nothing.
-    public let reports: Int
-    /// How sure the check was, 0–1.
-    public let score: Double?
-    /// What the decision would change: the tier asked for, the category suggested, the action awaiting approval.
-    public let proposal: String?
-    /// The account must have signed in within 15 minutes (the server's step-up rule).
-    public let needsSignIn: Bool
-
-    init(
-        id: String, kind: Kind, title: String, by: String, reasons: [String] = [], evidence: [Evidence] = [], since: Date,
-        due: Date? = nil, reports: Int = 0, score: Double? = nil, proposal: String? = nil, needsSignIn: Bool = false
-    ) {
-        self.id = id
-        self.kind = kind
-        self.title = title
-        self.by = by
-        self.reasons = reasons
-        self.evidence = evidence
-        self.since = since
-        self.due = due
-        self.reports = reports
-        self.score = score
-        self.proposal = proposal
-        self.needsSignIn = needsSignIn
-    }
-}
-
 /// An automatic check and how it is set now.
 public struct AdminCheck: Sendable, Identifiable {
     public enum Kind: String, CaseIterable, Sendable { case videos, kids, text }
 
-    /// `recording` keeps results without acting on them.
-    public enum State: String, CaseIterable, Sendable { case off, recording, on }
+    /// `recording` keeps results without acting on them; `narrow` acts on nudity only.
+    public enum State: String, CaseIterable, Sendable { case off, recording, narrow, on }
 
     public var kind: Kind
     public var state: State
-    /// Set on the server for this environment, whatever the setting says.
-    public var isAllowedHere = true
+    /// False where this environment never runs it, whatever the setting says.
+    public var isAllowedHere: Bool
+    /// What it can be set to from here.
+    public var states: [State]
 
     public var id: Kind { kind }
-    /// The kids check has no recording mode.
-    public var states: [State] { kind == .kids ? [.off, .on] : State.allCases }
+
+    public init(kind: Kind, state: State, states: [State]? = nil, isAllowedHere: Bool = true) {
+        self.kind = kind
+        self.state = state
+        self.isAllowedHere = isAllowedHere
+        self.states = states ?? (kind == .videos ? State.allCases : [.off, .on])
+    }
 }
 
 /// A reason things fail, with everything it stopped.
@@ -467,20 +421,16 @@ public final class AdminChannel: Sendable, Identifiable {
 /// Everything the Admin app shows besides the video review page, by reference.
 public final class AdminBoard: Sendable {
     public let figures: AdminFigures
-    public let decisions: [AdminDecision]
-    public let checks: [AdminCheck]
     public let causes: [AdminCause]
     public let jobs: [AdminJob]
     public let people: [AdminPerson]
     public let channels: [AdminChannel]
 
     init(
-        figures: AdminFigures, decisions: [AdminDecision], checks: [AdminCheck], causes: [AdminCause], jobs: [AdminJob],
+        figures: AdminFigures, causes: [AdminCause], jobs: [AdminJob],
         people: [AdminPerson], channels: [AdminChannel]
     ) {
         self.figures = figures
-        self.decisions = decisions
-        self.checks = checks
         self.causes = causes
         self.jobs = jobs
         self.people = people

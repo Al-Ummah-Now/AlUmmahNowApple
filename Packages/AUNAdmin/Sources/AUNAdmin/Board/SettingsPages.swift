@@ -89,12 +89,14 @@ struct SettingsPage: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("page-settings")
     }
 
+    /// Without the state of each until that has been read.
     private var checksSummary: String {
         DisplayFormat.meta(
-            AdminCheck.Kind.allCases.map {
-                l10n(
-                    "admin.checks.summary", l10n("admin.checks.\($0.rawValue)"),
-                    l10n("admin.checks.state.\(model.state($0).rawValue)"))
+            AdminCheck.Kind.allCases.map { kind in
+                let name = l10n("admin.checks.\(kind.rawValue)")
+                return model.decisions.state(kind).map {
+                    l10n("admin.checks.summary", name, l10n("admin.checks.state.\($0.rawValue)"))
+                } ?? name
             }, l10n.language)
     }
 }
@@ -113,9 +115,9 @@ struct BoardConfirm: View {
 }
 
 /// One of several choices, with what it means.
-private struct ChoiceRow: View {
+struct ChoiceRow: View {
     let title: String
-    let about: String
+    let about: String?
     let selected: Bool
     let action: () -> Void
 
@@ -127,8 +129,10 @@ private struct ChoiceRow: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
-                    Text(about).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if let about {
+                        Text(about).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
@@ -154,23 +158,26 @@ struct ChecksPage: View {
         var id: String { "\(check.rawValue)-\(state.rawValue)" }
     }
 
+    private var decisions: DecisionsModel { model.decisions }
+
     var body: some View {
         BoardPage {
             if !model.access.isAdmin {
                 Label(l10n("admin.checks.readOnly"), systemImage: "lock").fanousFont(.label).foregroundStyle(Fanous.textSecondary)
             }
-            ForEach(model.board.checks) { check in card(check) }
+            if decisions.checkRefused { RefusalLine(key: "admin.checks.refused") }
+            FetchedContent(source: decisions.checks, retry: decisions.loadChecks) { checks in
+                ForEach(checks) { check in card(check) }
+            }
         }
+        .task { await decisions.loadChecks() }
         .sheet(item: $asked) { change in
             let state = l10n("admin.checks.state.\(change.state.rawValue)")
             BoardConfirm(
                 title: l10n("admin.checks.change", l10n("admin.checks.\(change.check.rawValue)"), state),
                 message: l10n("admin.checks.\(change.check.rawValue).\(change.state.rawValue)"),
                 actionTitle: l10n("admin.checks.apply")
-            ) {
-                model.set(change.check, change.state)
-                model.toasts.show(l10n("admin.checks.saved"))
-            }
+            ) { Task { await decisions.set(change.check, change.state, l10n) } }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("page-checks")
     }
@@ -179,18 +186,21 @@ struct ChecksPage: View {
         let name = check.kind.rawValue
         return BoardCard(
             title: l10n("admin.checks.\(name)"), icon: icon(check.kind),
-            note: l10n("admin.checks.state.\(model.state(check.kind).rawValue)")
+            note: l10n("admin.checks.state.\(check.state.rawValue)")
         ) {
             Text(l10n("admin.checks.\(name).about")).fanousFont(.label).foregroundStyle(Fanous.textSecondary)
+            if !check.isAllowedHere {
+                Text(l10n("admin.checks.notHere")).fanousFont(.label).foregroundStyle(Fanous.textSecondary)
+            }
             ForEach(check.states, id: \.self) { state in
                 BoardDivider()
                 ChoiceRow(
                     title: l10n("admin.checks.state.\(state.rawValue)"), about: l10n("admin.checks.\(name).\(state.rawValue)"),
-                    selected: model.state(check.kind) == state
+                    selected: check.state == state
                 ) {
-                    if model.state(check.kind) != state { asked = Change(check: check.kind, state: state) }
+                    if check.state != state { asked = Change(check: check.kind, state: state) }
                 }
-                .disabled(!model.access.isAdmin || !check.isAllowedHere)
+                .disabled(!model.access.isAdmin || !check.isAllowedHere || decisions.checkBeingSet != nil)
                 .accessibilityIdentifier("check-\(name)-\(state.rawValue)")
             }
         }

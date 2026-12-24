@@ -15,16 +15,18 @@ struct BoardShell: View {
 
     init(
         session: AdminSession, capture: CaptureMonitor, push: AdminPush, language: AppLanguage,
-        figures: any AdminFigureReading, source: @escaping @Sendable (AppLanguage) -> AdminBoard
+        source: @escaping @Sendable (AppLanguage) -> AdminBoard
     ) {
         self.session = session
         self.capture = capture
         self.push = push
         let model = BoardModel(
-            figures: figures, source: source, language: language, profile: session.profile, toasts: ToastCenter()
+            services: session.services, source: source, language: language, profile: session.profile, toasts: ToastCenter()
         ) { [weak session] failure in
             if failure == .signedOut { Task { await session?.signInEnded() } }
         }
+        model.decisions.signInAgain = { [weak session] in await session?.requireRecentSignIn(force: true) ?? false }
+        model.decisions.isOffline = { [weak session] in session?.isOffline ?? false }
         if let page = UserDefaults.standard.string(forKey: "AUNAdminPage").flatMap(AdminPage.init(path:)) { model.open(page) }
         _model = State(initialValue: model)
     }
@@ -45,7 +47,7 @@ struct BoardShell: View {
             // Also when the shell appears: an alert for another brand is tapped before that brand's shell is there.
             .onChange(of: push.pendingReviewID, initial: true) { _, id in
                 if let id {
-                    model.open(.item("decision", id))
+                    model.open(.item("decision", "videos-\(id)"))
                     push.pendingReviewID = nil
                 }
             }
@@ -59,7 +61,7 @@ struct BoardShell: View {
         if url.host == "page", let page = AdminPage(path: path) {
             model.open(page)
         } else if url.host == "review", ReviewID.isValid(path) {
-            model.open(.item("decision", path))
+            model.open(.item("decision", "videos-\(path)"))
         }
     }
 }
@@ -117,7 +119,7 @@ private struct BoardFrame: View {
     /// How many things wait there.
     private func badge(_ section: AdminSection) -> Int {
         switch section {
-        case .decisions: model.open.count
+        case .decisions: model.decisionCount
         case .errors: model.causes.count + model.failedJobs.count
         default: 0
         }
@@ -132,7 +134,7 @@ private struct BoardFrame: View {
                     .toolbar { FanousSidebarToggle() }
                 #endif
                 .navigationDestination(for: AdminRoute.self) { route in
-                    BoardRoutePage(route: route, model: model).boardBar(l10n(route.titleKey), close: close)
+                    BoardRoutePage(route: route, model: model, session: session).boardBar(l10n(route.titleKey), close: close)
                 }
         }
     }
@@ -181,7 +183,7 @@ private struct BoardFrame: View {
                         }
                     }
                     .navigationDestination(for: AdminRoute.self) { route in
-                        BoardRoutePage(route: route, model: model).boardBar(l10n(route.titleKey))
+                        BoardRoutePage(route: route, model: model, session: session).boardBar(l10n(route.titleKey))
                     }
             }
         }
@@ -223,7 +225,7 @@ private struct BoardSectionPage: View {
     var body: some View {
         switch section {
         case .overview: OverviewPage(model: model)
-        case .decisions: DecisionsPage(model: model, isWide: isWide)
+        case .decisions: DecisionsPage(model: model, session: session, isWide: isWide)
         case .errors: ErrorsPage(model: model)
         case .people: PeoplePage(model: model)
         case .figures: FiguresPage(model: model)
@@ -236,10 +238,11 @@ private struct BoardSectionPage: View {
 private struct BoardRoutePage: View {
     let route: AdminRoute
     let model: BoardModel
+    let session: AdminSession
 
     var body: some View {
         switch route {
-        case .decision(let id): if let item = model.decision(id) { DecisionPage(item: item, model: model) }
+        case .decision(let id): DecisionPage(id: id, model: model, session: session)
         case .cause(let id):
             if let cause = model.board.causes.first(where: { $0.id == id }) { CausePage(cause: cause, model: model) }
         case .job(let id): if let job = model.board.jobs.first(where: { $0.id == id }) { JobPage(job: job, model: model) }

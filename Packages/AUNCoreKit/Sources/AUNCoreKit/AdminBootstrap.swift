@@ -37,11 +37,15 @@ public enum AdminBootstrap {
                 id: role == .senior ? "fx-senior" : "fx-reviewer", email: "reviewer@example.org",
                 displayName: role == .senior ? "Huda Karim" : "Yusuf Haddad")
             let accounts = FixtureAccountService(signedIn: defaults.bool(forKey: "AUNFixtureSignedIn") ? [account] : [])
+            let failure = failure(defaults)
+            let state = defaults.string(forKey: "AUNFixtureBoard").flatMap(AdminSampleBoard.State.init) ?? .usual
             let passkey = defaults.string(forKey: "AUNFixturePasskey").flatMap(FixturePasskeyService.Outcome.init)
             return AdminServices(
                 accounts: accounts, review: review, push: review,
                 passkeys: FixturePasskeyService(outcome: passkey ?? .success),
-                figures: sampleFigures(defaults), board: sampleBoard(defaults))
+                figures: SampleAdminFigures(state: state, failure: failure),
+                decisions: SampleAdminDecisions(state: state, failure: failure),
+                checks: SampleAdminChecks(failure: failure), board: sampleBoard(defaults))
         }
         let environment = environment(for: brand, bundle: bundle)
         let bundleID = bundleID(bundle)
@@ -62,15 +66,16 @@ public enum AdminBootstrap {
         CrashTelemetryHook.install(service: telemetry)
         return AdminServices(
             accounts: accounts, review: native, push: native, telemetry: telemetry,
-            passkeys: NativePasskeyService(), authIssuer: environment.authIssuer,
-            figures: NativeAdminFigures(adminAPI: environment.adminAPIBaseURL, accounts: accounts))
+            passkeys: NativePasskeyService(), authIssuer: environment.authIssuer, site: environment.webBaseURL,
+            figures: NativeAdminFigures(adminAPI: environment.adminAPIBaseURL, accounts: accounts),
+            decisions: NativeAdminDecisions(adminAPI: environment.adminAPIBaseURL, accounts: accounts, review: native),
+            checks: NativeAdminChecks(adminAPI: environment.adminAPIBaseURL, accounts: accounts))
     }
 
-    private static func sampleFigures(_ defaults: UserDefaults) -> SampleAdminFigures {
+    /// What reading the sample board answers with instead, if anything.
+    private static func failure(_ defaults: UserDefaults) -> CoreError? {
         let failures: [String: CoreError] = ["offline": .offline, "forbidden": .forbidden, "server": .http(status: 500)]
-        return SampleAdminFigures(
-            state: defaults.string(forKey: "AUNFixtureBoard").flatMap(AdminSampleBoard.State.init) ?? .usual,
-            failure: defaults.string(forKey: "AUNFixtureBoardFailure").flatMap { failures[$0] })
+        return defaults.string(forKey: "AUNFixtureBoardFailure").flatMap { failures[$0] }
     }
 
     private static func sampleBoard(_ defaults: UserDefaults) -> (@Sendable (AppLanguage) -> AdminBoard)? {

@@ -5,6 +5,8 @@ import Foundation
 struct AdminHTTP: Sendable {
     let accounts: any AccountServicing
     let session: URLSession
+    /// Throws the server's own reasons (``AdminRefusal``); the review queue has its own errors for them.
+    var namesRefusals = false
 
     static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
@@ -61,12 +63,14 @@ struct AdminHTTP: Sendable {
             throw CoreError.offline
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw Self.failure(status: status, data: data) }
+        guard (200..<300).contains(status) else { throw failure(status: status, data: data) }
         return data
     }
 
-    static func failure(status: Int, data: Data) -> any Error {
-        let body = try? decoder.decode(ErrorBody.self, from: data)
+    func failure(status: Int, data: Data) -> any Error {
+        let body = try? Self.decoder.decode(ErrorBody.self, from: data)
+        // Older routes put the code where the words go.
+        let code = body?.code ?? body?.error ?? ""
         switch (status, body?.code) {
         // A 401 too, but the account is still signed in: only the sign-in is too old for this action.
         case (_, "step_up_required"): return ReviewError.stepUpRequired
@@ -74,6 +78,7 @@ struct AdminHTTP: Sendable {
         case (_, "reviewer_only"), (_, "staff_only"): return ReviewError.notStaff
         case (_, "undo_expired"): return ReviewError.undoExpired
         case (_, "claimed"): return ReviewError.claimedByOther(name: body?.assignedToName)
+        case _ where namesRefusals && AdminRefusal.known.contains(code): return AdminRefusal(code: code)
         case (409, _):
             return ReviewError.alreadyDecided(decision: body?.decision, byName: body?.decidedByName, at: body?.decidedAt)
         case (403, _): return CoreError.forbidden

@@ -140,7 +140,8 @@ struct AdminFigureServiceTests {
 
     /// A step-up answer is a 401 as well: it must not sign the person out.
     @Test func aSignInThatIsTooOldIsNotASignOut() {
-        func failure(_ status: Int, _ body: String) -> any Error { AdminHTTP.failure(status: status, data: Data(body.utf8)) }
+        let http = AdminHTTP(accounts: FixtureAccountService(), session: .shared)
+        func failure(_ status: Int, _ body: String) -> any Error { http.failure(status: status, data: Data(body.utf8)) }
         #expect(
             failure(401, #"{"success":false,"error":"x","code":"step_up_required","max_age":900}"#) as? ReviewError
                 == .stepUpRequired)

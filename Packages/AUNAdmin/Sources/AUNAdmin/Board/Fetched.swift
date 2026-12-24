@@ -6,13 +6,15 @@ import SwiftUI
 
 /// Why something could not be read or done.
 enum AdminFailure: Equatable {
-    case offline, forbidden, signedOut, server
+    case offline, forbidden, signedOut, missing, server
 
     init(_ error: any Error) {
         switch error {
         case CoreError.offline: self = .offline
         case CoreError.forbidden, ReviewError.notStaff: self = .forbidden
         case CoreError.signInRequired: self = .signedOut
+        case CoreError.notFound: self = .missing
+        case let refusal as AdminRefusal where refusal.itemHasChanged: self = .missing
         default: self = .server
         }
     }
@@ -22,7 +24,7 @@ enum AdminFailure: Equatable {
         case .offline: "offline"
         case .forbidden: "forbidden"
         // The session closes the app on its own; until it has, the page says that loading failed.
-        case .signedOut, .server: "failed"
+        case .signedOut, .missing, .server: "failed"
         }
     }
 
@@ -30,7 +32,7 @@ enum AdminFailure: Equatable {
         switch self {
         case .offline: "wifi.slash"
         case .forbidden: "lock"
-        case .signedOut, .server: "exclamationmark.arrow.triangle.2.circlepath"
+        case .signedOut, .missing, .server: "exclamationmark.arrow.triangle.2.circlepath"
         }
     }
 }

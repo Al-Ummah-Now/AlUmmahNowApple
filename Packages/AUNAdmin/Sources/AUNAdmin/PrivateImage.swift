@@ -55,6 +55,15 @@ struct PrivateImage: View {
         }
     }
 
+    /// A picture at a signed address, read without a trace on the disk. A sample's is a file of the app.
+    static func load(_ url: URL) async -> Image? {
+        if url.isFileURL { return (try? Data(contentsOf: url)).flatMap(decode) }
+        guard let (data, response) = try? await PrivateMediaSession.shared.data(for: PrivateMediaSession.request(url)),
+            (response as? HTTPURLResponse)?.statusCode == 200
+        else { return nil }
+        return decode(data)
+    }
+
     /// Bytes to an image, in memory.
     static func decode(_ data: Data) -> Image? {
         #if canImport(UIKit)
