@@ -214,46 +214,6 @@ struct ChecksPage: View {
     }
 }
 
-/// What this person gets told about, on this device and by email.
-struct AlertsPage: View {
-    @Environment(\.l10n) private var l10n
-    let model: BoardModel
-
-    var body: some View {
-        BoardPage {
-            group("device")
-            group("email")
-            if model.access.figures.contains(.costs) { group("costs") }
-        }
-        .accessibilityElement(children: .contain).accessibilityIdentifier("page-alerts")
-    }
-
-    @ViewBuilder private func group(_ name: String) -> some View {
-        let alerts = model.access.alerts.filter { $0.group == name }
-        if !alerts.isEmpty {
-            BoardCard(title: l10n("admin.alerts.\(name)"), icon: Self.icons[name]) {
-                Text(l10n("admin.alerts.\(name).about")).fanousFont(.label).foregroundStyle(Fanous.textSecondary)
-                ForEach(alerts) { alert in
-                    BoardDivider()
-                    Toggle(isOn: binding(alert)) {
-                        Text(l10n("admin.alert.\(alert.rawValue)")).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
-                    }
-                    .tint(Fanous.link).frame(minHeight: 44)
-                    .accessibilityIdentifier("alert-\(alert.rawValue)")
-                }
-            }
-        }
-    }
-
-    private static let icons = ["device": "iphone.radiowaves.left.and.right", "email": "envelope", "costs": "creditcard"]
-
-    private func binding(_ alert: AdminAlert) -> Binding<Bool> {
-        Binding(get: { model.alerts.contains(alert) }) { isOn in
-            if isOn { model.alerts.insert(alert) } else { model.alerts.remove(alert) }
-        }
-    }
-}
-
 /// How often the widgets get new numbers, what the system allows, and how to add one.
 struct WidgetsPage: View {
     @Environment(\.l10n) private var l10n

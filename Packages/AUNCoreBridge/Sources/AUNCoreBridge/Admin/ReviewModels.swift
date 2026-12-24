@@ -378,6 +378,8 @@ public enum ReviewError: Error, Equatable, Sendable {
     case stepUpRequired
     case undoExpired
     case notStaff
+    /// Staff accounts have to sign in with a passkey now (`passkey_required`).
+    case passkeyRequired
 }
 
 /// Something that happened on the device that the audit log records (AD8 capture rules).
@@ -430,6 +432,8 @@ public struct AdminServices: Sendable {
     public var work: any AdminWorkServicing
     /// Users and channels.
     public var people: any AdminPeopleServicing
+    /// What this account is emailed about.
+    public var alerts: any AdminAlertServicing
     /// The whole app instead of the review queue alone: only with fixtures until every page is read from admin-api.
     public var isWhole: Bool
 
@@ -441,7 +445,8 @@ public struct AdminServices: Sendable {
         figures: any AdminFigureReading = SampleAdminFigures(),
         decisions: any AdminDecisionServicing = SampleAdminDecisions(), checks: any AdminCheckServicing = SampleAdminChecks(),
         work: any AdminWorkServicing = SampleAdminWork(),
-        people: any AdminPeopleServicing = SampleAdminPeople(), isWhole: Bool = false
+        people: any AdminPeopleServicing = SampleAdminPeople(), alerts: any AdminAlertServicing = SampleAdminAlerts(),
+        isWhole: Bool = false
     ) {
         self.accounts = accounts
         self.review = review
@@ -455,6 +460,7 @@ public struct AdminServices: Sendable {
         self.checks = checks
         self.work = work
         self.people = people
+        self.alerts = alerts
         self.isWhole = isWhole
     }
 }

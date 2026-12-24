@@ -145,18 +145,6 @@ struct AdminAccess: Equatable {
         }
     }
 
-    var alerts: [AdminAlert] {
-        AdminAlert.allCases.filter { alert in
-            switch alert {
-            case .reviews: true
-            case .costs, .costBudget, .costSpike, .costDigest, .costCapacity: may("ops:read")
-            case .errors: seesErrors
-            case .contact: may("contact:read")
-            case .reports, .approvals, .tiers, .releases: isModerator
-            }
-        }
-    }
-
     /// `admin.role.admin`: the highest role.
     var roleKey: String { isAdmin ? "admin.role.admin" : isModerator ? "admin.role.moderator" : "admin.role.reviewer" }
 
@@ -165,23 +153,6 @@ struct AdminAccess: Equatable {
         case .errors: seesErrors
         case .jobs: seesJobs
         default: waiting.decision.map(kinds.contains) ?? false
-        }
-    }
-}
-
-/// What the site can tell a member of staff about: on this device, by email, and costs in more detail.
-enum AdminAlert: String, CaseIterable, Identifiable {
-    case reviews
-    case errors, contact, reports, approvals, tiers, releases, costs
-    case costBudget, costSpike, costDigest, costCapacity
-
-    var id: String { rawValue }
-
-    var group: String {
-        switch self {
-        case .reviews: "device"
-        case .errors, .contact, .reports, .approvals, .tiers, .releases, .costs: "email"
-        case .costBudget, .costSpike, .costDigest, .costCapacity: "costs"
         }
     }
 }

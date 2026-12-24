@@ -5,6 +5,8 @@ import Observation
 
 #if os(iOS)
     import UIKit
+#else
+    import AppKit
 #endif
 
 /// Review alerts (wiki AUN-ADMIN-NATIVE, Alerts): APNs straight to this app's bundle id, Time Sensitive, actions Open
@@ -28,11 +30,63 @@ public final class AdminPush: NSObject {
     /// The app's language, which the alerts come in.
     @ObservationIgnored private var language = AppLanguage.en
     @ObservationIgnored private let center: UNUserNotificationCenter?
+    @ObservationIgnored private let defaults: UserDefaults
+    /// The system lets no alerts of this app through; only its own settings change that.
+    private(set) var isBlocked = false
+    /// Whether the open brand's alerts come to this device.
+    private(set) var isOn = true
 
     /// `center` is nil in UI tests and previews: nothing is asked or registered there.
-    public init(center: UNUserNotificationCenter?) {
+    public init(center: UNUserNotificationCenter?, defaults: UserDefaults = .standard) {
         self.center = center
+        self.defaults = defaults
         super.init()
+        isOn = !isOff
+    }
+
+    /// Turned off here, for the open brand.
+    private var isOff: Bool {
+        get { defaults.bool(forKey: "AUNAdminAlertsOff.\(brandID)") }
+        set { defaults.set(newValue, forKey: "AUNAdminAlertsOff.\(brandID)") }
+    }
+
+    /// The system's settings of this app's alerts.
+    static let systemSettings: URL? = {
+        #if os(iOS)
+            URL(string: UIApplication.openNotificationSettingsURLString)
+        #else
+            URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")
+        #endif
+    }()
+
+    /// Reads again what the system allows: it may have been changed there.
+    func look() async {
+        isOn = !isOff
+        guard let center else { return }
+        isBlocked = await center.notificationSettings().authorizationStatus == .denied
+    }
+
+    /// Turns the open brand's alerts on this device on or off; what was chosen counts once the server has it.
+    func turn(_ isOn: Bool) async throws {
+        guard let session else { throw CoreError.signInRequired }
+        if isOn {
+            if let token { try await register(token, session) }
+            isOff = false
+            // Without a token the system is asked for one, which registers this device.
+            if token == nil, center != nil { Self.askSystem() }
+        } else {
+            try await session.services.push.unregister(installID: session.installID)
+            isOff = true
+        }
+        self.isOn = isOn
+    }
+
+    private static func askSystem() {
+        #if os(iOS)
+            UIApplication.shared.registerForRemoteNotifications()
+        #else
+            NSApplication.shared.registerForRemoteNotifications()
+        #endif
     }
 
     /// Asks for alerts once the reviewer is signed in, and registers the action buttons.
@@ -74,6 +128,7 @@ public final class AdminPush: NSObject {
         brandID = id
         session = nil
         pendingReviewID = nil
+        isOn = !isOff
     }
 
     /// The tenant an alert belongs to. One without the field is the default brand's.
@@ -90,20 +145,19 @@ public final class AdminPush: NSObject {
     }
 
     private func registerIfReady() async {
-        guard let token, let session, session.phase == .ready else { return }
+        guard !isOff, let token, let session, session.phase == .ready else { return }
+        do { try await register(token, session) } catch { AUNLog.admin.error("Push registration failed: \(error)") }
+    }
+
+    private func register(_ token: String, _ session: AdminSession) async throws {
         #if os(macOS)
             let platform = "macos"
         #else
             let platform = ProcessInfo.processInfo.isiOSAppOnMac ? "macos" : (Self.isPad ? "ipados" : "ios")
         #endif
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
-        do {
-            try await session.services.push.register(
-                installID: session.installID, token: token, platform: platform,
-                locale: language.rawValue, appVersion: version)
-        } catch {
-            AUNLog.admin.error("Push registration failed: \(error)")
-        }
+        try await session.services.push.register(
+            installID: session.installID, token: token, platform: platform, locale: language.rawValue, appVersion: version)
     }
 
     #if os(iOS)
