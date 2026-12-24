@@ -111,7 +111,8 @@ struct AdminAccess: Equatable {
     /// Those who only read a queue see no answers in it. The others the server offers item by item.
     func mayAnswer(_ kind: AdminDecision.Kind) -> Bool {
         switch kind {
-        case .access: may("creators:manage")
+        // The server goes by the role here, and `/api/me` names no permission for it.
+        case .access: isAdmin
         case .messages: may("contact:manage")
         case .kids: may("review:decide")
         case .videos, .appeals, .reports, .text, .approvals, .categories: true
