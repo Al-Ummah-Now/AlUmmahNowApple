@@ -102,6 +102,9 @@ case "$SCHEME" in
   ViewerMac | StudioMac) DEST="platform=macOS" ;;
   *) echo "usage: $0 ViewerIOS|StudioIOS|ViewerTV|ViewerMac|StudioMac" >&2; exit 2 ;;
 esac
+# An iPhone, iPad or Apple TV gives the main thread 1 MB of stack and a simulator 8 MB, so the crash App Review found
+# (2026-12-24: the home hero ran out of stack) could not happen in a simulator. The simulator builds get 1 MB as well.
+if [[ "$DEST" == generic/* ]]; then COMMON+=('OTHER_LDFLAGS=$(inherited) -Wl,-stack_size,0x100000'); fi
 xcodebuild build "${COMMON[@]}" -destination "$DEST" ARCHS=arm64
 case "$SCHEME" in
   ViewerIOS | StudioIOS)
