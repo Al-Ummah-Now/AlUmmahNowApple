@@ -28,7 +28,8 @@ struct AdminFigureServiceTests {
 
     @Test func everySectionOfTheServerIsRead() throws {
         let all = try figures()
-        #expect(all.asOf == now)
+        // The newest of the sections, not the moment of reading.
+        #expect(all.asOf == now.addingTimeInterval(-3600))
         let waiting = try #require(all.waiting.value)
         #expect(waiting.count == 8)
         #expect(waiting.first { $0.kind == .reports }?.count == 2)
