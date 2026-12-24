@@ -102,6 +102,7 @@ Packages/
   AUNFeatures/              viewer screens and view-models (home, watch, live, TV, Mac)
   AUNStudioWidgets/         Studio's widgets: what they show, how it is read, and their views
   AUNWidgetParts/           what every app's widgets are drawn with: ground, text sizes, charts
+  AUNAdminWidgets/          the Admin app's widgets: what they show and their views
   AUNStudio/                Studio: sign-in, upload, content, analytics, editor, encode queue, live interface
   AUNAdmin/                 the staff review app
 UITests/                    XCUITests and store screenshot drivers per app, with recorded snapshots

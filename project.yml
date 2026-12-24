@@ -37,6 +37,7 @@ packages:
   AUNStudio: {path: Packages/AUNStudio}
   AUNStudioWidgets: {path: Packages/AUNStudioWidgets}
   AUNWidgetParts: {path: Packages/AUNWidgetParts}
+  AUNAdminWidgets: {path: Packages/AUNAdminWidgets}
   AUNCoreKit: {path: Packages/AUNCoreKit}
   AUNAccount: {path: Packages/AUNAccount}
   AUNAdmin: {path: Packages/AUNAdmin}
@@ -505,6 +506,7 @@ targets:
       testTargets:
         - AdminIOSUITests
         - package: AUNAdmin/AUNAdminTests
+        - package: AUNAdminWidgets/AUNAdminWidgetsTests
         - package: AUNCoreBridge/AUNCoreBridgeTests
         - package: AUNCoreKit/AUNCoreKitTests
 
@@ -547,6 +549,7 @@ targets:
       testTargets:
         - AdminMacUITests
         - package: AUNAdmin/AUNAdminTests
+        - package: AUNAdminWidgets/AUNAdminWidgetsTests
 
   ViewerIOSUITests:
     type: bundle.ui-testing
@@ -599,11 +602,18 @@ targets:
       - path: UITests/AdminIOS
         excludes: [__Snapshots__]
       - UITests/Diagnostics
+      - UITests/Shared/StoreScreenshot.swift
+      - UITests/Shared/FrameEdges.swift
     settings: {base: {GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: AdminIOS, TARGETED_DEVICE_FAMILY: "1,2"}}
     dependencies: [{target: AdminIOS}]
   AdminMacUITests:
     type: bundle.ui-testing
     platform: macOS
-    sources: [UITests/AdminMac, UITests/Shared/ClickCheckTests.swift]
+    sources:
+      - UITests/AdminMac
+      - UITests/AdminIOS/AdminScreenshots.swift
+      - UITests/Shared/ClickCheckTests.swift
+      - UITests/Shared/StoreScreenshot.swift
+      - UITests/Shared/FrameEdges.swift
     settings: {base: {GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: AdminMac}}
     dependencies: [{target: AdminMac}]

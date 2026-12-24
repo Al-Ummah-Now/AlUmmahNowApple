@@ -2,9 +2,10 @@ import AUNCoreBridge
 import Foundation
 
 /// The Admin app's services. `-AUNUseFixtures YES` selects the in-memory queue (UI tests); `-AUNFixtureRole
-/// reviewer|senior|viewer` picks who is signed in, `-AUNFixtureSignedIn YES` starts signed in and
+/// reviewer|senior|viewer|moderator|admin` picks who is signed in, `-AUNFixtureSignedIn YES` starts signed in and
 /// `-AUNFixtureOffline YES` starts with the device offline, `-AUNFixturePasskey success|cancel|noCredential|stepUp|rateLimited`
-/// picks how passkey calls answer.
+/// picks how passkey calls answer. `-AUNFixtureBoard usual|trouble|quiet` opens the whole app on made-up figures and items
+/// instead of the review queue alone.
 public enum AdminBootstrap {
     public static let callbackScheme = AdminApp.urlScheme
 
@@ -39,7 +40,8 @@ public enum AdminBootstrap {
             let passkey = defaults.string(forKey: "AUNFixturePasskey").flatMap(FixturePasskeyService.Outcome.init)
             return AdminServices(
                 accounts: accounts, review: review, push: review,
-                passkeys: FixturePasskeyService(outcome: passkey ?? .success))
+                passkeys: FixturePasskeyService(outcome: passkey ?? .success),
+                board: sampleBoard(defaults))
         }
         let environment = environment(for: brand, bundle: bundle)
         let bundleID = bundleID(bundle)
@@ -61,6 +63,13 @@ public enum AdminBootstrap {
         return AdminServices(
             accounts: accounts, review: native, push: native, telemetry: telemetry,
             passkeys: NativePasskeyService(), authIssuer: environment.authIssuer)
+    }
+
+    private static func sampleBoard(_ defaults: UserDefaults) -> (@Sendable (AppLanguage) -> AdminBoard)? {
+        guard let name = defaults.string(forKey: "AUNFixtureBoard"), let state = AdminSampleBoard.State(rawValue: name) else {
+            return nil
+        }
+        return { AdminSampleBoard.board($0, state: state) }
     }
 
     /// A stable id for this install and brand (the push registry key): 8–64 of [A-Za-z0-9_-].

@@ -10,10 +10,12 @@ let package = Package(
     products: [.library(name: "AUNAdmin", targets: ["AUNAdmin"])],
     dependencies: [
         .package(path: "../AUNCoreBridge"), .package(path: "../AUNDesign"), .package(path: "../AUNPlayer"),
-        .package(path: "../AUNStudio"),
+        .package(path: "../AUNStudio"), .package(path: "../AUNWidgetParts"), .package(path: "../AUNAdminWidgets"),
     ],
     targets: [
-        .target(name: "AUNAdmin", dependencies: ["AUNCoreBridge", "AUNDesign", "AUNPlayer", "AUNStudio"]),
+        .target(
+            name: "AUNAdmin",
+            dependencies: ["AUNCoreBridge", "AUNDesign", "AUNPlayer", "AUNStudio", "AUNWidgetParts", "AUNAdminWidgets"]),
         .testTarget(name: "AUNAdminTests", dependencies: ["AUNAdmin"]),
     ]
 )
