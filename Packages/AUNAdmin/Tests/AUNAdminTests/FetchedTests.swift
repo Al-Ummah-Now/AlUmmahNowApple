@@ -70,9 +70,17 @@ struct FetchedTests {
         #expect(AdminFailure(CoreError.decoding) == .server)
     }
 
+    private func services(_ figures: SampleAdminFigures) -> AdminServices {
+        let review = FixtureReviewService(role: .admin)
+        return AdminServices(
+            accounts: FixtureAccountService(), review: review, push: review, figures: figures,
+            decisions: SampleAdminDecisions(), checks: SampleAdminChecks())
+    }
+
     @Test func anotherKindOfFiguresNeverShowsTheOldOnes() async {
         let model = BoardModel(
-            figures: SampleAdminFigures(), source: { AdminSampleBoard.board($0, state: .usual) }, language: .en, profile: nil,
+            services: services(SampleAdminFigures()), source: { AdminSampleBoard.board($0, state: .usual) }, language: .en,
+            profile: nil,
             toasts: ToastCenter())
         await model.loadFigures()
         #expect(model.figures.value != nil)
@@ -83,7 +91,7 @@ struct FetchedTests {
     /// The page waits for its figures, and says why there are none.
     @Test func theFirstPageHasNoCardsWithoutFigures() async {
         let model = BoardModel(
-            figures: SampleAdminFigures(failure: .offline), source: { AdminSampleBoard.board($0, state: .usual) },
+            services: services(SampleAdminFigures(failure: .offline)), source: { AdminSampleBoard.board($0, state: .usual) },
             language: .en, profile: nil, toasts: ToastCenter())
         await model.loadOverview()
         #expect(model.overviewCards.isEmpty)

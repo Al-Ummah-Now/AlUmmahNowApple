@@ -5,81 +5,124 @@ import SwiftUI
 /// Everything a person decides, in one list with a filter by kind. On a wide screen the item lies beside the list.
 struct DecisionsPage: View {
     @Environment(\.l10n) private var l10n
-    @Bindable var model: BoardModel
+    let model: BoardModel
+    let session: AdminSession
     let isWide: Bool
     @State private var picked: String?
 
+    private var decisions: DecisionsModel { model.decisions }
+
     var body: some View {
+        let items = decisions.open
         Group {
             // With nothing to pick the list says why, across the whole page.
-            if isWide, let item = pickedItem {
+            if isWide, let item = items.first(where: { $0.id == picked }) ?? items.first {
                 HStack(spacing: 0) {
-                    list.frame(width: 400)
+                    list(items, picked: item.id).frame(width: 400)
                     Rectangle().fill(Fanous.divider).frame(width: 1).ignoresSafeArea(edges: .bottom)
-                    DecisionPage(item: item, model: model).id(item.id)
+                    DecisionPage(id: item.id, model: model, session: session).id(item.id)
                 }
             } else {
-                list
+                list(items, picked: nil)
             }
         }
         .fanousPage()
+        .task { await decisions.load(ifOlderThan: 30) }
         .accessibilityElement(children: .contain).accessibilityIdentifier("page-decisions")
     }
 
-    private var pickedItem: AdminDecision? { model.listed.first { $0.id == picked } ?? model.listed.first }
-
-    private var list: some View {
+    private func list(_ items: [AdminDecision], picked: String?) -> some View {
         ScrollView {
             LazyVStack(spacing: FanousScale.spacingMd) {
-                if let check, model.state(check) != .on { CheckNote(check: check, model: model) }
-                if model.listed.isEmpty {
-                    if check.map({ model.state($0) }) != .off {
-                        NothingCard(
-                            icon: "checkmark.seal", title: l10n("admin.decisions.none"),
-                            message: l10n(model.kind == nil ? "admin.decisions.none.message" : "admin.decisions.noneOfKind"))
-                    }
-                } else {
-                    ForEach(model.listed) { item in row(item) }
+                notes(items)
+                ForEach(items) { item in row(item, isPicked: item.id == picked) }
+                if decisions.hasMore, !items.isEmpty {
+                    Text(l10n("admin.decisions.more")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                        .padding(.vertical, FanousScale.spacingSm).accessibilityIdentifier("decisions-more")
                 }
             }
             .padding(FanousScale.spacingLg)
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
         }
+        .refreshable { await decisions.load() }
         .safeAreaInset(edge: .top, spacing: 0) { filter }
     }
 
-    private var check: AdminCheck.Kind? { model.kind?.check }
+    /// Why the list is short or empty: still loading, not readable, a check that is off, or nothing to do.
+    @ViewBuilder private func notes(_ items: [AdminDecision]) -> some View {
+        let check = decisions.kind?.check
+        let state = check.flatMap(decisions.state)
+        if let check, let state, state == .off || state == .recording { CheckNote(check: check, state: state, model: model) }
+        if let failure = decisions.failure, items.isEmpty {
+            FailureCard(failure: failure) { await decisions.load() }
+        } else {
+            ForEach(decisions.failed) { unread in
+                UnreadLine(kind: unread.kind, failure: unread.failure) { await decisions.load(unread.kind) }
+            }
+            if items.isEmpty {
+                if decisions.isWaiting {
+                    LoadingCard()
+                } else if decisions.failed.isEmpty, state != .off {
+                    NothingCard(
+                        icon: "checkmark.seal", title: l10n("admin.decisions.none"),
+                        message: l10n(decisions.kind == nil ? "admin.decisions.none.message" : "admin.decisions.noneOfKind"))
+                }
+            }
+        }
+    }
 
     private var filter: some View {
         let all = ChoiceChips<AdminDecision.Kind?>.Choice(
-            value: nil, title: l10n("admin.kind.all"), count: DisplayFormat.number(model.open.count, l10n.language),
+            value: nil, title: l10n("admin.kind.all"), count: DisplayFormat.number(model.decisionCount, l10n.language),
             identifier: "kind-all")
-        let kinds = model.access.kinds.map { kind in
-            let isOff = kind.check.map { model.state($0) == .off } ?? false
-            return ChoiceChips<AdminDecision.Kind?>.Choice(
-                value: kind, title: l10n(kind.titleKey), icon: kind.icon,
-                count: isOff ? l10n("admin.check.off") : DisplayFormat.number(model.count(kind), l10n.language),
+        let kinds = decisions.kinds.map { kind in
+            ChoiceChips<AdminDecision.Kind?>.Choice(
+                value: kind, title: l10n(kind.titleKey), icon: kind.icon, count: count(kind),
                 identifier: "kind-\(kind.rawValue)")
         }
-        return ChoiceChips(choices: [all] + kinds, selection: $model.kind).background {
+        return ChoiceChips(choices: [all] + kinds, selection: Bindable(decisions).kind).background {
             FanousSurfaceKind(kind: .page, shape: .rect)
         }
     }
 
-    private func row(_ item: AdminDecision) -> some View {
-        let selected = isWide && item.id == pickedItem?.id
-        return Button {
+    private func count(_ kind: AdminDecision.Kind) -> String? {
+        let count = decisions.count(kind)
+        // A check that is off may still have older items waiting: then their number says more.
+        if kind.check.flatMap(decisions.state) == .off, count ?? 0 == 0 { return l10n("admin.check.off") }
+        return count.map { DisplayFormat.number($0, l10n.language) + (decisions.isAtLeast(kind) ? "+" : "") }
+    }
+
+    private func row(_ item: AdminDecision, isPicked: Bool) -> some View {
+        Button {
             if isWide { picked = item.id } else { model.show(.decision(item.id)) }
         } label: {
-            DecisionRow(item: item, isLate: model.isLate(item), asOf: model.board.figures.asOf)
+            DecisionRow(item: item)
                 .overlay {
-                    if selected { RoundedRectangle(cornerRadius: 18).strokeBorder(Fanous.primary, lineWidth: 2) }
+                    if isPicked { RoundedRectangle(cornerRadius: 18).strokeBorder(Fanous.primary, lineWidth: 2) }
                 }
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAddTraits(isPicked ? .isSelected : [])
         .accessibilityIdentifier("decision-\(item.id)")
+    }
+}
+
+/// One kind that could not be read, above the kinds that could.
+private struct UnreadLine: View {
+    @Environment(\.l10n) private var l10n
+    let kind: AdminDecision.Kind
+    let failure: AdminFailure
+    let retry: () async -> Void
+
+    var body: some View {
+        HStack(spacing: FanousScale.spacingSm) {
+            Image(systemName: failure.icon).accessibilityHidden(true)
+            Text(l10n("admin.decisions.unread", l10n(kind.titleKey))).frame(maxWidth: .infinity, alignment: .leading)
+            Button(l10n("common.retry")) { Task { await retry() } }.buttonStyle(FanousButtonStyle(.secondary))
+        }
+        .fanousFont(.label).foregroundStyle(Fanous.textSecondary)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("unread-\(kind.rawValue)")
     }
 }
 
@@ -87,8 +130,6 @@ struct DecisionsPage: View {
 private struct DecisionRow: View {
     @Environment(\.l10n) private var l10n
     let item: AdminDecision
-    let isLate: Bool
-    let asOf: Date
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -96,14 +137,18 @@ private struct DecisionRow: View {
                 Image(systemName: item.kind.icon).font(.system(size: 13)).accessibilityHidden(true)
                 Text(l10n(item.kind.titleKey))
                 Spacer()
-                Text(isLate ? l10n("admin.late") : Figures.ago(item.since, asOf, l10n.language))
-                    .foregroundStyle(isLate ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textMuted))
+                if item.isLate() {
+                    Text(l10n("admin.late")).foregroundStyle(Fanous.errorText)
+                } else if let since = item.since {
+                    Text(Figures.ago(since, .now, l10n.language)).foregroundStyle(Fanous.textMuted)
+                }
             }
             .fanousFont(.caption).foregroundStyle(Fanous.accent)
-            Text(item.title).fanousFont(.body).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary).lineLimit(2)
-            Text(DisplayFormat.meta([item.by, item.proposal], l10n.language)).fanousFont(.label)
-                .foregroundStyle(Fanous.textSecondary).lineLimit(1)
-            if !item.reasons.isEmpty || item.reports > 1 { ReasonTags(item: item) }
+            Text(item.name(l10n)).fanousFont(.body).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary).lineLimit(2)
+            if let about = item.about(l10n) {
+                Text(about).fanousFont(.label).foregroundStyle(Fanous.textSecondary).lineLimit(1)
+            }
+            if !item.reasons.isEmpty || item.reports > 1 { ReasonTags(item: item, limit: 2) }
         }
         .multilineTextAlignment(.leading)
         .padding(FanousScale.spacingLg)
@@ -114,15 +159,42 @@ private struct DecisionRow: View {
     }
 }
 
+extension AdminDecision {
+    /// What it is, whose, and where; nil when none of it is known.
+    func about(_ l10n: L10n) -> String? {
+        let person = by.isEmpty ? nil : kind == .approvals ? l10n("admin.askedBy", by) : by
+        let line = DisplayFormat.meta(
+            [what.map { l10n.reason("admin.item", $0) }, person, place == by ? nil : place, proposal], l10n.language)
+        return line.isEmpty ? nil : line
+    }
+}
+
+extension L10n {
+    /// A name for a code of the server; one this app does not know yet is shown as words.
+    func reason(_ group: String, _ code: String) -> String {
+        let name = self("\(group).\(code)")
+        guard name.hasPrefix("⟦") else { return name }
+        return (code.split(separator: ".").last.map(String.init) ?? code).replacingOccurrences(of: "_", with: " ")
+    }
+}
+
 struct ReasonTags: View {
     @Environment(\.l10n) private var l10n
     let item: AdminDecision
+    /// Rows show the first ones only.
+    var limit = Int.max
 
     var body: some View {
         FlowLayout(spacing: 6) {
-            ForEach(item.reasons, id: \.self) { reason in tag(l10n("admin.why.\(reason)")) }
+            ForEach(item.reasons.prefix(limit), id: \.self) { reason in tag(name(reason)) }
             if item.reports > 1 { tag(DisplayFormat.counted(item.reports, "admin.reports", l10n)) }
         }
+    }
+
+    private func name(_ reason: String) -> String {
+        // The video check's categories have their names from the review page.
+        reason.hasPrefix("videos.")
+            ? AdminText.category(String(reason.dropFirst(7)), l10n) : l10n.reason("admin.why", reason)
     }
 
     private func tag(_ text: String) -> some View {
@@ -135,146 +207,14 @@ struct ReasonTags: View {
 struct CheckNote: View {
     @Environment(\.l10n) private var l10n
     let check: AdminCheck.Kind
+    let state: AdminCheck.State
     let model: BoardModel
 
     var body: some View {
-        let state = model.state(check)
         NothingCard(
             icon: state == .off ? "power" : "record.circle", title: l10n("admin.check.\(check.rawValue).\(state.rawValue)"),
             message: l10n("admin.check.\(check.rawValue).\(state.rawValue).message"), actionTitle: l10n("admin.check.open")
         ) { model.open(.checks) }
         .accessibilityIdentifier("check-note")
-    }
-}
-
-/// One item with all it takes to decide it; the answers stay in reach at the bottom.
-struct DecisionPage: View {
-    @Environment(\.l10n) private var l10n
-    let item: AdminDecision
-    let model: BoardModel
-    @State private var asks: AdminAnswer?
-
-    var body: some View {
-        BoardPage(columns: false) {
-            VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-                Label(l10n(item.kind.titleKey), systemImage: item.kind.icon).fanousFont(.label).foregroundStyle(Fanous.accent)
-                Text(item.title).fanousFont(.headline).foregroundStyle(Fanous.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                Text(item.by).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
-                if !item.reasons.isEmpty { ReasonTags(item: item) }
-            }
-            if [.videos, .appeals, .kids].contains(item.kind) { StillFrame() }
-            if !item.evidence.isEmpty { evidence }
-            facts
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) { answers }
-        .sheet(item: $asks) { answer in
-            BoardConfirm(
-                title: l10n("admin.answer.\(answer.rawValue)"), message: l10n("admin.answer.\(answer.rawValue).ask", item.title),
-                actionTitle: l10n("admin.answer.\(answer.rawValue)")
-            ) { model.answer(item, answer, l10n) }
-        }
-        .accessibilityElement(children: .contain).accessibilityIdentifier("page-decision")
-    }
-
-    private var evidence: some View {
-        BoardCard(title: l10n("admin.evidence.\(item.kind.rawValue)"), icon: "quote.opening") {
-            DividedRows(items: item.evidence) { line in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(line.text).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    let source = [
-                        line.by, line.seconds.map { l10n("admin.evidence.at", DisplayFormat.duration($0, l10n.language)) },
-                    ]
-                    if source.contains(where: { $0 != nil }) {
-                        Text(DisplayFormat.meta(source, l10n.language)).fanousFont(.caption).foregroundStyle(Fanous.textMuted)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
-            }
-        }
-    }
-
-    private var facts: some View {
-        BoardCard(title: l10n("admin.facts"), icon: "info.circle") {
-            if let proposal = item.proposal { FactLine(name: l10n("admin.fact.\(item.kind.rawValue)"), value: proposal) }
-            FactLine(
-                name: l10n("admin.fact.since"), value: Figures.ago(item.since, model.board.figures.asOf, l10n.language))
-            if let due = item.due {
-                FactLine(
-                    name: l10n("admin.fact.due"), value: Figures.ago(due, model.board.figures.asOf, l10n.language),
-                    isAlert: model.isLate(item))
-            }
-            if item.reports > 0 {
-                FactLine(name: l10n("admin.fact.reports"), value: DisplayFormat.number(item.reports, l10n.language))
-            }
-            if let score = item.score {
-                FactLine(name: l10n("admin.fact.score"), value: DisplayFormat.percent(score, l10n.language))
-            }
-        }
-    }
-
-    private var answers: some View {
-        VStack(spacing: FanousScale.spacingSm) {
-            if item.needsSignIn {
-                Label(l10n("admin.answer.signIn"), systemImage: "person.badge.key").fanousFont(.caption)
-                    .foregroundStyle(Fanous.textSecondary)
-            }
-            HStack(spacing: FanousScale.spacingSm) {
-                ForEach(Array(item.kind.answers.enumerated()), id: \.offset) { index, answer in
-                    Button {
-                        model.answer(item, answer, l10n)
-                    } label: {
-                        Label(l10n("admin.answer.\(answer.rawValue)"), systemImage: answer.icon).lineLimit(1)
-                            .minimumScaleFactor(0.8).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(FanousButtonStyle(index == 0 ? .primary : .secondary))
-                    .accessibilityIdentifier("answer-\(answer.rawValue)")
-                }
-                if !item.kind.moreAnswers.isEmpty {
-                    Menu {
-                        ForEach(item.kind.moreAnswers, id: \.self) { answer in
-                            Button {
-                                asks = answer
-                            } label: {
-                                Label(l10n("admin.answer.\(answer.rawValue)"), systemImage: answer.icon)
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis").frame(width: 44, height: 44).foregroundStyle(Fanous.textPrimary)
-                            .contentShape(Rectangle())
-                    }
-                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-                    .accessibilityLabel(l10n("admin.more")).accessibilityIdentifier("answer-more")
-                }
-            }
-            .frame(maxWidth: 760)
-        }
-        .padding(FanousScale.spacingMd)
-        .frame(maxWidth: .infinity)
-        .background { FanousSurfaceKind(kind: .raised, shape: .rect).ignoresSafeArea(edges: .bottom) }
-    }
-}
-
-extension AdminAnswer: Identifiable {
-    var id: String { rawValue }
-}
-
-/// Where the video plays, blurred until somebody asks to see it, as in the review page.
-private struct StillFrame: View {
-    @Environment(\.l10n) private var l10n
-
-    var body: some View {
-        ZStack {
-            FanousSurfaceKind(kind: .raised, shape: .rounded(18))
-            FanousMotif(.pattern).opacity(0.25).clipShape(RoundedRectangle(cornerRadius: 18))
-            VStack(spacing: FanousScale.spacingSm) {
-                Image(systemName: "eye.slash").font(.system(size: 26)).foregroundStyle(Fanous.accent).accessibilityHidden(true)
-                Text(l10n("admin.still")).fanousFont(.label).foregroundStyle(Fanous.textPrimary)
-            }
-        }
-        .aspectRatio(16 / 9, contentMode: .fit)
-        .accessibilityElement(children: .combine)
     }
 }

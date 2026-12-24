@@ -58,7 +58,9 @@ public enum AdminPage: Equatable, Sendable {
         if parts.count > 1 {
             if first == "decisions", let kind = AdminDecision.Kind(rawValue: parts[1]) {
                 self = .decisions(kind)
-            } else if ["decision", "cause", "job", "person", "channel"].contains(first), ReviewID.isValid(parts[1]) {
+            } else if first == "decision", AdminDecision.parse(parts[1]) != nil {
+                self = .item(first, parts[1])
+            } else if ["cause", "job", "person", "channel"].contains(first), ReviewID.isValid(parts[1]) {
                 self = .item(first, parts[1])
             } else {
                 return nil
@@ -97,11 +99,21 @@ struct AdminAccess: Equatable {
     var kinds: [AdminDecision.Kind] {
         AdminDecision.Kind.allCases.filter { kind in
             switch kind {
-            case .videos, .appeals, .kids: true
-            case .reports, .text, .access, .approvals: isModerator
+            case .videos, .kids: true
+            case .reports, .text, .appeals, .access, .approvals: isModerator
             case .messages: may("contact:read")
             case .categories: may("videos:categories")
             }
+        }
+    }
+
+    /// Those who only read a queue see no answers in it. The others the server offers item by item.
+    func mayAnswer(_ kind: AdminDecision.Kind) -> Bool {
+        switch kind {
+        case .access: may("creators:manage")
+        case .messages: may("contact:manage")
+        case .kids: may("review:decide")
+        case .videos, .appeals, .reports, .text, .approvals, .categories: true
         }
     }
 
@@ -218,49 +230,18 @@ extension AdminDecision.Kind {
         default: nil
         }
     }
-
-    /// The two answers most items get: yes, then no.
-    var answers: [AdminAnswer] {
-        switch self {
-        case .videos, .appeals: [.publish, .keepOffline]
-        case .kids: [.suitable, .notSuitable]
-        case .reports: [.takeDown, .leaveUp]
-        case .text: [.hide, .leaveUp]
-        case .access, .approvals: [.approve, .decline]
-        case .messages: [.reply, .close]
-        case .categories: [.accept, .chooseOther]
-        }
-    }
-
-    /// The rest, behind the More button.
-    var moreAnswers: [AdminAnswer] {
-        switch self {
-        case .videos: [.requestChanges, .escalate]
-        case .appeals: [.escalate]
-        case .kids: [.checkAgain, .chooseOther]
-        case .reports: [.warn, .ban, .delete]
-        case .text: [.ban]
-        case .messages: [.spam]
-        case .access, .approvals, .categories: []
-        }
-    }
 }
 
-/// What a person can decide. The names are the strings' (`admin.answer.<name>` and `.done`).
-enum AdminAnswer: String {
-    case publish, keepOffline, suitable, notSuitable, takeDown, leaveUp, hide, approve, decline, reply, close, accept
-    case chooseOther, requestChanges, escalate, checkAgain, warn, ban, delete, spam
-
+extension AdminAnswer {
     var icon: String {
         switch self {
-        case .publish, .suitable, .approve, .accept: "checkmark.circle"
-        case .keepOffline, .notSuitable, .decline, .close: "xmark.circle"
-        case .takeDown, .hide: "eye.slash"
-        case .leaveUp: "eye"
+        case .suitable, .approve, .accept: "checkmark.circle"
+        case .notSuitable, .decline, .close: "xmark.circle"
+        case .takeDown, .hide, .keepHidden: "eye.slash"
+        case .leaveUp, .putBack: "eye"
+        case .agree: "checkmark"
         case .reply: "arrowshape.turn.up.left"
         case .chooseOther: "folder"
-        case .requestChanges: "pencil.circle"
-        case .escalate: "arrow.up.circle"
         case .checkAgain: "arrow.clockwise"
         case .warn: "exclamationmark.bubble"
         case .ban: "person.crop.circle.badge.xmark"
@@ -269,6 +250,13 @@ enum AdminAnswer: String {
         }
     }
 
-    /// The server wants a sign-in from the last 15 minutes for these.
-    var needsSignIn: Bool { self == .ban || self == .delete }
+    /// Asked again before it counts: what takes something away from a person, or changes who holds something.
+    func isAskedAgain(_ item: AdminDecision) -> Bool {
+        self == .takeDown || item.moreAnswers.contains(self) || (self == .approve && item.kind == .approvals)
+    }
+
+    /// The server may want a sign-in from the last 15 minutes for these.
+    func mayNeedSignIn(_ item: AdminDecision) -> Bool {
+        self == .ban || (item.kind == .approvals && self == .approve)
+    }
 }

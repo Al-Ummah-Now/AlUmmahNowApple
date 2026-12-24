@@ -419,9 +419,14 @@ public struct AdminServices: Sendable {
     /// The auth server's native passkey endpoints, and the issuer they live on.
     public var passkeys: any PasskeyServicing
     public var authIssuer: URL
+    /// The brand's public site, for links to what is decided.
+    public var site: URL
     /// The figures of the overview, the figures page and the widgets.
     public var figures: any AdminFigureReading
-    /// The rest of the app: overview, decisions, errors, people and figures. Nil keeps the app to the review queue: only
+    /// What waits for a person, and the automatic checks that fill some of it.
+    public var decisions: any AdminDecisionServicing
+    public var checks: any AdminCheckServicing
+    /// The rest of the app: errors, people and channels. Nil keeps the app to the review queue: only
     /// fixtures have it until the pages are read from admin-api.
     public var board: (@Sendable (AppLanguage) -> AdminBoard)?
 
@@ -429,7 +434,9 @@ public struct AdminServices: Sendable {
         accounts: any AccountServicing, review: any ReviewServicing, push: any PushRegistering,
         telemetry: any TelemetryServicing = NullTelemetryService.shared,
         passkeys: any PasskeyServicing = NativePasskeyService(), authIssuer: URL = AppEnvironment.qaAuthIssuer,
+        site: URL = AppEnvironment.qa.webBaseURL,
         figures: any AdminFigureReading = SampleAdminFigures(),
+        decisions: any AdminDecisionServicing = SampleAdminDecisions(), checks: any AdminCheckServicing = SampleAdminChecks(),
         board: (@Sendable (AppLanguage) -> AdminBoard)? = nil
     ) {
         self.accounts = accounts
@@ -438,7 +445,10 @@ public struct AdminServices: Sendable {
         self.telemetry = telemetry
         self.passkeys = passkeys
         self.authIssuer = authIssuer
+        self.site = site
         self.figures = figures
+        self.decisions = decisions
+        self.checks = checks
         self.board = board
     }
 }

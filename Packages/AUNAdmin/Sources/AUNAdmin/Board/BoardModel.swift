@@ -20,16 +20,16 @@ final class BoardModel {
     let overview = Fetched<AdminFigures>()
     /// The figures page: the kind and period shown now.
     let figures = Fetched<AdminFigures>()
+    let decisions: DecisionsModel
     private(set) var board: AdminBoard
     let access: AdminAccess
+    let site: URL
     var section: AdminSection {
         didSet { if section != .settings { tab = section } }
     }
     /// The iPhone tab under the settings.
     private(set) var tab: AdminSection
     var paths: [AdminSection: [AdminRoute]] = [:]
-    /// Nil shows every kind.
-    var kind: AdminDecision.Kind?
     var showsJobs = false
     var jobState: AdminJob.State?
     var showsChannels = false
@@ -42,7 +42,6 @@ final class BoardModel {
     /// Which alerts this person gets, and how often the widgets get new numbers.
     var alerts: Set<AdminAlert> = [.reviews, .errors, .approvals, .costBudget, .costSpike]
     var frequency = WidgetFrequency.often
-    private(set) var checks: [AdminCheck.Kind: AdminCheck.State]
     /// Answered here, and so out of the lists.
     private(set) var answered: Set<String> = []
     private let reader: any AdminFigureReading
@@ -51,23 +50,30 @@ final class BoardModel {
     @ObservationIgnored let toasts: ToastCenter
 
     init(
-        figures reader: any AdminFigureReading, source: @escaping @Sendable (AppLanguage) -> AdminBoard,
+        services: AdminServices, source: @escaping @Sendable (AppLanguage) -> AdminBoard,
         language: AppLanguage, profile: StaffProfile?, toasts: ToastCenter,
         onFailure: @escaping (AdminFailure) -> Void = { _ in }
     ) {
-        self.reader = reader
+        reader = services.figures
+        site = services.site
         self.language = language
         self.source = source
         self.toasts = toasts
         let board = source(language)
         self.board = board
         access = AdminAccess(profile)
-        checks = Dictionary(uniqueKeysWithValues: board.checks.map { ($0.kind, $0.state) })
+        decisions = DecisionsModel(
+            service: services.decisions, checks: services.checks, access: access, language: language, toasts: toasts,
+            onFailure: onFailure)
         section = access.sections.first ?? .decisions
         tab = access.sections.first ?? .decisions
         figure = access.figures.first ?? .visits
         showsJobs = !access.seesErrors
         overview.onFailure = onFailure
+        decisions.onAnswered = { [weak self] id in
+            self?.close(.decision(id))
+            Task { [weak self] in await self?.loadOverview() }
+        }
         figures.onFailure = onFailure
     }
 
@@ -77,6 +83,7 @@ final class BoardModel {
         board = source(language)
         await loadOverview()
         if figures.value != nil { await loadFigures() }
+        await decisions.reload(language)
     }
 
     // MARK: Figures
@@ -124,21 +131,6 @@ final class BoardModel {
 
     // MARK: Decisions
 
-    /// What waits, the overdue first and then the longest wait.
-    var open: [AdminDecision] {
-        let kinds = Set(access.kinds)
-        return board.decisions.filter { kinds.contains($0.kind) && !answered.contains($0.id) }.sorted {
-            let late = (isLate($0), isLate($1))
-            return late.0 != late.1 ? late.0 : $0.since < $1.since
-        }
-    }
-
-    var listed: [AdminDecision] { kind.map { kind in open.filter { $0.kind == kind } } ?? open }
-
-    func isLate(_ item: AdminDecision) -> Bool { item.due.map { $0 < board.figures.asOf } ?? false }
-    func count(_ kind: AdminDecision.Kind) -> Int { open.count { $0.kind == kind } }
-    func decision(_ id: String) -> AdminDecision? { board.decisions.first { $0.id == id } }
-
     /// The rows of "Needs you now", as the server counts them.
     var waiting: [AdminWaiting] {
         (overview.value?.waiting.value ?? []).filter { access.sees($0.kind) && !$0.isEmpty }.sorted {
@@ -146,24 +138,30 @@ final class BoardModel {
         }
     }
 
-    func answer(_ item: AdminDecision, _ answer: AdminAnswer, _ l10n: L10n) {
-        finish(item.id, l10n("admin.answer.\(answer.rawValue).done", item.title), l10n)
+    /// How many decisions wait: what the queues say once they are read, before that the overview's counts.
+    var decisionCount: Int {
+        let counted = Dictionary(
+            (overview.value?.waiting.value ?? []).compactMap { row in row.kind.decision.map { ($0, row.count) } },
+            uniquingKeysWith: { first, _ in first })
+        return decisions.kinds.reduce(0) { $0 + (decisions.count($1) ?? counted[$1] ?? 0) }
+    }
+
+    /// Leaves the page of something that is gone.
+    private func close(_ route: AdminRoute) {
+        for section in paths.keys { paths[section]?.removeAll { $0 == route } }
     }
 
     /// Takes something out of the lists, with a way back.
     func finish(_ id: String, _ text: String, _ l10n: L10n) {
         answered.insert(id)
-        paths[section]?.removeAll { $0 == .decision(id) || $0 == .cause(id) || $0 == .job(id) }
+        paths[section]?.removeAll { $0 == .cause(id) || $0 == .job(id) }
         toasts.show(text, actionTitle: l10n("admin.undo")) { [weak self] in self?.answered.remove(id) }
     }
 
-    // MARK: Errors, jobs, checks
+    // MARK: Errors, jobs
 
     var causes: [AdminCause] { board.causes.filter { !answered.contains($0.id) } }
     var failedJobs: [AdminJob] { board.jobs.filter { $0.state == .failed && !answered.contains($0.id) } }
-
-    func state(_ check: AdminCheck.Kind) -> AdminCheck.State { checks[check] ?? .off }
-    func set(_ check: AdminCheck.Kind, _ state: AdminCheck.State) { checks[check] = state }
 
     // MARK: Ways
 
@@ -177,7 +175,7 @@ final class BoardModel {
         case .section(let section): go(section)
         case .decisions(let kind):
             guard access.kinds.contains(kind) else { return }
-            self.kind = kind
+            decisions.kind = kind
             go(.decisions)
         case .jobs:
             guard access.seesJobs else { return }

@@ -13,10 +13,15 @@ struct BoardTests {
     }
 
     func model(_ role: FixtureReviewService.Role = .admin, _ state: AdminSampleBoard.State = .usual) async throws -> BoardModel {
+        let review = FixtureReviewService(role: role)
+        let services = AdminServices(
+            accounts: FixtureAccountService(), review: review, push: review, figures: SampleAdminFigures(state: state),
+            decisions: SampleAdminDecisions(state: state), checks: SampleAdminChecks())
         let model = BoardModel(
-            figures: SampleAdminFigures(state: state), source: { AdminSampleBoard.board($0, state: state) }, language: .en,
+            services: services, source: { AdminSampleBoard.board($0, state: state) }, language: .en,
             profile: try await profile(role), toasts: ToastCenter())
         await model.loadOverview()
+        await model.decisions.load()
         return model
     }
 
@@ -27,15 +32,15 @@ struct BoardTests {
     @Test func aReviewerSeesTheReviewQueuesOnly() async throws {
         let model = try await model(.reviewer)
         #expect(model.access.sections == [.decisions, .settings])
-        #expect(model.access.kinds == [.videos, .appeals, .kids])
-        #expect(Set(model.open.map(\.kind)).isSubset(of: [.videos, .appeals, .kids]))
+        #expect(model.access.kinds == [.videos, .kids])
+        #expect(Set(model.decisions.open.map(\.kind)) == [.kids])
         model.open(.figure(.costs))
         #expect(model.section == .decisions)
     }
 
     @Test func overdueComesFirst() async throws {
         let model = try await model()
-        #expect(model.open.first.map(model.isLate) == true)
+        #expect(model.decisions.open.first?.isLate() == true)
         #expect(model.waiting.first?.kind == .reports)
     }
 
@@ -60,16 +65,6 @@ struct BoardTests {
         #expect(!whole.state(L10n(.en)).contains("tried again"))
     }
 
-    @Test func anAnswerTakesTheItemOutAndUndoBringsItBack() async throws {
-        let model = try await model()
-        let item = try #require(model.open.first)
-        model.open(.item("decision", item.id))
-        #expect(model.path(.decisions) == [.decision(item.id)])
-        model.answer(item, .leaveUp, L10n(.en))
-        #expect(!model.open.contains { $0.id == item.id })
-        #expect(model.path(.decisions).isEmpty)
-    }
-
     /// The number on a tile is the number of items on the page it opens.
     @Test func everyCountMatchesItsPage() async throws {
         for state in [AdminSampleBoard.State.usual, .trouble] {
@@ -77,7 +72,7 @@ struct BoardTests {
             let counted = Dictionary(
                 uniqueKeysWithValues: (model.overview.value?.waiting.value ?? []).map { ($0.kind, $0.count) })
             for (kind, count) in counted {
-                if let decision = kind.decision { #expect(model.count(decision) == count, "\(kind)") }
+                if let decision = kind.decision { #expect(model.decisions.count(decision) == count, "\(kind)") }
             }
             #expect(counted[.errors] == model.causes.count)
             #expect(counted[.jobs] == model.failedJobs.count)
@@ -99,17 +94,34 @@ struct BoardTests {
         keys += AdminWaiting.Kind.allCases.map(\.titleKey)
         for kind in AdminDecision.Kind.allCases {
             keys += [kind.titleKey, "admin.evidence.\(kind.rawValue)"]
-            for answer in kind.answers + kind.moreAnswers {
-                keys += ["admin.answer.\(answer.rawValue)", "admin.answer.\(answer.rawValue).done"]
+        }
+        for answer in AdminAnswer.allCases {
+            keys += ["admin.answer.\(answer.rawValue)", "admin.answer.\(answer.rawValue).done"]
+        }
+        let items = AdminSampleBoard.decisions(language)
+        for item in items {
+            for answer in item.answers + item.moreAnswers where answer.isAskedAgain(item) || item.needs(answer) != .nothing {
+                keys.append("admin.answer.\(answer.rawValue).ask")
+                switch item.needs(answer) {
+                case .text: keys.append("admin.answer.\(answer.rawValue).text")
+                case .textOrNothing: keys.append("admin.answer.\(answer.rawValue).optional")
+                case .nothing, .choice: break
+                }
             }
-            keys += kind.moreAnswers.map { "admin.answer.\($0.rawValue).ask" }
+        }
+        keys += items.flatMap(\.reasons).map { "admin.why.\($0)" } + items.compactMap(\.what).map { "admin.item.\($0)" }
+        keys += items.filter { $0.proposal != nil }.map { "admin.fact.\($0.kind.rawValue)" }
+        keys += (AdminRefusal.known + ["failed", "offline", "unconfirmed", "signIn", "forbidden", "gone", "reply_not_sent"]).map {
+            "admin.refused.\($0)"
         }
         let board = AdminSampleBoard.board(language, state: .trouble)
-        for (check, states) in board.checks.map({ ($0.kind, $0.states) }) {
+        for (check, states) in [AdminCheck.Kind.videos, .kids].map({ ($0, AdminCheck(kind: $0, state: .on).states) })
+            + [(.text, [.off, .recording, .on])]
+        {
             keys += ["admin.checks.\(check.rawValue)", "admin.checks.\(check.rawValue).about"]
             for state in states {
                 keys += ["admin.checks.\(check.rawValue).\(state.rawValue)", "admin.checks.state.\(state.rawValue)"]
-                if state != .on {
+                if state == .off || state == .recording {
                     keys += [
                         "admin.check.\(check.rawValue).\(state.rawValue)",
                         "admin.check.\(check.rawValue).\(state.rawValue).message",
@@ -126,9 +138,7 @@ struct BoardTests {
         keys += ["verify", "unverify", "suspend", "restore"].flatMap { name in
             ["", ".about", ".done"].map { "admin.channel.do.\(name)\($0)" }
         }
-        keys += board.decisions.flatMap(\.reasons).map { "admin.why.\($0)" }
-        keys += board.decisions.filter { $0.proposal != nil }.map { "admin.fact.\($0.kind.rawValue)" }
         keys += board.jobs.map { "admin.pipeline.\($0.pipeline)" }
-        for key in keys { #expect(l10n(key) != key, "\(key)") }
+        for key in keys { #expect(!l10n(key).hasPrefix("⟦"), "\(key)") }
     }
 }

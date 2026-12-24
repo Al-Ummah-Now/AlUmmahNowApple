@@ -1,0 +1,400 @@
+import AUNCoreBridge
+import AUNDesign
+import SwiftUI
+
+/// One item with all it takes to decide it; the answers stay in reach at the bottom. A video in review has its own page,
+/// with the player, the frames and the claim.
+struct DecisionPage: View {
+    @Environment(\.l10n) private var l10n
+    @Environment(CaptureMonitor.self) private var capture
+    let id: String
+    let model: BoardModel
+    let session: AdminSession
+
+    var body: some View {
+        if let (kind, ref) = AdminDecision.parse(id), kind == .videos {
+            ReviewScreen(model: review(ref), capture: capture, isOffline: session.isOffline)
+        } else {
+            DecisionContent(id: id, model: model)
+        }
+    }
+
+    private func review(_ ref: String) -> ReviewModel {
+        let changed: () -> Void = { [weak model] in
+            Task { [weak model] in
+                await model?.decisions.load(.videos)
+                await model?.loadOverview()
+            }
+        }
+        return ReviewModel(
+            id: ref, service: session.services.review, session: session, toasts: model.toasts, l10n: l10n,
+            onUnavailable: { _ in changed() }, onChange: { _ in changed() })
+    }
+}
+
+private struct DecisionContent: View {
+    @Environment(\.l10n) private var l10n
+    let id: String
+    let model: BoardModel
+    @State private var asks: AdminAnswer?
+
+    private var decisions: DecisionsModel { model.decisions }
+
+    var body: some View {
+        let detail = decisions.detail(id)
+        BoardPage(columns: false) {
+            if detail.failure == .missing {
+                NothingCard(
+                    icon: "checkmark.seal", title: l10n("admin.decision.gone"), message: l10n("admin.decision.gone.message")
+                )
+                .accessibilityElement(children: .contain).accessibilityIdentifier("decision-gone")
+            } else {
+                if let item = detail.value ?? decisions.listed(id) { DecisionFacts(item: item, site: model.site) }
+                if let failure = detail.failure {
+                    FailureCard(failure: failure) { await decisions.loadDetail(id) }
+                } else if detail.value == nil {
+                    LoadingCard()
+                }
+            }
+        }
+        // Answers come with the whole item: nobody decides from a row.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if detail.failure != .missing, let item = detail.value {
+                AnswerBar(item: item, decisions: decisions) { answer in asks = answer }
+            }
+        }
+        .sheet(item: $asks) { answer in
+            if let item = detail.value { AnswerSheet(item: item, answer: answer, decisions: decisions) }
+        }
+        .task(id: l10n.language) {
+            decisions.forgetRefusal()
+            await decisions.loadDetail(id)
+        }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("page-decision")
+    }
+}
+
+/// What the item is, what was said about it, and what an answer would change.
+private struct DecisionFacts: View {
+    @Environment(\.l10n) private var l10n
+    @Environment(\.openURL) private var openURL
+    let item: AdminDecision
+    let site: URL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+            Label(l10n(item.kind.titleKey), systemImage: item.kind.icon).fanousFont(.label).foregroundStyle(Fanous.accent)
+            Text(item.name(l10n)).fanousFont(.headline).foregroundStyle(Fanous.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            if let about = item.about(l10n) {
+                Text(about).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
+            }
+            if !item.reasons.isEmpty { ReasonTags(item: item) }
+        }
+        if let picture = item.picture { DecisionPicture(url: picture).id(picture) }
+        if !item.evidence.isEmpty { evidence }
+        if !item.changes.isEmpty { changes }
+        facts
+    }
+
+    private var evidence: some View {
+        BoardCard(title: l10n("admin.evidence.\(item.kind.rawValue)"), icon: "quote.opening") {
+            DividedRows(items: item.evidence) { line in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(line.text).fanousFont(.body).foregroundStyle(Fanous.textPrimary).textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                    let source = [
+                        line.by, line.seconds.map { l10n("admin.evidence.at", DisplayFormat.duration($0, l10n.language)) },
+                    ]
+                    if source.contains(where: { $0 != nil }) {
+                        Text(DisplayFormat.meta(source, l10n.language)).fanousFont(.caption).foregroundStyle(Fanous.textMuted)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private var changes: some View {
+        BoardCard(title: l10n("admin.changes"), icon: "arrow.left.arrow.right") {
+            DividedRows(items: item.changes) { change in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(change.name).fanousFont(.caption).foregroundStyle(Fanous.textMuted)
+                    if change.before != change.after, change.before != .none {
+                        Text(l10n("admin.change.from", change.before.text(l10n))).fanousFont(.label)
+                            .foregroundStyle(Fanous.textSecondary)
+                    }
+                    Text(change.after.text(l10n)).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private var facts: some View {
+        BoardCard(title: l10n("admin.facts"), icon: "info.circle") {
+            if let proposal = item.proposal { FactLine(name: l10n("admin.fact.\(item.kind.rawValue)"), value: proposal) }
+            if let since = item.since {
+                FactLine(name: l10n("admin.fact.since"), value: Figures.ago(since, .now, l10n.language))
+            }
+            if let due = item.due {
+                FactLine(
+                    name: l10n("admin.fact.due"), value: Figures.ago(due, .now, l10n.language), isAlert: item.isLate())
+            }
+            if item.reports > 0 {
+                FactLine(name: l10n("admin.fact.reports"), value: DisplayFormat.number(item.reports, l10n.language))
+            }
+            if let score = item.score {
+                FactLine(name: l10n("admin.fact.score"), value: DisplayFormat.percent(score, l10n.language))
+            }
+            if let path = item.sitePath {
+                BoardDivider()
+                Button(l10n("admin.openOnSite")) { openURL(site.appending(path: "\(l10n.language.rawValue)/\(path)")) }
+                    .buttonStyle(FanousButtonStyle(.secondary))
+                    .accessibilityIdentifier("open-on-site")
+            }
+        }
+    }
+}
+
+extension AdminDecision.Change.Value {
+    func text(_ l10n: L10n) -> String {
+        switch self {
+        case .none: l10n("admin.change.nothing")
+        case .text(let text): text
+        case .number(let number): DisplayFormat.number(number, l10n.language)
+        case .percent(let share): DisplayFormat.percent(share, l10n.language)
+        case .money(let amount, let currency): DisplayFormat.money(amount, currency: currency, l10n.language)
+        case .flag(let flag): l10n(flag ? "admin.change.yes" : "admin.change.no")
+        case .date(let date): DisplayFormat.dateTime(date, l10n.language)
+        case .secret: l10n("admin.change.secret")
+        }
+    }
+}
+
+/// The answers, or why there are none; the reason an answer did not count stays above them.
+private struct AnswerBar: View {
+    @Environment(\.l10n) private var l10n
+    let item: AdminDecision
+    let decisions: DecisionsModel
+    let ask: (AdminAnswer) -> Void
+
+    var body: some View {
+        let (first, more) = decisions.answers(item)
+        VStack(spacing: FanousScale.spacingSm) {
+            if let refusal = decisions.refusal, refusal.id == item.id { RefusalLine(key: refusal.key) }
+            if let closed = decisions.closed(item) {
+                Label(l10n(closed), systemImage: "lock").fanousFont(.label).foregroundStyle(Fanous.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("answers-closed")
+            } else {
+                HStack(spacing: FanousScale.spacingSm) {
+                    ForEach(Array(first.enumerated()), id: \.element) { index, answer in button(answer, isFirst: index == 0) }
+                    if !more.isEmpty { menu(more) }
+                }
+                .disabled(decisions.sending != nil)
+            }
+        }
+        .frame(maxWidth: 760)
+        .padding(FanousScale.spacingMd)
+        .frame(maxWidth: .infinity)
+        .background { FanousSurfaceKind(kind: .raised, shape: .rect).ignoresSafeArea(edges: .bottom) }
+    }
+
+    private func give(_ answer: AdminAnswer) {
+        if answer.isAskedAgain(item) || item.needs(answer) != .nothing {
+            decisions.forgetRefusal()
+            ask(answer)
+        } else {
+            Task { await decisions.answer(item, answer, l10n) }
+        }
+    }
+
+    private func button(_ answer: AdminAnswer, isFirst: Bool) -> some View {
+        Button {
+            give(answer)
+        } label: {
+            Label(l10n("admin.answer.\(answer.rawValue)"), systemImage: answer.icon).lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(FanousButtonStyle(isFirst ? .primary : .secondary))
+        .accessibilityIdentifier("answer-\(answer.rawValue)")
+    }
+
+    private func menu(_ more: [AdminAnswer]) -> some View {
+        Menu {
+            ForEach(more, id: \.self) { answer in
+                Button {
+                    give(answer)
+                } label: {
+                    Label(l10n("admin.answer.\(answer.rawValue)"), systemImage: answer.icon)
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis").frame(width: 44, height: 44).foregroundStyle(Fanous.textPrimary)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .accessibilityLabel(l10n("admin.more")).accessibilityIdentifier("answer-more")
+    }
+}
+
+struct RefusalLine: View {
+    @Environment(\.l10n) private var l10n
+    let key: String
+
+    var body: some View {
+        Label(l10n(key), systemImage: "exclamationmark.triangle").fanousFont(.label).foregroundStyle(Fanous.errorText)
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("answer-refused")
+    }
+}
+
+/// Asks before an answer that takes something away, and for what an answer needs: a reply, a reason or a category. It
+/// stays open until the server has taken the answer, so nothing written is lost.
+private struct AnswerSheet: View {
+    @Environment(\.l10n) private var l10n
+    @Environment(\.dismiss) private var dismiss
+    @Environment(CaptureMonitor.self) private var capture
+    let item: AdminDecision
+    let answer: AdminAnswer
+    let decisions: DecisionsModel
+    @State private var text = ""
+    @State private var choice: String?
+
+    private var needs: AdminAnswer.Needs { item.needs(answer) }
+    private var written: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var isReady: Bool {
+        switch needs {
+        case .nothing, .textOrNothing: true
+        case .text: !written.isEmpty
+        case .choice: choice != nil
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
+                Text(l10n("admin.answer.\(answer.rawValue)")).fanousFont(.title).foregroundStyle(Fanous.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Text(l10n("admin.answer.\(answer.rawValue).ask", item.name(l10n))).fanousFont(.body)
+                    .foregroundStyle(Fanous.textSecondary).fixedSize(horizontal: false, vertical: true)
+                if needs == .text || needs == .textOrNothing { field }
+                if needs == .choice { choices }
+                if answer.mayNeedSignIn(item) {
+                    Label(l10n("admin.answer.signIn"), systemImage: "person.badge.key").fanousFont(.caption)
+                        .foregroundStyle(Fanous.textSecondary)
+                }
+            }
+            .padding(FanousScale.spacingXl)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { buttons }
+        .interactiveDismissDisabled(decisions.sending != nil || !written.isEmpty)
+        .fanousPage()
+        .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
+        #if os(iOS)
+            .presentationDetents(needs == .nothing ? [.medium, .large] : [.large])
+            .presentationBackground { FanousSurfaceKind(kind: .page, shape: .rect) }
+        #else
+            .frame(width: 480, height: needs == .nothing ? 280 : 420)
+        #endif
+        .adminPrivacy(capture)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("answer-sheet")
+    }
+
+    private var field: some View {
+        VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+            let name = l10n("admin.answer.\(answer.rawValue).\(needs == .text ? "text" : "optional")")
+            Text(name).fanousFont(.label).foregroundStyle(Fanous.textPrimary).accessibilityHidden(true)
+            TextField("", text: $text, axis: .vertical).lineLimit(4...12).textFieldStyle(.plain).fanousFont(.body)
+                .foregroundStyle(Fanous.textPrimary).padding(FanousScale.spacingMd)
+                .background { FanousSurfaceKind(kind: .card, shape: .rounded(14)) }
+                .accessibilityLabel(name).accessibilityIdentifier("answer-text")
+        }
+    }
+
+    private var choices: some View {
+        VStack(spacing: 0) {
+            ForEach(item.choices) { option in
+                if option != item.choices.first { BoardDivider() }
+                ChoiceRow(title: option.name, about: nil, selected: option.id == choice) { choice = option.id }
+                    .accessibilityIdentifier("choice-\(option.id)")
+            }
+        }
+    }
+
+    private var buttons: some View {
+        VStack(spacing: FanousScale.spacingSm) {
+            if let refusal = decisions.refusal, refusal.id == item.id { RefusalLine(key: refusal.key) }
+            HStack(spacing: FanousScale.spacingMd) {
+                Button {
+                    dismiss()
+                } label: {
+                    Text(l10n("common.cancel")).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(FanousButtonStyle(.secondary)).keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("answer-cancel")
+                Button {
+                    Task {
+                        let given = await decisions.answer(
+                            item, answer, text: written.isEmpty ? nil : written, choice: choice, l10n)
+                        if given { dismiss() }
+                    }
+                } label: {
+                    ZStack {
+                        Text(l10n("admin.answer.\(answer.rawValue)")).opacity(decisions.sending == nil ? 1 : 0)
+                        if decisions.sending != nil { ProgressView().accessibilityLabel(l10n("common.loading")) }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(FanousButtonStyle(.primary)).disabled(!isReady).accessibilityIdentifier("answer-send")
+            }
+            .disabled(decisions.sending != nil)
+        }
+        .frame(maxWidth: 560)
+        .padding(FanousScale.spacingLg)
+        .frame(maxWidth: .infinity)
+        .background { FanousSurfaceKind(kind: .raised, shape: .rect).ignoresSafeArea(edges: .bottom) }
+    }
+}
+
+/// The video's picture, blurred until somebody asks to see it, as in the review page. Kept in memory only.
+private struct DecisionPicture: View {
+    @Environment(\.l10n) private var l10n
+    let url: URL
+    @State private var image: Image?
+    @State private var isShown = false
+
+    var body: some View {
+        Button {
+            isShown.toggle()
+        } label: {
+            Color.clear.aspectRatio(16 / 9, contentMode: .fit)
+                .background { FanousSurfaceKind(kind: .raised, shape: .rounded(18)) }
+                .overlay {
+                    if let image { image.resizable().scaledToFill().blur(radius: isShown ? 0 : 28, opaque: true) }
+                }
+                .overlay {
+                    if !isShown {
+                        VStack(spacing: FanousScale.spacingSm) {
+                            Image(systemName: "eye.slash").font(.system(size: 26)).foregroundStyle(Fanous.accent)
+                                .accessibilityHidden(true)
+                            Text(l10n("admin.still")).fanousFont(.label).foregroundStyle(Fanous.textPrimary)
+                        }
+                        .padding(FanousScale.spacingMd)
+                        .background { FanousSurfaceKind(kind: .card, shape: .rounded(14)) }
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(l10n(isShown ? "admin.still.hide" : "admin.still"))
+        .accessibilityIdentifier("decision-picture")
+        .task { image = await PrivateImage.load(url) }
+    }
+}
