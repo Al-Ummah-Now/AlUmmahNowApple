@@ -1,5 +1,6 @@
 import AUNCoreBridge
 import AUNDesign
+import AUNWidgetParts
 import SwiftUI
 import WidgetKit
 
@@ -102,22 +103,6 @@ public struct StudioWidgetView: View {
         case .live:
             if let live = channel.live { LiveWidget(context: context, live: live, size: size) }
         }
-    }
-}
-
-/// The app's language, its direction and the site theme, for the content and for the background, which WidgetKit draws
-/// apart from it.
-struct WidgetLook: ViewModifier {
-    let language: AppLanguage
-    let theme: FanousTheme
-
-    func body(content: Content) -> some View {
-        content
-            .environment(\.fanous, theme)
-            .environment(\.widgetTheme, WidgetTheme(theme))
-            .environment(\.l10n, L10n(language))
-            .environment(\.locale, language.locale)
-            .environment(\.layoutDirection, language.isRTL ? .rightToLeft : .leftToRight)
     }
 }
 

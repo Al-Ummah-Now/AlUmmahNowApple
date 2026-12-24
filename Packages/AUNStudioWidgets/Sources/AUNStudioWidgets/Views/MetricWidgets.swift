@@ -1,5 +1,6 @@
 import AUNCoreBridge
 import AUNDesign
+import AUNWidgetParts
 import SwiftUI
 
 /// Views, Subscribers and Watch time: one number, its change and its days.

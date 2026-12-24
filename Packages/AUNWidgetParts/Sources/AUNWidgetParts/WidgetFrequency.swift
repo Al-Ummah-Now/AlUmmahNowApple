@@ -1,14 +1,13 @@
-import AUNCoreBridge
 import Foundation
 
 /// How often the app reads new numbers for its widgets: one choice for all of them, on this device.
 ///
-/// While Studio is open the app keeps to its interval. While it is closed only iOS wakes it, at a time iOS picks, so
-/// the background interval is the earliest moment Studio asks for and never a promise.
+/// While the app is open it keeps to its interval. While it is closed only iOS wakes it, at a time iOS picks, so the
+/// background interval is the earliest moment the app asks for and never a promise.
 public enum WidgetFrequency: String, Codable, CaseIterable, Sendable {
     case nearRealTime, often, balanced, seldom, whenOpen
 
-    /// Between two readings while Studio is on screen; nil reads when Studio opens and not again.
+    /// Between two readings while the app is on screen; nil reads when it opens and not again.
     public var openInterval: TimeInterval? {
         switch self {
         case .nearRealTime: 60
@@ -19,7 +18,7 @@ public enum WidgetFrequency: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// The earliest next reading while Studio is not on screen; nil never asks for one.
+    /// The earliest next reading while the app is not on screen; nil never asks for one.
     public var backgroundInterval: TimeInterval? {
         self == .nearRealTime ? Self.often.openInterval : openInterval
     }
@@ -35,11 +34,4 @@ public enum WidgetFrequency: String, Codable, CaseIterable, Sendable {
 
     /// The strings' key: `widget.updates.<name>` and `.about`.
     public var key: String { "widget.updates.\(rawValue)" }
-}
-
-extension WidgetLive {
-    /// A stream can end any minute, so an older reading no longer says that it is on air.
-    public static let currentFor: TimeInterval = 30 * 60
-
-    public func isCurrent(at now: Date) -> Bool { now.timeIntervalSince(readAt) < Self.currentFor }
 }

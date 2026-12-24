@@ -4,14 +4,16 @@ import WidgetKit
 
 /// The widget's ground: the theme's surface with a warm light at the top, a thin line of gold along the edge and a star
 /// pattern fading out of the far corner.
-struct WidgetGround: View {
+public struct WidgetGround: View {
     @Environment(\.widgetTheme) private var shared
     @Environment(\.layoutDirection) private var direction
     @Environment(\.widgetTextScale) private var scale
-    let kind: StudioWidgetKind
-    let size: WidgetSize
+    /// Where the text lies, at a text scale.
+    let quiet: (Double) -> PatternQuiet
 
-    var body: some View {
+    public init(quiet: @escaping (Double) -> PatternQuiet = { _ in .none }) { self.quiet = quiet }
+
+    public var body: some View {
         let colors = shared.theme.colors
         ZStack {
             LinearGradient(
@@ -24,7 +26,7 @@ struct WidgetGround: View {
                 center: .topLeading, startRadius: 0, endRadius: 220)
             StarPattern(
                 color: StarPattern.gold(shared.theme), place: .corner(rtl: direction == .rightToLeft),
-                quiet: PatternQuiet(kind: kind, size: size, scale: scale))
+                quiet: quiet(scale))
             ContainerRelativeShape().strokeBorder(
                 LinearGradient(
                     colors: [Color(colors.primary).opacity(0.65), Color(colors.primary).opacity(0.08)], startPoint: .top,
@@ -36,51 +38,43 @@ struct WidgetGround: View {
 
 /// Where a widget's text lies on the pattern, which is quieter there. WidgetKit draws the ground apart from the text, so
 /// the ground knows the places by the widget's layout.
-struct PatternQuiet: Equatable {
+public struct PatternQuiet: Equatable, Sendable {
     /// An ellipse, `x` measured from the trailing edge.
-    struct Area: Equatable {
-        var x: CGFloat
-        var y: CGFloat
-        var width: CGFloat
-        var height: CGFloat
+    public struct Area: Equatable, Sendable {
+        public var x: CGFloat
+        public var y: CGFloat
+        public var width: CGFloat
+        public var height: CGFloat
+
+        public init(x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat) {
+            self.x = x
+            self.y = y
+            self.width = width
+            self.height = height
+        }
     }
 
     /// How much of the pattern is left behind text.
     static let left = 0.4
 
     /// Of the whole pattern: a widget with rows of text up to the far edge has no empty corner.
-    var strength = 1.0
-    var areas: [Area] = []
+    public var strength = 1.0
+    public var areas: [Area] = []
     /// The lines at the bottom, with the time of the numbers.
-    var foot: CGFloat = 0
+    public var foot: CGFloat = 0
 
-    static let none = PatternQuiet()
+    public static let none = PatternQuiet()
 
-    private init() {}
-
-    init(kind: StudioWidgetKind, size: WidgetSize, scale: Double) {
-        let grown = max(1, scale)
-        foot = 16 + 18 * grown
-        switch (kind, size) {
-        case (.overview, .small): foot = 16 + 56 * grown
-        case (.live, .small): foot = 16 + 36 * grown
-        case (.views, .small), (.subscribers, .small), (.watchTime, .small):
-            // The change stands under the number, on the near side.
-            areas = [Area(x: 120, y: 84, width: 130 * grown, height: 40 * grown)]
-        case (.views, _), (.subscribers, _), (.watchTime, _):
-            // The channel's name with the change and its note under it.
-            let bottom = (size == .large ? 88 : 78) * grown
-            areas = [Area(x: 62 * grown, y: 8 + bottom / 2, width: 210 * grown, height: bottom + 32)]
-        case (.latest, .large): areas = [Area(x: 62 * grown, y: 24 * grown, width: 200 * grown, height: 50 * grown)]
-        case (.overview, .large): break
-        default: strength = 0.6
-        }
+    public init(strength: Double = 1, areas: [Area] = [], foot: CGFloat = 0) {
+        self.strength = strength
+        self.areas = areas
+        self.foot = foot
     }
 }
 
 /// Eight-pointed stars in interlaced bands (`StarLattice`): only the two edges of each band are drawn, and they open into
 /// each other where bands cross. Not drawn where the system recolours the widget or the person asked for a plainer screen.
-struct StarPattern: View {
+public struct StarPattern: View {
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
@@ -88,7 +82,13 @@ struct StarPattern: View {
     let place: StarLattice.Place
     var quiet = PatternQuiet.none
 
-    var body: some View {
+    public init(color: Color, place: StarLattice.Place, quiet: PatternQuiet = .none) {
+        self.color = color
+        self.place = place
+        self.quiet = quiet
+    }
+
+    public var body: some View {
         if Self.isShown(mode: mode, contrast: contrast, reducesTransparency: reducesTransparency) {
             Canvas { context, size in draw(StarLattice.of(size, place), in: &context, size) }
                 .accessibilityHidden(true)
@@ -101,7 +101,7 @@ struct StarPattern: View {
     }
 
     /// The theme's gold that shows on its ground.
-    static func gold(_ theme: FanousTheme) -> Color { Color(theme.isDark ? theme.colors.primary : theme.colors.motif) }
+    public static func gold(_ theme: FanousTheme) -> Color { Color(theme.isDark ? theme.colors.primary : theme.colors.motif) }
 
     private func draw(_ lattice: StarLattice, in context: inout GraphicsContext, _ size: CGSize) {
         context.opacity = quiet.strength

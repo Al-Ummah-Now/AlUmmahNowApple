@@ -5,6 +5,7 @@ import SwiftUI
 import Testing
 
 @testable import AUNStudioWidgets
+@testable import AUNWidgetParts
 
 struct WidgetNumbersTests {
     private func days(_ count: Int) -> WidgetDays {

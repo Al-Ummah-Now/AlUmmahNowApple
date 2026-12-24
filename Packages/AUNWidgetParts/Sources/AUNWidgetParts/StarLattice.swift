@@ -3,8 +3,8 @@ import os
 
 /// The lines and stars of the widgets' pattern for one size: an eight-pointed star in every cell of a square grid, its
 /// lines running on into the next cells. The Android and Windows widgets draw the same tile.
-struct StarLattice: Sendable {
-    enum Place: Hashable, Sendable {
+public struct StarLattice: Sendable {
+    public enum Place: Hashable, Sendable {
         /// Fades out of the top corner on the trailing side.
         case corner(rtl: Bool)
         /// Around a star in the middle, for the art of a video without a picture.

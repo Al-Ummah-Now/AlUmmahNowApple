@@ -36,6 +36,7 @@ packages:
   AUNFeatures: {path: Packages/AUNFeatures}
   AUNStudio: {path: Packages/AUNStudio}
   AUNStudioWidgets: {path: Packages/AUNStudioWidgets}
+  AUNWidgetParts: {path: Packages/AUNWidgetParts}
   AUNCoreKit: {path: Packages/AUNCoreKit}
   AUNAccount: {path: Packages/AUNAccount}
   AUNAdmin: {path: Packages/AUNAdmin}
@@ -422,6 +423,7 @@ targets:
         NSExtension: {NSExtensionPointIdentifier: com.apple.widgetkit-extension}
     dependencies: &widgetPackages
       - package: AUNStudioWidgets
+      - package: AUNWidgetParts
       - package: AUNDesign
       - package: AUNCoreBridge
     scheme: {}

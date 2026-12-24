@@ -4,6 +4,7 @@ import SwiftUI
 import Testing
 
 @testable import AUNStudioWidgets
+@testable import AUNWidgetParts
 
 /// Larger text takes lines out of a widget; it never makes text smaller than it is at the default size, and never leaves
 /// the box.

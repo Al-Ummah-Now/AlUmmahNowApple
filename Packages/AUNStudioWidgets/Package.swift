@@ -8,9 +8,15 @@ let package = Package(
     defaultLocalization: "en",
     platforms: [.iOS(.v17), .tvOS(.v17), .macOS(.v14)],
     products: [.library(name: "AUNStudioWidgets", targets: ["AUNStudioWidgets"])],
-    dependencies: [.package(path: "../AUNCoreBridge"), .package(path: "../AUNDesign")],
+    dependencies: [
+        .package(path: "../AUNCoreBridge"), .package(path: "../AUNDesign"), .package(path: "../AUNWidgetParts"),
+    ],
     targets: [
-        .target(name: "AUNStudioWidgets", dependencies: ["AUNCoreBridge", "AUNDesign"]),
-        .testTarget(name: "AUNStudioWidgetsTests", dependencies: ["AUNStudioWidgets"]),
+        .target(name: "AUNStudioWidgets", dependencies: ["AUNCoreBridge", "AUNDesign", "AUNWidgetParts"]),
+        .testTarget(
+            name: "AUNStudioWidgetsTests",
+            dependencies: [
+                "AUNStudioWidgets", "AUNWidgetParts", .product(name: "AUNWidgetFrames", package: "AUNWidgetParts"),
+            ]),
     ]
 )

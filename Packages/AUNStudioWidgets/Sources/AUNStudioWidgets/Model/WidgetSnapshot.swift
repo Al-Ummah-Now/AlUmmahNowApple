@@ -1,4 +1,5 @@
 import AUNCoreBridge
+import AUNWidgetParts
 import Foundation
 
 /// Everything the widgets show, as the app last left it: numbers and public titles, no account and no token. The widget

@@ -1,66 +1,10 @@
 import AUNCoreBridge
 import AUNDesign
+import AUNWidgetFrames
 import SwiftUI
 
 @testable import AUNStudioWidgets
-
-/// A dusk or a day to stand in for the person's own wallpaper.
-struct FrameWallpaper: View {
-    let dark: Bool
-
-    var body: some View {
-        Canvas { context, size in
-            let sky =
-                dark
-                ? [
-                    Color(red: 0.03, green: 0.06, blue: 0.14), Color(red: 0.2, green: 0.17, blue: 0.3),
-                    Color(red: 0.5, green: 0.33, blue: 0.3),
-                ]
-                : [
-                    Color(red: 0.55, green: 0.73, blue: 0.86), Color(red: 0.85, green: 0.88, blue: 0.88),
-                    Color(red: 0.97, green: 0.85, blue: 0.7),
-                ]
-            context.fill(
-                Path(CGRect(origin: .zero, size: size)),
-                with: .linearGradient(Gradient(colors: sky), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height * 0.8)))
-            for hill in 0..<4 {
-                let base = size.height * (0.62 + 0.1 * CGFloat(hill))
-                let path = Path { path in
-                    path.move(to: CGPoint(x: 0, y: size.height))
-                    for step in 0...60 {
-                        let x = CGFloat(step) / 60
-                        let y = base + sin(x * (3 + CGFloat(hill)) + CGFloat(hill) * 1.8) * size.height * 0.05
-                        path.addLine(to: CGPoint(x: x * size.width, y: y))
-                    }
-                    path.addLine(to: CGPoint(x: size.width, y: size.height))
-                }
-                let depth = 0.32 - 0.07 * Double(hill)
-                context.fill(
-                    path,
-                    with: .color(
-                        dark
-                            ? Color(red: depth * 0.8, green: depth * 0.62, blue: depth)
-                            : Color(red: 0.4 + depth, green: 0.45 + depth, blue: 0.42 + depth * 0.7)))
-            }
-        }
-    }
-}
-
-/// Real drawings of the widgets on a made-up screen. The strip under it says so: it is no photograph of a Home Screen.
-struct ComposedScene<Screen: View>: View {
-    let size: CGSize
-    let arabic: Bool
-    @ViewBuilder let screen: Screen
-
-    var body: some View {
-        VStack(spacing: 0) {
-            screen.frame(width: size.width, height: size.height).clipped()
-            Text(verbatim: "Composed picture: the widgets’ own drawings on a made-up screen, with made-up numbers")
-                .font(.system(size: 11)).foregroundStyle(.white).frame(width: size.width, height: 26).background(.black)
-        }
-        .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
-    }
-}
+@testable import AUNWidgetParts
 
 struct FramePhone: View {
     let data: WidgetSnapshot

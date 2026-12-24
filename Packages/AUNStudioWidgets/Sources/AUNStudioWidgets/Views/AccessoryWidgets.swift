@@ -1,5 +1,6 @@
 import AUNCoreBridge
 import AUNDesign
+import AUNWidgetParts
 import SwiftUI
 import WidgetKit
 
