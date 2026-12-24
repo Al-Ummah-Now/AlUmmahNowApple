@@ -76,25 +76,27 @@ final class AdminScreenshots: XCTestCase {
     @MainActor
     private func shoot(_ pages: [Page]) {
         for language in StoreScreenshot.languages {
-            for page in pages {
-                let app = StoreScreenshot.launch(
-                    language, "dark",
-                    extra: [
-                        "-AUNFixtureSignedIn", "YES", "-AUNFixtureRole", page.role, "-AUNFixtureBoard", page.board,
-                        "-AUNFixtureBoardFailure", page.failure,
-                        "-AUNAdminPage", page.path, "-AUNFixtureCapturable", "YES", "-AUNWindowWidth", "1280",
-                        "-AUNWindowHeight", "800",
-                    ])
-                let opened = app.descendants(matching: .any).matching(identifier: page.identifier).firstMatch
-                XCTAssertTrue(opened.waitForExistence(timeout: 30), "\(page.name) did not open")
-                settle()
-                keep(app, "\(page.name)-\(language)")
-                if page.scrolls {
-                    scrollDown(app)
-                    keep(app, "\(page.name)-more-\(language)")
+            for theme in StoreScreenshot.themes {
+                for page in pages {
+                    let app = StoreScreenshot.launch(
+                        language, theme,
+                        extra: [
+                            "-AUNFixtureSignedIn", "YES", "-AUNFixtureRole", page.role, "-AUNFixtureBoard", page.board,
+                            "-AUNFixtureBoardFailure", page.failure,
+                            "-AUNAdminPage", page.path, "-AUNFixtureCapturable", "YES", "-AUNWindowWidth", "1280",
+                            "-AUNWindowHeight", "800",
+                        ])
+                    let opened = app.descendants(matching: .any).matching(identifier: page.identifier).firstMatch
+                    XCTAssertTrue(opened.waitForExistence(timeout: 30), "\(page.name) did not open")
+                    settle()
+                    keep(app, "\(page.name)-\(theme)-\(language)")
+                    if page.scrolls {
+                        scrollDown(app)
+                        keep(app, "\(page.name)-more-\(theme)-\(language)")
+                    }
+                    // The pictures are taken by now: a simulator that is slow to close the app must not cost them.
+                    XCTExpectFailure("the simulator did not close the app in time", options: .nonStrict()) { app.terminate() }
                 }
-                // The pictures are taken by now: a simulator that is slow to close the app must not cost them.
-                XCTExpectFailure("the simulator did not close the app in time", options: .nonStrict()) { app.terminate() }
             }
         }
     }

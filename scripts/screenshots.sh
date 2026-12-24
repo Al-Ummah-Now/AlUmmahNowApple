@@ -10,7 +10,7 @@
 # studio-widgets-* are review pictures of Studio's widgets (WidgetFrames, WidgetScreenshots), not store frames and not in
 # `all`: <out>/<app>/<folder>/<name>.png. admin-* are the same for the Admin app: its pages (AdminScreenshots) and its
 # widgets (AdminWidgetFrames).
-# Phones get dark and light; the other devices dark (AUN_SCREENSHOT_THEMES overrides).
+# Phones and the Admin app get dark and light; the other devices dark (AUN_SCREENSHOT_THEMES overrides).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -250,17 +250,17 @@ admin_ipad() {
   dyld_cache iOS "$IOS_OS"
   local udid
   udid=$(simulator "$IPAD" iOS "$IOS_OS")
-  shoot admin-ipad AdminIOS "platform=iOS Simulator,id=$udid" ipad dark "$udid"
+  shoot admin-ipad AdminIOS "platform=iOS Simulator,id=$udid" ipad dark,light "$udid"
 }
 admin_iphone() {
   dyld_cache iOS "$IOS_OS"
   local udid
   udid=$(simulator "$IPHONE" iOS "$IOS_OS")
-  shoot admin-iphone AdminIOS "platform=iOS Simulator,id=$udid" iphone dark "$udid"
+  shoot admin-iphone AdminIOS "platform=iOS Simulator,id=$udid" iphone dark,light "$udid"
 }
 admin_mac() {
   hidpi_display
-  shoot admin-mac AdminMac "platform=macOS" mac dark
+  shoot admin-mac AdminMac "platform=macOS" mac dark,light
 }
 
 case "$WHAT" in

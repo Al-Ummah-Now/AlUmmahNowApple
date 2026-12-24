@@ -53,12 +53,15 @@ jobs:
           else
             apps=$(jq -cn --arg app "$APP" '[$app]')
           fi
-          # Keep each iOS review device and locale in its own job, with one artifact assembled below.
+          # Keep each iOS review device and locale in its own job, with one artifact assembled below. The Admin app's
+          # pages in both appearances outgrow one step, so each language is a job (and an artifact) of its own.
           captures=$(jq -c --arg review "$REVIEW" '[
             .[] as $app |
             if $app == "viewer-ios" and $review == "true" then
               ["iphone", "ipad"][] as $device | ["en", "ar"][] as $language |
               {app: $app, device: $device, language: $language, name: "\($app) (\($device), \($language))"}
+            elif $app == "admin-iphone" or $app == "admin-ipad" then
+              ["en", "ar"][] as $language | {app: $app, language: $language, name: "\($app) (\($language))"}
             else
               {app: $app, name: $app}
             end
@@ -157,13 +160,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success() || failure()
         with:
-          name: store-screenshots-${{ matrix.app }}${{ matrix.device && format('-{0}-{1}', matrix.device, matrix.language) || '' }}
+          name: store-screenshots-${{ matrix.app }}${{ matrix.device && format('-{0}', matrix.device) || '' }}${{ matrix.language && format('-{0}', matrix.language) || '' }}
           path: build/screenshots/${{ matrix.app }}
           retention-days: 30
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: screenshot-results-${{ matrix.app }}${{ matrix.device && format('-{0}-{1}', matrix.device, matrix.language) || '' }}
+          name: screenshot-results-${{ matrix.app }}${{ matrix.device && format('-{0}', matrix.device) || '' }}${{ matrix.language && format('-{0}', matrix.language) || '' }}
           path: build/screenshot-results/*.xcresult
           retention-days: 7
 
