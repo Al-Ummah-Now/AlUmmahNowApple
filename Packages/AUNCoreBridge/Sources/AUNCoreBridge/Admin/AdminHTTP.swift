@@ -83,6 +83,7 @@ struct AdminHTTP: Sendable {
         case (409, _):
             return ReviewError.alreadyDecided(decision: body?.decision, byName: body?.decidedByName, at: body?.decidedAt)
         case (403, _): return CoreError.forbidden
+        case (404, "feature_off"): return CoreError.featureOff
         case (404, _): return CoreError.notFound
         default: return CoreError.http(status: status)
         }

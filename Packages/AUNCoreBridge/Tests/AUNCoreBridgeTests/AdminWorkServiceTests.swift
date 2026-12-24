@@ -157,6 +157,17 @@ struct AdminWorkServiceTests {
         #expect(log.all.last?.value(forHTTPHeaderField: "Idempotency-Key") == "one")
     }
 
+    /// The jobs page has its own switch on the server, and its answers another one.
+    @Test func jobsThatAreSwitchedOffSaySo() async throws {
+        let list = service([:], refusals: ["/api/ops/jobs": (404, "feature_off")])
+        await #expect(throws: CoreError.featureOff) { try await list.jobs(.en) }
+        let service = service(
+            ["/api/ops/jobs/x:1": Self.job("x:1", "failed", more: Self.actions)],
+            refusals: ["/api/ops/jobs/x:1/retry": (404, "feature_off")])
+        let job = try await service.job("x:1", .en)
+        await #expect(throws: AdminRefusal(code: "job_actions_off")) { try await service.ask(.retry, of: job, key: "one") }
+    }
+
     @Test func aJobSaysWhyNothingCanBeDone() async throws {
         let off =
             #","actions":{"retry":{"allowed":false,"why":"pipeline_off"},"cancel":{"allowed":false,"why":"state"}}"#

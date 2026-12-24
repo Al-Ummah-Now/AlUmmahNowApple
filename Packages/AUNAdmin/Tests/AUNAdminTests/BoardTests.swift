@@ -36,6 +36,8 @@ struct BoardTests {
         let model = try await model(.reviewer)
         #expect(model.access.sections == [.decisions, .settings])
         #expect(model.access.kinds == [.videos, .kids])
+        // The server keeps change requests from moderators.
+        #expect(!(try await self.model(.moderator).access.kinds.contains(.approvals)))
         #expect(Set(model.decisions.open.map(\.kind)) == [.kids])
         model.open(.figure(.costs))
         #expect(model.section == .decisions)
@@ -100,6 +102,43 @@ struct BoardTests {
         model.open(.item("decision", "reports-r1"))
         #expect(model.openReviewID == nil)
         model.open(.section(.overview))
+        #expect(model.openReviewID == nil)
+    }
+
+    /// Two videos wait; the samples have none, because their check is off.
+    private struct Videos: AdminDecisionServicing {
+        private let sample = SampleAdminDecisions()
+
+        func list(_ kind: AdminDecision.Kind, _ language: AppLanguage) async throws -> AdminDecisionList {
+            guard kind == .videos else { return try await sample.list(kind, language) }
+            let items = ["one", "two"].map { AdminDecision(kind: .videos, ref: $0, title: $0, since: .now, answers: []) }
+            return AdminDecisionList(items: items, total: items.count)
+        }
+
+        func detail(_ kind: AdminDecision.Kind, _ ref: String, _ language: AppLanguage) async throws -> AdminDecision {
+            AdminDecision(kind: kind, ref: ref, title: ref, since: .now, answers: [])
+        }
+
+        func decide(
+            _ item: AdminDecision, _ answer: AdminAnswer, text: String?, choice: String?
+        ) async throws -> AdminDecisionOutcome { throw CoreError.forbidden }
+    }
+
+    /// On a wide screen the item lies beside the list, chosen or not.
+    @Test func aCaptureKnowsTheReviewBesideTheList() async throws {
+        let review = FixtureReviewService(role: .admin)
+        let model = BoardModel(
+            services: AdminServices(accounts: FixtureAccountService(), review: review, push: review, decisions: Videos()),
+            language: .en, profile: try await profile(.admin), toasts: ToastCenter())
+        await model.decisions.load()
+        model.decisions.kind = .videos
+        model.open(.section(.decisions))
+        #expect(model.openReviewID == nil)
+        model.isWide = true
+        #expect(model.openReviewID == "one")
+        model.decisions.picked = "videos-two"
+        #expect(model.openReviewID == "two")
+        model.open(.section(.errors))
         #expect(model.openReviewID == nil)
     }
 

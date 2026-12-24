@@ -3267,6 +3267,8 @@
 "admin.state.offline.message" = "اتصل بالإنترنت ثم أعد المحاولة.";
 "admin.state.forbidden" = "لا تملك صلاحية الوصول";
 "admin.state.forbidden.message" = "دورك لا يشمل هذه الصفحة. يمكن لمشرف عام تغييره.";
+"admin.state.off" = "مُوقَف";
+"admin.state.off.message" = "هذا الجزء مُوقَف في إعدادات الإدارة على الويب. يمكن لمشرف عام تشغيله من هناك.";
 "admin.state.unavailable" = "لا أرقام الآن";
 "admin.state.unavailable.message" = "لم يتمكن الخادم من قراءتها. أعد المحاولة بعد بضع دقائق.";
 "admin.state.old" = "غير محدَّث: هذه أرقام %@";

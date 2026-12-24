@@ -15,6 +15,8 @@ final class DecisionsModel {
 
     /// Nil shows every kind.
     var kind: AdminDecision.Kind?
+    /// Chosen in the list where the item lies beside it.
+    var picked: String?
     let kinds: [AdminDecision.Kind]
     let checks = Fetched<[AdminCheck]>()
 
@@ -115,6 +117,12 @@ final class DecisionsModel {
                 let late = ($0.isLate(now), $1.isLate(now))
                 return late.0 != late.1 ? late.0 : ($0.since ?? .distantPast) < ($1.since ?? .distantPast)
             }
+    }
+
+    /// The item beside the list: the chosen one, else the first.
+    var beside: AdminDecision? {
+        let items = open
+        return items.first { $0.id == picked } ?? items.first
     }
 
     private var shown: [AdminDecision.Kind] { kind.map { [$0] } ?? kinds }

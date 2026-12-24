@@ -34,6 +34,8 @@ final class BoardModel {
     /// The iPhone tab under the settings.
     private(set) var tab: AdminSection
     var paths: [AdminSection: [AdminRoute]] = [:]
+    /// A sidebar instead of tabs, and an item beside its list.
+    var isWide = false
     var showsJobs = false
     var showsChannels = false
     var figure: AdminFigure = .costs {
@@ -172,9 +174,13 @@ final class BoardModel {
 
     /// The review of a video on screen now, for the record of screenshots and recordings.
     var openReviewID: String? {
-        guard case .decision(let id)? = path(section).last, let item = AdminDecision.parse(id), item.kind == .videos else {
-            return nil
-        }
+        let id: String? =
+            switch path(section).last {
+            case .decision(let id): id
+            case nil where section == .decisions && isWide: decisions.beside?.id
+            default: nil
+            }
+        guard let id, let item = AdminDecision.parse(id), item.kind == .videos else { return nil }
         return item.ref
     }
 

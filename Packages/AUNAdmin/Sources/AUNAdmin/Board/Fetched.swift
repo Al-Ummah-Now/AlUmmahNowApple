@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Why something could not be read or done.
 enum AdminFailure: Equatable {
-    case offline, forbidden, signedOut, passkey, missing, server
+    case offline, forbidden, signedOut, passkey, missing, off, server
 
     init(_ error: any Error) {
         switch error {
@@ -14,6 +14,7 @@ enum AdminFailure: Equatable {
         case CoreError.forbidden, ReviewError.notStaff: self = .forbidden
         case CoreError.signInRequired: self = .signedOut
         case CoreError.notFound: self = .missing
+        case CoreError.featureOff: self = .off
         case ReviewError.passkeyRequired: self = .passkey
         case let refusal as AdminRefusal where refusal.code == "passkey_required": self = .passkey
         case let refusal as AdminRefusal where refusal.itemHasChanged: self = .missing
@@ -25,6 +26,7 @@ enum AdminFailure: Equatable {
         switch self {
         case .offline: "offline"
         case .forbidden: "forbidden"
+        case .off: "off"
         // The session closes the app on its own; until it has, the page says that loading failed.
         case .signedOut, .passkey, .missing, .server: "failed"
         }
@@ -34,6 +36,7 @@ enum AdminFailure: Equatable {
         switch self {
         case .offline: "wifi.slash"
         case .forbidden: "lock"
+        case .off: "power"
         case .signedOut, .passkey, .missing, .server: "exclamationmark.arrow.triangle.2.circlepath"
         }
     }
@@ -69,8 +72,8 @@ final class Fetched<Value: Sendable> {
                 let why = AdminFailure(error)
                 AUNLog.admin.error("Reading failed: \(why.name, privacy: .public)")
                 failure = why
-                // What a person may no longer see goes away at once.
-                if [.forbidden, .signedOut, .passkey].contains(why) || !keepsOld { value = nil }
+                // What a person may no longer see goes away at once, and so does what has been switched off.
+                if [.forbidden, .signedOut, .passkey, .off].contains(why) || !keepsOld { value = nil }
                 onFailure(why)
             }
         }

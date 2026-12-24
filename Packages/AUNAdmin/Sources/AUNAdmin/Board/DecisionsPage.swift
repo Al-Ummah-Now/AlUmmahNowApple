@@ -8,7 +8,6 @@ struct DecisionsPage: View {
     let model: BoardModel
     let session: AdminSession
     let isWide: Bool
-    @State private var picked: String?
 
     private var decisions: DecisionsModel { model.decisions }
 
@@ -16,7 +15,7 @@ struct DecisionsPage: View {
         let items = decisions.open
         Group {
             // With nothing to pick the list says why, across the whole page.
-            if isWide, let item = items.first(where: { $0.id == picked }) ?? items.first {
+            if isWide, let item = decisions.beside {
                 HStack(spacing: 0) {
                     list(items, picked: item.id).frame(width: 400)
                     Rectangle().fill(Fanous.divider).frame(width: 1).ignoresSafeArea(edges: .bottom)
@@ -95,7 +94,7 @@ struct DecisionsPage: View {
 
     private func row(_ item: AdminDecision, isPicked: Bool) -> some View {
         Button {
-            if isWide { picked = item.id } else { model.show(.decision(item.id)) }
+            if isWide { decisions.picked = item.id } else { model.show(.decision(item.id)) }
         } label: {
             DecisionRow(item: item)
                 .overlay {

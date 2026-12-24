@@ -68,6 +68,16 @@ struct FetchedTests {
         }
         #expect(AdminFailure(CoreError.http(status: 500)) == .server)
         #expect(AdminFailure(CoreError.decoding) == .server)
+        #expect(AdminFailure(CoreError.featureOff) == .off)
+    }
+
+    /// A part of the site that is switched off says so, over no old numbers.
+    @Test func whatIsSwitchedOffGoesAway() async {
+        let source = Fetched<Int>()
+        await source.load { 1 }
+        await source.load { throw CoreError.featureOff }
+        #expect((source.value, source.failure) == (nil, .off))
+        for language in AppLanguage.allCases { #expect(L10n(language).found("admin.state.off.message") != nil) }
     }
 
     private func services(_ figures: SampleAdminFigures) -> AdminServices {
