@@ -104,13 +104,30 @@ struct AdminWidgetMessage: View {
 
 struct AdminWidgetHeader: View {
     @Environment(\.l10n) private var l10n
+    @Environment(\.widgetTextScale) private var scale
     let kind: AdminWidgetKind
     var note: String?
 
+    /// In large text the name needs its sign's room.
     var body: some View {
+        if scale > 1 {
+            ViewThatFits(in: .horizontal) {
+                line(showsSign: true)
+                line(showsSign: false)
+            }
+        } else {
+            line(showsSign: true)
+        }
+    }
+
+    private func line(showsSign: Bool) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: kind.icon).widgetText(.body, weight: .semibold).foregroundStyle(Fanous.accent).widgetAccentable()
-            Text(l10n(kind.titleKey)).widgetText(.title).foregroundStyle(Fanous.textPrimary).layoutPriority(1)
+            if showsSign {
+                Image(systemName: kind.icon).widgetText(.body, weight: .semibold).foregroundStyle(Fanous.accent)
+                    .widgetAccentable()
+            }
+            Text(l10n(kind.titleKey)).widgetText(.title, neverCut: scale > 1).foregroundStyle(Fanous.textPrimary)
+                .layoutPriority(1)
             Spacer(minLength: 0)
             if let note { Text(note).widgetText(.note).foregroundStyle(Fanous.textSecondary) }
         }
@@ -143,7 +160,10 @@ struct AdminFaceView: View {
             AdminWidgetHeader(kind: kind)
             if face.headline == nil {
                 Spacer(minLength: 0)
-                ForEach(face.rows.prefix(4 - step)) { line($0, detailed: false) }
+                let rows = Array(face.rows.prefix(4 - step))
+                AdminWidgetEven(rows: rows, columns: 1) {
+                    VStack(alignment: .leading, spacing: 2) { ForEach(rows) { line($0, detailed: false) } }
+                }
                 Spacer(minLength: 0)
             } else {
                 figure(.figure)
@@ -173,7 +193,8 @@ struct AdminFaceView: View {
         return VStack(alignment: .leading, spacing: 4) {
             AdminWidgetHeader(kind: kind, note: face.headline == nil ? face.caption : nil)
             if face.headline == nil {
-                columns(Array(face.rows.prefix(step == 0 ? 6 : 4)))
+                let rows = Array(face.rows.prefix(step == 0 ? 6 : 4))
+                AdminWidgetEven(rows: rows, columns: 2) { columns(rows) }
             } else if face.rows.isEmpty || isChartFirst {
                 HStack(alignment: .center, spacing: 14) {
                     lead.frame(maxWidth: 130, alignment: .leading)
@@ -266,12 +287,7 @@ struct AdminFaceView: View {
         }
     }
 
-    private var caption: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            if size != .large, let change = face.change { WidgetChange(change: change, role: .body) }
-            Text(face.caption).widgetText(.note).foregroundStyle(Fanous.textSecondary)
-        }
-    }
+    private var caption: some View { AdminWidgetCaption(text: face.caption, change: size == .large ? nil : face.change) }
 
     @ViewBuilder private func aside(_ role: WidgetTextRole) -> some View {
         if let aside = face.aside {
@@ -343,6 +359,29 @@ extension AdminWidgetFace {
     fileprivate var dayCount: Int? { if case .days(let days, _, _) = chart { days.counts.count } else { nil } }
 }
 
+/// What the number is of, beside its change; under it where large text leaves no room for both.
+private struct AdminWidgetCaption: View {
+    @Environment(\.widgetTextScale) private var scale
+    let text: String
+    let change: Double?
+
+    var body: some View {
+        if scale > 1, change != nil {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 5) { parts }
+                VStack(alignment: .leading, spacing: 0) { parts }
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 5) { parts }
+        }
+    }
+
+    @ViewBuilder private var parts: some View {
+        if let change { WidgetChange(change: change, role: .body) }
+        Text(text).widgetText(.note, neverCut: scale > 1).foregroundStyle(Fanous.textSecondary)
+    }
+}
+
 /// A row that opens its own page; plain in pictures, where nothing opens it.
 private struct AdminWidgetLink<Content: View>: View {
     @Environment(\.hasWidgetLinks) private var hasLinks
@@ -350,6 +389,43 @@ private struct AdminWidgetLink<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View { if hasLinks { Link(destination: url) { content } } else { content } }
+}
+
+/// The rows of the overview in one size: the largest, down to the default text size, where every name fits its column.
+private struct AdminWidgetEven<Content: View>: View {
+    @Environment(\.widgetTextScale) private var scale
+    let rows: [AdminWidgetFace.Row]
+    let columns: Int
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if scale > 1 {
+            ViewThatFits(in: .horizontal) {
+                ForEach([1, 0.75, 0.5, 0.25], id: \.self) { part in
+                    ZStack {
+                        widest
+                        content.frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity)
+                    }
+                    .environment(\.widgetTextScale, 1 + (scale - 1) * part)
+                }
+                content.environment(\.widgetTextScale, 1)
+            }
+        } else {
+            content
+        }
+    }
+
+    /// As wide as the longest name needs in every column, and nothing to see: the rows themselves have no say.
+    private var widest: some View {
+        HStack(spacing: 14) {
+            ForEach(0..<columns, id: \.self) { _ in
+                VStack(spacing: 0) {
+                    ForEach(rows) { AdminWidgetLine(row: $0, detailed: false, keepsName: true).least }
+                }
+            }
+        }
+        .frame(height: 0).hidden().accessibilityHidden(true)
+    }
 }
 
 /// A name and its value, with a bar for a share.
@@ -377,12 +453,16 @@ private struct AdminWidgetLine: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The least the line needs to be read whole.
+    var least: some View { line(showsChange: false, showsSign: false).fixedSize() }
+
     private func line(showsChange: Bool, showsSign: Bool = true, value: WidgetTextRole = .body) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             if row.isAlert, showsSign {
                 Image(systemName: "exclamationmark.triangle.fill").widgetText(.note).foregroundStyle(Fanous.errorText)
             }
-            Text(row.name).widgetText(.body, smallest: keepsName ? 0.7 : 0.85).foregroundStyle(Fanous.textPrimary)
+            Text(row.name).widgetText(.body, smallest: keepsName ? 0.7 : 0.85, neverCut: !row.isTitle)
+                .foregroundStyle(Fanous.textPrimary)
             Spacer(minLength: 2)
             if detailed, let detail = row.detail {
                 Text(detail).widgetText(.note).foregroundStyle(

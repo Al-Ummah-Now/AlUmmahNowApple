@@ -88,13 +88,14 @@ private struct WidgetTextStyle: ViewModifier {
     let lines: Int
     let smallest: Double?
     let yields: Bool
+    let neverCut: Bool
 
     func body(content: Content) -> some View {
         content
             .font(shared.theme.font(size: role.size(scale), weight: weight ?? role.weight, arabic: language == .ar))
             .monospacedDigit()
             .lineLimit(lines)
-            .minimumScaleFactor(role.shrink(smallest ?? (lines == 1 ? 0.6 : 0.8), scale))
+            .minimumScaleFactor(neverCut ? 0.5 : role.shrink(smallest ?? (lines == 1 ? 0.6 : 0.8), scale))
             // Text gives way to its line's width only. Squeezed in height it is cut instead: "1.…" for 1.8K.
             .fixedSize(horizontal: false, vertical: !yields)
     }
@@ -103,11 +104,14 @@ private struct WidgetTextStyle: ViewModifier {
 extension View {
     /// `lines` goes in here: a line limit around this one would do nothing.
     /// `smallest` is how far the text may shrink before it is cut. A text that `yields` also loses lines when the widget is
-    /// too low.
+    /// too low. One that is `neverCut` may also get smaller than it is at the default text size.
     public func widgetText(
-        _ role: WidgetTextRole, weight: Font.Weight? = nil, lines: Int = 1, smallest: Double? = nil, yields: Bool = false
+        _ role: WidgetTextRole, weight: Font.Weight? = nil, lines: Int = 1, smallest: Double? = nil, yields: Bool = false,
+        neverCut: Bool = false
     ) -> some View {
-        modifier(WidgetTextStyle(role: role, weight: weight, lines: lines, smallest: smallest, yields: yields))
+        modifier(
+            WidgetTextStyle(
+                role: role, weight: weight, lines: lines, smallest: smallest, yields: yields, neverCut: neverCut))
     }
 
     /// A channel's name. A long one is cut while it can still be read.

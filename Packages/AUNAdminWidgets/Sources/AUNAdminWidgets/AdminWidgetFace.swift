@@ -22,6 +22,8 @@ final class AdminWidgetFace: Sendable {
         var share: Double?
         var change: Double?
         var isAlert = false
+        /// Somebody's own words, of any length: they may end in "…". Any other name is always whole.
+        var isTitle = false
         /// The page of the app this row opens.
         var path: String?
     }
@@ -201,7 +203,7 @@ struct AdminWidgetFaces {
 
     private func live(_ live: AdminLiveFigures) -> AdminWidgetFace {
         func row(_ stream: AdminStream, _ value: String) -> AdminWidgetFace.Row {
-            .init(id: stream.id, name: stream.title ?? l10n("admin.live.private"), value: value)
+            .init(id: stream.id, name: stream.title ?? l10n("admin.live.private"), value: value, isTitle: true)
         }
         let next = live.next.map { stream in
             row(
@@ -268,7 +270,7 @@ struct AdminWidgetFaces {
             headline: count(views.views.last(period).total), caption: days, change: views.views.change(period),
             aside: l10n("widget.today", count(views.views.today)), chart: trend(views.views),
             rowsTitle: l10n("admin.views.top"),
-            rows: views.top.map { .init(id: $0.id, name: $0.title, value: count($0.views), change: $0.change) })
+            rows: views.top.map { .init(id: $0.id, name: $0.title, value: count($0.views), change: $0.change, isTitle: true) })
     }
 
     private func playback(_ playback: AdminPlaybackFigures) -> AdminWidgetFace {
