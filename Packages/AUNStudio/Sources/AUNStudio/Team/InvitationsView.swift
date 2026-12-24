@@ -19,7 +19,9 @@ struct InvitationsView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let message = model.message(for: nil) { banner(message) }
                 if model.failed {
-                    FanousCard { TeamLoadFailure(key: "studio.team.error.loadFailed") { Task { await model.load(session) } } }
+                    FanousCard {
+                        TeamLoadFailure(key: "studio.team.error.invitationsLoadFailed") { Task { await model.load(session) } }
+                    }
                 }
                 if let invitations = model.invitations {
                     if invitations.isEmpty, !model.failed {

@@ -92,6 +92,17 @@ struct TeamModelTests {
         #expect(await loaded(TeamStub(.init(load: .forbidden))).load == .failed("studio.team.noAccess"))
     }
 
+    @Test(arguments: [
+        (
+            AppLanguage.en, "We couldn’t load the activity. Please try again.",
+            "We couldn’t load your invitations. Please try again."
+        ),
+        (.ar, "تعذّر تحميل النشاط. حاول مرة أخرى.", "تعذّر تحميل دعواتك. حاول مرة أخرى."),
+    ]) func aFailedLoadNamesWhatDidNotLoad(language: AppLanguage, activity: String, invitations: String) {
+        #expect(L10n(language)("studio.team.error.activityLoadFailed") == activity)
+        #expect(L10n(language)("studio.team.error.invitationsLoadFailed") == invitations)
+    }
+
     @Test func invitesAndClearsTheField() async {
         let model = await loaded(TeamStub())
         model.invitee = " @hu da "

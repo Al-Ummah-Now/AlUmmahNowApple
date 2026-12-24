@@ -2151,6 +2151,8 @@
 "studio.team.error.inviteNotFound" = "This invitation is no longer open.";
 "studio.team.error.invalidEmail" = "Enter a valid email address or an @handle.";
 "studio.team.error.loadFailed" = "We couldn’t load the team. Please try again.";
+"studio.team.error.activityLoadFailed" = "We couldn’t load the activity. Please try again.";
+"studio.team.error.invitationsLoadFailed" = "We couldn’t load your invitations. Please try again.";
 "studio.team.error.generic" = "Something went wrong. Please try again.";
 "studio.team.viaStudio" = "via %@ in Studio";
 "studio.team.via" = "via %@";
