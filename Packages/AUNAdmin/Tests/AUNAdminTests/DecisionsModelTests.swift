@@ -170,9 +170,10 @@ struct DecisionsModelTests {
         let request = AdminDecision(kind: .access, ref: "1", title: "A", since: nil, answers: [.approve, .decline])
         #expect(model.answers(request).first.isEmpty)
         #expect(model.closed(request) == "admin.closed.readOnly")
-        let managing = await self.model(["moderator"], permissions: ["creators:manage"])
-        #expect(managing.answers(request).first == [.approve, .decline])
-        #expect(managing.closed(request) == nil)
+        // As the server has it: an admin's permissions do not name this one, the role is enough.
+        let admin = await self.model(["admin"])
+        #expect(admin.answers(request).first == [.approve, .decline])
+        #expect(admin.closed(request) == nil)
     }
 
     @Test func aCheckIsChangedOnceTheServerSaysSo() async {
