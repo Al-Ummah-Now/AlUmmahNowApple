@@ -107,14 +107,32 @@ public final class AdminSession {
         do {
             let request = try await services.accounts.beginSignIn(.standard)
             let redirect = try await authenticator.authenticate(request)
-            account = try await services.accounts.completeSignIn(redirect: redirect)
-            signedInAt = now()
+            try await adopt(try await services.accounts.completeSignIn(redirect: redirect))
             notice = nil
             await checkStaff()
         } catch {
             if (error as? CoreError) != .cancelled { notice = "admin.signIn.failed" }
             AUNLog.admin.error("Sign-in failed: \(error)")
         }
+    }
+
+    /// The account just signed in. When it is someone else's (the passkey page asks while an account is still there), the one
+    /// before leaves this device with its alerts, or nothing changes: two staff sign-ins never stay side by side.
+    private func adopt(_ signed: StudioAccount) async throws {
+        if let before = account, before.id != signed.id {
+            do {
+                _ = try await services.accounts.switchAccount(to: before.id)
+                try? await services.push.unregister(installID: installID)
+                try await services.accounts.signOut(before.id)
+            } catch {
+                try? await services.accounts.signOut(signed.id)
+                throw error
+            }
+            (account, profile, queue, phase) = (nil, nil, nil, .signedOut)
+            _ = try await services.accounts.switchAccount(to: signed.id)
+        }
+        account = signed
+        signedInAt = now()
     }
 
     // MARK: Passkeys
@@ -135,8 +153,7 @@ public final class AdminSession {
         isSigningIn = true
         defer { isSigningIn = false }
         do {
-            account = try await passkeys.signIn(.standard)
-            signedInAt = now()
+            try await adopt(try await passkeys.signIn(.standard))
             notice = nil
             await checkStaff()
         } catch {
@@ -211,9 +228,11 @@ public final class AdminSession {
 
     /// The site takes nothing from this account until it has signed in with a passkey.
     func passkeyIsNeeded() {
+        guard account != nil else { return }
         profile = nil
         queue = nil
-        phase = .needsPasskey
+        // An answer may come after the app has locked itself: the lock stays, and unlocking checks the account again.
+        if phase == .ready || phase == .checking { phase = .needsPasskey }
     }
 
     /// Signs out here, removes this device from push and revokes the refresh token.
