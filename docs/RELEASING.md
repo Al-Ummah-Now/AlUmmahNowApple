@@ -32,7 +32,34 @@ hides another's result, and a job that cannot sign or upload fails with an `::er
 | `notes` | What's new per app from the merged pull requests (below); if it fails, builds go on and only the texts wait for a re-run | nothing |
 | `what-to-test` | the same text as TestFlight's What to Test on every build this run uploaded, production and QA (`scripts/asc_testflight.py what-to-test`); waits up to 30 minutes for the builds to appear, then fails naming those without a text. No upload is lost: re-run the job | an upload |
 | `publish` | GitHub release with what's new in each app, in English and Arabic; no files | the `notes` job |
-| `listings` (runs even if some builds failed) | per app in `APPLE_LISTINGS`: screenshots generated in the job + `store/apple/<app>/metadata` → App Store Connect for this version (`fastlane deliver`, no binary, **no review submission**) | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` + repository variable `APPLE_LISTINGS` |
+| `listings` (runs even if some builds failed) | per app in `APPLE_LISTINGS`: screenshots generated in the job + `store/apple/<app>/metadata` → App Store Connect for this version (`fastlane deliver`, no binary, **no review submission**). Skipped, green and with a notice, while Apple holds the version (below) | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` + repository variable `APPLE_LISTINGS` |
+| `listings-info` | categories and age rating of every record from `store/apple/age-rating.json` (`scripts/asc_store_info.py`); only compared while Apple holds the version (below) | the API key secrets |
+
+### When Apple holds the version
+
+While a version waits for review, is in review or waits to be released, its screenshots cannot change. That is expected,
+so it does not make a release red. Each `listings` job first asks App Store Connect for the state of the app's newest
+unreleased version on that platform (`scripts/asc_listing_gate.py`, read-only), and once more right before the upload:
+
+| State in App Store Connect | The job |
+|---|---|
+| Prepare for Submission, Rejected, Metadata Rejected, Developer Rejected, Invalid Binary | updates the listing |
+| no version, or only released ones | updates the listing; `deliver` creates the version |
+| Waiting for Review, In Review, Ready for Review, Accepted, Waiting for Export Compliance, Pending Developer Release, Pending Apple Release, Processing for Distribution | makes no pictures, uploads nothing and ends green |
+| any other state, no app record, or App Store Connect does not answer | fails |
+
+A skipped listing has a notice and its own heading, **store listing not updated**, on the release run's summary page.
+Nothing catches up by itself: the listing is updated with the first release after the review ends (for Pending Developer
+Release, after the version is released), or by re-running that release's listing job then. CI never takes a version out
+of review, cancels a submission or makes a second version beside a held one.
+
+`listings-info` compares a held or live record without changing it: a notice when it matches `age-rating.json`, an error
+when it does not. After such an error, run Actions → **Category and age rating** once the next version is being prepared.
+
+`deliver` deletes the version's old screenshots before it uploads the new ones, and has no option for the other order
+(`sync_screenshots`, a beta, deletes first too). If an upload breaks off in between, the job is red and the version being
+prepared has few or no screenshots until the job is re-run; the released version keeps its own. Do not submit a version
+for review while its listing job is running or red.
 
 ### What's new
 
