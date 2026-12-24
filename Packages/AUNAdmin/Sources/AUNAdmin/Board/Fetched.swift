@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Why something could not be read or done.
 enum AdminFailure: Equatable {
-    case offline, forbidden, signedOut, missing, server
+    case offline, forbidden, signedOut, passkey, missing, server
 
     init(_ error: any Error) {
         switch error {
@@ -14,6 +14,8 @@ enum AdminFailure: Equatable {
         case CoreError.forbidden, ReviewError.notStaff: self = .forbidden
         case CoreError.signInRequired: self = .signedOut
         case CoreError.notFound: self = .missing
+        case ReviewError.passkeyRequired: self = .passkey
+        case let refusal as AdminRefusal where refusal.code == "passkey_required": self = .passkey
         case let refusal as AdminRefusal where refusal.itemHasChanged: self = .missing
         default: self = .server
         }
@@ -24,7 +26,7 @@ enum AdminFailure: Equatable {
         case .offline: "offline"
         case .forbidden: "forbidden"
         // The session closes the app on its own; until it has, the page says that loading failed.
-        case .signedOut, .missing, .server: "failed"
+        case .signedOut, .passkey, .missing, .server: "failed"
         }
     }
 
@@ -32,7 +34,7 @@ enum AdminFailure: Equatable {
         switch self {
         case .offline: "wifi.slash"
         case .forbidden: "lock"
-        case .signedOut, .missing, .server: "exclamationmark.arrow.triangle.2.circlepath"
+        case .signedOut, .passkey, .missing, .server: "exclamationmark.arrow.triangle.2.circlepath"
         }
     }
 }
@@ -68,7 +70,7 @@ final class Fetched<Value: Sendable> {
                 AUNLog.admin.error("Reading failed: \(why.name, privacy: .public)")
                 failure = why
                 // What a person may no longer see goes away at once.
-                if why == .forbidden || why == .signedOut || !keepsOld { value = nil }
+                if [.forbidden, .signedOut, .passkey].contains(why) || !keepsOld { value = nil }
                 onFailure(why)
             }
         }

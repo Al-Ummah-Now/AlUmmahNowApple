@@ -34,6 +34,7 @@ public struct AdminRootView: View {
                 GateView(
                     session: session, title: "admin.unverified.title", message: "admin.unverified.message",
                     identifier: "unverified", retry: true)
+            case .needsPasskey: PasskeyGate(session: session)
             case .ready:
                 if session.services.isWhole {
                     BoardShell(session: session, capture: capture, push: push, language: l10n.language)
@@ -148,6 +149,29 @@ struct GateView: View {
             Button(l10n("admin.signOut")) { Task { await session.signOut() } }
                 .buttonStyle(FanousButtonStyle(.secondary))
                 .accessibilityIdentifier("sign-out")
+        }
+    }
+}
+
+/// Staff whose account needs a passkey: adding one, then signing in with it.
+struct PasskeyGate: View {
+    @Environment(\.l10n) private var l10n
+    let session: AdminSession
+
+    var body: some View {
+        CardPage {
+            Text(l10n("admin.needsPasskey.title")).fanousFont(.headline).foregroundStyle(Fanous.textPrimary)
+                .accessibilityAddTraits(.isHeader).accessibilityIdentifier("needs-passkey")
+            Text(l10n("admin.needsPasskey.message")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
+            Button(l10n("passkey.signIn")) { Task { await session.signInWithPasskey() } }
+                .buttonStyle(FanousButtonStyle(.primary)).disabled(session.isSigningIn)
+            if session.canAddPasskey {
+                Button(l10n("passkey.add")) { Task { await session.addPasskey() } }
+                    .buttonStyle(FanousButtonStyle(.secondary)).disabled(session.isAddingPasskey)
+            }
+            Button(l10n("admin.signOut")) { Task { await session.signOut() } }
+                .buttonStyle(FanousButtonStyle(.secondary)).accessibilityIdentifier("sign-out")
+            NoticeLine(key: session.notice)
         }
     }
 }

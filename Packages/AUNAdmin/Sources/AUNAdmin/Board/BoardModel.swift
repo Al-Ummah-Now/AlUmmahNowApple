@@ -23,6 +23,7 @@ final class BoardModel {
     let decisions: DecisionsModel
     let work: WorkModel
     let people: PeopleModel
+    let alerts: AlertsModel
     /// What is on its way to the server, on whatever page.
     let action: ServerAction
     let access: AdminAccess
@@ -41,8 +42,7 @@ final class BoardModel {
     }
     var period = 30
     var search = ""
-    /// Which alerts this person gets, and how often the widgets get new numbers.
-    var alerts: Set<AdminAlert> = [.reviews, .errors, .approvals, .costBudget, .costSpike]
+    /// How often the widgets get new numbers.
     var frequency = WidgetFrequency.often
     private let reader: any AdminFigureReading
     private(set) var language: AppLanguage
@@ -66,6 +66,7 @@ final class BoardModel {
         people = PeopleModel(
             service: services.people, action: action, access: access, language: language, toasts: toasts,
             onFailure: onFailure)
+        alerts = AlertsModel(service: services.alerts, action: action, onFailure: onFailure)
         section = access.sections.first ?? .decisions
         tab = access.sections.first ?? .decisions
         figure = access.figures.first ?? .visits

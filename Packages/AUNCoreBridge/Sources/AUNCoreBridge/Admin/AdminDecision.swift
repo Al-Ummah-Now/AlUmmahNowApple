@@ -194,7 +194,7 @@ public struct AdminRefusal: Error, Equatable {
         "different_reviewer", "kids_age_restricted", "kids_kids_category", "kids_not_marked", "kids_still_kids",
         "change_pending", "approval_not_allowed", "request_stale", "unsupported", "passkey_required",
         "job_action_unsupported", "job_runs_to_end", "job_pipeline_off", "job_actions_off", "jobs_not_ready", "rate_limited",
-        "nothing_to_retry", "super_admin_tier",
+        "nothing_to_retry", "super_admin_tier", "no_email",
     ])
 
     public var itemHasChanged: Bool { Self.changed.contains(code) }

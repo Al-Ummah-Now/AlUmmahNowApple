@@ -46,7 +46,7 @@ public enum AdminBootstrap {
                 figures: SampleAdminFigures(state: state, failure: failure),
                 decisions: SampleAdminDecisions(state: state, failure: failure),
                 checks: SampleAdminChecks(failure: failure), work: SampleAdminWork(state: state, failure: failure),
-                people: SampleAdminPeople(failure: failure),
+                people: SampleAdminPeople(failure: failure), alerts: SampleAdminAlerts(failure: failure),
                 isWhole: defaults.string(forKey: "AUNFixtureBoard").flatMap(AdminSampleBoard.State.init) != nil)
         }
         let environment = environment(for: brand, bundle: bundle)
@@ -73,7 +73,8 @@ public enum AdminBootstrap {
             decisions: NativeAdminDecisions(adminAPI: environment.adminAPIBaseURL, accounts: accounts, review: native),
             checks: NativeAdminChecks(adminAPI: environment.adminAPIBaseURL, accounts: accounts),
             work: NativeAdminWork(adminAPI: environment.adminAPIBaseURL, accounts: accounts),
-            people: NativeAdminPeople(adminAPI: environment.adminAPIBaseURL, accounts: accounts))
+            people: NativeAdminPeople(adminAPI: environment.adminAPIBaseURL, accounts: accounts),
+            alerts: NativeAdminAlerts(adminAPI: environment.adminAPIBaseURL, accounts: accounts))
     }
 
     /// What reading the sample board answers with instead, if anything.

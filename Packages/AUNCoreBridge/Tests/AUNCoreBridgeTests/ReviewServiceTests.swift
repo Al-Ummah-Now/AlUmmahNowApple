@@ -109,6 +109,25 @@ struct ReviewServiceTests {
         #expect(profile.isSeniorReviewer)
     }
 
+    /// The review queue is for reviewers, the whole app for every member of staff; admin-api has already refused the rest.
+    @Test func aModeratorIsStaffOfTheWholeApp() async throws {
+        let answer: StubURLProtocol.Handler = { _ in
+            (200, [:], self.json(["success": true, "result": ["userId": "u1", "roles": ["moderator"], "permissions": []]]))
+        }
+        await #expect(throws: ReviewError.notStaff) { _ = try await service(answer).profile() }
+        let base = URL(string: "https://admin.api.qa.alummahnow.net")!
+        let whole = NativeReviewService(
+            adminAPI: base, videosAPI: base,
+            accounts: FixtureAccountService(signedIn: [StudioAccount(id: "u1", displayName: "Admin")]),
+            session: StubURLProtocol.session(handler: answer), servesAllStaff: true)
+        #expect(try await whole.profile().roles == ["moderator"])
+    }
+
+    @Test func aMissingPasskeyIsNotMissingARole() async {
+        let service = service { _ in (403, [:], self.json(["success": false, "code": "passkey_required"])) }
+        await #expect(throws: ReviewError.passkeyRequired) { _ = try await service.profile() }
+    }
+
     @Test func withoutAMeRouteTheQueueAnswers() async throws {
         let service = service { request in
             if request.url?.path == "/api/me" { return (404, [:], Data()) }

@@ -76,6 +76,7 @@ struct AdminHTTP: Sendable {
         case (_, "step_up_required"): return ReviewError.stepUpRequired
         case (401, _): return CoreError.signInRequired
         case (_, "reviewer_only"), (_, "staff_only"): return ReviewError.notStaff
+        case (403, "passkey_required") where !namesRefusals: return ReviewError.passkeyRequired
         case (_, "undo_expired"): return ReviewError.undoExpired
         case (_, "claimed"): return ReviewError.claimedByOther(name: body?.assignedToName)
         case _ where namesRefusals && AdminRefusal.known.contains(code): return AdminRefusal(code: code)

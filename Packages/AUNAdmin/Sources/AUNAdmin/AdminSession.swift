@@ -10,6 +10,8 @@ public final class AdminSession {
         case loading, signedOut, locked, checking, notStaff, ready
         /// The staff check could not run (offline or a server error): retry.
         case unverified
+        /// Staff, but the site now asks for a passkey sign-in.
+        case needsPasskey
     }
 
     public private(set) var phase: Phase = .loading {
@@ -88,7 +90,7 @@ public final class AdminSession {
 
     public func becameActive() {
         defer { backgroundedAt = nil }
-        guard [.ready, .notStaff, .unverified].contains(phase) else { return }
+        guard [.ready, .notStaff, .unverified, .needsPasskey].contains(phase) else { return }
         if policy.needsUnlock(backgroundedAt: backgroundedAt, now: now()) { phase = .locked }
     }
 
@@ -190,6 +192,8 @@ public final class AdminSession {
         } catch ReviewError.notStaff {
             profile = nil
             phase = .notStaff
+        } catch ReviewError.passkeyRequired {
+            passkeyIsNeeded()
         } catch CoreError.signInRequired {
             await signInEnded()
         } catch {
@@ -203,6 +207,13 @@ public final class AdminSession {
         guard account != nil else { return }
         await signOut()
         notice = "admin.signIn.expired"
+    }
+
+    /// The site takes nothing from this account until it has signed in with a passkey.
+    func passkeyIsNeeded() {
+        profile = nil
+        queue = nil
+        phase = .needsPasskey
     }
 
     /// Signs out here, removes this device from push and revokes the refresh token.

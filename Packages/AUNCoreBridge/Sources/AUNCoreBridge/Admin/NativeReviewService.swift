@@ -7,14 +7,18 @@ public struct NativeReviewService: ReviewServicing, PushRegistering {
     let videosAPI: URL
     let accounts: any AccountServicing
     let session: URLSession
+    /// The whole app is for every member of staff; the review queue alone is for those who review.
+    let servesAllStaff: Bool
 
     public init(
-        adminAPI: URL, videosAPI: URL, accounts: any AccountServicing, session: URLSession = PrivateMediaSession.shared
+        adminAPI: URL, videosAPI: URL, accounts: any AccountServicing, session: URLSession = PrivateMediaSession.shared,
+        servesAllStaff: Bool = false
     ) {
         self.adminAPI = adminAPI
         self.videosAPI = videosAPI
         self.accounts = accounts
         self.session = session
+        self.servesAllStaff = servesAllStaff
     }
 
     // MARK: Transport
@@ -48,7 +52,7 @@ public struct NativeReviewService: ReviewServicing, PushRegistering {
             guard let id = me.userId else { throw CoreError.decoding }
             let profile = StaffProfile(
                 userID: id, displayName: me.displayName, roles: me.roles ?? [], permissions: me.permissions ?? [])
-            guard profile.isReviewer || profile.permissions.contains(where: { $0.hasPrefix("review:") }) else {
+            guard servesAllStaff || profile.isReviewer || profile.permissions.contains(where: { $0.hasPrefix("review:") }) else {
                 throw ReviewError.notStaff
             }
             return profile

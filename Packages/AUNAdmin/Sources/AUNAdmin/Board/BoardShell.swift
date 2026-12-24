@@ -22,7 +22,11 @@ struct BoardShell: View {
         let model = BoardModel(
             services: session.services, language: language, profile: session.profile, toasts: ToastCenter()
         ) { [weak session] failure in
-            if failure == .signedOut { Task { await session?.signInEnded() } }
+            switch failure {
+            case .signedOut: Task { await session?.signInEnded() }
+            case .passkey: session?.passkeyIsNeeded()
+            default: break
+            }
         }
         model.action.signInAgain = { [weak session] in await session?.requireRecentSignIn(force: true) ?? false }
         model.action.isOffline = { [weak session] in session?.isOffline ?? false }
@@ -34,6 +38,7 @@ struct BoardShell: View {
         BoardFrame(model: model, session: session)
             .overlay(alignment: .bottom) { ToastView(center: model.toasts) }
             .environment(capture)
+            .environment(push)
             .environment(\.widgetTheme, WidgetTheme(theme))
             .onChange(of: l10n.language) { _, language in Task { await model.reload(language) } }
             .onAppear {
