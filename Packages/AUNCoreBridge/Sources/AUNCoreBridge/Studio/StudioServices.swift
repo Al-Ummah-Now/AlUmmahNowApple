@@ -20,6 +20,8 @@ public struct StudioServices: Sendable {
     public var liveBroadcast: any LiveBroadcastServicing
     /// The channel's live streams, their chat, and going live with an encoder.
     public var liveStudio: any LiveStudioServicing
+    /// A channel's team, and the invitations to other channels' teams.
+    public var team: any ChannelTeamServicing
     /// Core's media engines; nil until the Studio build links a Core release that has them.
     public var renditionPackaging: (any RenditionPackaging)?
     public var edl: (any EDLEditing)?
@@ -58,6 +60,7 @@ public struct StudioServices: Sendable {
         renditions = studio as? any RenditionsServicing ?? fallback
         liveBroadcast = studio as? any LiveBroadcastServicing ?? fallback
         liveStudio = studio as? any LiveStudioServicing ?? fallback
+        team = studio as? any ChannelTeamServicing ?? fallback
         self.passkeys = passkeys
     }
 

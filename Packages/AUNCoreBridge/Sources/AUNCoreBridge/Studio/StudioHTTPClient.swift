@@ -88,9 +88,10 @@ struct StudioHTTPClient: Sendable {
 
     func send<T: Decodable>(
         _ method: Method, _ path: String, query: [URLQueryItem] = [], channelID: String? = nil, body: (any Encodable)? = nil,
-        accountID: String? = nil, as type: T.Type
+        accountID: String? = nil, refusals: Set<String> = [], as type: T.Type
     ) async throws -> T {
-        let data = try await sendRaw(method, path, query: query, channelID: channelID, body: body, accountID: accountID)
+        let data = try await sendRaw(
+            method, path, query: query, channelID: channelID, body: body, accountID: accountID, refusals: refusals)
         do {
             return try Self.decoder.decode(type, from: data)
         } catch {
@@ -99,15 +100,17 @@ struct StudioHTTPClient: Sendable {
         }
     }
 
+    /// `refusals`: codes this route refuses with that its caller has words for, thrown as `CoreError.refused` whatever
+    /// their status.
     @discardableResult
     func sendRaw(
         _ method: Method, _ path: String, query: [URLQueryItem] = [], channelID: String? = nil, body: (any Encodable)? = nil,
-        accountID: String? = nil, idempotencyKey: UUID? = nil
+        accountID: String? = nil, idempotencyKey: UUID? = nil, refusals: Set<String> = []
     ) async throws -> Data {
         let encoded = try body.map { try Self.encoder.encode($0) }
         var request = try await request(method, path, query: query, channelID: channelID, body: encoded, accountID: accountID)
         if let idempotencyKey { request.setValue(idempotencyKey.uuidString, forHTTPHeaderField: "Idempotency-Key") }
-        return try await perform(request, method, path, accountID: accountID)
+        return try await perform(request, method, path, accountID: accountID, refusals: refusals)
     }
 
     /// A raw body (a file's bytes), sent with its exact `Content-Length`.
@@ -120,7 +123,9 @@ struct StudioHTTPClient: Sendable {
             request(method, path, query: query, channelID: channelID, body: bytes, contentType: contentType), method, path)
     }
 
-    private func perform(_ request: URLRequest, _ method: Method, _ path: String, accountID: String? = nil) async throws -> Data {
+    private func perform(
+        _ request: URLRequest, _ method: Method, _ path: String, accountID: String? = nil, refusals: Set<String> = []
+    ) async throws -> Data {
         // Proofs are per account: the server binds a proof to the first account that sends it.
         var account: String?
         if method != .get && proofs != nil {
@@ -138,6 +143,7 @@ struct StudioHTTPClient: Sendable {
             AUNLog.network.error(
                 "\(method.rawValue, privacy: .public) \(path, privacy: .public) failed: \(status) \(body?.code ?? "", privacy: .public)"
             )
+            if let code = body?.code, refusals.contains(code) { throw CoreError.refused(Refusal(code: code)) }
             if let refusal = Refusal.parse(data) { throw CoreError.refused(refusal) }
             if status == 404 && body?.code == Refusal.featureOff { throw CoreError.featureOff }
             if status == 409 && path.hasPrefix("/api/videos/upload/resume/") && body?.completed == true {
