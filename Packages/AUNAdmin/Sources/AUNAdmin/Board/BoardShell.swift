@@ -44,8 +44,9 @@ struct BoardShell: View {
             .onAppear {
                 let review = session.services.review
                 let install = session.installID
-                capture.onEvent = { event in
-                    Task { try? await review.recordCapture(event, reviewID: nil, installID: install) }
+                capture.onEvent = { [model] event in
+                    let id = model.openReviewID
+                    Task { try? await review.recordCapture(event, reviewID: id, installID: install) }
                 }
             }
             // Also when the shell appears: an alert for another brand is tapped before that brand's shell is there.
@@ -58,14 +59,16 @@ struct BoardShell: View {
             .onOpenURL { url in open(url) }
     }
 
-    /// `<scheme>://page/<name>` opens a page (`AdminPage`), from a widget or a tile; `<scheme>://review/<id>` one item.
+    /// `<scheme>://page/<name>` opens a page (`AdminPage`), from a widget or a tile; `<scheme>://review/<id>` one item, in
+    /// the brand `?tenant=<id>` names.
     private func open(_ url: URL) {
         guard url.scheme == AdminApp.urlScheme else { return }
         let path = url.pathComponents.filter { $0 != "/" }.joined(separator: "/")
         if url.host == "page", let page = AdminPage(path: path) {
             model.open(page)
         } else if url.host == "review", ReviewID.isValid(path) {
-            model.open(.item("decision", "videos-\(path)"))
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            push.open(reviewID: path, tenant: items.first { $0.name == "tenant" }?.value ?? push.brandID)
         }
     }
 }
@@ -158,7 +161,7 @@ private struct BoardFrame: View {
                         ForEach(sections) { section in
                             phoneStack(section)
                                 .tabItem { Label(l10n(section.titleKey), systemImage: section.icon) }
-                                .badge(badge(section))
+                                .badge(DisplayFormat.badgeCap(badge(section), upTo: 99, l10n.language).map { Text($0) })
                                 .tag(section)
                         }
                     }
@@ -303,8 +306,8 @@ private struct SidebarCount: View {
     let waiting: Int
 
     var body: some View {
-        if waiting > 0 {
-            Text(DisplayFormat.number(waiting, l10n.language)).fanousFont(.caption).fontWeight(.semibold).monospacedDigit()
+        if let count = DisplayFormat.badgeCap(waiting, upTo: 99, l10n.language) {
+            Text(count).fanousFont(.caption).fontWeight(.semibold).monospacedDigit()
                 .foregroundStyle(Fanous.accent).padding(.trailing, 10)
                 .allowsHitTesting(false).accessibilityHidden(true)
         }

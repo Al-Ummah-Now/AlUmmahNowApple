@@ -146,7 +146,7 @@ struct AdminFaceView: View {
                 if step == 0 {
                     if let meter = face.meter {
                         Spacer(minLength: 2)
-                        WidgetShareBar(share: meter)
+                        WidgetShareBar(share: meter, isAlert: face.isAlert)
                         Spacer(minLength: 2)
                     } else if face.chart != nil {
                         chart.frame(minHeight: 14, maxHeight: .infinity).padding(.top, 2)
@@ -206,7 +206,7 @@ struct AdminFaceView: View {
                         aside(.body)
                     }
                 }
-                if let meter = face.meter { WidgetShareBar(share: meter) }
+                if let meter = face.meter { WidgetShareBar(share: meter, isAlert: face.isAlert) }
                 if face.chart != nil { chart.frame(minHeight: 34, maxHeight: .infinity) }
                 if !face.stats.isEmpty {
                     WidgetDivider()
@@ -241,7 +241,7 @@ struct AdminFaceView: View {
             figure(.figure)
             caption
             aside(.note)
-            if let meter = face.meter { WidgetShareBar(share: meter).padding(.top, 4) }
+            if let meter = face.meter { WidgetShareBar(share: meter, isAlert: face.isAlert).padding(.top, 4) }
         }
     }
 
@@ -361,7 +361,7 @@ private struct AdminWidgetLine: View {
             } else {
                 line(showsChange: true)
             }
-            if let share = row.share { WidgetShareBar(share: share) }
+            if let share = row.share { WidgetShareBar(share: share, isAlert: row.isAlert) }
         }
         .accessibilityElement(children: .combine)
     }

@@ -235,13 +235,15 @@ struct MeterBar: View {
     var body: some View {
         GeometryReader { proxy in
             let whole = max(1, share, mark ?? 0)
+            // Red as soon as the month is heading over the budget, not only once it is spent.
+            let fill = whole > 1 ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.primary)
             ZStack(alignment: .leading) {
                 Capsule().fill(Fanous.divider)
                 if let mark {
-                    Capsule().fill(mark > 1 ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.primary)).opacity(0.3)
+                    Capsule().fill(fill).opacity(0.3)
                         .frame(width: proxy.size.width * mark / whole)
                 }
-                Capsule().fill(share > 1 ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.primary))
+                Capsule().fill(fill)
                     .frame(width: max(share > 0 ? 6 : 0, proxy.size.width * share / whole))
                 if whole > 1 {
                     // Where the budget ends.
