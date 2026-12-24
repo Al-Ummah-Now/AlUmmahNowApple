@@ -75,7 +75,8 @@ public final class AdminPush: NSObject {
             // Without a token the system is asked for one, which registers this device.
             if token == nil, center != nil { Self.askSystem() }
         } else {
-            try await session.services.push.unregister(installID: session.installID)
+            // A device the server does not know gets no alerts, which is what was asked for.
+            do { try await session.services.push.unregister(installID: session.installID) } catch CoreError.notFound {}
             isOff = true
         }
         self.isOn = isOn

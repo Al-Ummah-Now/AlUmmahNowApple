@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 
 /// Routes requests to a handler, so tests never reach the network.
 final class StubURLProtocol: URLProtocol, @unchecked Sendable {
@@ -40,6 +41,10 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
         guard let handler = Self.lock.withLock({ Self.handlers[token] }), let url = request.url else {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
+        }
+        let method = request.httpMethod ?? "GET"
+        if url.host()?.hasPrefix("admin.api.") == true, !AdminRoutes.has(method, url.path()) {
+            Issue.record("admin-api has no route \(method) \(url.path())")
         }
         do {
             let (status, headers, data) = try handler(request)
