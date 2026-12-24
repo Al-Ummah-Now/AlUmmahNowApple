@@ -100,7 +100,8 @@ struct AdminAccess: Equatable {
         AdminDecision.Kind.allCases.filter { kind in
             switch kind {
             case .videos, .kids: true
-            case .reports, .text, .appeals, .access, .approvals: isModerator
+            case .reports, .text, .appeals, .access: isModerator
+            case .approvals: isAdmin
             case .messages: may("contact:read")
             case .categories: may("videos:categories")
             }
