@@ -14,16 +14,14 @@ public struct ConfirmSheet: View {
     let title: String
     let message: String
     let actionTitle: String
-    let fitsContent: Bool
     let action: () -> Void
 
     public init(
-        title: String, message: String, actionTitle: String, fitsContent: Bool = false, action: @escaping () -> Void
+        title: String, message: String, actionTitle: String, action: @escaping () -> Void
     ) {
         self.title = title
         self.message = message
         self.actionTitle = actionTitle
-        self.fitsContent = fitsContent
         self.action = action
     }
 
@@ -50,7 +48,7 @@ public struct ConfirmSheet: View {
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.height
                 } action: { height in
-                    if fitsContent, height > 0 { contentHeight = ceil(height) }
+                    if height > 0 { contentHeight = ceil(height) }
                 }
             #endif
         }
@@ -63,7 +61,8 @@ public struct ConfirmSheet: View {
         .fanousPage()
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         #if os(iOS)
-            .presentationDetents(fitsContent ? [.height(contentHeight)] : [.medium, .large])
+            // As tall as its words: half a screen left an iPad's box mostly empty (Apple #264).
+            .presentationDetents([.height(contentHeight)])
             .presentationBackground { FanousSurfaceKind(kind: .page, shape: .rect) }
         #endif
     }

@@ -1,6 +1,7 @@
 import AUNCoreBridge
 import CoreText
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import AUNDesign
@@ -65,6 +66,23 @@ import Testing
             UIKitLayoutDirection.match(.en, in: [window])
             #expect(searchBar.effectiveUserInterfaceLayoutDirection == .leftToRight)
             #expect(searchBar.searchTextField.effectiveUserInterfaceLayoutDirection == .leftToRight)
+        }
+
+        /// A header's bar is always dark. A sheet's bar has the page behind it, and its title was cream on cream (#263).
+        @MainActor @Test(arguments: everyTheme) func aBarTitleReadsOnTheHeaderAndOnASheet(_ theme: FanousTheme) throws {
+            FanousHeaderText.apply(theme)
+            let title = try #require(UINavigationBar.appearance().titleTextAttributes?[.foregroundColor] as? UIColor)
+            let sheet = UITraitCollection(userInterfaceStyle: theme.isDark ? .dark : .light)
+            #expect(try contrast(title.resolvedColor(with: sheet), theme.colors.background) >= 4.5, "\(theme.id) sheet")
+            let header = title.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
+            #expect(header == UIColor(Color(theme.parts.navText)).resolvedColor(with: .current), "\(theme.id) header")
+        }
+
+        private func contrast(_ color: UIColor, _ background: FanousRGBA) throws -> Double {
+            var (red, green, blue, alpha) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
+            try #require(color.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
+            let hex = [red, green, blue].reduce(UInt32(0)) { $0 << 8 | UInt32(($1 * 255).rounded()) }
+            return FanousRGBA(hex).contrast(with: background)
         }
 
         /// Sheets read their direction from the window's traits: the app's language sets it, whatever the system's.

@@ -178,7 +178,7 @@
             .sheet(isPresented: $confirmClear) {
                 ConfirmSheet(
                     title: l10n("viewer.history.clearTitle"), message: l10n("viewer.history.clearMessage"),
-                    actionTitle: l10n("viewer.history.clearConfirm"), fitsContent: true
+                    actionTitle: l10n("viewer.history.clearConfirm")
                 ) {
                     Task { await model.clear() }
                 }
