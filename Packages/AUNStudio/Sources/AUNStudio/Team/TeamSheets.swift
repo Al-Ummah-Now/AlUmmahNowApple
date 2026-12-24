@@ -87,10 +87,10 @@ private struct TeamSheets: ViewModifier {
                 openedRequest = true
                 window.teamSheet = sheet
             }
-            // Permissions closes with the right to see it: the person left, or their role changed. Another account has
-            // its own channels.
-            .onChange(of: session.showsPermissions ? session.channel?.id : nil) { _, _ in
-                if window.teamSheet == .permissions { window.teamSheet = nil }
+            // Permissions closes with the right to see it: the person left, or their role changed. A channel that has just
+            // been opened keeps it: a team link selects the channel and asks for the page in one go.
+            .onChange(of: session.channel != nil && session.showsPermissions) { _, shown in
+                if !shown, window.teamSheet == .permissions { window.teamSheet = nil }
             }
             .task(id: "\(session.account?.id ?? ""):\(scenePhase == .active)") {
                 if scenePhase == .active || session.account == nil { await session.invitations.load(session) }

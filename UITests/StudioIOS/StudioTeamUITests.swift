@@ -66,6 +66,15 @@ final class StudioTeamUITests: XCTestCase {
         XCTAssertTrue(element(app, "team-invite-fixture-invite-2").waitForNonExistence(timeout: 10))
     }
 
+    /// Asked for in the moment the channel opens, as a team notification does, the page comes and stays.
+    @MainActor
+    func testPermissionsAskedForWithTheChannelStayOpen() {
+        let app = StoreScreenshot.launch(
+            "en", "dark", extra: ["-AUNFixtureSignedIn", "YES", "-AUNOpenTeamSheet", "permissions"])
+        XCTAssertTrue(element(app, "team-member-fixture-creator").waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertFalse(element(app, "team-member-fixture-creator").waitForNonExistence(timeout: 3))
+    }
+
     @MainActor
     func testInviteIsRefusedBesideTheFormThenSent() {
         let app = launch("en")
