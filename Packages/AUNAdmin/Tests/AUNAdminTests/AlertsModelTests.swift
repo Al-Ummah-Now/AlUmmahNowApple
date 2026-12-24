@@ -3,6 +3,7 @@ import AUNDesign
 import AUNStudio
 import Foundation
 import Testing
+@preconcurrency import UserNotifications
 
 @testable import AUNAdmin
 
@@ -14,7 +15,12 @@ struct AlertsModelTests {
         private var isBroken = false
 
         func breaks() { isBroken = true }
-        func alerts() async throws -> [AdminAlert: Bool] { try await sample.alerts() }
+        func alerts(reviewsOnly: Bool) async throws -> AdminAlerts { try await sample.alerts(reviewsOnly: reviewsOnly) }
+
+        func set(_ alert: AdminPushAlert, isOn: Bool, reviewsOnly: Bool) async throws {
+            if isBroken { throw CoreError.offline }
+            try await sample.set(alert, isOn: isOn, reviewsOnly: reviewsOnly)
+        }
 
         func set(_ alert: AdminAlert, isOn: Bool, _ language: AppLanguage) async throws {
             if isBroken { throw AdminRefusal(code: "no_email") }
@@ -49,14 +55,55 @@ struct AlertsModelTests {
     @Test func anEmailSwitchFollowsTheServer() async {
         let emails = Emails()
         let model = AlertsModel(service: emails, action: ServerAction { _ in }) { _ in }
-        await model.load()
-        #expect(model.emails.value?[.reports] == false)
+        await model.load(reviewsOnly: false)
+        #expect(model.chosen.value?.emails[.reports] == false)
         await model.set(.reports, isOn: true, .en)
-        #expect(model.emails.value?[.reports] == true)
+        #expect(model.chosen.value?.emails[.reports] == true)
         await emails.breaks()
         await model.set(.costDigest, isOn: true, .en)
-        #expect(model.emails.value?[.costDigest] == false, "a refused switch does not move")
+        #expect(model.chosen.value?.emails[.costDigest] == false, "a refused switch does not move")
         #expect(model.action.refusal == .init(id: "costDigest", key: "admin.refused.no_email"))
+    }
+
+    @Test func anAppSwitchIsItsOwn() async {
+        let service = Emails()
+        let model = AlertsModel(service: service, action: ServerAction { _ in }) { _ in }
+        await model.load(reviewsOnly: true)
+        #expect(model.chosen.value == AdminAlerts(pushes: [.reviewWaiting: true, .reviewDecided: false]))
+        await model.set(.reviewDecided, isOn: true, reviewsOnly: true)
+        #expect(model.chosen.value?.pushes == [.reviewWaiting: true, .reviewDecided: true])
+        await service.breaks()
+        await model.load(reviewsOnly: false)
+        await model.set(AdminPushAlert.approvals, isOn: true, reviewsOnly: false)
+        #expect(model.chosen.value?.pushes[.approvals] == false, "a refused switch does not move")
+        #expect(model.action.refusal?.id == "push-approvals")
+        #expect(model.chosen.value?.emails[.approvals] == true)
+    }
+
+    /// The payloads the server sends (AlUmmahNow apps/processor/src/push/senders/apns.ts).
+    @Test func aTapOnAnAlertOpensItsPage() async {
+        let push = AdminPush(center: nil, defaults: defaults)
+        func tap(_ alert: String, _ url: String, tenant: String? = nil) async {
+            push.pendingPage = nil
+            push.pendingReviewID = nil
+            var info: [AnyHashable: Any] = ["type": "staff_alert", "alert": alert, "url": url]
+            info["tenant"] = tenant
+            await push.handle(actionIdentifier: UNNotificationDefaultActionIdentifier, userInfo: info)
+        }
+        for (alert, url, page) in [
+            ("overdue_reports", "/moderation", AdminPage.decisions(.reports)),
+            ("approvals", "/approvals", .decisions(.approvals)),
+            ("site_down", "/status", .site), ("costs", "/costs", .figure(.costs)),
+        ] {
+            await tap(alert, url)
+            #expect(push.pendingPage == page)
+        }
+        await tap("review_decided", "/moderation/review/r-1")
+        #expect(push.pendingPage == nil && push.pendingReviewID == "r-1")
+        await tap("later", "/later")
+        #expect(push.pendingPage == nil && push.pendingReviewID == nil)
+        await tap("costs", "/costs", tenant: "unknown")
+        #expect(push.pendingPage == nil, "a brand this app does not have opens nothing")
     }
 
     private func ready(_ devices: Devices) async -> AdminSession {

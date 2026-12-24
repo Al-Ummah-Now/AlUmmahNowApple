@@ -206,7 +206,8 @@ struct BoardTests {
         keys += AdminAlert.allCases.flatMap {
             ["admin.alert.\($0.rawValue)"]
         }
-        keys += ["device", "email", "costs"].flatMap { ["admin.alerts.\($0)", "admin.alerts.\($0).about"] }
+        keys += AdminPushAlert.allCases.map { "admin.alert.push.\($0.rawValue)" } + ["admin.alerts.device.switch"]
+        keys += ["device", "app", "email", "costs"].flatMap { ["admin.alerts.\($0)", "admin.alerts.\($0).about"] }
         keys += AdminJob.State.allCases.map { "admin.job.\($0.rawValue)" }
         keys += ["warn", "tier", "ban", "unban"].flatMap { name in ["", ".about", ".done"].map { "admin.person.do.\(name)\($0)" }
         }

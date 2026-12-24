@@ -13,6 +13,9 @@ import Observation
 /// and Claim only (never approve or reject from a notification), no attachments, and nothing sensitive in the text
 /// ("Video held for review · NSFW · 4 min left"). A silent push with `type: review_clear` removes delivered alerts
 /// when someone claims the item.
+///
+/// The other alerts (`type: staff_alert`: reports, the site, costs, approvals, a followed review) say one fixed sentence,
+/// and a tap opens the page they are about.
 @MainActor @Observable
 public final class AdminPush: NSObject {
     public static let category = "REVIEW_HELD"
@@ -183,12 +186,33 @@ public final class AdminPush: NSObject {
 
     /// A tap on an alert or one of its buttons.
     public func handle(actionIdentifier: String, userInfo: [AnyHashable: Any]) async {
+        if userInfo["type"] as? String == "staff_alert" { return openStaffAlert(userInfo) }
         guard let reviewID = userInfo["reviewId"] as? String, ReviewID.isValid(reviewID) else { return }
         let tenant = Self.tenant(userInfo)
         if actionIdentifier == Self.claimAction, tenant == brandID, let session, session.phase == .ready {
             try? await session.services.review.claim(reviewID)
         }
         open(reviewID: reviewID, tenant: tenant)
+    }
+
+    private func openStaffAlert(_ userInfo: [AnyHashable: Any]) {
+        let tenant = Self.tenant(userInfo)
+        let page: AdminPage
+        switch (userInfo["alert"] as? String).flatMap(AdminPushAlert.init(rawValue:)) {
+        case .overdueReports: page = .decisions(.reports)
+        case .approvals: page = .decisions(.approvals)
+        case .siteDown: page = .site
+        case .costs: page = .figure(.costs)
+        case .reviewDecided:
+            // Its address ends in the review.
+            guard let id = (userInfo["url"] as? String)?.split(separator: "/").last.map(String.init), ReviewID.isValid(id)
+            else { return }
+            open(reviewID: id, tenant: tenant)
+            return
+        case .reviewWaiting, nil: return
+        }
+        if tenant != brandID, openBrand?(tenant) != true { return }
+        pendingPage = page
     }
 
     /// A silent push (`content-available`) that removes alerts for items someone else claimed or decided.

@@ -89,7 +89,7 @@ struct AdminQAAnswerTests {
         #expect(await isRefused { try await server.decisions.list(.messages, .en) })
         #expect(await isRefused { try await server.decisions.list(.approvals, .en) })
         #expect(try await server.checks.checks().count == 3)
-        #expect(try await server.alerts.alerts().keys.allSatisfy { $0.isHourly })
+        #expect(try await server.alerts.alerts(reviewsOnly: false).emails.keys.allSatisfy { $0.isHourly })
     }
 
     @Test(arguments: [Role.admin, .moderator]) func noUserOrChannelIsLost(_ role: Role) async throws {
@@ -146,7 +146,7 @@ struct AdminQAAnswerTests {
     @Test func checksAlertsAndTheProfileAreRead() async throws {
         let server = try Server(.admin)
         #expect(try await server.checks.checks().map(\.kind) == AdminCheck.Kind.allCases)
-        #expect(try await server.alerts.alerts().count == AdminAlert.allCases.count)
+        #expect(try await server.alerts.alerts(reviewsOnly: false).emails.count == AdminAlert.allCases.count)
         #expect(try await server.review.profile().permissions.isEmpty == false)
         for tab in ReviewTab.allCases {
             #expect(try await server.review.queue(tab, query: nil, cursor: nil).items.isEmpty)
