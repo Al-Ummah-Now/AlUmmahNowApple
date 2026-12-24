@@ -1821,6 +1821,7 @@
 "studio.live.encoder.help" = "أرسل الصورة من برنامج بث آخر.";
 "studio.live.encoder.steps.rtmp" = "في OBS افتح «الإعدادات» (Settings) ثم «البث» (Stream). اختر الخدمة «مخصّص» (Custom)، ثم الصق عنوان الخادم ومفتاح البث.";
 "studio.live.encoder.steps.https" = "على حاسوبك، افتح هذا البث في الاستوديو على الموقع أو في تطبيق الحاسوب، وانسخ إعدادات OBS من هناك.";
+"studio.live.encoder.steps.https.mac" = "افتح هذا البث في الاستوديو على الموقع، وانسخ إعدادات OBS من هناك.";
 "studio.live.encoder.steps.other" = "الصق عنوان الخادم ومفتاح البث في إعدادات برنامج البث.";
 "studio.live.encoder.steps.go" = "اضغط «ابدأ البث» هنا.";
 "studio.live.encoder.steps.rtmp.start" = "في OBS اضغط «بدء البث» (Start Streaming).";
