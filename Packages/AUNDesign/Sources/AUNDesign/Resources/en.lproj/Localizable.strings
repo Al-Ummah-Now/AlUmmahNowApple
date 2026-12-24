@@ -1894,6 +1894,7 @@
 "studio.live.encoder.help" = "Send your picture from OBS or another encoder.";
 "studio.live.encoder.steps.rtmp" = "In OBS, open Settings, then Stream. Choose the service “Custom”, then paste the server and the stream key.";
 "studio.live.encoder.steps.https" = "On your computer, open this stream in Studio, on the website or in the desktop app, and copy the OBS settings from there.";
+"studio.live.encoder.steps.https.mac" = "Open this stream in Studio on the website, and copy the OBS settings from there.";
 "studio.live.encoder.steps.other" = "Paste the server and the stream key in your encoder’s settings.";
 "studio.live.encoder.steps.go" = "Press Go live here.";
 "studio.live.encoder.steps.rtmp.start" = "In OBS, press Start Streaming.";
