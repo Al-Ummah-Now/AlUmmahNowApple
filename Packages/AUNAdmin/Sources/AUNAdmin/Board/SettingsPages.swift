@@ -50,13 +50,15 @@ struct SettingsPage: View {
                     icon: "checklist", title: l10n("admin.checks.title"), detail: checksSummary, action: { model.show(.checks) }
                 )
                 .accessibilityIdentifier("settings-checks")
-                BoardDivider()
-                BoardRow(
-                    icon: "square.grid.2x2", title: l10n("widget.updates.title"),
-                    detail: l10n("admin.widgets.summary", l10n(model.frequency.key)),
-                    action: { model.show(.widgets) }
-                )
-                .accessibilityIdentifier("settings-widgets")
+                if session.services.hasWidgets {
+                    BoardDivider()
+                    BoardRow(
+                        icon: "square.grid.2x2", title: l10n("widget.updates.title"),
+                        detail: l10n("admin.widgets.summary", l10n(model.frequency.key)),
+                        action: { model.show(.widgets) }
+                    )
+                    .accessibilityIdentifier("settings-widgets")
+                }
             }
             BoardCard(title: l10n("admin.settings.look"), icon: "paintbrush") {
                 HStack {
