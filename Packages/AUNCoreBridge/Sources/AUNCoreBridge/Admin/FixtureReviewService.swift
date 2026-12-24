@@ -126,7 +126,8 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
             subject: ReviewSubject(
                 id: item.subjectID, title: item.title ?? "", description: "A short description from the creator.",
                 tags: ["community"], duration: 312),
-            frames: ReviewDetail.frames(findings: findings, manifest: manifest))
+            frames: ReviewDetail.frames(findings: findings, manifest: manifest),
+            stream: FixtureCatalogService.playableClip.map { ReviewStream(url: $0) })
     }
 
     public func claim(_ id: String) async throws {

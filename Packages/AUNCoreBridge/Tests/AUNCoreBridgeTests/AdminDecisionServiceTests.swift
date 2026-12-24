@@ -206,6 +206,54 @@ struct AdminDecisionServiceTests {
         #expect((item.isWithheld, item.title, item.answers, item.closed) == (true, "", [], "senior"))
     }
 
+    /// The address is the web admin's: read when it is asked for, and only for what may be watched here.
+    @Test func aKidsVideoCanBeWatchedBeforeItIsDecided() async throws {
+        let log = Log()
+        let video = Self.kids(#""restricted":false,"video":{"thumbnailUrl":"https://cdn.example/v1.jpg"}"#)
+        let service = service(
+            [
+                "/api/review/kids": #"{"items":[\#(video)],"total":1}"#, "/api/review/kids/v1": video,
+                "/api/content/videos/v1":
+                    #"{"id":"v1","playUrl":"https://cdn.example/t=1/v1/playlist.m3u8","videoUrl":null,"reports":[]}"#,
+            ], log: log)
+        #expect(try await service.list(.kids, .en).items.first?.videoID == nil)
+        let item = try await service.detail(.kids, "v1", .en)
+        #expect((item.videoID, item.isHeld) == ("v1", false))
+        #expect(item.picture != nil)
+        #expect(!log.all.contains { $0.0.contains("/content/videos/") })
+        #expect(try await service.video(item)?.absoluteString == "https://cdn.example/t=1/v1/playlist.m3u8")
+    }
+
+    @Test(arguments: [#"{"playUrl":null,"videoUrl":null}"#, #"{"playUrl":"file:///etc/hosts"}"#, "{}"])
+    func aVideoWithNothingToPlayHasNoAddress(_ answer: String) async throws {
+        let service = service([
+            "/api/review/kids/v1": Self.kids(#""restricted":false,"video":{}"#), "/api/content/videos/v1": answer,
+        ])
+        #expect(try await service.video(service.detail(.kids, "v1", .en)) == nil)
+    }
+
+    @Test func aVideoHeldForChildSafetyShowsNoPictureAndNoVideo() async throws {
+        let log = Log()
+        let held = Self.kids(#""restricted":false,"video":{"thumbnailUrl":"https://cdn.example/v1.jpg"}"#)
+            .replacingOccurrences(of: #""held":false"#, with: #""held":true"#)
+        let service = service(["/api/review/kids/v1": held, "/api/content/videos/v1": "{}"], log: log)
+        let item = try await service.detail(.kids, "v1", .en)
+        #expect((item.isHeld, item.isWithheld, item.picture, item.videoID) == (true, false, nil, nil))
+        #expect(item.answers == [.suitable, .notSuitable])
+        #expect(try await service.video(item) == nil)
+        #expect(!log.all.contains { $0.0.contains("/content/videos/") })
+    }
+
+    /// A moment nobody said anything at still takes the player there.
+    @Test func aReasonWithATimeAndNoWordsIsKept() async throws {
+        let seen = Self.kids(#""restricted":false,"video":{}"#)
+            .replacingOccurrences(of: #"{"code":"violence"}"#, with: #"{"code":"adult","source":"frames","atMs":9000}"#)
+        let item = try await service(["/api/review/kids/v1": seen]).detail(.kids, "v1", .en)
+        #expect(item.evidence.map(\.text) == ["The wolf ate", ""])
+        #expect(item.evidence.map(\.seconds) == [74, 9])
+        #expect(item.evidence.last?.reason == "kids.adult")
+    }
+
     // MARK: Requests, approvals, messages, categories
 
     @Test func aRequestMayNeedASecondPerson() async throws {

@@ -27,6 +27,8 @@ public final class AdminDecision: Sendable, Identifiable {
         public var seconds: Double?
         /// The text in the reader's language, made by the site.
         public var isTranslation = false
+        /// What it shows, a code like ``AdminDecision/reasons``: for a moment in the video that nothing was said at.
+        public var reason: String?
     }
 
     /// One of several values to choose from, with its name in the reader's language.
@@ -89,6 +91,10 @@ public final class AdminDecision: Sendable, Identifiable {
     public let proposal: String?
     /// Taken down for child safety, and this account may not see what it is.
     public let isWithheld: Bool
+    /// Sent to child safety: its picture and its video are shown to nobody here.
+    public let isHeld: Bool
+    /// The video a person watches before deciding, or nil where there is none to watch.
+    public let videoID: String?
     /// The two answers most items get, yes then no.
     public let answers: [AdminAnswer]
     /// The rest, behind the More button.
@@ -107,7 +113,8 @@ public final class AdminDecision: Sendable, Identifiable {
         kind: Kind, ref: String, title: String, what: String? = nil, by: String = "", place: String? = nil,
         reasons: [String] = [], evidence: [Evidence] = [], changes: [Change] = [], since: Date?, due: Date? = nil,
         reports: Int = 0, score: Double? = nil, proposal: String? = nil, isWithheld: Bool = false,
-        answers: [AdminAnswer] = [], moreAnswers: [AdminAnswer] = [], choices: [Choice] = [], closed: String? = nil,
+        isHeld: Bool = false, videoID: String? = nil, answers: [AdminAnswer] = [], moreAnswers: [AdminAnswer] = [],
+        choices: [Choice] = [], closed: String? = nil,
         seen: String? = nil, picture: URL? = nil, sitePath: String? = nil
     ) {
         self.kind = kind
@@ -125,6 +132,8 @@ public final class AdminDecision: Sendable, Identifiable {
         self.score = score
         self.proposal = proposal
         self.isWithheld = isWithheld
+        self.isHeld = isHeld
+        self.videoID = videoID
         self.answers = answers
         self.moreAnswers = moreAnswers
         self.choices = choices
@@ -205,6 +214,8 @@ public protocol AdminDecisionServicing: Sendable {
     func list(_ kind: AdminDecision.Kind, _ language: AppLanguage) async throws -> AdminDecisionList
     /// One item with all it takes to decide it.
     func detail(_ kind: AdminDecision.Kind, _ ref: String, _ language: AppLanguage) async throws -> AdminDecision
+    /// Where to watch the item's video now; nil when it has nothing to play. Never kept.
+    func video(_ item: AdminDecision) async throws -> URL?
     /// Returns once the server has taken the answer. `text` is a reply or a reason, `choice` one of the item's choices.
     func decide(
         _ item: AdminDecision, _ answer: AdminAnswer, text: String?, choice: String?

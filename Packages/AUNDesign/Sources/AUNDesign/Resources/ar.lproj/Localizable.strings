@@ -2334,6 +2334,10 @@
 "admin.item.withheld" = "أُزيل حفاظًا على سلامة الأطفال";
 "admin.askedBy" = "بطلب من %@";
 "admin.still.hide" = "تمويهه مجددًا";
+"admin.video.watch" = "شاهد المرئي";
+"admin.video.playAt" = "التشغيل من %@";
+"admin.video.failed" = "تعذّر فتح المرئي. حاول مرة أخرى.";
+"admin.held" = "أُرسل هذا إلى بلاغات سلامة الأطفال، فلا تُعرض صورته هنا. انظر فيه هناك قبل أن تقرّر.";
 "admin.openOnSite" = "فتح على الموقع";
 "admin.changes" = "ما الذي سيتغير";
 "admin.change.from" = "قبل: %@";

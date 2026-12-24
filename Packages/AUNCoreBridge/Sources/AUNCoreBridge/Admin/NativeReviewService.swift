@@ -83,32 +83,61 @@ public struct NativeReviewService: ReviewServicing, PushRegistering {
         }
     }
 
-    struct DetailResult: Decodable {
-        struct Manifest: Decodable {
-            struct Frame: Decodable {
-                let key: String
-                let atMs: Int
-            }
-            let frames: [Frame]
+    struct Manifest: Decodable {
+        struct Frame: Decodable {
+            let key: String
+            let atMs: Int
         }
+        let frames: [Frame]
+    }
+
+    struct DetailResult: Decodable {
         let review: ReviewItem
         let findings: [ReviewFinding]?
         let history: [ReviewHistoryEntry]?
         let subject: ReviewSubject?
-        let manifest: Manifest?
-        let stream: ReviewStream?
+        /// The file that lists every frame, read like one of them.
+        let manifestKey: String?
     }
 
     public func detail(_ id: String) async throws -> ReviewDetail {
         let result = try decode(DetailResult.self, try await send("GET", adminAPI, try reviewPath(id)))
         let findings = result.findings ?? []
-        let manifest = (result.manifest?.frames ?? []).map { ReviewFrame(key: $0.key, atMs: $0.atMs, flagged: false) }
         var item = result.review
+        async let stream = stream(result.review, result.subject)
+        async let manifest = manifest(id, result.manifestKey)
         if item.title == nil { item.title = result.subject?.title }
         return ReviewDetail(
             item: item, findings: findings, history: (result.history ?? []).filter { $0.id != id },
-            subject: result.subject, frames: ReviewDetail.frames(findings: findings, manifest: manifest),
-            stream: result.stream)
+            subject: result.subject, frames: ReviewDetail.frames(findings: findings, manifest: await manifest),
+            stream: await stream)
+    }
+
+    /// What there is to watch, found the way the web admin does. The page opens without it too, and says so.
+    private func stream(_ item: ReviewItem, _ subject: ReviewSubject?) async -> ReviewStream? {
+        switch item.subjectType {
+        case "livestream": return AdminHTTP.playable(subject?.playUrl).map { ReviewStream(url: $0) }
+        case "video":
+            do {
+                return try await AdminHTTP(accounts: accounts, session: session).videoAddress(adminAPI, item.subjectID)
+                    .map { ReviewStream(url: $0) }
+            } catch {
+                AUNLog.admin.error("No address for the video in review: \(type(of: error))")
+                return nil
+            }
+        default: return nil
+        }
+    }
+
+    private func manifest(_ id: String, _ key: String?) async -> [ReviewFrame] {
+        guard let key else { return [] }
+        do {
+            let manifest = try JSONDecoder().decode(Manifest.self, from: try await media(id, key: key))
+            return manifest.frames.map { ReviewFrame(key: $0.key, atMs: $0.atMs, flagged: false) }
+        } catch {
+            AUNLog.admin.error("The review's list of frames could not be read: \(type(of: error))")
+            return []
+        }
     }
 
     public func claim(_ id: String) async throws {

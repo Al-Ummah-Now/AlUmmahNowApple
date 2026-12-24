@@ -34,9 +34,12 @@ struct DecisionPage: View {
 
 private struct DecisionContent: View {
     @Environment(\.l10n) private var l10n
+    @Environment(\.scenePhase) private var phase
+    @Environment(CaptureMonitor.self) private var capture
     let id: String
     let model: BoardModel
     @State private var asks: AdminAnswer?
+    @State private var video = DecisionVideo()
 
     private var decisions: DecisionsModel { model.decisions }
 
@@ -49,7 +52,9 @@ private struct DecisionContent: View {
                 )
                 .accessibilityElement(children: .contain).accessibilityIdentifier("decision-gone")
             } else {
-                if let item = detail.value ?? decisions.listed(id) { DecisionFacts(item: item, site: model.site) }
+                if let item = detail.value ?? decisions.listed(id) {
+                    DecisionFacts(item: item, site: model.site, video: video) { seconds in play(item, seconds) }
+                }
                 if let failure = detail.failure {
                     FailureCard(failure: failure) { await decisions.loadDetail(id) }
                 } else if detail.value == nil {
@@ -66,11 +71,22 @@ private struct DecisionContent: View {
         .sheet(item: $asks) { answer in
             if let item = detail.value { AnswerSheet(item: item, answer: answer, decisions: decisions) }
         }
+        .onDisappear { video.close() }
+        .onChange(of: id) { video.close() }
+        .onChange(of: capture.screenshots) { video.close() }
+        .onChange(of: capture.isCaptured) { video.close() }
+        .onChange(of: phase) { _, now in
+            if now == .background { video.close() } else if now != .active { video.player.pause() }
+        }
         .task(id: l10n.language) {
             decisions.action.forgetRefusal()
             await decisions.loadDetail(id)
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("page-decision")
+    }
+
+    private func play(_ item: AdminDecision, _ seconds: Double?) {
+        video.open(at: seconds) { [decisions] in try await decisions.video(item) }
     }
 }
 
@@ -80,6 +96,8 @@ private struct DecisionFacts: View {
     @Environment(\.openURL) private var openURL
     let item: AdminDecision
     let site: URL
+    let video: DecisionVideo
+    let play: (Double?) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
@@ -91,27 +109,48 @@ private struct DecisionFacts: View {
             }
             if !item.reasons.isEmpty { ReasonTags(item: item) }
         }
-        if let picture = item.picture { DecisionPicture(url: picture).id(picture) }
+        if item.isHeld {
+            if !item.isWithheld { held }
+        } else if item.videoID != nil {
+            DecisionVideoView(video: video, picture: item.picture) { play(nil) }
+        } else if let picture = item.picture {
+            DecisionPicture(url: picture).id(picture)
+        }
         if !item.evidence.isEmpty { evidence }
         if !item.changes.isEmpty { changes }
         facts
+    }
+
+    /// Sent to child safety: no picture and no video here, only where to look.
+    private var held: some View {
+        Label(l10n("admin.held"), systemImage: "hand.raised").fanousFont(.body).foregroundStyle(Fanous.errorText)
+            .fixedSize(horizontal: false, vertical: true).padding(FanousScale.spacingLg)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { FanousSurfaceKind(kind: .raised, shape: .rounded(18)) }
+            .accessibilityIdentifier("decision-held")
     }
 
     private var evidence: some View {
         BoardCard(title: l10n("admin.evidence.\(item.kind.rawValue)"), icon: "quote.opening") {
             DividedRows(items: item.evidence) { line in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(line.text).fanousFont(.body).foregroundStyle(Fanous.textPrimary).textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                    let source = [
-                        line.by, line.seconds.map { l10n("admin.evidence.at", DisplayFormat.duration($0, l10n.language)) },
-                    ]
-                    if source.contains(where: { $0 != nil }) {
-                        Text(DisplayFormat.meta(source, l10n.language)).fanousFont(.caption).foregroundStyle(Fanous.textMuted)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(line.text.isEmpty ? line.reason.map { l10n.reason("admin.why", $0) } ?? "" : line.text)
+                            .fanousFont(.body).foregroundStyle(Fanous.textPrimary).textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                        let time = item.videoID == nil ? line.seconds : nil
+                        let source = [
+                            line.by, time.map { l10n("admin.evidence.at", DisplayFormat.duration($0, l10n.language)) },
+                        ]
+                        if source.contains(where: { $0 != nil }) {
+                            Text(DisplayFormat.meta(source, l10n.language)).fanousFont(.caption)
+                                .foregroundStyle(Fanous.textMuted)
+                        }
                     }
+                    .accessibilityElement(children: .combine)
+                    if item.videoID != nil, let seconds = line.seconds { PlayFrom(seconds: seconds) { play($0) } }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .combine)
             }
         }
     }
@@ -366,39 +405,24 @@ private struct AnswerSheet: View {
     }
 }
 
-/// The video's picture, blurred until somebody asks to see it, as in the review page. Kept in memory only.
+/// The item's picture, blurred until somebody asks to see it, as in the review page.
 private struct DecisionPicture: View {
     @Environment(\.l10n) private var l10n
     let url: URL
-    @State private var image: Image?
     @State private var isShown = false
 
     var body: some View {
         Button {
             isShown.toggle()
         } label: {
-            Color.clear.aspectRatio(16 / 9, contentMode: .fit)
-                .background { FanousSurfaceKind(kind: .raised, shape: .rounded(18)) }
-                .overlay {
-                    if let image { image.resizable().scaledToFill().blur(radius: isShown ? 0 : 28, opaque: true) }
-                }
-                .overlay {
-                    if !isShown {
-                        VStack(spacing: FanousScale.spacingSm) {
-                            Image(systemName: "eye.slash").font(.system(size: 26)).foregroundStyle(Fanous.accent)
-                                .accessibilityHidden(true)
-                            Text(l10n("admin.still")).fanousFont(.label).foregroundStyle(Fanous.textPrimary)
-                        }
-                        .padding(FanousScale.spacingMd)
-                        .background { FanousSurfaceKind(kind: .card, shape: .rounded(14)) }
-                    }
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 18))
-                .contentShape(Rectangle())
+            BlurredStill(url: url, isShown: isShown) {
+                Image(systemName: "eye.slash").font(.system(size: 26)).foregroundStyle(Fanous.accent)
+                    .accessibilityHidden(true)
+                Text(l10n("admin.still")).fanousFont(.label).foregroundStyle(Fanous.textPrimary)
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(l10n(isShown ? "admin.still.hide" : "admin.still"))
         .accessibilityIdentifier("decision-picture")
-        .task { image = await PrivateImage.load(url) }
     }
 }

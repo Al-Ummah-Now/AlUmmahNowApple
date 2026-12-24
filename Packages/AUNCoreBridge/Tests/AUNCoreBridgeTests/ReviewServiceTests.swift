@@ -42,6 +42,54 @@ struct ReviewServiceTests {
         #expect(page.items[0].slaDueAt != nil)
     }
 
+    /// `GET /api/review/:id` as admin-api's `getReview` makes it: no address of a video in it, and a key to the frames.
+    private func review(_ type: String, subject: [String: Any]) -> [String: Any] {
+        [
+            "review": ["id": "r1", "subject_id": "v1", "subject_type": type, "status": "in_review"],
+            "findings": [
+                [
+                    "id": "f1", "source": "frame", "category": "violence", "score": 0.8, "at_ms": 42_000,
+                    "end_ms": NSNull(), "media_key": "review/v1/r1/f42.jpg", "model": "m",
+                ]
+            ], "history": [], "manifestKey": "review/v1/r1/manifest.json",
+            "subject": ["id": "v1", "title": "T", "description": "", "tags": []].merging(subject) { $1 },
+        ]
+    }
+
+    private func detail(_ review: [String: Any], video: (Int, String) = (200, "")) async throws -> ReviewDetail {
+        let review = json(["success": true, "result": review])
+        return try await service { request in
+            switch request.url?.path {
+            case "/api/review/r1": return (200, [:], review)
+            case "/api/review/r1/media":
+                let frames = [["key": "review/v1/r1/f42.jpg", "atMs": 42_000], ["key": "review/v1/r1/f10.jpg", "atMs": 10_000]]
+                return (200, [:], self.json(["frames": frames]))
+            case "/api/content/videos/v1":
+                return (video.0, [:], self.json(["success": true, "result": ["id": "v1", "playUrl": video.1]]))
+            default:
+                Issue.record("unexpected request \(request.url?.path ?? "")")
+                return (404, [:], Data())
+            }
+        }.detail("r1")
+    }
+
+    @Test func aVideoInReviewCanBeWatched() async throws {
+        let found = try await detail(review("video", subject: [:]), video: (200, "https://cdn.example/t=1/playlist.m3u8"))
+        #expect(found.stream?.url.absoluteString == "https://cdn.example/t=1/playlist.m3u8")
+        #expect(found.frames.map(\.atMs) == [42_000, 10_000])
+        #expect(found.frames.map(\.flagged) == [true, false])
+    }
+
+    @Test func aReviewOpensWithoutItsVideo() async throws {
+        #expect(try await detail(review("video", subject: [:]), video: (503, "")).stream == nil)
+        #expect(try await detail(review("audio_track", subject: ["trackId": "t1"])).stream == nil)
+    }
+
+    @Test func aRecordingComesWithItsAddress() async throws {
+        let live = review("livestream", subject: ["playUrl": "https://cdn.example/live/playlist.m3u8"])
+        #expect(try await detail(live).stream?.url.absoluteString == "https://cdn.example/live/playlist.m3u8")
+    }
+
     @Test func anIdFromALinkOrPushNeverReachesAnotherRoute() async throws {
         let service = service { request in
             Issue.record("unexpected request \(request.url?.absoluteString ?? "")")

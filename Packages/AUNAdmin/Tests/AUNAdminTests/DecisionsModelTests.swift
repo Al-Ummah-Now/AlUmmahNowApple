@@ -39,6 +39,8 @@ struct DecisionsModelTests {
             return item(ref)
         }
 
+        func video(_ item: AdminDecision) async throws -> URL? { nil }
+
         func decide(
             _ item: AdminDecision, _ answer: AdminAnswer, text: String?, choice: String?
         ) async throws -> AdminDecisionOutcome {

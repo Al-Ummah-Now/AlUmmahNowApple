@@ -176,6 +176,12 @@ struct ReviewScreen: View {
                     )
                     .fanousFont(.label).foregroundStyle(Fanous.textPrimary)
                     Text(sourceLine(finding)).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                    if let at = finding.atMs, detail.stream != nil, !model.isBlurred {
+                        PlayFrom(seconds: Double(at) / 1000) { seconds in
+                            player.seek(to: seconds)
+                            player.play()
+                        }
+                    }
                     if let text = finding.text {
                         Text(text).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
                             .blur(radius: model.isBlurred && finding.source == "transcript" ? 6 : 0)
@@ -184,7 +190,7 @@ struct ReviewScreen: View {
                         Text(rationale).fanousFont(.caption).foregroundStyle(Fanous.textMuted)
                     }
                 }
-                .accessibilityElement(children: .combine)
+                .accessibilityElement(children: .contain)
             }
         } header: {
             sectionTitle("admin.review.reasons")

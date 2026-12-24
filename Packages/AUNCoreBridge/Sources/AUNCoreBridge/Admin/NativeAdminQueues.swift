@@ -61,6 +61,7 @@ extension NativeAdminDecisions {
 
     private static func kids(_ item: KidsVideo, _ language: AppLanguage, isWhole: Bool = false) -> AdminDecision {
         let restricted = item.restricted == true
+        let isHeld = restricted || item.held == true
         let title = item.video?.titleLocalized?.text(for: language) ?? item.titleLocalized?.text(for: language)
         let reasons = item.reasons?.rows ?? []
         // A held video is a senior reviewer's; the server says the same to anyone else.
@@ -71,14 +72,17 @@ extension NativeAdminDecisions {
         return AdminDecision(
             kind: .kids, ref: item.videoId, title: restricted ? "" : title ?? item.video?.title ?? item.title ?? "",
             what: "video", by: item.channelName ?? "", reasons: codes,
-            evidence: reasons.compactMap { reason in
-                reason.quote.flatMap { $0.isEmpty ? nil : ($0, reason.atMs.map { $0 / 1000 }) }
-            }.enumerated().map { AdminDecision.Evidence(id: $0.offset, text: $0.element.0, seconds: $0.element.1) },
+            evidence: reasons.filter { $0.quote?.isEmpty == false || $0.atMs != nil }.enumerated().map {
+                AdminDecision.Evidence(
+                    id: $0.offset, text: $0.element.quote ?? "", seconds: $0.element.atMs.map { $0 / 1000 },
+                    reason: "kids.\($0.element.code)")
+            },
             since: AdminHTTP.date(milliseconds: item.askedAt ?? item.updatedAt), isWithheld: restricted,
+            isHeld: isHeld, videoID: isWhole && !isHeld ? item.videoId : nil,
             answers: canAnswer ? suitable + [.notSuitable] : [], moreAnswers: canAnswer ? [.checkAgain, .chooseOther] : [],
             choices: (item.categories ?? []).filter { $0.kids != true && $0.retired != true }.map { $0.choice(language) },
             closed: isWhole && restricted ? "senior" : nil, seen: item.contentKey,
-            picture: restricted ? nil : (item.video?.thumbnailUrl ?? item.thumbnailUrl).flatMap(Self.picture),
+            picture: isHeld ? nil : (item.video?.thumbnailUrl ?? item.thumbnailUrl).flatMap(Self.picture),
             sitePath: restricted ? nil : sitePath("video", item.videoId))
     }
 
