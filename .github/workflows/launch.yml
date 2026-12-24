@@ -37,4 +37,6 @@ jobs:
         with:
           path: build/DerivedData/SourcePackages
           key: spm-${{ runner.os }}-xcode-${{ env.XCODE_VERSION }}-${{ steps.spmkey.outputs.key }}
-      - run: scripts/launch_check.sh ${{ matrix.scheme }}
+      # Under the job's own limit: GitHub keeps no log of a job it cancels.
+      - timeout-minutes: 50
+        run: scripts/launch_check.sh ${{ matrix.scheme }}
