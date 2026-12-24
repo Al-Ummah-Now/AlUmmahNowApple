@@ -419,11 +419,15 @@ public struct AdminServices: Sendable {
     /// The auth server's native passkey endpoints, and the issuer they live on.
     public var passkeys: any PasskeyServicing
     public var authIssuer: URL
+    /// The rest of the app: overview, decisions, errors, people and figures. Nil keeps the app to the review queue: only
+    /// fixtures have it until the pages are read from admin-api.
+    public var board: (@Sendable (AppLanguage) -> AdminBoard)?
 
     public init(
         accounts: any AccountServicing, review: any ReviewServicing, push: any PushRegistering,
         telemetry: any TelemetryServicing = NullTelemetryService.shared,
-        passkeys: any PasskeyServicing = NativePasskeyService(), authIssuer: URL = AppEnvironment.qaAuthIssuer
+        passkeys: any PasskeyServicing = NativePasskeyService(), authIssuer: URL = AppEnvironment.qaAuthIssuer,
+        board: (@Sendable (AppLanguage) -> AdminBoard)? = nil
     ) {
         self.accounts = accounts
         self.review = review
@@ -431,6 +435,7 @@ public struct AdminServices: Sendable {
         self.telemetry = telemetry
         self.passkeys = passkeys
         self.authIssuer = authIssuer
+        self.board = board
     }
 }
 

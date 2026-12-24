@@ -138,7 +138,7 @@ extension View {
                 for token in tokens { NotificationCenter.default.removeObserver(token) }
                 tokens.removeAll()
                 guard let window else { return }
-                window.sharingType = .none
+                WindowCaptureGuard.hide(window)
                 let center = NotificationCenter.default
                 tokens.append(
                     center.addObserver(forName: NSWindow.willMiniaturizeNotification, object: window, queue: .main) {
@@ -160,19 +160,33 @@ extension View {
     @MainActor public enum WindowCaptureGuard {
         private static var installed = false
 
+        /// Review pictures of made-up content (`-AUNUseFixtures YES -AUNFixtureCapturable YES`), in debug builds only.
+        private static let isOff: Bool = {
+            #if DEBUG
+                let defaults = UserDefaults.standard
+                return defaults.bool(forKey: "AUNUseFixtures") && defaults.bool(forKey: "AUNFixtureCapturable")
+            #else
+                return false
+            #endif
+        }()
+
+        static func hide(_ window: NSWindow?) {
+            if !isOff { window?.sharingType = .none }
+        }
+
         public static func install() {
-            guard !installed else { return }
+            guard !installed, !isOff else { return }
             installed = true
             let center = NotificationCenter.default
             for name in [NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification, NSWindow.didUpdateNotification] {
                 center.addObserver(forName: name, object: nil, queue: .main) { note in
                     nonisolated(unsafe) let window = note.object as? NSWindow
-                    MainActor.assumeIsolated { window?.sharingType = .none }
+                    MainActor.assumeIsolated { hide(window) }
                 }
             }
             center.addObserver(forName: NSApplication.didUpdateNotification, object: nil, queue: .main) { _ in
                 MainActor.assumeIsolated {
-                    for window in NSApplication.shared.windows where window.sharingType != .none { window.sharingType = .none }
+                    for window in NSApplication.shared.windows where window.sharingType != .none { hide(window) }
                 }
             }
         }

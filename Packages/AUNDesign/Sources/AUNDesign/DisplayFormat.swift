@@ -229,8 +229,9 @@ public enum DisplayFormat {
     }
 
     /// Money. Arabic uses the Arabic currency name, never the "US$" symbol: "$12.69", "١٢٫٦٩ دولار أمريكي".
-    public static func money(_ amount: Decimal, currency code: String, _ language: AppLanguage) -> String {
-        let style = Decimal.FormatStyle.Currency(code: code)
+    public static func money(_ amount: Decimal, currency code: String, _ language: AppLanguage, whole: Bool = false) -> String {
+        let plain = Decimal.FormatStyle.Currency(code: code)
+        let style = whole ? plain.precision(.fractionLength(0)) : plain
         return format(amount, language == .ar ? style.presentation(.fullName) : style, language)
     }
 

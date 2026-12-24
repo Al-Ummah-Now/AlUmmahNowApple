@@ -5,7 +5,7 @@ import Foundation
 /// `fx-conflict` is always decided first by "Amina" (a version conflict); `fx-minor` only exists for seniors, as on
 /// the server. Decisions move items to History and can be undone while `undoUntil` has not passed.
 public actor FixtureReviewService: ReviewServicing, PushRegistering {
-    public enum Role: String, Sendable { case reviewer, senior, viewer }
+    public enum Role: String, Sendable { case reviewer, senior, viewer, moderator, admin }
 
     private var open: [ReviewItem]
     private var decided: [ReviewItem]
@@ -73,6 +73,18 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
         case .viewer: throw ReviewError.notStaff
         case .reviewer: return StaffProfile(userID: "fx-reviewer", displayName: "Yusuf Haddad", roles: ["content_reviewer"])
         case .senior: return StaffProfile(userID: "fx-senior", displayName: "Huda Karim", roles: ["senior_reviewer"])
+        case .moderator:
+            return StaffProfile(
+                userID: "fx-moderator", displayName: "Amina Saleh", roles: ["moderator"],
+                permissions: ["review:decide", "auth_requests:read", "media:read", "features:read"])
+        case .admin:
+            return StaffProfile(
+                userID: "fx-admin", displayName: "Huda Karim", roles: ["admin"],
+                permissions: [
+                    "review:decide", "contact:read", "contact:manage", "errors:read", "errors:manage", "ops:read",
+                    "status:manage", "settings:manage", "media:manage", "newsletter:manage", "videos:categories",
+                    "review_alerts:manage",
+                ])
         }
     }
 

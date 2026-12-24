@@ -1,0 +1,120 @@
+import XCTest
+
+/// Review pictures of every page of the Admin app on iPhone, iPad and Mac, on made-up content (`-AUNFixtureBoard`,
+/// scripts/screenshots.sh admin-iphone, admin-ipad, admin-mac); skipped in normal test runs.
+final class AdminScreenshots: XCTestCase {
+    override func setUpWithError() throws {
+        try XCTSkipUnless(StoreScreenshot.enabled, "review pictures run from scripts/screenshots.sh")
+        // One page that does not open must not cost the others their pictures.
+        continueAfterFailure = true
+    }
+
+    private struct Page {
+        /// The file's name, in the order to look at them.
+        var name: String
+        /// `-AUNAdminPage`.
+        var path: String
+        /// The page's identifier; nil waits for its section only.
+        var identifier: String
+        var board = "usual"
+        var role = "admin"
+        /// A second picture further down.
+        var scrolls = false
+    }
+
+    private let looking: [Page] = [
+        Page(name: "01-overview", path: "overview", identifier: "page-overview", scrolls: true),
+        Page(name: "02-overview-trouble", path: "overview", identifier: "page-overview", board: "trouble"),
+        Page(name: "03-overview-quiet", path: "overview", identifier: "page-overview", board: "quiet"),
+        Page(name: "04-site", path: "site", identifier: "page-site", board: "trouble", scrolls: true),
+        Page(name: "05-live", path: "live", identifier: "page-live"),
+    ]
+    private let deciding: [Page] = [
+        Page(name: "10-decisions", path: "decisions", identifier: "page-decisions"),
+        Page(name: "11-decision-report", path: "decision/d-report-1", identifier: "page-decision"),
+        Page(name: "12-decision-kids", path: "decision/d-kids-1", identifier: "page-decision"),
+        Page(name: "13-decision-request", path: "decision/d-access-1", identifier: "page-decision"),
+        Page(name: "14-check-off", path: "decisions/videos", identifier: "page-decisions"),
+        Page(name: "15-reviewer-only", path: "decisions", identifier: "page-decisions", role: "reviewer"),
+    ]
+    private let working: [Page] = [
+        Page(name: "20-errors", path: "errors", identifier: "page-errors"),
+        Page(name: "21-error", path: "cause/c-1", identifier: "page-cause", scrolls: true),
+        Page(name: "22-jobs", path: "jobs", identifier: "page-errors", scrolls: true),
+        Page(name: "23-job", path: "job/j-1", identifier: "page-job", scrolls: true),
+        Page(name: "30-people", path: "people", identifier: "page-people"),
+        Page(name: "31-person", path: "person/p-2", identifier: "page-person"),
+        Page(name: "32-channels", path: "channels", identifier: "page-people"),
+        Page(name: "33-channel", path: "channel/ch-1", identifier: "page-channel"),
+    ]
+    private let counting: [Page] = [
+        Page(name: "40-costs", path: "costs", identifier: "page-figures", scrolls: true),
+        Page(name: "41-visits", path: "visits", identifier: "page-figures", scrolls: true),
+        Page(name: "42-views", path: "views", identifier: "page-figures"),
+        Page(name: "43-users", path: "users", identifier: "page-figures"),
+        Page(name: "44-playback", path: "playback", identifier: "page-figures"),
+        Page(name: "45-content", path: "content", identifier: "page-figures"),
+        Page(name: "46-newsletter", path: "newsletter", identifier: "page-figures"),
+        Page(name: "50-settings", path: "settings", identifier: "page-settings", scrolls: true),
+        Page(name: "51-checks", path: "checks", identifier: "page-checks"),
+        Page(name: "52-alerts", path: "alerts", identifier: "page-alerts"),
+        Page(name: "53-widgets", path: "widgets", identifier: "page-widgets", scrolls: true),
+    ]
+
+    @MainActor func testLooking() { shoot(looking) }
+    @MainActor func testDeciding() { shoot(deciding) }
+    @MainActor func testWorking() { shoot(working) }
+    @MainActor func testCounting() { shoot(counting) }
+
+    @MainActor
+    private func shoot(_ pages: [Page]) {
+        for language in StoreScreenshot.languages {
+            for page in pages {
+                let app = StoreScreenshot.launch(
+                    language, "dark",
+                    extra: [
+                        "-AUNFixtureSignedIn", "YES", "-AUNFixtureRole", page.role, "-AUNFixtureBoard", page.board,
+                        "-AUNAdminPage", page.path, "-AUNFixtureCapturable", "YES", "-AUNWindowWidth", "1280",
+                        "-AUNWindowHeight", "800",
+                    ])
+                let opened = app.descendants(matching: .any).matching(identifier: page.identifier).firstMatch
+                XCTAssertTrue(opened.waitForExistence(timeout: 30), "\(page.name) did not open")
+                settle()
+                keep(app, "\(page.name)-\(language)")
+                if page.scrolls {
+                    scrollDown(app)
+                    keep(app, "\(page.name)-more-\(language)")
+                }
+                // The pictures are taken by now: a simulator that is slow to close the app must not cost them.
+                XCTExpectFailure("the simulator did not close the app in time", options: .nonStrict()) { app.terminate() }
+            }
+        }
+    }
+
+    @MainActor
+    private func scrollDown(_ app: XCUIApplication) {
+        #if os(macOS)
+            let window = app.windows.firstMatch
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6)).scroll(byDeltaX: 0, deltaY: -620)
+        #else
+            app.swipeUp()
+        #endif
+        settle()
+    }
+
+    private func settle() { _ = XCTWaiter().wait(for: [XCTestExpectation(description: "settle")], timeout: 1.5) }
+
+    @MainActor
+    private func keep(_ app: XCUIApplication, _ name: String) {
+        #if os(macOS)
+            let (device, screenshot) = ("mac", app.windows.firstMatch.screenshot())
+        #else
+            let device = UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone"
+            let screenshot = XCUIScreen.main.screenshot()
+        #endif
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = "widgetframe__\(device)-app__\(name)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

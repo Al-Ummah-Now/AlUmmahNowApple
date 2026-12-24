@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # App Store screenshots from the UI tests (UITests/*/StoreScreenshots.swift), on fixture data only:
-#   scripts/screenshots.sh [all|viewer-ios|viewer-tv|viewer-mac|studio-ios|studio-mac|studio-widgets-ios|studio-widgets-mac] [out-dir]
+#   scripts/screenshots.sh [all|viewer-ios|viewer-tv|viewer-mac|studio-ios|studio-mac|studio-widgets-ios|studio-widgets-mac|admin-ipad|admin-iphone|admin-mac] [out-dir]
 # `make screenshots` runs all of them; Actions → "Store screenshots" runs them on CI and keeps them as an artifact.
 #
 # Output, in fastlane `deliver`'s layout (it picks the device from the image size):
@@ -8,7 +8,8 @@
 # Sizes: iPhone 6.9" 1320×2868 (iPhone 17 Pro Max), iPad 13" 2064×2752 (iPad Pro 13-inch (M5)),
 # Apple TV 3840×2160 or 1920×1080, Mac 2880×1800 (the window, scaled and centred on the theme's page colour).
 # studio-widgets-* are review pictures of Studio's widgets (WidgetFrames, WidgetScreenshots), not store frames and not in
-# `all`: <out>/<app>/<folder>/<name>.png.
+# `all`: <out>/<app>/<folder>/<name>.png. admin-* are the same for the Admin app: its pages (AdminScreenshots) and its
+# widgets (AdminWidgetFrames).
 # Phones get dark and light; the other devices dark (AUN_SCREENSHOT_THEMES overrides).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -113,6 +114,10 @@ shoot() { # app scheme destination device themes [udid]
   if [[ "$app" == studio-widgets-* ]]; then
     only=("-only-testing:${scheme}UITests/WidgetScreenshots${AUN_SCREENSHOT_TEST:-}")
     [[ -n "${AUN_SCREENSHOT_TEST:-}" ]] || only+=(-only-testing:AUNStudioWidgetsTests/WidgetFrames)
+  elif [[ "$app" == admin-* ]]; then
+    only=("-only-testing:${scheme}UITests/AdminScreenshots${AUN_SCREENSHOT_TEST:-}")
+    # The widgets are drawn without a device's screen, so once is enough.
+    [[ -n "${AUN_SCREENSHOT_TEST:-}" || "$device" == ipad ]] || only+=(-only-testing:AUNAdminWidgetsTests/AdminWidgetFrames)
   fi
   local lang
   for lang in ${AUN_SCREENSHOT_LANGUAGES//,/ }; do
@@ -181,7 +186,7 @@ shoot() { # app scheme destination device themes [udid]
       fi
     done
     xcrun xcresulttool export attachments --path "$bundle" --output-path "$RESULTS/$app-$device-$lang" >/dev/null
-    if [[ "$app" == studio-widgets-* ]]; then
+    if [[ "$app" == studio-widgets-* || "$app" == admin-* ]]; then
       python3 scripts/file-widget-frames.py "$RESULTS/$app-$device-$lang" "$OUT/$app"
       continue
     fi
@@ -240,6 +245,23 @@ studio_widgets_mac() {
   hidpi_display
   shoot studio-widgets-mac StudioMac "platform=macOS" mac "dark,light"
 }
+# Each device on its own: every page is an app launch, and both together outgrow a CI step.
+admin_ipad() {
+  dyld_cache iOS "$IOS_OS"
+  local udid
+  udid=$(simulator "$IPAD" iOS "$IOS_OS")
+  shoot admin-ipad AdminIOS "platform=iOS Simulator,id=$udid" ipad dark "$udid"
+}
+admin_iphone() {
+  dyld_cache iOS "$IOS_OS"
+  local udid
+  udid=$(simulator "$IPHONE" iOS "$IOS_OS")
+  shoot admin-iphone AdminIOS "platform=iOS Simulator,id=$udid" iphone dark "$udid"
+}
+admin_mac() {
+  hidpi_display
+  shoot admin-mac AdminMac "platform=macOS" mac dark
+}
 
 case "$WHAT" in
   all) viewer_ios; viewer_tv; viewer_mac; studio_ios; studio_mac ;;
@@ -250,7 +272,10 @@ case "$WHAT" in
   studio-mac) studio_mac ;;
   studio-widgets-ios) studio_widgets_ios ;;
   studio-widgets-mac) studio_widgets_mac ;;
-  *) echo "usage: $0 [all|viewer-ios|viewer-tv|viewer-mac|studio-ios|studio-mac|studio-widgets-ios|studio-widgets-mac] [out-dir]" >&2; exit 2 ;;
+  admin-ipad) admin_ipad ;;
+  admin-iphone) admin_iphone ;;
+  admin-mac) admin_mac ;;
+  *) echo "usage: $0 [all|viewer-ios|viewer-tv|viewer-mac|studio-ios|studio-mac|studio-widgets-ios|studio-widgets-mac|admin-ipad|admin-iphone|admin-mac] [out-dir]" >&2; exit 2 ;;
 esac
 find "$OUT" -name "*.png" | sort
 ((filing_failed == 0)) || { echo "::error::some frames failed filing (see the errors above)" >&2; exit 1; }

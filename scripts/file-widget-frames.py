@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Files the exported pictures of Studio's widgets by folder and name (called by scripts/screenshots.sh).
+"""Files the exported review pictures of the widgets and the Admin app by folder and name (called by scripts/screenshots.sh).
 
     file-widget-frames.py <exported-attachments-dir> <out-dir>
 

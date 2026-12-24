@@ -34,7 +34,12 @@ public struct AdminRootView: View {
                 GateView(
                     session: session, title: "admin.unverified.title", message: "admin.unverified.message",
                     identifier: "unverified", retry: true)
-            case .ready: AdminShell(session: session, capture: capture, push: push)
+            case .ready:
+                if let board = session.services.board {
+                    BoardShell(session: session, capture: capture, push: push, language: l10n.language, source: board)
+                } else {
+                    AdminShell(session: session, capture: capture, push: push)
+                }
             }
         }
         .fanousPage()

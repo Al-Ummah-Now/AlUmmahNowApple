@@ -79,6 +79,7 @@ import Testing
         #expect(DisplayFormat.percent(0.25, .en) == "25%")
         #expect(DisplayFormat.percent(0.12, .en, signed: true) == "+12%")
         #expect(DisplayFormat.money(Decimal(string: "12.69")!, currency: "USD", .en) == "$12.69")
+        #expect(DisplayFormat.money(274, currency: "USD", .en, whole: true) == "$274")
         #expect(DisplayFormat.duration(3661, .en) == "1:01:01")
         #expect(DisplayFormat.timecode(milliseconds: 15_000, .en) == "0:15.0")
         for text in Self.samples(.en) { #expect(!text.unicodeScalars.contains { (0x0660...0x0669).contains($0.value) }) }
