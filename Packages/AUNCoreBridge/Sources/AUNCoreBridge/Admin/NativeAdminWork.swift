@@ -207,9 +207,14 @@ public struct NativeAdminWork: AdminWorkServicing {
 
     public func ask(_ action: AdminJob.Action, of job: AdminJob, key: String) async throws -> AdminJob.Command {
         guard AdminJob.isValidID(job.id) else { throw CoreError.notFound }
-        let data = try await http.send(
-            "POST", adminAPI, "/api/ops/jobs/\(job.id)/\(action.rawValue)",
-            body: ["generation": job.generation, "revision": job.revision], headers: ["Idempotency-Key": key])
+        let data: Data
+        do {
+            data = try await http.send(
+                "POST", adminAPI, "/api/ops/jobs/\(job.id)/\(action.rawValue)",
+                body: ["generation": job.generation, "revision": job.revision], headers: ["Idempotency-Key": key])
+        } catch CoreError.featureOff {
+            throw AdminRefusal(code: "job_actions_off")
+        }
         guard let command = try AdminHTTP.decode(Command.self, data).value else { throw CoreError.decoding }
         return command
     }

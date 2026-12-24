@@ -3267,6 +3267,8 @@
 "admin.state.offline.message" = "Connect to the internet, then try again.";
 "admin.state.forbidden" = "No access";
 "admin.state.forbidden.message" = "Your role does not include this page. A super admin can change it.";
+"admin.state.off" = "Switched off";
+"admin.state.off.message" = "This part is switched off in the admin's settings on the web. A super admin can turn it on there.";
 "admin.state.unavailable" = "No figures right now";
 "admin.state.unavailable.message" = "The server could not read them. Try again in a few minutes.";
 "admin.state.old" = "Not up to date: these are from %@";

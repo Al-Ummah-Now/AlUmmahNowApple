@@ -84,9 +84,11 @@ private struct BoardFrame: View {
 
     var body: some View {
         #if os(iOS)
-            if width == .regular { split } else { tabs }
+            Group { if width == .regular { split } else { tabs } }
+                .onChange(of: width == .regular, initial: true) { _, isWide in model.isWide = isWide }
         #else
             split.frame(minWidth: 960, minHeight: 560)
+                .onAppear { model.isWide = true }
                 .background {
                     AutomationWindow.reviewPlacement(
                         height: AutomationWindow.height(800), rightToLeft: l10n.language == .ar)

@@ -122,7 +122,8 @@ public final class AdminSession {
         if let before = account, before.id != signed.id {
             do {
                 _ = try await services.accounts.switchAccount(to: before.id)
-                try? await services.push.unregister(installID: installID)
+                // A sign-in that has ended can say nothing more; the new account takes this device over when it registers.
+                do { try await services.push.unregister(installID: installID) } catch CoreError.signInRequired {}
                 try await services.accounts.signOut(before.id)
             } catch {
                 try? await services.accounts.signOut(signed.id)

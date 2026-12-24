@@ -110,9 +110,9 @@ struct ReviewServiceTests {
     }
 
     /// The review queue is for reviewers, the whole app for every member of staff; admin-api has already refused the rest.
-    @Test func aModeratorIsStaffOfTheWholeApp() async throws {
+    @Test func staffWithoutReviewsUseTheWholeApp() async throws {
         let answer: StubURLProtocol.Handler = { _ in
-            (200, [:], self.json(["success": true, "result": ["userId": "u1", "roles": ["moderator"], "permissions": []]]))
+            (200, [:], self.json(["success": true, "result": ["userId": "u1", "roles": ["support"], "permissions": []]]))
         }
         await #expect(throws: ReviewError.notStaff) { _ = try await service(answer).profile() }
         let base = URL(string: "https://admin.api.qa.alummahnow.net")!
@@ -120,7 +120,7 @@ struct ReviewServiceTests {
             adminAPI: base, videosAPI: base,
             accounts: FixtureAccountService(signedIn: [StudioAccount(id: "u1", displayName: "Admin")]),
             session: StubURLProtocol.session(handler: answer), servesAllStaff: true)
-        #expect(try await whole.profile().roles == ["moderator"])
+        #expect(try await whole.profile().roles == ["support"])
     }
 
     @Test func aMissingPasskeyIsNotMissingARole() async {
