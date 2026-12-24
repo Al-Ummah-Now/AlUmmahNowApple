@@ -93,10 +93,19 @@ import Testing
             name.accessibilityIdentifier = "name"
             for field in [handle, name] {
                 field.semanticContentAttribute = .forceRightToLeft
+                // As the Arabic keyboard leaves it.
+                field.text = "@hu"
+                field.setBaseWritingDirection(.rightToLeft, for: all(field))
                 HandleField.readLeftToRight(field, identifier: "handle")
             }
             #expect(handle.effectiveUserInterfaceLayoutDirection == .leftToRight)
             #expect(name.effectiveUserInterfaceLayoutDirection == .rightToLeft)
+            #expect(handle.baseWritingDirection(for: handle.beginningOfDocument, in: .forward) == .leftToRight)
+            #expect(name.baseWritingDirection(for: name.beginningOfDocument, in: .forward) == .rightToLeft)
+        }
+
+        @MainActor private func all(_ field: UITextField) -> UITextRange {
+            field.textRange(from: field.beginningOfDocument, to: field.endOfDocument)!
         }
 
         /// Sheets read their direction from the window's traits: the app's language sets it, whatever the system's.

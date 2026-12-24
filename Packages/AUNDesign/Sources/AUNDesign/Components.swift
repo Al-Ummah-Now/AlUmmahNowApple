@@ -535,6 +535,9 @@ extension View {
                 .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) {
                     HandleField.readLeftToRight($0.object, identifier: identifier)
                 }
+                .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidChangeNotification)) {
+                    HandleField.readLeftToRight($0.object, identifier: identifier)
+                }
             #endif
     }
 }
@@ -545,6 +548,10 @@ extension View {
         static func readLeftToRight(_ object: Any?, identifier: String) {
             guard let field = object as? UITextField, field.accessibilityIdentifier == identifier else { return }
             field.semanticContentAttribute = .forceLeftToRight
+            // The Arabic keyboard marks what it types right to left, whatever the field's own direction.
+            if let text = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument) {
+                field.setBaseWritingDirection(.leftToRight, for: text)
+            }
         }
     }
 #endif
