@@ -104,6 +104,7 @@ extension StoreScreenshots {
         let height: CGFloat = 780
         let formHeight: CGFloat = 732
         let refusedHeight: CGFloat = 720
+        let encoderHeight: CGFloat = 900
         for language in StoreScreenshot.languages {
             for theme in StoreScreenshot.themes {
                 func shoot(_ app: XCUIApplication, _ index: Int, _ name: String) {
@@ -131,14 +132,17 @@ extension StoreScreenshots {
                 shoot(app, 33, "live-ended")
                 app.terminate()
 
-                let encoder = launch(language, theme, height: formHeight)
-                encoder.openLive()
-                encoder.typeLiveTitle(language)
-                encoder.chooseEncoder(language)
-                encoder.buttons["live-encoder-get"].click()
-                XCTAssertTrue(encoder.live("live-key").waitForExistence(timeout: 15))
-                shoot(encoder, 34, "live-encoder")
-                encoder.terminate()
+                // OBS over RTMP, and over HTTPS.
+                for (index, name, mode) in [(34, "live-encoder", "normal"), (37, "live-encoder-https", "encoderHTTPS")] {
+                    let encoder = launch(language, theme, height: encoderHeight, extra: ["-AUNFixtureLive", mode])
+                    encoder.openLive()
+                    encoder.typeLiveTitle(language)
+                    encoder.chooseEncoder(language)
+                    encoder.buttons["live-encoder-get"].click()
+                    XCTAssertTrue(encoder.live("live-key").waitForExistence(timeout: 15))
+                    shoot(encoder, index, name)
+                    encoder.terminate()
+                }
 
                 let weak = launch(language, theme, height: height, extra: ["-AUNFixtureLiveConnection", "weak"])
                 weak.goLiveFromThisMac(language)

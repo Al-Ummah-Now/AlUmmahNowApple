@@ -18,17 +18,21 @@ struct LiveKeyCard: View {
     var fetch: (() -> Void)?
     var isBusy = false
     @State private var showsKey = false
-    @State private var copied: Field?
+    @State private var answer: Answer?
 
     private enum Field { case server, key }
+    /// What a copy button says on itself after a press.
+    private struct Answer: Equatable {
+        var field: Field
+        var isCopied: Bool
+    }
     private static let cover = String(repeating: "•", count: 16)
 
     var body: some View {
         FanousCard {
             VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
-                Text(l10n("studio.live.encoder.help")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
                 if let ingest {
+                    LiveEncoderSteps(way: LiveEncoderWay(ingest))
                     field(l10n("studio.live.encoder.server"), value: ingest.url, spoken: ingest.url, id: "live-server") {
                         copyButton(.server, ingest.url)
                     }
@@ -44,6 +48,8 @@ struct LiveKeyCard: View {
                     }
                     LiveNote(text: l10n("studio.live.encoder.private"))
                 } else if let fetch {
+                    Text(l10n("studio.live.encoder.help")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     Button(action: fetch) {
                         HStack(spacing: FanousScale.spacingSm) {
                             if isBusy { ProgressView().controlSize(.small) }
@@ -58,7 +64,7 @@ struct LiveKeyCard: View {
             }
         }
         // Another stream's key starts covered.
-        .onChange(of: ingest) { _, _ in (showsKey, copied) = (false, nil) }
+        .onChange(of: ingest) { _, _ in (showsKey, answer) = (false, nil) }
     }
 
     private func field(
@@ -92,27 +98,81 @@ struct LiveKeyCard: View {
     }
 
     private func copyButton(_ field: Field, _ text: String) -> some View {
-        Button(l10n(copied == field ? "studio.live.encoder.copied" : "studio.live.encoder.copy")) {
-            Self.copy(text)
-            copied = field
-            AccessibilityNotification.Announcement(l10n("studio.live.encoder.copied")).post()
+        let own = answer?.field == field ? answer : nil
+        return Button(l10n(Self.word(own?.isCopied))) {
+            let isCopied = Self.copy(text)
+            answer = Answer(field: field, isCopied: isCopied)
+            AccessibilityNotification.Announcement(l10n(Self.word(isCopied))).post()
         }
         .buttonStyle(FanousButtonStyle(.secondary))
         .accessibilityLabel(l10n(field == .server ? "studio.live.encoder.copyServer" : "studio.live.encoder.copyKey"))
         .accessibilityIdentifier(field == .server ? "live-server-copy" : "live-key-copy")
-        .task(id: copied == field) {
-            guard copied == field, (try? await Task.sleep(for: .seconds(2))) != nil else { return }
-            if copied == field { copied = nil }
+        .task(id: own) {
+            guard let own, (try? await Task.sleep(for: .seconds(2))) != nil else { return }
+            if answer == own { answer = nil }
         }
     }
 
-    private static func copy(_ text: String) {
+    private static func word(_ isCopied: Bool?) -> String {
+        switch isCopied {
+        case true?: "studio.live.encoder.copied"
+        case false?: "studio.live.encoder.copyFailed"
+        case nil: "studio.live.encoder.copy"
+        }
+    }
+
+    /// Whether the text is on the clipboard now: a managed device can refuse it.
+    private static func copy(_ text: String) -> Bool {
         #if os(iOS)
+            let before = UIPasteboard.general.changeCount
             UIPasteboard.general.setItems([[UIPasteboard.typeAutomatic: text]], options: [.localOnly: true])
+            return UIPasteboard.general.changeCount != before
         #elseif os(macOS)
             NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
+            return NSPasteboard.general.setString(text, forType: .string)
+        #else
+            return false
         #endif
+    }
+}
+
+/// How the other encoder sends. OBS sends over RTMP with Start Streaming, and over HTTPS with Start Recording.
+enum LiveEncoderWay: String, CaseIterable {
+    case rtmp, https, other
+
+    init(_ ingest: LiveIngest) {
+        switch ingest.transport {
+        case "rtmp", "rtmps": self = .rtmp
+        case LiveIngest.httpsHLS: self = .https
+        default: self = .other
+        }
+    }
+
+    /// In the order they are done: the server takes the picture once Go live was pressed.
+    var steps: [String] {
+        ["studio.live.encoder.steps.\(rawValue)", "studio.live.encoder.steps.go", "studio.live.encoder.steps.\(rawValue).start"]
+    }
+    /// What is left to do after Go live.
+    var next: String { "studio.live.encoder.next.\(rawValue)" }
+}
+
+private struct LiveEncoderSteps: View {
+    @Environment(\.l10n) private var l10n
+    let way: LiveEncoderWay
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+            ForEach(Array(way.steps.enumerated()), id: \.offset) { index, step in
+                HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
+                    Text(verbatim: DisplayFormat.count(index + 1, l10n.language) + ".").fontWeight(.semibold)
+                    Text(l10n(step)).fixedSize(horizontal: false, vertical: true)
+                }
+                .fanousFont(.body).foregroundStyle(Fanous.textPrimary)
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("live-encoder-steps")
     }
 }
 
@@ -139,7 +199,7 @@ struct LiveEncoderStatusCard: View {
     }
 
     private func next(_ isConnected: Bool) -> String {
-        if model.isEncoderStarted { return "studio.live.encoder.started.body" }
+        if model.isEncoderStarted, let ingest = model.ingest { return LiveEncoderWay(ingest).next }
         return isConnected ? "studio.live.encoder.connected.body" : "studio.live.encoder.waiting.body"
     }
 }
