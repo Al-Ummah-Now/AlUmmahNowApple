@@ -174,7 +174,12 @@ public final class AdminSession {
     }
 
     /// The server's answer to "is this person staff, and which role": `GET /api/me`, on every launch.
+    /// It runs in its own task: "checking" takes the lock page off the screen, which cancels the task the unlock came from.
     public func checkStaff() async {
+        await Task { await askWhoThisIs() }.value
+    }
+
+    private func askWhoThisIs() async {
         phase = .checking
         do {
             profile = try await services.review.profile()
