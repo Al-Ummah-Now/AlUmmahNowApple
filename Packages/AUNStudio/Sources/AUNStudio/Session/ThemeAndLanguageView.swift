@@ -33,7 +33,8 @@ struct ThemeAndLanguageView: View {
     let settings: AppSettings
 
     var body: some View {
-        List {
+        // A form, not a list: a Mac list leaves an empty band under its first heading.
+        Form {
             Section {
                 ForEach(AppTheme.allCases, id: \.self) { theme in
                     row(l10n("theme.\(theme.rawValue)"), selected: settings.theme == theme) { settings.theme = theme }
@@ -55,11 +56,15 @@ struct ThemeAndLanguageView: View {
             }
             .studioRows()
         }
+        .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .fanousPage()
         .navigationTitle(l10n("common.themeAndLanguage"))
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+        #else
+            // Every choice in sight without scrolling.
+            .frame(minHeight: 400)
         #endif
     }
 
