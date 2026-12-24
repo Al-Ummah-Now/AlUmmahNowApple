@@ -2,28 +2,26 @@ import AUNCoreBridge
 import AUNDesign
 import SwiftUI
 
-/// Finds a person or a channel (`GET /api/content/users`, `/channels`).
+/// Finds a person or a channel.
 struct PeoplePage: View {
     @Environment(\.l10n) private var l10n
     @Bindable var model: BoardModel
+
+    private struct Asked: Hashable {
+        let text: String
+        let channels: Bool
+    }
+
+    private var people: PeopleModel { model.people }
+    private var text: String { model.search.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         BoardPage(columns: false) {
             SearchBox(text: $model.search, prompt: l10n(model.showsChannels ? "admin.channels.search" : "admin.people.search"))
             if model.showsChannels {
-                results(channels) { channel in
-                    BoardRow(
-                        icon: "play.tv", title: channel.name,
-                        detail: DisplayFormat.meta(
-                            [state(channel), DisplayFormat.subscribers(channel.subscribers, l10n)], l10n.language),
-                        isAlert: channel.isSuspended, action: { model.show(.channel(channel.id)) }
-                    ) {
-                        if channel.openReports > 0 { CountPill(count: channel.openReports, isAlert: true) }
-                    }
-                    .accessibilityIdentifier("channel-\(channel.id)")
-                }
+                results(people.channels) { ChannelRow(channel: $0, model: model) }
             } else {
-                results(people) { person in
+                results(people.people) { person in
                     BoardRow(
                         icon: "person.crop.circle", title: person.name,
                         detail: DisplayFormat.meta(
@@ -33,6 +31,13 @@ struct PeoplePage: View {
                     .accessibilityIdentifier("person-\(person.id)")
                 }
             }
+        }
+        .refreshable { await people.find(text, channels: model.showsChannels) }
+        .task(id: Asked(text: text, channels: model.showsChannels)) {
+            guard !people.hasFound(text, channels: model.showsChannels) else { return }
+            // Not a request for every letter.
+            if !text.isEmpty { do { try await Task.sleep(for: .milliseconds(350)) } catch { return } }
+            await people.find(text, channels: model.showsChannels)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             ChoiceChips(
@@ -46,34 +51,48 @@ struct PeoplePage: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("page-people")
     }
 
-    @ViewBuilder private func results<Item: Identifiable>(
-        _ items: [Item], @ViewBuilder row: @escaping (Item) -> some View
+    private func results<Item: Identifiable & Sendable>(
+        _ source: Fetched<AdminFound<Item>>, @ViewBuilder row: @escaping (Item) -> some View
     ) -> some View {
-        if items.isEmpty {
-            NothingCard(icon: "magnifyingglass", title: l10n("admin.people.none"), message: l10n("admin.people.none.message"))
-        } else {
-            BoardCard(title: l10n(model.search.isEmpty ? "admin.people.newest" : "admin.people.found")) {
-                DividedRows(items: items, row: row)
+        FetchedContent(source: source, retry: { await people.find(text, channels: model.showsChannels) }) { found in
+            if found.items.isEmpty {
+                NothingCard(icon: "magnifyingglass", title: l10n("admin.people.none"), message: l10n("admin.people.none.message"))
+            } else {
+                BoardCard(title: l10n(text.isEmpty ? "admin.people.newest" : "admin.people.found")) {
+                    DividedRows(items: found.items, row: row)
+                }
+                if found.total > found.items.count {
+                    Text(
+                        l10n(
+                            "admin.people.more", DisplayFormat.number(found.items.count, l10n.language),
+                            DisplayFormat.number(found.total, l10n.language))
+                    )
+                    .fanousFont(.caption).foregroundStyle(Fanous.textSecondary).frame(maxWidth: .infinity)
+                    .multilineTextAlignment(.center).accessibilityIdentifier("people-more")
+                }
             }
         }
     }
+}
 
-    private func state(_ channel: AdminChannel) -> String? {
+private struct ChannelRow: View {
+    @Environment(\.l10n) private var l10n
+    let channel: AdminChannel
+    let model: BoardModel
+
+    var body: some View {
+        BoardRow(
+            icon: "play.tv", title: channel.name,
+            detail: DisplayFormat.meta([state, DisplayFormat.subscribers(channel.subscribers, l10n)], l10n.language),
+            isAlert: channel.isSuspended, action: { model.show(.channel(channel.id)) }
+        ) {
+            if channel.openReports > 0 { CountPill(count: channel.openReports, isAlert: true) }
+        }
+        .accessibilityIdentifier("channel-\(channel.id)")
+    }
+
+    private var state: String? {
         channel.isSuspended ? l10n("admin.channel.suspended") : channel.isVerified ? l10n("admin.channel.verified") : nil
-    }
-
-    private var people: [AdminPerson] {
-        let text = model.search.lowercased()
-        return model.board.people.filter { person in
-            text.isEmpty || [person.name, person.handle, person.email].contains { $0.lowercased().contains(text) }
-        }
-    }
-
-    private var channels: [AdminChannel] {
-        let text = model.search.lowercased()
-        return model.board.channels.filter { channel in
-            text.isEmpty || [channel.name, channel.handle].contains { $0.lowercased().contains(text) }
-        }
     }
 }
 
@@ -102,149 +121,177 @@ private struct SearchBox: View {
     }
 }
 
-/// Icon, title, state and what can be done with a person or a channel.
-private struct ActionRow: View {
-    let icon: String
-    let title: String
-    var detail: String?
-    var isGrave = false
-    let action: () -> Void
+/// What can be done to a person or a channel; each asks first.
+private struct AccountActions: View {
+    @Environment(\.l10n) private var l10n
+    let actions: [AdminAccountAction]
+    let target: AccountTarget
+    var tier: String?
+    let people: PeopleModel
+    @State private var asked: Asked?
 
-    var body: some View { BoardRow(icon: icon, title: title, detail: detail, isAlert: isGrave, action: action) }
+    private struct Asked: Identifiable {
+        let action: AdminAccountAction
+        var id: String { action.rawValue }
+    }
+
+    var body: some View {
+        if !actions.isEmpty {
+            BoardCard(title: l10n("admin.actions"), icon: "slider.horizontal.3") {
+                VStack(spacing: FanousScale.spacingSm) {
+                    ForEach(actions, id: \.self) { action in
+                        if action != actions.first { BoardDivider() }
+                        BoardRow(
+                            icon: action.icon, title: l10n(target.key(action)), detail: l10n(target.key(action) + ".about"),
+                            isAlert: action == .ban || action == .suspend, action: { asked = Asked(action: action) }
+                        )
+                        .accessibilityIdentifier("do-\(action.rawValue)")
+                    }
+                }
+            }
+            .sheet(item: $asked) { AccountSheet(action: $0.action, target: target, tier: tier, people: people) }
+        }
+    }
 }
 
-/// An action that is asked about before it happens.
-private struct Asked: Identifiable {
-    let id: String
-    let title: String
-    let message: String
-    let done: String
+extension AdminAccountAction {
+    var icon: String {
+        switch self {
+        case .warn: "exclamationmark.bubble"
+        case .tier: "person.badge.plus"
+        case .ban, .unban: "nosign"
+        case .verify, .unverify: "checkmark.seal"
+        case .suspend, .restore: "pause.circle"
+        }
+    }
 }
 
 struct PersonPage: View {
     @Environment(\.l10n) private var l10n
-    let person: AdminPerson
+    let id: String
     let model: BoardModel
-    @State private var asked: Asked?
 
     var body: some View {
+        let source = model.people.person(id)
         BoardPage {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(person.name).fanousFont(.headline).foregroundStyle(Fanous.textPrimary).accessibilityAddTraits(.isHeader)
-                Text(DisplayFormat.isolate("@\(person.handle)")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
-                if person.isBanned {
-                    Label(l10n("admin.person.banned"), systemImage: "nosign").fanousFont(.label).foregroundStyle(Fanous.errorText)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            BoardCard(title: l10n("admin.facts"), icon: "info.circle") {
-                FactLine(name: l10n("admin.person.email"), value: person.email)
-                FactLine(name: l10n("admin.person.tier"), value: person.tier)
-                FactLine(name: l10n("admin.person.joined"), value: Figures.day(person.joined, l10n.language))
-                FactLine(name: l10n("admin.person.videos"), value: DisplayFormat.number(person.videos, l10n.language))
-                FactLine(name: l10n("admin.person.comments"), value: DisplayFormat.number(person.comments, l10n.language))
-                FactLine(
-                    name: l10n("admin.person.warnings"), value: DisplayFormat.number(person.warnings, l10n.language),
-                    isAlert: person.warnings > 0)
-            }
-            if !channels.isEmpty {
-                BoardCard(title: l10n("admin.person.channels"), icon: "play.tv") {
-                    DividedRows(items: channels) { channel in
-                        BoardRow(
-                            title: channel.name, detail: DisplayFormat.subscribers(channel.subscribers, l10n),
-                            action: { model.show(.channel(channel.id)) })
-                    }
-                }
-            }
-            BoardCard(title: l10n("admin.actions"), icon: "slider.horizontal.3") {
-                VStack(spacing: FanousScale.spacingSm) {
-                    action("warn", "exclamationmark.bubble")
-                    BoardDivider()
-                    if model.access.isAdmin {
-                        action("tier", "person.badge.plus")
-                        BoardDivider()
-                    }
-                    action(person.isBanned ? "unban" : "ban", "nosign", grave: !person.isBanned)
-                }
+            if source.failure == .missing {
+                NothingCard(icon: "person.slash", title: l10n("admin.person.gone"), message: l10n("admin.person.gone.message"))
+            } else {
+                FetchedContent(source: source, retry: { await model.people.loadPerson(id) }, content: facts)
             }
         }
-        .sheet(item: $asked) { ask in
-            BoardConfirm(title: ask.title, message: ask.message, actionTitle: ask.title) { model.toasts.show(ask.done) }
-        }
+        .refreshable { await model.people.loadPerson(id) }
+        .task(id: l10n.language) { await model.people.loadPerson(id) }
         .accessibilityElement(children: .contain).accessibilityIdentifier("page-person")
     }
 
-    private var channels: [AdminChannel] { model.board.channels.filter { person.channels.contains($0.id) } }
-
-    private func action(_ name: String, _ icon: String, grave: Bool = false) -> some View {
-        let key = "admin.person.do.\(name)"
-        return ActionRow(icon: icon, title: l10n(key), detail: l10n("\(key).about"), isGrave: grave) {
-            asked = Asked(id: name, title: l10n(key), message: l10n("\(key).about"), done: l10n("\(key).done", person.name))
+    @ViewBuilder private func facts(_ person: AdminPerson) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(person.name).fanousFont(.headline).foregroundStyle(Fanous.textPrimary).accessibilityAddTraits(.isHeader)
+            if let handle = person.handle {
+                Text(DisplayFormat.isolate("@\(handle)")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
+            }
+            if person.isBanned {
+                Label(l10n("admin.person.banned"), systemImage: "nosign").fanousFont(.label).foregroundStyle(Fanous.errorText)
+                if let reason = person.whole?.banReason {
+                    Text(reason).fanousFont(.label).foregroundStyle(Fanous.textSecondary)
+                }
+            }
         }
-        .accessibilityIdentifier("person-\(name)")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        BoardCard(title: l10n("admin.facts"), icon: "info.circle") {
+            if let email = person.email { FactLine(name: l10n("admin.person.email"), value: email) }
+            FactLine(name: l10n("admin.person.tier"), value: person.tier ?? l10n("admin.person.noTier"))
+            if let joined = person.joined {
+                FactLine(name: l10n("admin.person.joined"), value: Figures.day(joined, l10n.language))
+            }
+            if let whole = person.whole {
+                FactLine(name: l10n("admin.person.videos"), value: DisplayFormat.number(whole.videos, l10n.language))
+                FactLine(name: l10n("admin.person.comments"), value: DisplayFormat.number(whole.comments, l10n.language))
+            }
+            FactLine(
+                name: l10n("admin.person.warnings"), value: DisplayFormat.number(person.warnings, l10n.language),
+                isAlert: person.warnings > 0)
+        }
+        if let channels = person.whole?.channels, !channels.isEmpty {
+            BoardCard(title: l10n("admin.person.channels"), icon: "play.tv") {
+                DividedRows(items: channels) { channel in
+                    BoardRow(
+                        title: channel.name, detail: DisplayFormat.subscribers(channel.subscribers, l10n),
+                        action: { model.show(.channel(channel.id)) })
+                }
+            }
+        }
+        AccountActions(
+            actions: model.people.actions(person), target: AccountTarget(person), tier: person.tierID, people: model.people)
     }
 }
 
 struct ChannelPage: View {
     @Environment(\.l10n) private var l10n
-    let channel: AdminChannel
+    let id: String
     let model: BoardModel
-    @State private var asked: Asked?
 
     var body: some View {
+        let source = model.people.channel(id)
         BoardPage {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(channel.name).fanousFont(.headline).foregroundStyle(Fanous.textPrimary).accessibilityAddTraits(.isHeader)
-                    if channel.isVerified {
-                        Image(systemName: "checkmark.seal.fill").foregroundStyle(Fanous.accent)
-                            .accessibilityLabel(l10n("admin.channel.verified"))
-                    }
-                }
-                Text(DisplayFormat.isolate("@\(channel.handle)")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
-                if channel.isSuspended {
-                    Label(l10n("admin.channel.suspended"), systemImage: "pause.circle").fanousFont(.label)
-                        .foregroundStyle(Fanous.errorText)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            BoardCard(title: l10n("admin.facts"), icon: "info.circle") {
-                FactLine(name: l10n("admin.channel.subscribers"), value: DisplayFormat.number(channel.subscribers, l10n.language))
-                FactLine(name: l10n("admin.channel.views"), value: DisplayFormat.number(channel.views, l10n.language))
-                FactLine(name: l10n("admin.person.videos"), value: DisplayFormat.number(channel.videos, l10n.language))
-                FactLine(name: l10n("admin.channel.created"), value: Figures.day(channel.created, l10n.language))
-            }
-            if channel.openReports > 0 {
-                BoardCard(title: l10n("admin.channel.reports"), icon: "flag") {
-                    BoardRow(
-                        title: DisplayFormat.counted(channel.openReports, "admin.reports", l10n), isAlert: true,
-                        action: { model.open(.decisions(.reports)) })
-                }
-            }
-            if let owner = model.board.people.first(where: { $0.id == channel.ownerID }) {
-                BoardCard(title: l10n("admin.channel.owner"), icon: "person.crop.circle") {
-                    BoardRow(title: owner.name, detail: owner.email, action: { model.show(.person(owner.id)) })
-                }
-            }
-            BoardCard(title: l10n("admin.actions"), icon: "slider.horizontal.3") {
-                VStack(spacing: FanousScale.spacingSm) {
-                    action(channel.isVerified ? "unverify" : "verify", "checkmark.seal")
-                    BoardDivider()
-                    action(channel.isSuspended ? "restore" : "suspend", "pause.circle", grave: !channel.isSuspended)
-                }
+            if source.failure == .missing {
+                NothingCard(icon: "play.slash", title: l10n("admin.channel.gone"), message: l10n("admin.channel.gone.message"))
+            } else {
+                FetchedContent(source: source, retry: { await model.people.loadChannel(id) }, content: facts)
             }
         }
-        .sheet(item: $asked) { ask in
-            BoardConfirm(title: ask.title, message: ask.message, actionTitle: ask.title) { model.toasts.show(ask.done) }
-        }
+        .refreshable { await model.people.loadChannel(id) }
+        .task(id: l10n.language) { await model.people.loadChannel(id) }
         .accessibilityElement(children: .contain).accessibilityIdentifier("page-channel")
     }
 
-    private func action(_ name: String, _ icon: String, grave: Bool = false) -> some View {
-        let key = "admin.channel.do.\(name)"
-        return ActionRow(icon: icon, title: l10n(key), detail: l10n("\(key).about"), isGrave: grave) {
-            asked = Asked(id: name, title: l10n(key), message: l10n("\(key).about"), done: l10n("\(key).done", channel.name))
+    @ViewBuilder private func facts(_ channel: AdminChannel) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(channel.name).fanousFont(.headline).foregroundStyle(Fanous.textPrimary).accessibilityAddTraits(.isHeader)
+                if channel.isVerified {
+                    Image(systemName: "checkmark.seal.fill").foregroundStyle(Fanous.accent)
+                        .accessibilityLabel(l10n("admin.channel.verified"))
+                }
+            }
+            if let handle = channel.handle {
+                Text(DisplayFormat.isolate("@\(handle)")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
+            }
+            if channel.isPrivate {
+                Label(l10n("admin.channel.private"), systemImage: "lock").fanousFont(.label).foregroundStyle(Fanous.textSecondary)
+            }
+            if channel.isSuspended {
+                Label(l10n("admin.channel.suspended"), systemImage: "pause.circle").fanousFont(.label)
+                    .foregroundStyle(Fanous.errorText)
+                if let reason = channel.suspensionReason {
+                    Text(reason).fanousFont(.label).foregroundStyle(Fanous.textSecondary)
+                }
+            }
         }
-        .accessibilityIdentifier("channel-\(name)")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        BoardCard(title: l10n("admin.facts"), icon: "info.circle") {
+            FactLine(name: l10n("admin.channel.subscribers"), value: DisplayFormat.number(channel.subscribers, l10n.language))
+            FactLine(name: l10n("admin.channel.views"), value: DisplayFormat.number(channel.views, l10n.language))
+            if let videos = channel.videos {
+                FactLine(name: l10n("admin.person.videos"), value: DisplayFormat.number(videos, l10n.language))
+            }
+            if let created = channel.created {
+                FactLine(name: l10n("admin.channel.created"), value: Figures.day(created, l10n.language))
+            }
+        }
+        if channel.openReports > 0 {
+            BoardCard(title: l10n("admin.channel.reports"), icon: "flag") {
+                BoardRow(
+                    title: DisplayFormat.counted(channel.openReports, "admin.reports", l10n), isAlert: true,
+                    action: { model.open(.decisions(.reports)) })
+            }
+        }
+        if let owner = channel.owner {
+            BoardCard(title: l10n("admin.channel.owner"), icon: "person.crop.circle") {
+                BoardRow(title: owner.name, detail: owner.email, action: { model.show(.person(owner.id)) })
+            }
+        }
+        AccountActions(actions: model.people.actions(channel), target: AccountTarget(channel), people: model.people)
     }
 }

@@ -188,13 +188,13 @@ public struct AdminRefusal: Error, Equatable {
     /// Codes that mean the item is no longer as it was shown, so it must be read again.
     static let changed: Set<String> = [
         "conflict", "already_closed", "already_decided", "kids_changed_since", "request_closed", "version_conflict",
-        "tier_request_not_pending", "job_changed", "job_in_progress",
+        "tier_request_not_pending", "job_changed", "job_in_progress", "not_banned", "tier_not_found",
     ]
     public static let known: Set<String> = changed.union([
         "different_reviewer", "kids_age_restricted", "kids_kids_category", "kids_not_marked", "kids_still_kids",
         "change_pending", "approval_not_allowed", "request_stale", "unsupported", "passkey_required",
         "job_action_unsupported", "job_runs_to_end", "job_pipeline_off", "job_actions_off", "jobs_not_ready", "rate_limited",
-        "nothing_to_retry",
+        "nothing_to_retry", "super_admin_tier",
     ])
 
     public var itemHasChanged: Bool { Self.changed.contains(code) }

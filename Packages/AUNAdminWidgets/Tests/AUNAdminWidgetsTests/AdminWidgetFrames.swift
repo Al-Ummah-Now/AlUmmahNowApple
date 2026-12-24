@@ -168,7 +168,7 @@ enum AdminFrames {
     static let wall = Color(white: 0.12)
 
     static func figures(_ language: AppLanguage, _ state: AdminSampleBoard.State) -> AdminFigures {
-        AdminSampleBoard.board(language, state: state, now: now).figures
+        AdminSampleBoard.figures(language, state: state, now: now)
     }
 
     /// What an account without a single permission gets.

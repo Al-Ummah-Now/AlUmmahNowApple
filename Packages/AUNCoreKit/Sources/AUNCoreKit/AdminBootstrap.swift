@@ -46,7 +46,8 @@ public enum AdminBootstrap {
                 figures: SampleAdminFigures(state: state, failure: failure),
                 decisions: SampleAdminDecisions(state: state, failure: failure),
                 checks: SampleAdminChecks(failure: failure), work: SampleAdminWork(state: state, failure: failure),
-                board: sampleBoard(defaults))
+                people: SampleAdminPeople(failure: failure),
+                isWhole: defaults.string(forKey: "AUNFixtureBoard").flatMap(AdminSampleBoard.State.init) != nil)
         }
         let environment = environment(for: brand, bundle: bundle)
         let bundleID = bundleID(bundle)
@@ -71,20 +72,14 @@ public enum AdminBootstrap {
             figures: NativeAdminFigures(adminAPI: environment.adminAPIBaseURL, accounts: accounts),
             decisions: NativeAdminDecisions(adminAPI: environment.adminAPIBaseURL, accounts: accounts, review: native),
             checks: NativeAdminChecks(adminAPI: environment.adminAPIBaseURL, accounts: accounts),
-            work: NativeAdminWork(adminAPI: environment.adminAPIBaseURL, accounts: accounts))
+            work: NativeAdminWork(adminAPI: environment.adminAPIBaseURL, accounts: accounts),
+            people: NativeAdminPeople(adminAPI: environment.adminAPIBaseURL, accounts: accounts))
     }
 
     /// What reading the sample board answers with instead, if anything.
     private static func failure(_ defaults: UserDefaults) -> CoreError? {
         let failures: [String: CoreError] = ["offline": .offline, "forbidden": .forbidden, "server": .http(status: 500)]
         return defaults.string(forKey: "AUNFixtureBoardFailure").flatMap { failures[$0] }
-    }
-
-    private static func sampleBoard(_ defaults: UserDefaults) -> (@Sendable (AppLanguage) -> AdminBoard)? {
-        guard let name = defaults.string(forKey: "AUNFixtureBoard"), let state = AdminSampleBoard.State(rawValue: name) else {
-            return nil
-        }
-        return { AdminSampleBoard.board($0, state: state) }
     }
 
     /// A stable id for this install and brand (the push registry key): 8–64 of [A-Za-z0-9_-].

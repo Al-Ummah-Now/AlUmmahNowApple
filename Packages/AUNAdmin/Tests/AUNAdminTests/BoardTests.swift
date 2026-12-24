@@ -19,7 +19,7 @@ struct BoardTests {
             decisions: SampleAdminDecisions(state: state), checks: SampleAdminChecks(),
             work: SampleAdminWork(state: state))
         let model = BoardModel(
-            services: services, source: { AdminSampleBoard.board($0, state: state) }, language: .en,
+            services: services, language: .en,
             profile: try await profile(role), toasts: ToastCenter())
         await model.loadOverview()
         await model.decisions.load()
