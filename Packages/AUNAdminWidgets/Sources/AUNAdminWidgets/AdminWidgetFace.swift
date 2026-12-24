@@ -210,7 +210,9 @@ struct AdminWidgetFaces {
                 stream,
                 DisplayFormat.meta(
                     [
-                        DisplayFormat.shortDay(stream.startedAt, language, now: figures.asOf),
+                        // Beside the time, today's date only takes the title's room.
+                        DisplayFormat.gregorian.isDate(stream.startedAt, inSameDayAs: figures.asOf)
+                            ? nil : DisplayFormat.shortDay(stream.startedAt, language, now: figures.asOf),
                         DisplayFormat.date(stream.startedAt, .dateTime.hour().minute(), language),
                     ], language))
         }
@@ -297,7 +299,7 @@ struct AdminWidgetFaces {
 
     private func newsletter(_ letter: AdminNewsletterFigures) -> AdminWidgetFace {
         AdminWidgetFace(
-            headline: count(letter.total), caption: l10n("admin.newsletter.total"), change: letter.joined.change(period),
+            headline: count(letter.total), caption: l10n("admin.widget.newsletter.caption"), change: letter.joined.change(period),
             aside: l10n("admin.widget.new", count(letter.joined.last(period).total)), chart: trend(letter.joined, .bars),
             stats: [
                 stat("admin.newsletter.english", count(letter.english)), stat("admin.newsletter.arabic", count(letter.arabic)),

@@ -9,6 +9,15 @@ final class AdminScreenshots: XCTestCase {
         continueAfterFailure = true
     }
 
+    /// An app that does not close can end a test early, and that is an expected failure: without this the pictures after it
+    /// would be missing from a run that passed.
+    private var missing: Set<String> = []
+
+    override func tearDown() {
+        XCTAssertTrue(missing.isEmpty, "no picture of \(missing.sorted().joined(separator: ", "))")
+        super.tearDown()
+    }
+
     private struct Page {
         /// The file's name, in the order to look at them.
         var name: String
@@ -85,6 +94,14 @@ final class AdminScreenshots: XCTestCase {
 
     @MainActor
     private func shoot(_ pages: [Page]) {
+        missing = Set(
+            StoreScreenshot.languages.flatMap { language in
+                StoreScreenshot.themes.flatMap { theme in
+                    pages.flatMap { page in
+                        (page.scrolls ? ["", "-more"] : [""]).map { "\(page.name)\($0)-\(theme)-\(language)" }
+                    }
+                }
+            })
         for language in StoreScreenshot.languages {
             for theme in StoreScreenshot.themes {
                 for page in pages {
@@ -148,5 +165,6 @@ final class AdminScreenshots: XCTestCase {
         attachment.name = "widgetframe__\(device)-app__\(name)"
         attachment.lifetime = .keepAlways
         add(attachment)
+        missing.remove(name)
     }
 }

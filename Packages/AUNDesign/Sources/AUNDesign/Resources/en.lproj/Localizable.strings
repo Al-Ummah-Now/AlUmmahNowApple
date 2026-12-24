@@ -3216,6 +3216,7 @@
 "admin.widget.withoutTier" = "Without a tier";
 "admin.widget.live.none" = "Nobody on air";
 "admin.widget.live.next" = "Next: %@";
+"admin.widget.newsletter.caption" = "subscribers";
 "admin.widget.jobs.idle" = "Nothing running";
 "admin.widget.jobs.caption" = "running now";
 "admin.widget.jobs.failed" = "%@ failed";

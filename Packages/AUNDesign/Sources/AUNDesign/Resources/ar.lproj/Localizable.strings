@@ -3216,6 +3216,7 @@
 "admin.widget.withoutTier" = "بلا فئة";
 "admin.widget.live.none" = "لا بث الآن";
 "admin.widget.live.next" = "القادم: %@";
+"admin.widget.newsletter.caption" = "مشترك";
 "admin.widget.jobs.idle" = "لا مهام الآن";
 "admin.widget.jobs.caption" = "تعمل الآن";
 "admin.widget.jobs.failed" = "فشلت %@";

@@ -161,8 +161,10 @@ struct AdminFaceView: View {
             if face.headline == nil {
                 Spacer(minLength: 0)
                 let rows = Array(face.rows.prefix(4 - step))
-                AdminWidgetEven(rows: rows, columns: 1) {
-                    VStack(alignment: .leading, spacing: 2) { ForEach(rows) { line($0, detailed: false) } }
+                AdminWidgetEven(rows: rows, columns: 1) { showsSigns in
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(rows) { line($0, detailed: false, showsSign: showsSigns) }
+                    }
                 }
                 Spacer(minLength: 0)
             } else {
@@ -194,7 +196,7 @@ struct AdminFaceView: View {
             AdminWidgetHeader(kind: kind, note: face.headline == nil ? face.caption : nil)
             if face.headline == nil {
                 let rows = Array(face.rows.prefix(step == 0 ? 6 : 4))
-                AdminWidgetEven(rows: rows, columns: 2) { columns(rows) }
+                AdminWidgetEven(rows: rows, columns: 2) { columns(rows, showsSigns: $0) }
             } else if face.rows.isEmpty || isChartFirst {
                 HStack(alignment: .center, spacing: 14) {
                     lead.frame(maxWidth: 130, alignment: .leading)
@@ -205,12 +207,22 @@ struct AdminFaceView: View {
                 HStack(alignment: .center, spacing: 14) {
                     lead.frame(maxWidth: 118, alignment: .leading)
                     Rectangle().fill(Fanous.divider).frame(width: 1)
-                    VStack(spacing: 5) { ForEach(face.rows.prefix(most - step)) { line($0, detailed: false) } }
-                        .frame(maxWidth: .infinity)
+                    list(Array(face.rows.prefix(most - step))).frame(maxWidth: .infinity)
                 }
                 .frame(maxHeight: .infinity)
             }
             foot(showsPeriod: true)
+        }
+    }
+
+    /// Titles can be of any length, so they are cut on their own; names are read whole in one size.
+    @ViewBuilder private func list(_ rows: [AdminWidgetFace.Row]) -> some View {
+        if rows.contains(where: \.isTitle) {
+            VStack(spacing: 5) { ForEach(rows) { line($0, detailed: false) } }
+        } else {
+            AdminWidgetEven(rows: rows, columns: 1) { showsSigns in
+                VStack(spacing: 5) { ForEach(rows) { line($0, detailed: false, showsSign: showsSigns) } }
+            }
         }
     }
 
@@ -232,6 +244,8 @@ struct AdminFaceView: View {
                         aside(.body)
                     }
                 }
+                // The rows share what is left.
+                .layoutPriority(2)
                 if let meter = face.meter { WidgetShareBar(share: meter, isAlert: face.isAlert) }
                 if face.chart != nil { chart.frame(minHeight: 34, maxHeight: .infinity) }
                 if !face.stats.isEmpty {
@@ -312,13 +326,13 @@ struct AdminFaceView: View {
         }
     }
 
-    private func columns(_ rows: [AdminWidgetFace.Row]) -> some View {
+    private func columns(_ rows: [AdminWidgetFace.Row], showsSigns: Bool = true) -> some View {
         let half = (rows.count + 1) / 2
         return HStack(alignment: .top, spacing: 14) {
             ForEach(0..<2, id: \.self) { index in
                 VStack(spacing: kind == .health ? 4 : 6) {
                     ForEach(index == 0 ? rows.prefix(half) : rows.dropFirst(half)) {
-                        line($0, detailed: size == .large).frame(maxHeight: kind == .health ? nil : 26)
+                        line($0, detailed: size == .large, showsSign: showsSigns).frame(maxHeight: kind == .health ? nil : 26)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: kind == .health ? nil : .infinity, alignment: .top)
@@ -326,9 +340,9 @@ struct AdminFaceView: View {
         }
     }
 
-    @ViewBuilder private func line(_ row: AdminWidgetFace.Row, detailed: Bool) -> some View {
+    @ViewBuilder private func line(_ row: AdminWidgetFace.Row, detailed: Bool, showsSign: Bool = true) -> some View {
         let content = AdminWidgetLine(
-            row: row, detailed: detailed && kind != .health, keepsName: kind == .overview && size != .large)
+            row: row, detailed: detailed && kind != .health, fit: size == .large ? .all : .name, showsSign: showsSign)
         if let link = row.path.flatMap(AdminWidgetKind.link), size != .small {
             AdminWidgetLink(url: link) { content }
         } else {
@@ -378,7 +392,7 @@ private struct AdminWidgetCaption: View {
 
     @ViewBuilder private var parts: some View {
         if let change { WidgetChange(change: change, role: .body) }
-        Text(text).widgetText(.note, neverCut: scale > 1).foregroundStyle(Fanous.textSecondary)
+        Text(text).widgetText(.note, neverCut: true).foregroundStyle(Fanous.textSecondary)
     }
 }
 
@@ -391,36 +405,46 @@ private struct AdminWidgetLink<Content: View>: View {
     var body: some View { if hasLinks { Link(destination: url) { content } } else { content } }
 }
 
-/// The rows of the overview in one size: the largest, down to the default text size, where every name fits its column.
+/// Rows with names, alike: in the largest size where every name fits its column, and with a sign on every alarm or
+/// on none (the red numbers stay).
 private struct AdminWidgetEven<Content: View>: View {
     @Environment(\.widgetTextScale) private var scale
     let rows: [AdminWidgetFace.Row]
     let columns: Int
-    @ViewBuilder let content: Content
+    @ViewBuilder let content: (_ showsSigns: Bool) -> Content
+
+    private struct Try {
+        var scale: Double
+        var showsSigns: Bool
+    }
+
+    private var tries: [Try] {
+        let least = min(1, scale)
+        let larger = scale > 1 ? [1, 0.75, 0.5, 0.25].map { 1 + (scale - 1) * $0 } : []
+        return (larger + [least]).flatMap { [Try(scale: $0, showsSigns: true), Try(scale: $0, showsSigns: false)] }
+            + [0.93, 0.86, 0.8, 0.74].map { Try(scale: least * $0, showsSigns: false) }
+    }
 
     var body: some View {
-        if scale > 1 {
-            ViewThatFits(in: .horizontal) {
-                ForEach([1, 0.75, 0.5, 0.25], id: \.self) { part in
-                    ZStack {
-                        widest
-                        content.frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity)
-                    }
-                    .environment(\.widgetTextScale, 1 + (scale - 1) * part)
+        ViewThatFits(in: .horizontal) {
+            ForEach(Array(tries.enumerated()), id: \.offset) { _, one in
+                ZStack {
+                    widest(one.showsSigns)
+                    content(one.showsSigns).frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity)
                 }
-                content.environment(\.widgetTextScale, 1)
+                .environment(\.widgetTextScale, one.scale)
             }
-        } else {
-            content
+            // Too narrow for all of them: each line shrinks on its own.
+            content(false).environment(\.widgetTextScale, min(1, scale))
         }
     }
 
     /// As wide as the longest name needs in every column, and nothing to see: the rows themselves have no say.
-    private var widest: some View {
+    private func widest(_ showsSigns: Bool) -> some View {
         HStack(spacing: 14) {
             ForEach(0..<columns, id: \.self) { _ in
                 VStack(spacing: 0) {
-                    ForEach(rows) { AdminWidgetLine(row: $0, detailed: false, keepsName: true).least }
+                    ForEach(rows) { AdminWidgetLine(row: $0, detailed: false, fit: .name, showsSign: showsSigns).least }
                 }
             }
         }
@@ -430,20 +454,32 @@ private struct AdminWidgetEven<Content: View>: View {
 
 /// A name and its value, with a bar for a share.
 private struct AdminWidgetLine: View {
+    /// What a tight line does first.
+    enum Fit {
+        /// Everything gets a little smaller; a title is cut.
+        case all
+        /// The change goes: a number means nothing without its name.
+        case name
+    }
+
+    @Environment(\.widgetTextScale) private var scale
     let row: AdminWidgetFace.Row
     let detailed: Bool
-    /// A number of the overview means nothing without its name: a tight line drops the change, then the alarm's sign (the
-    /// red number stays), and only then gets smaller.
-    let keepsName: Bool
+    let fit: Fit
+    var showsSign = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if keepsName {
+            if detailed, let detail = row.detail {
+                ViewThatFits(in: .horizontal) {
+                    line(showsChange: true, detail: detail)
+                    line(showsChange: true, detail: detail, detailScale: min(1, scale))
+                    line(showsChange: true)
+                }
+            } else if fit == .name, row.change != nil {
                 ViewThatFits(in: .horizontal) {
                     line(showsChange: true)
                     line(showsChange: false)
-                    line(showsChange: false, showsSign: false)
-                    line(showsChange: false, showsSign: false, value: .note)
                 }
             } else {
                 line(showsChange: true)
@@ -454,22 +490,21 @@ private struct AdminWidgetLine: View {
     }
 
     /// The least the line needs to be read whole.
-    var least: some View { line(showsChange: false, showsSign: false).fixedSize() }
+    var least: some View { line(showsChange: false).fixedSize() }
 
-    private func line(showsChange: Bool, showsSign: Bool = true, value: WidgetTextRole = .body) -> some View {
+    private func line(showsChange: Bool, detail: String? = nil, detailScale: Double? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             if row.isAlert, showsSign {
                 Image(systemName: "exclamationmark.triangle.fill").widgetText(.note).foregroundStyle(Fanous.errorText)
             }
-            Text(row.name).widgetText(.body, smallest: keepsName ? 0.7 : 0.85, neverCut: !row.isTitle)
-                .foregroundStyle(Fanous.textPrimary)
+            Text(row.name).widgetText(.body, smallest: 0.85, neverCut: !row.isTitle).foregroundStyle(Fanous.textPrimary)
             Spacer(minLength: 2)
-            if detailed, let detail = row.detail {
-                Text(detail).widgetText(.note).foregroundStyle(
+            if let detail {
+                Text(detail).widgetText(.note).environment(\.widgetTextScale, detailScale ?? scale).foregroundStyle(
                     row.isAlert ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textMuted))
             }
             if showsChange, let change = row.change { WidgetChange(change: change, role: .note) }
-            Text(row.value).widgetText(value, weight: .semibold).layoutPriority(1).foregroundStyle(
+            Text(row.value).widgetText(.body, weight: .semibold).layoutPriority(1).foregroundStyle(
                 row.isAlert ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textPrimary))
         }
     }
