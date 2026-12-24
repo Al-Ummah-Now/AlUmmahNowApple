@@ -49,20 +49,25 @@ struct ErrorsPage: View {
     }
 
     private var filter: some View {
-        let waiting = Dictionary(model.waiting.map { ($0.kind, $0.count) }, uniquingKeysWith: { first, _ in first })
-        return ChoiceChips(
+        ChoiceChips(
             choices: [
                 .init(
                     value: false, title: l10n("admin.causes.title"), icon: "exclamationmark.triangle",
-                    count: DisplayFormat.number(work.causes.value?.total ?? waiting[.errors] ?? 0, l10n.language),
+                    count: count(work.causes.value?.total, .errors),
                     identifier: "errors-causes"),
                 .init(
                     value: true, title: l10n("admin.jobs.title"), icon: "gearshape.arrow.triangle.2.circlepath",
-                    count: DisplayFormat.number(work.jobs.value?.failed ?? waiting[.jobs] ?? 0, l10n.language),
+                    count: count(work.jobs.value?.failed, .jobs),
                     identifier: "errors-jobs"),
             ], selection: $model.showsJobs
         )
         .background { FanousSurfaceKind(kind: .page, shape: .rect) }
+    }
+
+    /// What its page says once it is read, before that the overview's count; no number while neither is known.
+    private func count(_ read: Int?, _ kind: AdminWaiting.Kind) -> String? {
+        let waiting = model.overview.value?.waiting.value.map { rows in rows.first { $0.kind == kind }?.count ?? 0 }
+        return (read ?? waiting).map { DisplayFormat.number($0, l10n.language) }
     }
 }
 
@@ -107,6 +112,7 @@ private struct CauseCard: View {
         } status: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(cause.state(l10n)).fanousFont(.label).foregroundStyle(Fanous.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 RefusalLine(id: cause.id, action: work.action)
             }
         } actions: {
