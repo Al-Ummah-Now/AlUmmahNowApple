@@ -166,7 +166,7 @@ struct ContentView: View {
         ) {
             let ids = confirmingDelete ?? []
             ConfirmSheet(
-                title: l10n("studio.content.deleteTitle", DisplayFormat.number(ids.count, l10n.language)),
+                title: DisplayFormat.counted(ids.count, "studio.content.deleteTitle", l10n),
                 message: l10n("studio.content.deleteMessage", DisplayFormat.number(DeletedVideo.restoreDays, l10n.language)),
                 actionTitle: l10n("studio.content.delete")
             ) {

@@ -183,9 +183,11 @@
         }
 
         private var summary: String {
-            let count = DisplayFormat.number(model.clips.count, l10n.language)
-            return DisplayFormat.meta(
-                [l10n("studio.editor.clips", count), l10n("studio.editor.total", clock(model.timeline.durationMs))],
+            DisplayFormat.meta(
+                [
+                    DisplayFormat.counted(model.clips.count, "studio.editor.clips", l10n),
+                    l10n("studio.editor.total", clock(model.timeline.durationMs)),
+                ],
                 l10n.language)
         }
 

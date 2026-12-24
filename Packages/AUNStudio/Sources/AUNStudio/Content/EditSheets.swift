@@ -240,7 +240,7 @@ struct BulkEditView: View {
                         label: l10n("studio.bulk.removeTags"), text: $removeTags, prompt: l10n("studio.upload.tagsHint"),
                         identifier: "bulk-remove-tags")
                 } footer: {
-                    Text(l10n("studio.bulk.footer", DisplayFormat.number(model.selection.count, l10n.language)))
+                    Text(DisplayFormat.counted(model.selection.count, "studio.bulk.footer", l10n))
                         .fanousSectionText()
                 }
                 .studioRows()
