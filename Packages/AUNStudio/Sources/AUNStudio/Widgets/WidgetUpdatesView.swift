@@ -72,10 +72,7 @@ struct WidgetUpdatesView: View {
         }
         .scrollContentBackground(.hidden)
         .fanousPage()
-        .navigationTitle(l10n("widget.updates.title"))
-        #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-        #endif
+        .fanousSheetTitle(l10n("widget.updates.title"))
     }
 
     #if os(macOS)

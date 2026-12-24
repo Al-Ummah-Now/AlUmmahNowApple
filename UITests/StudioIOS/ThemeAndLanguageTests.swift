@@ -31,6 +31,19 @@ extension XCUIApplication {
     }
 }
 
+#if os(iOS)
+    extension XCUIApplication {
+        /// Drags the open sheet's page up slowly and stops, so it does not run on.
+        @MainActor
+        fileprivate func scrollSheet(by points: CGFloat) {
+            let start = coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            start.press(
+                forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -points)), withVelocity: .slow,
+                thenHoldForDuration: 0.5)
+        }
+    }
+#endif
+
 extension XCUIElement {
     @MainActor
     fileprivate func press() {
@@ -76,6 +89,10 @@ extension StoreScreenshots {
                     let app = launch(language, theme, scrollTo: nil)
                 #endif
                 app.openThemeAndLanguage {
+                    #if os(iOS)
+                        // The iPhone's last text runs past the bottom of the screen: a little further down it is whole.
+                        if UIDevice.current.userInterfaceIdiom == .phone { app.scrollSheet(by: 50) }
+                    #endif
                     StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: 80, name: "theme-row"))
                 }
                 StoreScreenshot.capture(app, self, .init(language: language, theme: theme, index: 81, name: "theme-page"))
