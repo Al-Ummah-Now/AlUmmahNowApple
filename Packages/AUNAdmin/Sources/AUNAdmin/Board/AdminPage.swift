@@ -232,6 +232,6 @@ extension AdminAnswer {
 
     /// The server may want a sign-in from the last 15 minutes for these.
     func mayNeedSignIn(_ item: AdminDecision) -> Bool {
-        self == .ban || (item.kind == .approvals && self == .approve)
+        self == .ban || (item.kind == .approvals && self == .approve) || (item.isHeld && self == .suitable)
     }
 }

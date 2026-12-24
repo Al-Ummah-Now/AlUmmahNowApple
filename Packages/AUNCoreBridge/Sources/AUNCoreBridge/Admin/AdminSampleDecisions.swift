@@ -83,17 +83,27 @@ extension AdminSampleBoard.Words {
                 reasons: ["kids.violence", "kids.unsure"],
                 evidence: said(
                     (say("The river took the little boat away forever.", "أخذ النهر القارب الصغير إلى الأبد."), nil, 74)),
-                since: ago(20 * 60), answers: [.suitable, .notSuitable], moreAnswers: [.checkAgain, .chooseOther],
+                since: ago(20 * 60), videoID: "demo-6", answers: [.suitable, .notSuitable],
+                moreAnswers: [.checkAgain, .chooseOther],
                 choices: categories, seen: "1", picture: FixtureLibrary.thumbnail("seerah", arabic: arabic),
                 sitePath: "video/demo-6"),
             AdminDecision(
                 kind: .kids, ref: "2", title: say("Counting with dates", "نعدّ بالتمر"), what: "video", by: kitchen,
                 reasons: ["kids.advertising"],
                 evidence: said((say("Ask your parents to buy this box.", "اطلب من والديك شراء هذه العلبة."), nil, 201)),
-                since: ago(5 * 60), answers: [.suitable, .notSuitable], moreAnswers: [.checkAgain, .chooseOther],
+                since: ago(5 * 60), videoID: "demo-7", answers: [.suitable, .notSuitable],
+                moreAnswers: [.checkAgain, .chooseOther],
                 choices: categories, seen: "1", picture: FixtureLibrary.thumbnail("ramadan", arabic: arabic),
                 sitePath: "video/demo-7"),
         ]
+    }
+
+    /// Sent to child safety: opened by its link, and in no count.
+    var held: AdminDecision {
+        AdminDecision(
+            kind: .kids, ref: "held", title: say("A day at the pool", "يوم في المسبح"), what: "video", by: garden,
+            reasons: ["kids.child_safety"], since: ago(8 * 60), isHeld: true, answers: [.suitable, .notSuitable],
+            moreAnswers: [.checkAgain, .chooseOther], choices: categories, seen: "1")
     }
 
     private var requests: [AdminDecision] {
@@ -186,8 +196,15 @@ public actor SampleAdminDecisions: AdminDecisionServicing {
         _ kind: AdminDecision.Kind, _ ref: String, _ language: AppLanguage
     ) async throws -> AdminDecision {
         if let failure { throw failure }
+        let held = AdminSampleBoard.Words(arabic: language == .ar, now: .now).held
+        if kind == held.kind, ref == held.ref { return held }
         guard let item = all(language).first(where: { $0.kind == kind && $0.ref == ref }) else { throw CoreError.notFound }
         return item
+    }
+
+    public func video(_ item: AdminDecision) async throws -> URL? {
+        if let failure { throw failure }
+        return item.videoID == nil ? nil : FixtureCatalogService.playableClip
     }
 
     public func decide(

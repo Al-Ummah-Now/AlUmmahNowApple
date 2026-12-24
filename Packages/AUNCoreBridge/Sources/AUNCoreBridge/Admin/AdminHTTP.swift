@@ -67,6 +67,23 @@ struct AdminHTTP: Sendable {
         return data
     }
 
+    private struct VideoAddress: Decodable {
+        let playUrl: String?
+        let videoUrl: String?
+    }
+
+    /// Where staff watch a video, as on the web admin: signed for a short while, so it is asked for when it is wanted and
+    /// kept nowhere. Nil when the video has nothing to play yet.
+    func videoAddress(_ base: URL, _ id: String) async throws -> URL? {
+        let found = try Self.decode(
+            VideoAddress.self, try await send("GET", base, "/api/content/videos/\(try NativeAdminDecisions.step(id))"))
+        return Self.playable(found.playUrl) ?? Self.playable(found.videoUrl)
+    }
+
+    static func playable(_ address: String?) -> URL? {
+        address.flatMap(URL.init(string:)).flatMap { SafeInput.isSafeNetworkURL($0) ? $0 : nil }
+    }
+
     func failure(status: Int, data: Data) -> any Error {
         let body = try? Self.decoder.decode(ErrorBody.self, from: data)
         // Older routes put the code where the words go.

@@ -99,6 +99,8 @@ final class DecisionsModel {
         await detail(id).load { [service, language] in try await service.detail(kind, ref, language) }
     }
 
+    func video(_ item: AdminDecision) async throws -> URL? { try await service.video(item) }
+
     /// The row of an item, for its page to show at once.
     func listed(_ id: String) -> AdminDecision? {
         for kind in kinds {

@@ -119,6 +119,8 @@ struct BoardTests {
             AdminDecision(kind: kind, ref: ref, title: ref, since: .now, answers: [])
         }
 
+        func video(_ item: AdminDecision) async throws -> URL? { nil }
+
         func decide(
             _ item: AdminDecision, _ answer: AdminAnswer, text: String?, choice: String?
         ) async throws -> AdminDecisionOutcome { throw CoreError.forbidden }

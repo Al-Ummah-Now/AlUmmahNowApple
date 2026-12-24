@@ -1,0 +1,74 @@
+import AUNCoreBridge
+import Foundation
+import Testing
+
+@testable import AUNAdmin
+
+/// The video beside a decision: in the private player, asked for only when somebody opens it, and gone with the page.
+@MainActor
+struct DecisionVideoTests {
+    private let clip = FixtureCatalogService.playableClip
+
+    private func wait(_ video: DecisionVideo, for state: DecisionVideo.State) async throws {
+        for _ in 0..<200 where video.state != state { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(video.state == state)
+    }
+
+    @Test func aReasonsTimeOpensTheVideoThere() async throws {
+        let video = DecisionVideo()
+        #expect(video.player.isPrivateMedia)
+        #expect(!video.player.player.allowsExternalPlayback)
+        video.open(at: 74) { [clip] in clip }
+        try await wait(video, for: .open)
+        #expect(video.player.currentTime == 74)
+        var asked = 0
+        video.open(at: 12) {
+            asked += 1
+            return nil
+        }
+        #expect((asked, video.player.currentTime) == (0, 12))
+    }
+
+    /// Two taps ask once, and the later one says where to start.
+    @Test func theLastTimeAskedForCounts() async throws {
+        let video = DecisionVideo()
+        var asked = 0
+        let address: @MainActor () async throws -> URL? = { [clip] in
+            asked += 1
+            try await Task.sleep(for: .milliseconds(20))
+            return clip
+        }
+        video.open(at: 74, address)
+        video.open(at: 30, address)
+        try await wait(video, for: .open)
+        #expect((asked, video.player.currentTime) == (1, 30))
+    }
+
+    @Test func closingLeavesNothingOfTheVideo() async throws {
+        let video = DecisionVideo()
+        video.open { [clip] in clip }
+        try await wait(video, for: .open)
+        video.close()
+        #expect((video.state, video.player.player.currentItem) == (.closed, nil))
+    }
+
+    /// The answer to a page that has gone must not start a video.
+    @Test func anAddressThatComesTooLateIsDropped() async throws {
+        let video = DecisionVideo()
+        video.open { [clip] in
+            try? await Task.sleep(for: .milliseconds(20))
+            return clip
+        }
+        video.close()
+        try await Task.sleep(for: .milliseconds(60))
+        #expect((video.state, video.player.player.currentItem) == (.closed, nil))
+    }
+
+    @Test func aVideoThatCannotBeOpenedCanBeTriedAgain() async throws {
+        let video = DecisionVideo()
+        video.open { throw CoreError.offline }
+        try await wait(video, for: .failed)
+        video.open { nil }
+        try await wait(video, for: .nothing)
+    }
+}

@@ -84,6 +84,8 @@ public enum ReviewDecision: String, Sendable, Hashable {
 public struct ReviewItem: Identifiable, Hashable, Sendable, Decodable {
     public var id: String
     public var subjectID: String
+    /// `video`, `livestream` or `audio_track`.
+    public var subjectType = "video"
     public var status: String
     public var title: String?
     public var channelID: String?
@@ -112,6 +114,7 @@ public struct ReviewItem: Identifiable, Hashable, Sendable, Decodable {
     enum CodingKeys: String, CodingKey {
         case id, status, title, risk, nsfw, escalate, minor, decision, version
         case subjectID = "subject_id"
+        case subjectType = "subject_type"
         case channelID = "channel_id"
         case channelName = "channel_name"
         case channelTrust = "channel_trust"
@@ -155,6 +158,7 @@ public struct ReviewItem: Identifiable, Hashable, Sendable, Decodable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
         subjectID = try c.decode(String.self, forKey: .subjectID)
+        subjectType = try c.decodeIfPresent(String.self, forKey: .subjectType) ?? "video"
         status = try c.decodeIfPresent(String.self, forKey: .status) ?? "in_review"
         title = try c.decodeIfPresent(String.self, forKey: .title)
         channelID = try c.decodeIfPresent(String.self, forKey: .channelID)
@@ -285,9 +289,11 @@ public struct ReviewSubject: Hashable, Sendable, Decodable {
     public var tags: [String]
     public var channelID: String?
     public var duration: Double?
+    /// A live stream's recording, already signed; a video's address is asked for by itself.
+    var playUrl: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, description, tags, duration
+        case id, title, description, tags, duration, playUrl
         case channelID = "channelId"
     }
 

@@ -22,6 +22,8 @@ final class AdminScreenshots: XCTestCase {
         var failure = ""
         /// A second picture further down.
         var scrolls = false
+        /// What to tap before the picture is taken.
+        var taps: String?
     }
 
     private let looking: [Page] = [
@@ -40,6 +42,9 @@ final class AdminScreenshots: XCTestCase {
         Page(name: "10-decisions", path: "decisions", identifier: "page-decisions"),
         Page(name: "11-decision-report", path: "decision/reports-comment-1", identifier: "page-decision"),
         Page(name: "12-decision-kids", path: "decision/kids-1", identifier: "page-decision"),
+        Page(name: "16-decision-kids-player", path: "decision/kids-1", identifier: "page-decision", taps: "play-from-74"),
+        Page(name: "17-decision-kids-held", path: "decision/kids-held", identifier: "page-decision"),
+        Page(name: "18-review-video", path: "decision/videos-fx-risk", identifier: "page-decision"),
         Page(name: "13-decision-request", path: "decision/access-1", identifier: "page-decision"),
         Page(name: "14-check-off", path: "decisions/videos", identifier: "page-decisions"),
         Page(name: "15-reviewer-only", path: "decisions", identifier: "page-decisions", role: "reviewer"),
@@ -88,6 +93,13 @@ final class AdminScreenshots: XCTestCase {
                         ])
                     let opened = app.descendants(matching: .any).matching(identifier: page.identifier).firstMatch
                     XCTAssertTrue(opened.waitForExistence(timeout: 30), "\(page.name) did not open")
+                    if let button = page.taps {
+                        let button = app.descendants(matching: .any).matching(identifier: button).firstMatch
+                        XCTAssertTrue(button.waitForExistence(timeout: 10), "\(page.name) has no \(button)")
+                        if !button.isHittable { scrollDown(app) }
+                        button.tap()
+                        settle()
+                    }
                     settle()
                     keep(app, "\(page.name)-\(theme)-\(language)")
                     if page.scrolls {

@@ -2334,6 +2334,10 @@
 "admin.item.withheld" = "Taken down for child safety";
 "admin.askedBy" = "asked by %@";
 "admin.still.hide" = "Blur it again";
+"admin.video.watch" = "Watch the video";
+"admin.video.playAt" = "Play from %@";
+"admin.video.failed" = "The video could not be opened. Try again.";
+"admin.held" = "This was sent to child safety reports, so its picture is not shown here. Look at it there before you decide.";
 "admin.openOnSite" = "Open on the site";
 "admin.changes" = "What would change";
 "admin.change.from" = "Before: %@";
