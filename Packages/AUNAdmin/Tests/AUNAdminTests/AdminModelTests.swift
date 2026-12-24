@@ -280,3 +280,31 @@ struct ReviewModelTests {
         #expect(frames.map(\.flagged) == [true, true, false])
     }
 }
+
+/// The lock page starts the unlock from its own task, and SwiftUI cancels that task once "checking" replaces the page.
+@Suite @MainActor struct AdminUnlockTests {
+    private struct LeavesTheLockPage: DeviceUnlocking {
+        func hasPasscode() -> Bool { true }
+        func unlock(reason: String) async -> Bool {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return true
+        }
+    }
+
+    @Test func theStaffCheckOutlivesTheLockPage() async {
+        let review = FixtureReviewService(role: .reviewer)
+        let services = AdminServices(
+            accounts: FixtureAccountService(signedIn: [StudioAccount(id: "fx-reviewer", displayName: "Fixture Reviewer")]),
+            review: review, push: review)
+        let session = AdminSession(
+            services: services, authenticator: FixtureWebAuthenticator(), lock: LeavesTheLockPage(),
+            installID: "install-test-1", network: NetworkMonitor(forcedOffline: false))
+        await session.start()
+        #expect(session.phase == .locked)
+        let page = Task { await session.unlock(reason: "test") }
+        await page.value
+        #expect(page.isCancelled)
+        #expect(session.phase == .ready)
+        #expect(session.queue?.items.isEmpty == false)
+    }
+}

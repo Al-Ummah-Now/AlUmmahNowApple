@@ -61,7 +61,11 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
 
     public func setOffline(_ value: Bool) { offline = value }
 
-    private func online() throws { if offline { throw CoreError.offline } }
+    private func online() throws {
+        // As a real request does: one asked by a cancelled task fails.
+        try Task.checkCancellation()
+        if offline { throw CoreError.offline }
+    }
 
     public func profile() async throws -> StaffProfile {
         try online()
