@@ -52,6 +52,37 @@ final class StudioNativeSectionsTests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
+    /// A Dashboard tile opens the videos it counts, a failed one says why, and a tile at 0 opens its empty list.
+    @MainActor
+    func testDashboardTilesOpenTheirVideos() {
+        for (language, count, zero, empty) in [
+            ("en", "3", "0", "No failed uploads."), ("ar", "٣", "٠", "لا توجد عمليات رفع فاشلة."),
+        ] {
+            let app = launch("home", language, "dark", extra: ["-AUNFixtureFailedUploads", "YES"])
+            let tile = app.buttons["dashboard-count-failed"].firstMatch
+            XCTAssertTrue(tile.waitForExistence(timeout: 30))
+            XCTAssertEqual(tile.value as? String, count)
+            keep(app, "mac_\(language)_dark_tiles_01_dashboard")
+            tile.click()
+            XCTAssertTrue(app.buttons["retry-fixture-failed-seerah"].firstMatch.waitForExistence(timeout: 20))
+            XCTAssertTrue(element(app, "failure-reason-fixture-failed-khutbah").exists)
+            XCTAssertFalse(element(app, "content-card-fixture-content-1").exists, "only failed videos")
+            keep(app, "mac_\(language)_dark_tiles_02_failed-list")
+            app.terminate()
+
+            let none = launch("home", language, "dark")
+            let quiet = none.buttons["dashboard-count-failed"].firstMatch
+            XCTAssertTrue(quiet.waitForExistence(timeout: 30))
+            XCTAssertEqual(quiet.value as? String, zero)
+            quiet.click()
+            XCTAssertTrue(
+                none.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", empty, empty)).firstMatch
+                    .waitForExistence(timeout: 20))
+            keep(none, "mac_\(language)_dark_tiles_03_failed-empty")
+            none.terminate()
+        }
+    }
+
     /// Scrolls the form until `target` is on screen; the CI runner's window is shorter than a desktop one. The
     /// scroll lands in the middle of the window, in the target's column, so the sidebar list is never the one moved.
     @MainActor
