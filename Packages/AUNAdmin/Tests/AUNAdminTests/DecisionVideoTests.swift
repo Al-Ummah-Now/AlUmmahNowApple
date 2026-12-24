@@ -7,7 +7,7 @@ import Testing
 /// The video beside a decision: in the private player, asked for only when somebody opens it, and gone with the page.
 @MainActor
 struct DecisionVideoTests {
-    private let clip = FixtureCatalogService.playableClip
+    private let clip = [FixtureCatalogService.playableClip].compactMap(\.self)
 
     private func wait(_ video: DecisionVideo, for state: DecisionVideo.State) async throws {
         for _ in 0..<200 where video.state != state { try await Task.sleep(for: .milliseconds(5)) }
@@ -24,7 +24,7 @@ struct DecisionVideoTests {
         var asked = 0
         video.open(at: 12) {
             asked += 1
-            return nil
+            return []
         }
         #expect((asked, video.player.currentTime) == (0, 12))
     }
@@ -33,7 +33,7 @@ struct DecisionVideoTests {
     @Test func theLastTimeAskedForCounts() async throws {
         let video = DecisionVideo()
         var asked = 0
-        let address: @MainActor () async throws -> URL? = { [clip] in
+        let address: @MainActor () async throws -> [URL] = { [clip] in
             asked += 1
             try await Task.sleep(for: .milliseconds(20))
             return clip
@@ -68,7 +68,21 @@ struct DecisionVideoTests {
         let video = DecisionVideo()
         video.open { throw CoreError.offline }
         try await wait(video, for: .failed)
-        video.open { nil }
+        video.open { [] }
         try await wait(video, for: .nothing)
+    }
+
+    /// The first copy does not play: the next one goes on from the same moment.
+    @Test func aCopyThatDoesNotPlayGivesWayToTheNext() async throws {
+        let video = DecisionVideo()
+        let missing = URL(filePath: "/nowhere/copy.mp4")
+        video.open(at: 2) { [clip] in [missing] + clip }
+        for _ in 0..<400 where video.player.phase != .ready { try await Task.sleep(for: .milliseconds(10)) }
+        #expect((video.state, video.player.phase) == (.open, .ready))
+        #expect((video.player.item?.url, video.player.item?.startAt) == (clip.first, 2))
+        video.close()
+        video.open { [missing, missing] }
+        for _ in 0..<400 where video.player.phase != .failed { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(video.player.phase == .failed, "none is left")
     }
 }

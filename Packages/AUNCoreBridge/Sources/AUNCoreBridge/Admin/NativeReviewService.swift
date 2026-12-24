@@ -119,8 +119,8 @@ public struct NativeReviewService: ReviewServicing, PushRegistering {
         case "livestream": return AdminHTTP.playable(subject?.playUrl).map { ReviewStream(url: $0) }
         case "video":
             do {
-                return try await AdminHTTP(accounts: accounts, session: session).videoAddress(adminAPI, item.subjectID)
-                    .map { ReviewStream(url: $0) }
+                let http = AdminHTTP(accounts: accounts, session: session)
+                return ReviewStream(try await http.videoAddresses(adminAPI, item.subjectID))
             } catch {
                 AUNLog.admin.error("No address for the video in review: \(type(of: error))")
                 return nil

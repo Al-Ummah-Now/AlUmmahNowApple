@@ -68,16 +68,22 @@ struct AdminHTTP: Sendable {
     }
 
     private struct VideoAddress: Decodable {
+        struct Copy: Decodable { let src: String }
+
+        /// Every ready copy, in the order to try them; servers from before it only have `playUrl`.
+        let sources: [Copy]?
         let playUrl: String?
         let videoUrl: String?
     }
 
     /// Where staff watch a video, as on the web admin: signed for a short while, so it is asked for when it is wanted and
-    /// kept nowhere. Nil when the video has nothing to play yet.
-    func videoAddress(_ base: URL, _ id: String) async throws -> URL? {
+    /// kept nowhere. The copies in the order to try them; none when the video has nothing to play yet.
+    func videoAddresses(_ base: URL, _ id: String) async throws -> [URL] {
         let found = try Self.decode(
             VideoAddress.self, try await send("GET", base, "/api/content/videos/\(try NativeAdminDecisions.step(id))"))
-        return Self.playable(found.playUrl) ?? Self.playable(found.videoUrl)
+        let copies: [String?] = (found.sources ?? []).map(\.src)
+        let addresses = (copies.isEmpty ? [found.playUrl] : copies) + [found.videoUrl]
+        return addresses.compactMap(Self.playable).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     }
 
     static func playable(_ address: String?) -> URL? {

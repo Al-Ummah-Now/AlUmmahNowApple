@@ -71,6 +71,7 @@ struct AdminQAAnswerTests {
         #expect(all.waiting.value?.count == 11)
         #expect(all.users.value?.joined.counts.count == 30)
         #expect(all.visits.value?.visits.counts.count == 30)
+        #expect(all.visits.value?.sources.map(\.id) == ["direct", "platform", "search"])
         #expect(all.views.value != nil && all.live.value != nil && all.jobs.value != nil)
         #expect(all.site.value?.parts.isEmpty == false)
         #expect(try #require(all.costs.value).monthToDate > 0)

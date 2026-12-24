@@ -272,7 +272,7 @@ extension AdminSummary {
             visits: Section.read(visits) {
                 AdminVisitFigures(
                     visits: Self.days(before?.visits?.part.value?.daily ?? $0.daily, $0.compared, $0.days),
-                    sources: Self.shares($0.sources), landing: Self.shares($0.landing), devices: Self.shares($0.devices))
+                    sources: Self.sources($0.sources), landing: Self.shares($0.landing), devices: Self.shares($0.devices))
             },
             views: Section.read(videos) {
                 AdminViewFigures(
@@ -333,6 +333,19 @@ extension AdminSummary {
     }
 
     private static func shares(_ parts: [Part]) -> [AdminShare] { parts.map { AdminShare(id: $0.key, amount: $0.count) } }
+
+    /// The server names each engine and network ("search:google", "social:x"); staff see each group once, the largest first.
+    private static func sources(_ parts: [Part]) -> [AdminShare] {
+        Dictionary(grouping: parts) { source($0.key) }
+            .map { AdminShare(id: $0.key, amount: $0.value.reduce(0) { $0 + $1.count }) }
+            .sorted { ($1.amount, $0.id) < ($0.amount, $1.id) }
+    }
+
+    private static func source(_ key: String) -> String {
+        if key == "search:ai" { return "ai" }
+        let group = String(key.prefix { $0 != ":" })
+        return ["search", "social", "direct", "platform", "ai"].contains(group) ? group : "site"
+    }
 
     private static func costs(_ costs: Costs, _ meters: [Cloud.Meter]) -> AdminCostFigures {
         AdminCostFigures(

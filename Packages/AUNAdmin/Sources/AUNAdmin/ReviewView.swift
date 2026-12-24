@@ -250,6 +250,6 @@ struct ReviewScreen: View {
 
     private func load(_ stream: ReviewStream?) {
         guard let stream else { return player.stop() }
-        player.load(PlaybackItem(url: stream.url, title: ""), autoplay: false)
+        player.load(PlaybackItem(url: stream.url, title: "", others: stream.others), autoplay: false)
     }
 }

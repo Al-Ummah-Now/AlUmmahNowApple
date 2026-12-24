@@ -221,7 +221,7 @@ struct AdminDecisionServiceTests {
         #expect((item.videoID, item.isHeld) == ("v1", false))
         #expect(item.picture != nil)
         #expect(!log.all.contains { $0.0.contains("/content/videos/") })
-        #expect(try await service.video(item)?.absoluteString == "https://cdn.example/t=1/v1/playlist.m3u8")
+        #expect(try await service.video(item).map(\.absoluteString) == ["https://cdn.example/t=1/v1/playlist.m3u8"])
     }
 
     @Test(arguments: [#"{"playUrl":null,"videoUrl":null}"#, #"{"playUrl":"file:///etc/hosts"}"#, "{}"])
@@ -229,7 +229,7 @@ struct AdminDecisionServiceTests {
         let service = service([
             "/api/review/kids/v1": Self.kids(#""restricted":false,"video":{}"#), "/api/content/videos/v1": answer,
         ])
-        #expect(try await service.video(service.detail(.kids, "v1", .en)) == nil)
+        #expect(try await service.video(service.detail(.kids, "v1", .en)).isEmpty)
     }
 
     @Test func aVideoHeldForChildSafetyShowsNoPictureAndNoVideo() async throws {
@@ -240,7 +240,7 @@ struct AdminDecisionServiceTests {
         let item = try await service.detail(.kids, "v1", .en)
         #expect((item.isHeld, item.isWithheld, item.picture, item.videoID) == (true, false, nil, nil))
         #expect(item.answers == [.suitable, .notSuitable])
-        #expect(try await service.video(item) == nil)
+        #expect(try await service.video(item).isEmpty)
         #expect(!log.all.contains { $0.0.contains("/content/videos/") })
     }
 

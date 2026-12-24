@@ -80,6 +80,27 @@ struct ReviewServiceTests {
         #expect(found.frames.map(\.flagged) == [true, false])
     }
 
+    /// `sources` are tried in order and the MP4 last; without them there is only `playUrl`.
+    @Test(arguments: [
+        (
+            ["https://a.example/1", "https://b.example/2"],
+            ["https://a.example/1", "https://b.example/2", "https://a.example/v.mp4"]
+        ),
+        (["http://a.example/1", "https://b.example/2"], ["https://b.example/2", "https://a.example/v.mp4"]),
+        ([], ["https://a.example/1", "https://a.example/v.mp4"]),
+    ])
+    func everyReadyCopyIsTried(_ sources: [String], _ tried: [String]) async throws {
+        let copies = sources.map { ["provider": "r2", "src": $0, "type": "application/vnd.apple.mpegurl"] }
+        let answer = json([
+            "result": ["playUrl": "https://a.example/1", "videoUrl": "https://a.example/v.mp4", "sources": copies]
+        ])
+        let review = json(["result": self.review("video", subject: [:])])
+        let found = try await service { request in
+            (200, [:], request.url?.path == "/api/content/videos/v1" ? answer : review)
+        }.detail("r1")
+        #expect(found.stream.map { [$0.url] + $0.others }?.map(\.absoluteString) == tried)
+    }
+
     @Test func aReviewOpensWithoutItsVideo() async throws {
         #expect(try await detail(review("video", subject: [:]), video: (503, "")).stream == nil)
         #expect(try await detail(review("audio_track", subject: ["trackId": "t1"])).stream == nil)

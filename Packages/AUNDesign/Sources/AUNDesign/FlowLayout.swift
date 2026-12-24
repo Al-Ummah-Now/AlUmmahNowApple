@@ -27,7 +27,7 @@ public struct FlowLayout: Layout {
         for line in lines(for: subviews, width: bounds.width) {
             var x = bounds.minX
             for index in line.indices {
-                let size = subviews[index].sizeThatFits(.unspecified)
+                let size = size(of: subviews[index], width: bounds.width)
                 subviews[index].place(
                     at: CGPoint(x: x, y: y + (line.height - size.height) / 2), anchor: .topLeading,
                     proposal: ProposedViewSize(width: min(size.width, bounds.width), height: size.height))
@@ -35,6 +35,12 @@ public struct FlowLayout: Layout {
             }
             y += line.height + lineSpacing
         }
+    }
+
+    /// An item wider than the whole line gets the line and the height it needs there, so that long text goes on below.
+    private func size(of item: LayoutSubview, width: CGFloat) -> CGSize {
+        let ideal = item.sizeThatFits(.unspecified)
+        return ideal.width > width ? item.sizeThatFits(ProposedViewSize(width: width, height: nil)) : ideal
     }
 
     private struct Line {
@@ -51,7 +57,7 @@ public struct FlowLayout: Layout {
         for start in stride(from: 0, to: subviews.count, by: perLine) {
             var line = Line()
             for index in start..<min(start + perLine, subviews.count) {
-                let size = subviews[index].sizeThatFits(.unspecified)
+                let size = size(of: subviews[index], width: width)
                 let itemWidth = min(size.width, width)
                 line.width = line.indices.isEmpty ? itemWidth : line.width + spacing + itemWidth
                 line.height = max(line.height, size.height)
@@ -68,7 +74,7 @@ public struct FlowLayout: Layout {
         var lines: [Line] = []
         var current = Line()
         for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
+            let size = size(of: subviews[index], width: width)
             let itemWidth = min(size.width, width)
             let needed = current.indices.isEmpty ? itemWidth : current.width + spacing + itemWidth
             if !current.indices.isEmpty, needed > width {

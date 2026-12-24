@@ -198,7 +198,7 @@ struct ReasonTags: View {
 
     private func tag(_ text: String) -> some View {
         Text(text).fanousFont(.caption).foregroundStyle(Fanous.textPrimary).padding(.horizontal, 9).padding(.vertical, 2)
-            .background(Capsule().fill(Fanous.divider))
+            .background(RoundedRectangle(cornerRadius: 11).fill(Fanous.divider))
     }
 }
 
