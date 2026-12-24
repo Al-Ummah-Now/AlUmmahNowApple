@@ -42,26 +42,46 @@ alive() { # pid what
 opened() { # udid bundle: the pid of the app, once it is told to open
   bounded 180 xcrun simctl launch "$1" "$2" | awk '{print $NF}'
 }
+# simctl did not open the app: a crash when the app left a report, otherwise the simulator stopped answering (it did on
+# the iPad on 2026-12-24), and the whole round starts again once on a fresh boot.
+stuck() { # udid what
+  sleep 15
+  if [[ -n "$(find "$REPORTS" -name "$SCHEME*.ips" -newer "$START" 2>/dev/null)" ]]; then crashed "$2"; fi
+  echo "::warning title=$SCHEME simulator::simctl did not answer ($2) and the app left no crash report"
+  bounded 120 xcrun simctl shutdown "$1" >/dev/null 2>&1 || true
+  return 75
+}
 simulator() { # device platform version home-app [udid]
+  local status=0
+  round "$@" || status=$?
+  if ((status == 75)); then status=0; round "$@" || status=$?; fi
+  if ((status != 0)); then
+    echo "::error title=$SCHEME simulator::The simulator did not answer twice, so $SCHEME was not checked on $1"
+    exit 1
+  fi
+}
+round() { # as simulator
   local udid bundle app pid back again
   udid="${5:-$(settled "$1" "$2" "$3")}"
-  bounded 600 xcrun simctl bootstatus "$udid" -b >/dev/null
+  [[ -n "$udid" ]] || return 75
+  bounded 600 xcrun simctl bootstatus "$udid" -b >/dev/null || { stuck "$udid" "booting $1"; return; }
   app=$(find "$DERIVED/Build/Products" -maxdepth 2 -path "*simulator*" -name "$SCHEME.app" | head -1)
   bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
   echo "== $SCHEME on $1, $2 $3"
   xcrun simctl uninstall "$udid" "$bundle" 2>/dev/null || true
-  xcrun simctl install "$udid" "$app"
-  pid=$(opened "$udid" "$bundle") || crashed "it could not be opened on $1"
+  bounded 180 xcrun simctl install "$udid" "$app" || { stuck "$udid" "installing on $1"; return; }
+  pid=$(opened "$udid" "$bundle") || { stuck "$udid" "it could not be opened on $1"; return; }
   alive "$pid" "first run on $1"
-  xcrun simctl launch "$udid" "$4" >/dev/null
+  bounded 180 xcrun simctl launch "$udid" "$4" >/dev/null || { stuck "$udid" "opening another app on $1"; return; }
   sleep 10
-  back=$(opened "$udid" "$bundle") || crashed "it could not be opened again on $1"
+  back=$(opened "$udid" "$bundle") || { stuck "$udid" "it could not be opened again on $1"; return; }
+  # Another pid: it was not running any more
   [[ "$back" == "$pid" ]] || crashed "in the background on $1"
   alive "$back" "back from the background on $1"
-  xcrun simctl terminate "$udid" "$bundle"
-  again=$(opened "$udid" "$bundle") || crashed "it could not be opened a second time on $1"
+  bounded 60 xcrun simctl terminate "$udid" "$bundle" || { stuck "$udid" "closing it on $1"; return; }
+  again=$(opened "$udid" "$bundle") || { stuck "$udid" "it could not be opened a second time on $1"; return; }
   alive "$again" "second run on $1"
-  xcrun simctl terminate "$udid" "$bundle"
+  bounded 60 xcrun simctl terminate "$udid" "$bundle" || { stuck "$udid" "closing it on $1"; return; }
 }
 
 mac() {
