@@ -1896,6 +1896,7 @@
 "studio.live.encoder.steps.https" = "On your computer, open this stream in Studio, on the website or in the desktop app, and copy the OBS settings from there.";
 "studio.live.encoder.steps.https.mac" = "Open this stream in Studio on the website, and copy the OBS settings from there.";
 "studio.live.encoder.steps.other" = "Paste the server and the stream key in your encoder’s settings.";
+"studio.live.encoder.steps.rtmp.keyframes" = "In OBS, open Settings, then Output. Set “Output Mode” to “Advanced” and “Keyframe Interval” to 2 s, so viewers see your stream sooner.";
 "studio.live.encoder.steps.go" = "Press Go live here.";
 "studio.live.encoder.steps.rtmp.start" = "In OBS, press Start Streaming.";
 "studio.live.encoder.steps.https.start" = "In OBS, press Start Recording. That sends your stream here. Don’t press Start Streaming.";

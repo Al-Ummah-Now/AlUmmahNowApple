@@ -296,11 +296,12 @@ struct LiveStudioModelTests {
         for language in [AppLanguage.en, .ar] {
             let l10n = L10n(language)
             for way in LiveEncoderWay.allCases {
-                #expect(way.steps.count == 3)
+                #expect(way.steps.count == (way == .rtmp ? 4 : 3))
                 for key in way.steps + [way.next] { #expect(l10n(key) != key) }
             }
-            #expect(l10n(way("rtmp").steps[2]).contains("Start Streaming"))
-            #expect(!l10n(way("rtmp").steps[2]).contains("Start Recording"))
+            #expect(l10n(way("rtmp").steps[1]).contains("Keyframe Interval"))
+            #expect(l10n(way("rtmp").steps[3]).contains("Start Streaming"))
+            #expect(!l10n(way("rtmp").steps[3]).contains("Start Recording"))
             #expect(l10n(way("https-hls").steps[2]).contains("Start Recording"))
             #expect(l10n(way("https-hls").next).contains("Start Recording"))
             for part in way("srt").steps + [way("srt").next] { #expect(!l10n(part).contains("OBS")) }

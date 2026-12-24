@@ -150,7 +150,8 @@ enum LiveEncoderWay: String, CaseIterable {
 
     /// In the order they are done: the server takes the picture once Go live was pressed.
     var steps: [String] {
-        [first, "studio.live.encoder.steps.go", "studio.live.encoder.steps.\(rawValue).start"]
+        [first] + (self == .rtmp ? ["studio.live.encoder.steps.rtmp.keyframes"] : [])
+            + ["studio.live.encoder.steps.go", "studio.live.encoder.steps.\(rawValue).start"]
     }
     private var first: String {
         #if os(macOS)
