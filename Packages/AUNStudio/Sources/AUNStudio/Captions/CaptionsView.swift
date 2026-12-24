@@ -434,18 +434,48 @@ struct CaptionsPanel: View {
         .fanousMaterial(.card) { .rounded($0.lg) }
     }
 
-    private var costNote: String? {
-        guard let minutes = model.minutes else { return nil }
+    private var costNote: String? { model.minutes.flatMap { Self.costNote($0, l10n) } }
+
+    /// What transcribing takes, or why it can't start; `nil` when nothing is left (the meter says so).
+    nonisolated static func costNote(_ minutes: CaptionMinutes, _ l10n: L10n) -> String? {
         guard let needed = minutes.minutesNeeded else { return l10n("studio.captions.jobs.notReady") }
-        let format = { (value: Double) in DisplayFormat.number(value, l10n.language, fraction: 0...0) }
         if minutes.hasNoPlan { return l10n("studio.captions.jobs.noPlan") }
-        if minutes.unlimited { return l10n("studio.captions.jobs.costUnlimited", format(needed)) }
+        if minutes.unlimited { return l10n("studio.captions.jobs.costUnlimited", l10n.minutes(needed, .caption)) }
         let remaining = minutes.remaining ?? 0
         if remaining <= 0 { return nil }
         if needed > remaining {
-            return l10n("studio.captions.jobs.costOver", format(needed), format(remaining), format(needed - remaining))
+            return l10n(
+                "studio.captions.jobs.costOver", l10n.minutes(needed, .used), l10n.minutes(remaining, .left),
+                l10n.minutes(needed - remaining, .over))
         }
-        return l10n("studio.captions.jobs.cost", format(needed), format(remaining))
+        return l10n("studio.captions.jobs.cost", l10n.minutes(needed, .of), l10n.minutes(remaining, .remaining))
+    }
+}
+
+/// A number of caption minutes as the phrase its place in a sentence takes, so each count agrees with its own noun.
+enum CaptionMinutesPhrase: String, CaseIterable {
+    /// "11 caption minutes", «١١ دقيقة تفريغ», after a verb
+    case caption
+    /// "11 minutes", «دقيقتين», after a verb
+    case used
+    /// "11", «دقيقتان»: what is left
+    case left
+    /// "11 minutes", «بدقيقتين»: how far over
+    case over
+    /// "11", «دقيقتي تفريغ»: the part taken of what remains
+    case of
+    /// "11 remaining caption minutes", «دقيقتين متبقيتين لك»
+    case remaining
+    /// "+11 extra minutes", «دقيقتان إضافيتان», on its own line
+    case extra
+}
+
+extension L10n {
+    func minutes(_ value: Double, _ phrase: CaptionMinutesPhrase) -> String {
+        let count = Int(value.rounded())
+        return self(
+            "studio.captions.jobs.minutes.\(phrase.rawValue).\(DisplayFormat.pluralCategory(count, language))",
+            DisplayFormat.number(count, language))
     }
 }
 
@@ -486,12 +516,12 @@ struct MinutesMeter: View {
                 } else {
                     Text(l10n("studio.captions.jobs.meter", format(minutes.monthUsed), format(limit), date))
                 }
-                if minutes.held > 0 { Text(l10n("studio.captions.jobs.meterHeld", format(minutes.held))) }
-                if minutes.packsRemaining > 0 { Text(l10n("studio.captions.jobs.meterPacks", format(minutes.packsRemaining))) }
+                if minutes.held > 0 { Text(l10n("studio.captions.jobs.meterHeld", l10n.minutes(minutes.held, .used))) }
+                if minutes.packsRemaining > 0 { Text(l10n.minutes(minutes.packsRemaining, .extra)) }
                 if let remaining = minutes.remaining, remaining <= 0 {
                     Text(
                         minutes.overdraft > 0
-                            ? l10n("studio.captions.jobs.outOver", format(minutes.overdraft), date)
+                            ? l10n("studio.captions.jobs.outOver", l10n.minutes(minutes.overdraft, .over), date)
                             : l10n("studio.captions.jobs.outUsed", date)
                     )
                     .foregroundStyle(Fanous.errorText)

@@ -42,6 +42,37 @@ struct CaptionsModelTests {
         #expect(L10n(.ar)("studio.captions.jobs.step.queued") == "في انتظار البدء")
     }
 
+    /// Every count in a sentence has its own noun, in the web's words.
+    @Test func captionMinutesAgreeWithTheirNumbers() {
+        let marks = "\u{2066}\u{2067}\u{2068}\u{2069}\u{200F}\u{200E}"
+        func visible(_ text: String?) -> String? { text?.filter { !marks.contains($0) } }
+        func cost(_ needed: Double, of remaining: Double?, _ language: AppLanguage) -> String? {
+            let minutes = CaptionMinutes(unlimited: remaining == nil, monthLimit: 60, remaining: remaining, minutesNeeded: needed)
+            return visible(CaptionsPanel.costNote(minutes, L10n(language)))
+        }
+        #expect(cost(1, of: 2, .ar) == "يستهلك هذا دقيقة تفريغ واحدة من أصل دقيقتين متبقيتين لك.")
+        #expect(cost(3, of: 11, .ar) == "يستهلك هذا ٣ دقائق تفريغ من أصل ١١ دقيقة متبقية لك.")
+        #expect(cost(1, of: 1, .en) == "This uses 1 of your 1 remaining caption minute.")
+        #expect(cost(17, of: 86, .en) == "This uses 17 of your 86 remaining caption minutes.")
+        #expect(cost(1, of: nil, .en) == "This uses 1 caption minute. Your plan has no monthly limit.")
+        #expect(cost(2, of: nil, .ar) == "يستهلك هذا دقيقتي تفريغ. ليس لخطتك حد شهري.")
+        #expect(
+            cost(3, of: 2, .ar)
+                == "يستهلك هذا ٣ دقائق، والمتبقي لك دقيقتان، فتتجاوز رصيدك بدقيقة واحدة تُخصم من دقائق الشهر القادم.")
+        #expect(
+            cost(2, of: 1, .en)
+                == "This uses 2 minutes and you have 1 left. You’ll go 1 minute over, and that comes off next month’s minutes.")
+        #expect(L10n(.en).minutes(1, .extra) == "+1 extra minute")
+        #expect(visible(L10n(.ar).minutes(3, .over)) == "بـ ٣ دقائق")
+        for phrase in CaptionMinutesPhrase.allCases {
+            for language in AppLanguage.allCases {
+                for count in [0, 1, 2, 3, 11, 100] {
+                    #expect(!L10n(language).minutes(Double(count), phrase).contains("⟦"), "\(phrase) \(count)")
+                }
+            }
+        }
+    }
+
     @Test func publishAndDelete() async {
         let model = model()
         await model.refresh()
