@@ -1,5 +1,6 @@
 import AUNCoreBridge
 import AUNDesign
+import AUNWidgetParts
 import SwiftUI
 import WidgetKit
 
@@ -135,46 +136,6 @@ struct WidgetSmallFooter: View {
     }
 }
 
-/// "▲ 14%": the change against the period before. The arrow says the direction without the colour.
-struct WidgetChange: View {
-    @Environment(\.l10n) private var l10n
-    let change: Double
-    var role: WidgetTextRole = .title
-
-    var body: some View {
-        // A change that rounds to 0 % has no direction.
-        let isShown = (abs(change) * 100).rounded() > 0
-        WidgetArrow(text: DisplayFormat.percent(abs(change), l10n.language), rises: isShown ? change > 0 : nil, role: role)
-    }
-}
-
-struct WidgetArrow: View {
-    @Environment(\.widgetTextScale) private var scale
-    let text: String
-    /// Nil when nothing changed.
-    let rises: Bool?
-    var role: WidgetTextRole = .title
-
-    var body: some View {
-        HStack(spacing: 3) {
-            if let rises {
-                Image(systemName: rises ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill").imageScale(.small)
-                    .font(.system(size: role.size(scale) * 0.7))
-            }
-            Text(text).widgetText(role)
-        }
-        .foregroundStyle(style)
-    }
-
-    private var style: AnyShapeStyle {
-        switch rises {
-        case true?: AnyShapeStyle(Fanous.successText)
-        case false?: AnyShapeStyle(Fanous.errorText)
-        case nil: AnyShapeStyle(Fanous.textSecondary)
-        }
-    }
-}
-
 /// The first day, the time of the numbers, and today's count under a chart.
 struct WidgetChartFooter: View {
     @Environment(\.widgetTextScale) private var scale
@@ -217,54 +178,6 @@ struct WidgetChartFooter: View {
             ? context.l10n("widget.today", value)
             : context.l10n("widget.day", ChartScale.day(start, context.language), value)
     }
-}
-
-/// A quiet label over its value.
-struct WidgetStat: View {
-    let label: String
-    let value: String
-    var note: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(label).widgetText(.note).foregroundStyle(Fanous.textSecondary)
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) { figures }
-                VStack(alignment: .leading, spacing: 0) { figures }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder private var figures: some View {
-        Text(value).widgetText(.title).foregroundStyle(Fanous.textPrimary).layoutPriority(1)
-        if let note { Text(note).widgetText(.note).foregroundStyle(Fanous.textMuted) }
-    }
-}
-
-/// A named share as a gold bar on its track.
-struct WidgetShareBar: View {
-    @Environment(\.widgetTheme) private var shared
-    /// 0–1.
-    let share: Double
-
-    var body: some View {
-        let gold = WidgetGold(shared.theme)
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(gold.ghost.opacity(0.25))
-                Capsule().fill(LinearGradient(colors: [gold.deep, gold.line], startPoint: .leading, endPoint: .trailing))
-                    .frame(width: max(share > 0 ? 4 : 0, proxy.size.width * min(1, share)))
-                    .widgetAccentable()
-            }
-        }
-        .frame(height: 5)
-        .accessibilityHidden(true)
-    }
-}
-
-struct WidgetDivider: View {
-    var body: some View { Rectangle().fill(Fanous.divider).frame(height: 1).accessibilityHidden(true) }
 }
 
 /// A saved thumbnail, or the theme's pattern when the video has none.

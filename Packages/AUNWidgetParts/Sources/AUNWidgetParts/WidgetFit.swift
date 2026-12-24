@@ -2,16 +2,18 @@ import SwiftUI
 
 extension EnvironmentValues {
     /// How large the widget's text is wanted: 1 at the default text size.
-    @Entry var widgetTextScale: Double = 1
+    @Entry public var widgetTextScale: Double = 1
 }
 
 /// Hands the person's text size to the widget's text.
-struct WidgetTextScale: ViewModifier {
+public struct WidgetTextScale: ViewModifier {
     @ScaledMetric(relativeTo: .body) private var hundred: CGFloat = 100
     /// Nil follows the person's setting. A Mac has none.
     var fixed: Double?
 
-    func body(content: Content) -> some View {
+    public init(fixed: Double? = nil) { self.fixed = fixed }
+
+    public func body(content: Content) -> some View {
         content.environment(\.widgetTextScale, fixed ?? hundred / 100)
     }
 }
@@ -19,14 +21,20 @@ struct WidgetTextScale: ViewModifier {
 /// A widget is a fixed box, so larger text leaves room for fewer lines. `content` gets how many steps of lines to leave
 /// out: 0 is everything, `steps` the least. The first that fits is shown, each step in the wanted text size or halfway to
 /// it; when none does, everything in the default size. No text gets smaller than it is at the default size.
-struct WidgetFit<Content: View>: View {
+public struct WidgetFit<Content: View>: View {
     @Environment(\.widgetTextScale) private var scale
     let steps: Int
     /// At the default text size too, for the smallest iPhones. Where the large number or a chart gives way instead, not.
     var always = false
-    @ViewBuilder let content: (Int) -> Content
+    let content: (Int) -> Content
 
-    var body: some View {
+    public init(steps: Int, always: Bool = false, @ViewBuilder content: @escaping (Int) -> Content) {
+        self.steps = steps
+        self.always = always
+        self.content = content
+    }
+
+    public var body: some View {
         if scale <= 1, !always {
             content(0)
         } else {

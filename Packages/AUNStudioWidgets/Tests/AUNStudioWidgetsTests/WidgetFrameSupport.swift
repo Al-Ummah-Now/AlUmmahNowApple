@@ -1,9 +1,11 @@
 import AUNCoreBridge
 import AUNDesign
+import AUNWidgetFrames
 import SwiftUI
 import XCTest
 
 @testable import AUNStudioWidgets
+@testable import AUNWidgetParts
 
 /// The made-up channels of the review pictures, with thumbnails and channel pictures drawn here.
 @MainActor
@@ -124,23 +126,6 @@ private struct FrameThumbnail: View {
     }
 }
 
-@MainActor
-enum FrameImage {
-    static func png(_ image: CGImage) throws -> Data {
-        let data = NSMutableData()
-        let target = try XCTUnwrap(CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil))
-        CGImageDestinationAddImage(target, image, nil)
-        XCTAssertTrue(CGImageDestinationFinalize(target))
-        return data as Data
-    }
-
-    static func render(_ view: some View, scale: CGFloat) throws -> Data {
-        let renderer = ImageRenderer(content: view)
-        renderer.scale = scale
-        return try png(try XCTUnwrap(renderer.cgImage))
-    }
-}
-
 /// A widget as the system frames it: its own ground and margins in the given box.
 struct FramedWidget: View {
     let need: WidgetNeed
@@ -165,19 +150,5 @@ struct FramedWidget: View {
             .clipShape(size.isAccessory ? AnyShape(Rectangle()) : AnyShape(shape))
             .environment(\.colorScheme, dark ? .dark : .light)
             .environment(\.hasWidgetLinks, false)
-    }
-}
-
-extension WidgetSize {
-    /// The largest iPhone's and the Mac's boxes, and the smallest iPhone's.
-    func box(small: Bool = false) -> CGSize {
-        switch self {
-        case .small: CGSize(width: small ? 148 : 170, height: small ? 148 : 170)
-        case .medium: CGSize(width: small ? 321 : 364, height: small ? 148 : 170)
-        case .large: CGSize(width: small ? 321 : 364, height: small ? 324 : 382)
-        case .circular: CGSize(width: 76, height: 76)
-        case .rectangular: CGSize(width: 172, height: 76)
-        case .inline: CGSize(width: 257, height: 26)
-        }
     }
 }

@@ -24,36 +24,24 @@ public enum WidgetSize: String, CaseIterable, Sendable {
     public var isAccessory: Bool { [.circular, .rectangular, .inline].contains(self) }
 }
 
-extension StudioWidgetKind {
-    /// The sizes of the spec, plus the Lock Screen for the widgets with one number to show there.
-    public var sizes: [WidgetSize] {
-        switch self {
-        case .overview: [.small, .medium, .large]
-        case .views: [.small, .medium, .large, .circular, .rectangular, .inline]
-        case .subscribers, .watchTime, .live: [.small, .medium, .circular, .rectangular, .inline]
-        case .latest, .topVideos, .audience: [.medium, .large]
-        }
-    }
-}
-
 /// The site theme by reference. It is 12 KB, and a view that reads it from the environment keeps a copy: with one in every
 /// text a widget outgrew the 1 MB stack of an iPhone's main thread (simulators have 8 MB).
-final class WidgetTheme: Sendable {
-    let theme: FanousTheme
+public final class WidgetTheme: Sendable {
+    public let theme: FanousTheme
 
-    init(_ theme: FanousTheme) { self.theme = theme }
+    public init(_ theme: FanousTheme) { self.theme = theme }
 }
 
 extension EnvironmentValues {
-    @Entry var widgetTheme = WidgetTheme(FanousTheme(.fallback, dark: false))
+    @Entry public var widgetTheme = WidgetTheme(FanousTheme(.fallback, dark: false))
 }
 
 /// The text sizes of a widget at the default text size. A widget is a fixed box, so they are smaller than the app's
 /// roles; they grow with the person's text size, the large ones less than the small ones (`WidgetFit` makes the room).
-enum WidgetTextRole: CaseIterable {
+public enum WidgetTextRole: CaseIterable, Sendable {
     case figure, largeFigure, value, title, body, note
 
-    var size: Double {
+    public var size: Double {
         switch self {
         case .largeFigure: 42
         case .figure: 34
@@ -73,7 +61,7 @@ enum WidgetTextRole: CaseIterable {
     }
 
     /// The size at a text scale (`widgetTextScale`).
-    func size(_ scale: Double) -> Double {
+    public func size(_ scale: Double) -> Double {
         guard scale > 1 else { return size * scale }
         let growth =
             switch self {
@@ -116,30 +104,35 @@ extension View {
     /// `lines` goes in here: a line limit around this one would do nothing.
     /// `smallest` is how far the text may shrink before it is cut. A text that `yields` also loses lines when the widget is
     /// too low.
-    func widgetText(
+    public func widgetText(
         _ role: WidgetTextRole, weight: Font.Weight? = nil, lines: Int = 1, smallest: Double? = nil, yields: Bool = false
     ) -> some View {
         modifier(WidgetTextStyle(role: role, weight: weight, lines: lines, smallest: smallest, yields: yields))
     }
 
     /// A channel's name. A long one is cut while it can still be read.
-    func widgetChannelText(_ role: WidgetTextRole) -> some View { widgetText(role, smallest: 0.85) }
+    public func widgetChannelText(_ role: WidgetTextRole) -> some View { widgetText(role, smallest: 0.85) }
 }
 
 extension EnvironmentValues {
     /// Off in pictures: a `Link` is drawn only by the system that opens it.
-    @Entry var hasWidgetLinks = true
+    @Entry public var hasWidgetLinks = true
 }
 
 /// The one large number, with its unit ("K", "hr", «ألف») small and quiet beside it.
-struct WidgetFigure: View {
+public struct WidgetFigure: View {
     @Environment(\.widgetTheme) private var shared
     @Environment(\.l10n) private var l10n
     @Environment(\.widgetTextScale) private var scale
     let text: String
     var role: WidgetTextRole = .figure
 
-    var body: some View {
+    public init(text: String, role: WidgetTextRole = .figure) {
+        self.text = text
+        self.role = role
+    }
+
+    public var body: some View {
         Text(attributed)
             .monospacedDigit()
             .lineLimit(1)
@@ -182,13 +175,13 @@ struct WidgetFigure: View {
 }
 
 /// The chart's colours in the site theme: gold that keeps enough contrast on both backgrounds.
-struct WidgetGold {
-    let line: Color
-    let deep: Color
-    let ghost: Color
-    let rule: Color
+public struct WidgetGold {
+    public let line: Color
+    public let deep: Color
+    public let ghost: Color
+    public let rule: Color
 
-    init(_ theme: FanousTheme) {
+    public init(_ theme: FanousTheme) {
         line = Color(theme.isDark ? theme.colors.live : theme.colors.accent)
         deep = Color(theme.colors.accent)
         ghost = Color(theme.colors.textMuted)

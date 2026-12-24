@@ -1,10 +1,12 @@
 import AUNCoreBridge
 import AUNDesign
+import AUNWidgetFrames
 import SwiftUI
 import WidgetKit
 import XCTest
 
 @testable import AUNStudioWidgets
+@testable import AUNWidgetParts
 
 /// Pictures of every widget for review (scripts/screenshots.sh studio-widgets); skipped in normal test runs. Each is an
 /// attachment `widgetframe__<folder>__<name>`, which scripts/file-widget-frames.py files.

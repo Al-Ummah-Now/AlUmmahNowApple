@@ -2,8 +2,8 @@ import AUNDesign
 import SwiftUI
 
 /// A period's days: a gold area with a soft glow, or bars. In Arabic time runs from the right.
-struct WidgetChart: View {
-    enum Style { case area, bars }
+public struct WidgetChart: View {
+    public enum Style: Sendable { case area, bars }
 
     @Environment(\.widgetTheme) private var shared
     @Environment(\.layoutDirection) private var direction
@@ -16,10 +16,20 @@ struct WidgetChart: View {
     /// A dotted line at the highest day, for the label above it.
     var showsTop = false
 
-    /// More bars than this would run into one another in a small widget.
-    static let mostBars = 31
+    public init(
+        values: [Double], previous: [Double]? = nil, style: Style = .area, lastIsOpen: Bool = true, showsTop: Bool = false
+    ) {
+        self.values = values
+        self.previous = previous
+        self.style = style
+        self.lastIsOpen = lastIsOpen
+        self.showsTop = showsTop
+    }
 
-    var body: some View {
+    /// More bars than this would run into one another in a small widget.
+    public static let mostBars = 31
+
+    public var body: some View {
         Canvas { context, size in
             let plot = WidgetPlot(
                 values: values, top: max(values.max() ?? 0, previous?.max() ?? 0), size: size, rtl: direction == .rightToLeft)

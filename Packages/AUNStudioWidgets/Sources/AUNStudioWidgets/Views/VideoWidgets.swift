@@ -1,5 +1,6 @@
 import AUNCoreBridge
 import AUNDesign
+import AUNWidgetParts
 import SwiftUI
 
 /// The newest public video and how it does next to the channel's average.

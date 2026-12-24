@@ -4,6 +4,7 @@ import Testing
 import WidgetKit
 
 @testable import AUNStudioWidgets
+@testable import AUNWidgetParts
 
 /// The widgets' star pattern: one tile that runs on without gaps, in every box and both directions.
 struct StarLatticeTests {
