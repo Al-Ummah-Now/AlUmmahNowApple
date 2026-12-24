@@ -34,18 +34,40 @@ struct AdminAlertServiceTests {
     @Test func onlyWhatTheServerOffersIsThere() async throws {
         let log = Log()
         let found = try await service(
-            ["/api/notifications": #"{"email":{"reports":true,"approvals":false,"later":true},"items":[{"id":1}],"unread":1}"#],
+            [
+                "/api/notifications":
+                    #"{"email":{"reports":true,"approvals":false,"later":true},"push":{"site_down":true,"later":true},"items":[{"id":1}],"unread":1}"#
+            ],
             log: log
-        ).alerts()
-        #expect(found == [.reports: true, .approvals: false])
+        ).alerts(reviewsOnly: false)
+        #expect(found == AdminAlerts(emails: [.reports: true, .approvals: false], pushes: [.siteDown: true]))
         #expect(log.all == ["GET /api/notifications"], "who may not see the costs is not asked about them")
     }
 
     @Test func costsHaveTheirOwnEmails() async throws {
         let found = try await service([
             "/api/notifications": #"{"email":{"costs":true},"items":[],"unread":0}"#, "/api/costs/subscriptions/me": Self.costs,
-        ]).alerts()
-        #expect(found == [.costs: true, .costDigest: true, .costCapacity: false])
+        ]).alerts(reviewsOnly: false)
+        #expect(found.emails == [.costs: true, .costDigest: true, .costCapacity: false])
+        #expect(found.pushes.isEmpty, "a server without the app's alerts offers none")
+    }
+
+    /// Whoever only reviews may not open the other route.
+    @Test func theAppsAlertsAreReadAndSetWhereThisPersonMay() async throws {
+        let log = Log()
+        let service = service(
+            [
+                "/api/review/alerts/app": #"{"push":{"review_waiting":true,"review_decided":false}}"#,
+                "/api/notifications/push": #"{"ok":true}"#,
+            ], log: log)
+        let found = try await service.alerts(reviewsOnly: true)
+        #expect(found == AdminAlerts(pushes: [.reviewWaiting: true, .reviewDecided: false]))
+        try await service.set(.reviewDecided, isOn: true, reviewsOnly: true)
+        #expect(log.last == ["kind": "review_decided", "enabled": true])
+        try await service.set(.siteDown, isOn: false, reviewsOnly: false)
+        #expect(log.last == ["kind": "site_down", "enabled": false])
+        #expect(
+            log.all == ["GET /api/review/alerts/app", "PUT /api/review/alerts/app", "PUT /api/notifications/push"])
     }
 
     @Test func aSwitchOfTheHourlyEmail() async throws {
