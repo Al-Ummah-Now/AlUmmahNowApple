@@ -11,6 +11,7 @@ cd "$(dirname "$0")/.."
 
 SCHEME="${1:?ViewerIOS|StudioIOS|ViewerTV|ViewerMac|StudioMac}"
 IOS_OS="${AUN_IOS_SIM_OS:-27.2}"
+# shellcheck source=scripts/simulator-runtime.sh
 source scripts/simulator-runtime.sh
 DERIVED="${AUN_DERIVED_DATA:-build/DerivedData}"
 REPORTS="$HOME/Library/Logs/DiagnosticReports"
@@ -38,23 +39,27 @@ alive() { # pid what
   echo "$SCHEME: $2, still open after ${STAY} s"
 }
 
-simulator() { # device platform version home-app
+opened() { # udid bundle: the pid of the app, once it is told to open
+  bounded 180 xcrun simctl launch "$1" "$2" | awk '{print $NF}'
+}
+simulator() { # device platform version home-app [udid]
   local udid bundle app pid back again
-  udid=$(settled "$1" "$2" "$3")
+  udid="${5:-$(settled "$1" "$2" "$3")}"
+  bounded 600 xcrun simctl bootstatus "$udid" -b >/dev/null
   app=$(find "$DERIVED/Build/Products" -maxdepth 2 -path "*simulator*" -name "$SCHEME.app" | head -1)
   bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
   echo "== $SCHEME on $1, $2 $3"
   xcrun simctl uninstall "$udid" "$bundle" 2>/dev/null || true
   xcrun simctl install "$udid" "$app"
-  pid=$(xcrun simctl launch "$udid" "$bundle" | awk '{print $NF}')
+  pid=$(opened "$udid" "$bundle") || crashed "it could not be opened on $1"
   alive "$pid" "first run on $1"
   xcrun simctl launch "$udid" "$4" >/dev/null
   sleep 10
-  back=$(xcrun simctl launch "$udid" "$bundle" | awk '{print $NF}')
+  back=$(opened "$udid" "$bundle") || crashed "it could not be opened again on $1"
   [[ "$back" == "$pid" ]] || crashed "in the background on $1"
   alive "$back" "back from the background on $1"
   xcrun simctl terminate "$udid" "$bundle"
-  again=$(xcrun simctl launch "$udid" "$bundle" | awk '{print $NF}')
+  again=$(opened "$udid" "$bundle") || crashed "it could not be opened a second time on $1"
   alive "$again" "second run on $1"
   xcrun simctl terminate "$udid" "$bundle"
 }
@@ -77,14 +82,15 @@ case "$SCHEME" in
   ViewerMac | StudioMac) DEST="platform=macOS" ;;
   *) echo "usage: $0 ViewerIOS|StudioIOS|ViewerTV|ViewerMac|StudioMac" >&2; exit 2 ;;
 esac
-xcodebuild build "${COMMON[@]}" -destination "$DEST" ONLY_ACTIVE_ARCH=YES
+xcodebuild build "${COMMON[@]}" -destination "$DEST" ARCHS=arm64
 case "$SCHEME" in
   ViewerIOS | StudioIOS)
     simulator "iPhone 17" iOS "$IOS_OS" com.apple.Preferences
     simulator "iPad Pro 11-inch (M5)" iOS "$IOS_OS" com.apple.Preferences
     ;;
   ViewerTV)
-    simulator "${AUN_TVOS_SIM_DEVICE:-Apple TV 4K (4th generation)}" tvOS "${AUN_TVOS_SIM_OS:-27.2}" com.apple.TVSettings
+    resolve_tv
+    simulator "Apple TV" tvOS "$tv_version" com.apple.TVSettings "$tv_udid"
     ;;
   *) mac ;;
 esac

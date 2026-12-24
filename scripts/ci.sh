@@ -24,60 +24,14 @@ check_names() {
   if [[ -n "${AUN_TEST_XCTESTRUN:-}" ]]; then products=$(dirname "$AUN_TEST_XCTESTRUN"); fi
   python3 scripts/check_app_names.py "$products"
 }
-bounded() { perl -e 'alarm shift @ARGV; exec @ARGV' "$@"; } # seconds command...
 IPHONE="iPhone 17"
 IPAD="iPad Pro 11-inch (M5)"
-
-# Resolve an available simulator by device name, platform and runtime version.
-sim_udid() {
-  python3 - "$1" "${2:-iOS}" "${3:-$IOS_OS}" <<'PY'
-import json, subprocess, sys
-name, platform, version = sys.argv[1:]
-# simctl can wait for ever on a CoreSimulator that stopped answering
-runtimes = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "-j", "runtimes"], timeout=180))["runtimes"]
-ids = [r["identifier"] for r in runtimes if r["identifier"].startswith(f"com.apple.CoreSimulator.SimRuntime.{platform}-") and r.get("version") == version and r.get("isAvailable", True)]
-devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "-j", "devices", "available"], timeout=180))["devices"]
-for rid in ids:
-    for d in devices.get(rid, []):
-        if d["name"] == name:
-            print(d["udid"]); sys.exit(0)
-sys.exit(f"no {name} simulator on {platform} {version}")
-PY
-}
 
 # Freshly booted simulators run system work for several minutes; on a 3-vCPU runner that starved the Admin app's main
 # thread for 25-30 s (and failed launches outright) on the first UI tests of a pass. Boot early, test once settled.
 boot_early() { # name [platform version]
   dyld_cache "${2:-iOS}" "${3:-$IOS_OS}"
   local udid; udid=$(sim_udid "$@"); xcrun simctl boot "$udid" 2>/dev/null || true; echo "$udid"
-}
-# CoreSimulator can lose a runtime for a while between steps (a tvOS device booted early was "no Apple TV 4K (3rd
-# generation) simulator on tvOS 27.0" two minutes later), so the device is looked up again for up to three minutes.
-found() { # name [platform version]
-  local udid waited=0
-  until udid=$(sim_udid "$@" 2>/dev/null); do
-    ((waited >= 180)) && { sim_udid "$@"; return 1; }
-    echo "waiting for the $1 simulator (${waited} s)" >&2
-    sleep 15
-    waited=$((waited + 15))
-  done
-  echo "$udid"
-}
-# simctl can wait for ever on a simulator that never finishes booting: a job sat 98 silent minutes here before its first
-# test (2026-12-23, run 51415317768). Each wait has a limit, and the second attempt starts from a fresh boot.
-settled() {
-  local udid attempt
-  for attempt in 1 2; do
-    udid=$(found "$@") || return
-    if bounded 600 xcrun simctl bootstatus "$udid" -b >/dev/null \
-      && bounded 120 xcrun simctl list devices booted | grep -q "$udid"; then
-      echo "$udid"
-      return
-    fi
-    echo "Simulator $udid did not boot, or did not stay booted (attempt $attempt)." >&2
-    bounded 120 xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
-  done
-  return 1
 }
 # A simulator that has just booted can still be unknown to xcodebuild ("tvOS Simulator (null) doesn't match", "Unable
 # to find a destination matching"). Wait until the scheme lists it, for up to two minutes.
