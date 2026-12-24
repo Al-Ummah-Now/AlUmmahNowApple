@@ -63,6 +63,8 @@ struct LiveKeyCard: View {
                 }
             }
         }
+        // A new card, not a taller one: on the Mac the old card's background could keep its short height.
+        .id(ingest != nil)
         // Another stream's key starts covered.
         .onChange(of: ingest) { _, _ in (showsKey, answer) = (false, nil) }
     }
@@ -150,7 +152,14 @@ enum LiveEncoderWay: String, CaseIterable {
 
     /// In the order they are done: the server takes the picture once Go live was pressed.
     var steps: [String] {
-        ["studio.live.encoder.steps.\(rawValue)", "studio.live.encoder.steps.go", "studio.live.encoder.steps.\(rawValue).start"]
+        [first, "studio.live.encoder.steps.go", "studio.live.encoder.steps.\(rawValue).start"]
+    }
+    private var first: String {
+        #if os(macOS)
+            // Already on the computer: only the website's Studio is left to open.
+            if self == .https { return "studio.live.encoder.steps.https.mac" }
+        #endif
+        return "studio.live.encoder.steps.\(rawValue)"
     }
     /// What is left to do after Go live.
     var next: String { "studio.live.encoder.next.\(rawValue)" }
