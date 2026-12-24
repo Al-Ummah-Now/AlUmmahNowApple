@@ -59,10 +59,8 @@ struct ThemeAndLanguageView: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .fanousPage()
-        .navigationTitle(l10n("common.themeAndLanguage"))
-        #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-        #else
+        .fanousSheetTitle(l10n("common.themeAndLanguage"))
+        #if os(macOS)
             // Every choice in sight without scrolling.
             .frame(minHeight: 400)
         #endif
