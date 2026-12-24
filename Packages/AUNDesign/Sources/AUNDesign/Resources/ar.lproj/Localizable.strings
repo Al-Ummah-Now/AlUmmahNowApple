@@ -1823,6 +1823,7 @@
 "studio.live.encoder.steps.https" = "على حاسوبك، افتح هذا البث في الاستوديو على الموقع أو في تطبيق الحاسوب، وانسخ إعدادات OBS من هناك.";
 "studio.live.encoder.steps.https.mac" = "افتح هذا البث في الاستوديو على الموقع، وانسخ إعدادات OBS من هناك.";
 "studio.live.encoder.steps.other" = "الصق عنوان الخادم ومفتاح البث في إعدادات برنامج البث.";
+"studio.live.encoder.steps.rtmp.keyframes" = "في OBS افتح «الإعدادات» (Settings) ثم «المخرجات» (Output). اجعل «وضع المخرجات» (Output Mode) «متقدم» (Advanced)، و«الفاصل بين الإطارات الرئيسية» (Keyframe Interval) ثانيتين، ليصل بثك إلى المشاهدين أسرع.";
 "studio.live.encoder.steps.go" = "اضغط «ابدأ البث» هنا.";
 "studio.live.encoder.steps.rtmp.start" = "في OBS اضغط «بدء البث» (Start Streaming).";
 "studio.live.encoder.steps.https.start" = "في OBS اضغط «بدء التسجيل» (Start Recording)، فهو الذي يرسل بثك إلى هنا. لا تضغط «بدء البث» (Start Streaming).";
