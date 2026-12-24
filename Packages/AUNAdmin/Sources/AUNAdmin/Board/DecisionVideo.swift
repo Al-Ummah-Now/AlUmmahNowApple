@@ -3,8 +3,8 @@ import AUNDesign
 import AUNPlayer
 import SwiftUI
 
-/// The video of the open item, in the private player. Its address is asked for when somebody opens the video, and goes
-/// with the page.
+/// The video of the open item, in the private player. Its copies' addresses are asked for when somebody opens the
+/// video, and go with the page.
 @MainActor @Observable
 final class DecisionVideo {
     enum State: Equatable { case closed, opening, open, nothing, failed }
@@ -15,7 +15,7 @@ final class DecisionVideo {
     @ObservationIgnored private var start: Double?
 
     /// Plays from `seconds`, or from the start; a video that is open already only moves.
-    func open(at seconds: Double? = nil, _ address: @escaping @MainActor () async throws -> URL?) {
+    func open(at seconds: Double? = nil, _ addresses: @escaping @MainActor () async throws -> [URL]) {
         if state == .open, player.phase != .failed {
             if let seconds { player.seek(to: seconds) }
             return player.play()
@@ -25,9 +25,9 @@ final class DecisionVideo {
         state = .opening
         opening = Task { [weak self] in
             do {
-                let url = try await address()
+                let found = try await addresses()
                 guard !Task.isCancelled else { return }
-                self?.play(url)
+                self?.play(found)
             } catch {
                 guard !Task.isCancelled else { return }
                 AUNLog.admin.error("No address for the item's video: \(type(of: error))")
@@ -36,9 +36,9 @@ final class DecisionVideo {
         }
     }
 
-    private func play(_ url: URL?) {
-        guard let url else { return state = .nothing }
-        player.load(PlaybackItem(url: url, title: "", startAt: start))
+    private func play(_ copies: [URL]) {
+        guard let first = copies.first else { return state = .nothing }
+        player.load(PlaybackItem(url: first, title: "", startAt: start, others: Array(copies.dropFirst())))
         state = .open
     }
 

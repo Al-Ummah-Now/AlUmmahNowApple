@@ -48,9 +48,9 @@ public struct NativeAdminDecisions: AdminDecisionServicing {
         }
     }
 
-    public func video(_ item: AdminDecision) async throws -> URL? {
-        guard !item.isHeld, let id = item.videoID else { return nil }
-        return try await http.videoAddress(adminAPI, id)
+    public func video(_ item: AdminDecision) async throws -> [URL] {
+        guard !item.isHeld, let id = item.videoID else { return [] }
+        return try await http.videoAddresses(adminAPI, id)
     }
 
     public func decide(

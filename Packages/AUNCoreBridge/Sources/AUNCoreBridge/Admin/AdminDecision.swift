@@ -214,8 +214,8 @@ public protocol AdminDecisionServicing: Sendable {
     func list(_ kind: AdminDecision.Kind, _ language: AppLanguage) async throws -> AdminDecisionList
     /// One item with all it takes to decide it.
     func detail(_ kind: AdminDecision.Kind, _ ref: String, _ language: AppLanguage) async throws -> AdminDecision
-    /// Where to watch the item's video now; nil when it has nothing to play. Never kept.
-    func video(_ item: AdminDecision) async throws -> URL?
+    /// Where to watch the item's video now: its copies in the order to try them, none when it has nothing to play. Never kept.
+    func video(_ item: AdminDecision) async throws -> [URL]
     /// Returns once the server has taken the answer. `text` is a reply or a reason, `choice` one of the item's choices.
     func decide(
         _ item: AdminDecision, _ answer: AdminAnswer, text: String?, choice: String?

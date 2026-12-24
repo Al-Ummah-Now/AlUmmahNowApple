@@ -309,6 +309,8 @@ public struct ReviewSubject: Hashable, Sendable, Decodable {
 /// A short-lived, per-reviewer stream. Kept in memory for the open item only: never stored, logged or pushed.
 public struct ReviewStream: Hashable, Sendable, Decodable {
     public var url: URL
+    /// Other copies, in the order to try them when one does not play.
+    public var others: [URL] = []
     public var expiresAt: Date?
     /// A low-resolution preview stream (blurred items before a reveal).
     public var preview: Bool
@@ -317,6 +319,13 @@ public struct ReviewStream: Hashable, Sendable, Decodable {
         self.url = url
         self.expiresAt = expiresAt
         self.preview = preview
+    }
+
+    /// Nil without an address.
+    init?(_ addresses: [URL]) {
+        guard let first = addresses.first else { return nil }
+        self.init(url: first)
+        others = Array(addresses.dropFirst())
     }
 
     enum CodingKeys: String, CodingKey { case url, expiresAt, preview }

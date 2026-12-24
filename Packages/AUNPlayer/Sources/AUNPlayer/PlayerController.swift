@@ -8,6 +8,8 @@ public struct PlaybackItem: Hashable, Sendable {
     /// Set when the video's position is kept for coming back to it; never for live.
     public var resumeID: String?
     public var url: URL
+    /// Other copies of the same video, in the order to try them when one does not play.
+    public var others: [URL]
     public var title: String
     public var subtitle: String?
     public var resolutions: [String]
@@ -18,8 +20,9 @@ public struct PlaybackItem: Hashable, Sendable {
 
     public init(
         url: URL, title: String, subtitle: String? = nil, resolutions: [String] = [], subtitles: [SubtitleTrack] = [],
-        chapters: [Chapter] = [], resumeID: String? = nil, startAt: Double? = nil
+        chapters: [Chapter] = [], resumeID: String? = nil, startAt: Double? = nil, others: [URL] = []
     ) {
+        self.others = others
         self.startAt = startAt
         self.resumeID = resumeID
         self.url = url
@@ -96,6 +99,8 @@ public final class PlayerController {
     nonisolated static let saveInterval: Double = 5
     private let positions: PlaybackPositionStore?
     @ObservationIgnored private var savedTime: Double = 0
+    /// Playing was asked for, whether or not the item can play.
+    @ObservationIgnored private var isAskedToPlay = false
     /// True until the seek to the kept position lands, so an early tick at 0 never replaces it.
     @ObservationIgnored private(set) var isResuming = false
 
@@ -152,6 +157,7 @@ public final class PlayerController {
                 }
             }
         }
+        isAskedToPlay = autoplay
         player.replaceCurrentItem(with: playerItem)
         observe(playerItem)
         configureAudioSession()
@@ -161,8 +167,15 @@ public final class PlayerController {
         if autoplay { play() }
     }
 
-    public func play() { player.playImmediately(atRate: speed) }
-    public func pause() { player.pause() }
+    public func play() {
+        isAskedToPlay = true
+        player.playImmediately(atRate: speed)
+    }
+
+    public func pause() {
+        isAskedToPlay = false
+        player.pause()
+    }
 
     public func togglePlayback() {
         if isPlaying { pause() } else { play() }
@@ -295,6 +308,15 @@ public final class PlayerController {
         }
     }
 
+    /// Goes on with the next copy from the same moment; false when there is none left.
+    private func loadNextCopy() -> Bool {
+        guard var next = item, !next.others.isEmpty else { return false }
+        next.url = next.others.removeFirst()
+        next.startAt = currentTime
+        load(next, autoplay: isAskedToPlay)
+        return true
+    }
+
     private func handle(status: AVPlayerItem.Status, error: Error?) {
         switch status {
         case .readyToPlay:
@@ -303,8 +325,8 @@ public final class PlayerController {
                 applyAudioOnlyPolicy(to: currentItem)
             }
         case .failed:
-            phase = .failed
             AUNLog.player.error("Playback failed: \(String(describing: error))")
+            if !loadNextCopy() { phase = .failed }
         default:
             break
         }
