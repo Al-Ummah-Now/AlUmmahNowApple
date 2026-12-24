@@ -60,6 +60,10 @@ extension StoreScreenshots {
             frames, height: 784, extra: ["-AUNFixtureChannelRole", "admin", "-AUNFixtureTeamRefusal", "rate_limited"])
         frames.reveal(admin, "team-cancel-fixture-invite-1")
         frames.press(admin, "team-cancel-fixture-invite-1")
+        #if os(iOS)
+            // On an iPad the button is the last thing in sight, and the answer comes below it.
+            frames.reveal(admin, "team-message")
+        #endif
         frames.shoot(admin, 66, "team-admin-refused", waitingFor: "team-message")
         admin.terminate()
 
