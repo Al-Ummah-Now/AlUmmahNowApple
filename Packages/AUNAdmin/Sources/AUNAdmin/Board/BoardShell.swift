@@ -15,12 +15,16 @@ struct BoardShell: View {
 
     init(
         session: AdminSession, capture: CaptureMonitor, push: AdminPush, language: AppLanguage,
-        source: @escaping @Sendable (AppLanguage) -> AdminBoard
+        figures: any AdminFigureReading, source: @escaping @Sendable (AppLanguage) -> AdminBoard
     ) {
         self.session = session
         self.capture = capture
         self.push = push
-        let model = BoardModel(source: source, language: language, profile: session.profile, toasts: ToastCenter())
+        let model = BoardModel(
+            figures: figures, source: source, language: language, profile: session.profile, toasts: ToastCenter()
+        ) { [weak session] failure in
+            if failure == .signedOut { Task { await session?.signInEnded() } }
+        }
         if let page = UserDefaults.standard.string(forKey: "AUNAdminPage").flatMap(AdminPage.init(path:)) { model.open(page) }
         _model = State(initialValue: model)
     }
@@ -30,7 +34,7 @@ struct BoardShell: View {
             .overlay(alignment: .bottom) { ToastView(center: model.toasts) }
             .environment(capture)
             .environment(\.widgetTheme, WidgetTheme(theme))
-            .onChange(of: l10n.language) { _, language in model.reload(language) }
+            .onChange(of: l10n.language) { _, language in Task { await model.reload(language) } }
             .onAppear {
                 let review = session.services.review
                 let install = session.installID

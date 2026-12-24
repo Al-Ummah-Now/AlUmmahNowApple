@@ -11,7 +11,7 @@ struct ErrorsPage: View {
     var body: some View {
         BoardPage(columns: model.showsJobs) {
             if model.showsJobs {
-                if let jobs = model.board.figures.jobs.value {
+                if let jobs = model.overview.value?.jobs.value {
                     JobsCard(jobs: jobs)
                     PipelinesCard(pipelines: jobs.pipelines)
                 }

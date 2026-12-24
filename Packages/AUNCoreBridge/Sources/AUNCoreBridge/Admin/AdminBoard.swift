@@ -16,19 +16,23 @@ public struct AdminDays: Sendable, Equatable {
     /// The first day, at midnight UTC.
     public var start: Date
     public var counts: [Double]
+    /// The server's own comparisons by period, where it sends fewer days than one needs.
+    public var changes: [Int: Double] = [:]
 
     public var today: Double { counts.last ?? 0 }
 
     /// The last `days` days, today included.
     public func last(_ days: Int) -> AdminDays {
         let kept = Array(counts.suffix(days))
-        return AdminDays(start: start.addingTimeInterval(Double(counts.count - kept.count) * 86_400), counts: kept)
+        return AdminDays(
+            start: start.addingTimeInterval(Double(counts.count - kept.count) * 86_400), counts: kept, changes: changes)
     }
 
     public var total: Double { counts.reduce(0, +) }
 
     /// The whole days of a period against as many before it, 0.12 for 12% more. Nil without a day to compare with.
     public func change(_ days: Int) -> Double? {
+        if let change = changes[days] { return change }
         let whole = Array(counts.dropLast())
         guard whole.count >= days * 2 else { return nil }
         let now = whole.suffix(days).reduce(0, +)
@@ -48,8 +52,9 @@ public struct AdminShare: Sendable, Identifiable, Equatable {
 public struct AdminUserFigures: Sendable {
     public var total: Int
     public var joined: AdminDays
-    public var creators: Int
-    public var withoutTier: Int
+    /// Nil while the server still counts them.
+    public var creators: Int?
+    public var withoutTier: Int?
 }
 
 public struct AdminVisitFigures: Sendable {
@@ -84,19 +89,23 @@ public struct AdminCostFigures: Sendable {
     public var days: AdminDays
     public var monthToDate: Double
     public var projected: Double
-    public var budget: Double
+    /// Nil when nobody set one.
+    public var budget: Double?
     public var vendors: [AdminShare]
     public var meters: [AdminMeter]
+
+    public var isOver: Bool { budget.map { projected > $0 } ?? false }
 }
 
 public struct AdminPlaybackFigures: Sendable {
     public var plays: AdminDays
     public var errors: AdminDays
     public var watchSeconds: Double
-    public var startSeconds: Double
-    public var startSecondsBefore: Double
+    /// Nil when nothing was played.
+    public var startSeconds: Double?
+    public var startSecondsBefore: Double?
     /// Of the time watched, 0–1.
-    public var buffering: Double
+    public var buffering: Double?
     public var neverStarted: Int
 }
 
@@ -113,7 +122,8 @@ public struct AdminContentFigures: Sendable {
     public var shorts: Int
     public var channels: Int
     public var added: AdminDays
-    public var storageBytes: Int64
+    /// Nil for an account that may not see it, or where it is not collected.
+    public var storageBytes: Int64?
 }
 
 public enum AdminHealth: String, Sendable { case operational, maintenance, degraded, partial, major }
@@ -134,8 +144,8 @@ public struct AdminIncident: Sendable, Identifiable {
 
 public struct AdminSiteFigures: Sendable {
     public var parts: [AdminSitePart]
-    /// 0–1, the last 90 days.
-    public var uptime: Double
+    /// 0–1, the last 90 days; nil when nothing was measured.
+    public var uptime: Double?
     /// Each of the last 90 days, oldest first; nil was not measured.
     public var days: [Double?]
     public var incidents: [AdminIncident]
@@ -148,17 +158,20 @@ public struct AdminStream: Sendable, Identifiable {
     /// Nil for a stream that is not public.
     public var title: String?
     public var startedAt: Date
-    public var viewers: Int
+    /// Nil when the server could not count them.
+    public var viewers: Int?
     public var peak: Int
     public var endedAt: Date?
 }
 
 public struct AdminLiveFigures: Sendable {
     public var onAir: [AdminStream]
+    /// How many are on air: the list stops after the most watched ones.
+    public var total: Int
     public var next: [AdminStream]
     public var finished: [AdminStream]
 
-    public var watching: Int { onAir.reduce(0) { $0 + $1.viewers } }
+    public var watching: Int { onAir.reduce(0) { $0 + ($1.viewers ?? 0) } }
 }
 
 public struct AdminPipeline: Sendable, Identifiable {
@@ -189,10 +202,24 @@ public struct AdminWaiting: Sendable, Identifiable {
     public var count: Int
     public var oldest: Date?
     public var overdue: Int
+    /// There are more than were counted.
+    public var hasMore = false
 
     public var id: Kind { kind }
     /// Nothing of this kind waits.
     public var isEmpty: Bool { count < 1 }
+}
+
+/// Which figures a page or a widget is about.
+public enum AdminFigure: String, CaseIterable, Identifiable, Sendable {
+    case costs, visits, views, users, playback, content, newsletter
+
+    public var id: String { rawValue }
+}
+
+/// The periods the server keeps figures for.
+public enum AdminPeriod {
+    public static let all = [7, 30, 90]
 }
 
 /// Everything the app and its widgets show in figures, by reference: a view that held it by value would carry it on the
@@ -212,11 +239,12 @@ public final class AdminFigures: Sendable {
     public let jobs: AdminPart<AdminJobFigures>
 
     public init(
-        asOf: Date, waiting: AdminPart<[AdminWaiting]>, users: AdminPart<AdminUserFigures>,
-        visits: AdminPart<AdminVisitFigures>, views: AdminPart<AdminViewFigures>, costs: AdminPart<AdminCostFigures>,
-        playback: AdminPart<AdminPlaybackFigures>, newsletter: AdminPart<AdminNewsletterFigures>,
-        content: AdminPart<AdminContentFigures>, site: AdminPart<AdminSiteFigures>, live: AdminPart<AdminLiveFigures>,
-        jobs: AdminPart<AdminJobFigures>
+        asOf: Date, waiting: AdminPart<[AdminWaiting]> = .unavailable, users: AdminPart<AdminUserFigures> = .unavailable,
+        visits: AdminPart<AdminVisitFigures> = .unavailable, views: AdminPart<AdminViewFigures> = .unavailable,
+        costs: AdminPart<AdminCostFigures> = .unavailable, playback: AdminPart<AdminPlaybackFigures> = .unavailable,
+        newsletter: AdminPart<AdminNewsletterFigures> = .unavailable, content: AdminPart<AdminContentFigures> = .unavailable,
+        site: AdminPart<AdminSiteFigures> = .unavailable, live: AdminPart<AdminLiveFigures> = .unavailable,
+        jobs: AdminPart<AdminJobFigures> = .unavailable
     ) {
         self.asOf = asOf
         self.waiting = waiting

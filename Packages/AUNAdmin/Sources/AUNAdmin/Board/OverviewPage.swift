@@ -1,3 +1,4 @@
+import AUNAdminWidgets
 import AUNCoreBridge
 import AUNDesign
 import AUNWidgetParts
@@ -7,27 +8,44 @@ import SwiftUI
 struct OverviewPage: View {
     let model: BoardModel
 
-    private var figures: AdminFigures { model.board.figures }
-
     var body: some View {
-        BoardPage {
-            ForEach(model.overviewCards, id: \.self) { card($0) }
+        FiguresContent(model: model) { figures in
+            ForEach(model.overviewCards, id: \.self) { card($0, figures) }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("page-overview")
     }
 
-    @ViewBuilder private func card(_ card: OverviewCard) -> some View {
+    @ViewBuilder private func card(_ card: OverviewCard, _ figures: AdminFigures) -> some View {
         switch card {
-        case .needs: NeedsYouCard(model: model)
+        case .needs: NeedsYouCard(model: model, asOf: figures.asOf, isKnown: figures.waiting.value != nil)
         case .site:
             if let site = figures.site.value { SiteCard(site: site, isShort: model.isAlarm(card)) { model.open(.site) } }
         case .costs:
             if let costs = figures.costs.value {
                 CostCard(costs: costs, isShort: model.isAlarm(card)) { model.open(.figure(.costs)) }
             }
-        case .today: TodayTiles(model: model)
+        case .today: TodayTiles(figures: figures, model: model)
         case .live: if let live = figures.live.value { LiveCard(live: live, asOf: figures.asOf) { model.open(.live) } }
         case .jobs: if let jobs = figures.jobs.value { JobsCard(jobs: jobs) { model.open(.jobs) } }
+        }
+    }
+}
+
+/// The figures' pages: read when they open and once a minute while they are open, and again by pulling down.
+struct FiguresContent<Content: View>: View {
+    let model: BoardModel
+    @ViewBuilder let content: (AdminFigures) -> Content
+
+    var body: some View {
+        BoardPage {
+            FetchedContent(source: model.overview, retry: { await model.loadOverview() }, content: content)
+        }
+        .refreshable { await model.loadOverview() }
+        .task {
+            while !Task.isCancelled {
+                await model.loadOverview(ifOlderThan: 50)
+                try? await Task.sleep(for: .seconds(60))
+            }
         }
     }
 }
@@ -36,10 +54,16 @@ struct OverviewPage: View {
 private struct NeedsYouCard: View {
     @Environment(\.l10n) private var l10n
     let model: BoardModel
+    let asOf: Date
+    /// False when the server could not count: that is not "nothing waits".
+    let isKnown: Bool
 
     var body: some View {
         let rows = model.waiting
-        if rows.isEmpty {
+        if !isKnown {
+            NothingCard(
+                icon: "bell.badge", title: l10n("admin.state.unavailable"), message: l10n("admin.state.unavailable.message"))
+        } else if rows.isEmpty {
             NothingCard(icon: "checkmark.seal", title: l10n("admin.needs.none"), message: l10n("admin.needs.none.message"))
         } else {
             BoardCard(title: l10n("admin.needs.title"), icon: "bell.badge", note: updated) {
@@ -48,7 +72,7 @@ private struct NeedsYouCard: View {
                         icon: row.kind.icon, title: l10n(row.kind.titleKey), detail: detail(row), isAlert: row.overdue > 0,
                         action: { model.open(row.kind.page) }
                     ) {
-                        CountPill(count: row.count, isAlert: row.overdue > 0)
+                        CountPill(count: row.count, hasMore: row.hasMore, isAlert: row.overdue > 0)
                     }
                     .accessibilityIdentifier("needs-\(row.kind.rawValue)")
                 }
@@ -56,10 +80,10 @@ private struct NeedsYouCard: View {
         }
     }
 
-    private var updated: String { l10n("widget.updated", Figures.time(model.board.figures.asOf, l10n.language)) }
+    private var updated: String { l10n("widget.updated", Figures.time(asOf, l10n.language)) }
 
     private func detail(_ row: AdminWaiting) -> String? {
-        let oldest = row.oldest.map { l10n("admin.needs.oldest", Figures.ago($0, model.board.figures.asOf, l10n.language)) }
+        let oldest = row.oldest.map { l10n("admin.needs.oldest", Figures.ago($0, asOf, l10n.language)) }
         let late = row.overdue > 0 ? DisplayFormat.counted(row.overdue, "admin.needs.late", l10n) : nil
         return DisplayFormat.meta([late, oldest], l10n.language)
     }
@@ -95,8 +119,10 @@ struct SiteCard: View {
             }
             if !isShort {
                 UptimeBars(days: site.days)
-                Text(l10n("admin.site.uptime", Self.uptime(site.uptime, l10n.language))).fanousFont(.caption)
-                    .foregroundStyle(Fanous.textSecondary)
+                if let uptime = site.uptime {
+                    Text(l10n("admin.site.uptime", Self.uptime(uptime, l10n.language))).fanousFont(.caption)
+                        .foregroundStyle(Fanous.textSecondary)
+                }
             }
         }
     }
@@ -115,7 +141,6 @@ struct CostCard: View {
     var action: (() -> Void)?
 
     var body: some View {
-        let language = l10n.language
         BoardCard(title: l10n("admin.costs.title"), icon: "creditcard", identifier: "tile-costs", action: action) {
             // Side by side where both fit whole, else one under the other.
             ViewThatFits(in: .horizontal) {
@@ -129,19 +154,18 @@ struct CostCard: View {
                     amount(costs.days.today, "admin.today", .title, .leading)
                 }
             }
-            MeterBar(share: costs.monthToDate / costs.budget, mark: costs.projected / costs.budget)
-            Text(
-                l10n(
-                    costs.projected > costs.budget ? "admin.costs.over" : "admin.costs.within",
-                    Figures.money(costs.projected, language), Figures.money(costs.budget, language))
-            )
-            .fanousFont(.label)
-            .foregroundStyle(
-                costs.projected > costs.budget ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textSecondary)
-            )
-            .multilineTextAlignment(.leading)
+            if let budget = costs.budget { MeterBar(share: costs.monthToDate / budget, mark: costs.projected / budget) }
+            Text(heading).fanousFont(.label)
+                .foregroundStyle(costs.isOver ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textSecondary))
+                .multilineTextAlignment(.leading)
             if !isShort { WidgetChart(values: costs.days.counts, style: .bars).frame(height: 54) }
         }
+    }
+
+    private var heading: String {
+        let projected = Figures.money(costs.projected, l10n.language)
+        guard let budget = costs.budget else { return l10n("admin.costs.noBudget", projected) }
+        return l10n(costs.isOver ? "admin.costs.over" : "admin.costs.within", projected, Figures.money(budget, l10n.language))
     }
 
     private func amount(
@@ -157,10 +181,10 @@ struct CostCard: View {
 
 /// Today's visits, views and new people, each with its last two weeks and how the month compares.
 private struct TodayTiles: View {
+    let figures: AdminFigures
     let model: BoardModel
 
     var body: some View {
-        let figures = model.board.figures
         VStack(spacing: FanousScale.spacingMd) {
             if let visits = figures.visits.value { TrendTile(figure: .visits, days: visits.visits, model: model) }
             if let views = figures.views.value { TrendTile(figure: .views, days: views.views, model: model) }
@@ -214,7 +238,7 @@ private struct LiveCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
                     Text(DisplayFormat.count(live.watching, l10n.language)).fanousFont(.headline).monospacedDigit()
                         .foregroundStyle(Fanous.textPrimary)
-                    Text(DisplayFormat.counted(live.onAir.count, "admin.live.watching", l10n)).fanousFont(.label)
+                    Text(DisplayFormat.counted(live.total, "admin.live.watching", l10n)).fanousFont(.label)
                         .foregroundStyle(Fanous.textSecondary)
                 }
                 DividedRows(items: live.onAir) { stream in StreamRow(stream: stream, asOf: asOf) }
@@ -230,8 +254,8 @@ struct StreamRow: View {
 
     var body: some View {
         BoardRow(title: stream.title ?? l10n("admin.live.private"), detail: detail) {
-            if stream.endedAt == nil, stream.startedAt < asOf {
-                Text(DisplayFormat.count(stream.viewers, l10n.language)).fanousFont(.label).fontWeight(.semibold)
+            if stream.endedAt == nil, stream.startedAt < asOf, let viewers = stream.viewers {
+                Text(DisplayFormat.count(viewers, l10n.language)).fanousFont(.label).fontWeight(.semibold)
                     .monospacedDigit().foregroundStyle(Fanous.textPrimary)
             }
         }
@@ -298,8 +322,8 @@ struct SitePage: View {
     let model: BoardModel
 
     var body: some View {
-        BoardPage {
-            if let site = model.board.figures.site.value {
+        FiguresContent(model: model) { figures in
+            PartContent(part: figures.site) { site in
                 SiteCard(site: site)
                 if !site.incidents.isEmpty {
                     BoardCard(title: l10n("admin.site.incidents"), icon: "exclamationmark.triangle") {
@@ -308,8 +332,8 @@ struct SitePage: View {
                                 title: incident.title,
                                 detail: DisplayFormat.meta(
                                     [
-                                        l10n("admin.incident.\(incident.status)"),
-                                        Figures.ago(incident.startedAt, model.board.figures.asOf, l10n.language),
+                                        l10n.name("admin.incident", incident.status),
+                                        Figures.ago(incident.startedAt, figures.asOf, l10n.language),
                                     ], l10n.language), isAlert: true)
                         }
                     }
@@ -349,22 +373,24 @@ struct LivePage: View {
     let model: BoardModel
 
     var body: some View {
-        BoardPage {
-            if let live = model.board.figures.live.value {
-                list("admin.live.onAir", "dot.radiowaves.left.and.right", live.onAir, empty: "admin.live.none")
-                list("admin.live.next", "calendar", live.next, empty: "admin.live.nextNone")
-                list("admin.live.finished", "checkmark.circle", live.finished, empty: "admin.live.finishedNone")
+        FiguresContent(model: model) { figures in
+            PartContent(part: figures.live) { live in
+                list("admin.live.onAir", "dot.radiowaves.left.and.right", live.onAir, figures, empty: "admin.live.none")
+                list("admin.live.next", "calendar", live.next, figures, empty: "admin.live.nextNone")
+                list("admin.live.finished", "checkmark.circle", live.finished, figures, empty: "admin.live.finishedNone")
             }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("page-live")
     }
 
-    private func list(_ title: String, _ icon: String, _ streams: [AdminStream], empty: String) -> some View {
+    private func list(_ title: String, _ icon: String, _ streams: [AdminStream], _ figures: AdminFigures, empty: String)
+        -> some View
+    {
         BoardCard(title: l10n(title), icon: icon) {
             if streams.isEmpty {
                 Text(l10n(empty)).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
             } else {
-                DividedRows(items: streams) { StreamRow(stream: $0, asOf: model.board.figures.asOf) }
+                DividedRows(items: streams) { StreamRow(stream: $0, asOf: figures.asOf) }
             }
         }
     }

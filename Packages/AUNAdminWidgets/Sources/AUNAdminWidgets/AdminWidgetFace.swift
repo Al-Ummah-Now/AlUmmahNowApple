@@ -82,6 +82,15 @@ extension AdminPart {
     }
 }
 
+extension L10n {
+    /// The name of something the server lists by a code (`admin.meter`, `kv_writes`). A code newer than this app is shown as
+    /// words instead of a missing text.
+    public func name(_ group: String, _ code: String) -> String {
+        let name = self("\(group).\(code)")
+        return name.hasPrefix("⟦") ? code.replacingOccurrences(of: "_", with: " ") : name
+    }
+}
+
 /// Makes the faces from the app's figures.
 struct AdminWidgetFaces {
     let figures: AdminFigures
@@ -93,6 +102,8 @@ struct AdminWidgetFaces {
     private var days: String { l10n("widget.period", DisplayFormat.days(period, l10n)) }
 
     private func count(_ value: Int) -> String { DisplayFormat.count(value, language) }
+    /// A dash for a number the server does not know now.
+    private func count(_ value: Int?) -> String { value.map { count($0) } ?? "–" }
     private func count(_ value: Double) -> String { DisplayFormat.count(Int(value), language) }
     private func money(_ dollars: Double, cents: Bool = true) -> String {
         DisplayFormat.money(Decimal((dollars * 100).rounded()) / 100, currency: "USD", language, whole: !cents)
@@ -111,7 +122,7 @@ struct AdminWidgetFaces {
     private func shares(_ shares: [AdminShare], _ names: String, _ text: (Double) -> String) -> [AdminWidgetFace.Row] {
         let total = max(shares.reduce(0) { $0 + $1.amount }, 1)
         return shares.map {
-            .init(id: $0.id, name: l10n("\(names).\($0.id)"), value: text($0.amount), share: $0.amount / total)
+            .init(id: $0.id, name: l10n.name(names, $0.id), value: text($0.amount), share: $0.amount / total)
         }
     }
 
@@ -151,7 +162,8 @@ struct AdminWidgetFaces {
             isAlert: late > 0,
             rows: rows.map { row in
                 .init(
-                    id: row.kind.rawValue, name: l10n("admin.waiting.\(row.kind.rawValue)"), value: count(row.count),
+                    id: row.kind.rawValue, name: l10n("admin.waiting.\(row.kind.rawValue)"),
+                    value: count(row.count) + (row.hasMore ? "+" : ""),
                     detail: row.overdue > 0
                         ? DisplayFormat.counted(row.overdue, "admin.needs.late", l10n) : row.oldest.map(ago),
                     isAlert: row.overdue > 0, path: Self.path(row.kind))
@@ -170,14 +182,14 @@ struct AdminWidgetFaces {
 
     private func health(_ site: AdminSiteFigures) -> AdminWidgetFace {
         let troubled = site.parts.filter { $0.health != .operational }
-        let uptime = DisplayFormat.percent(site.uptime, language, fraction: 0...2)
         return AdminWidgetFace(
             headline: troubled.first?.name ?? l10n("admin.site.allWork"),
             caption: troubled.first.map { l10n("admin.health.\($0.health.rawValue)") }
                 ?? l10n(
                     "admin.site.working", DisplayFormat.number(site.working, language),
                     DisplayFormat.number(site.parts.count, language)),
-            aside: l10n("admin.widget.uptime", uptime), isAlert: !troubled.isEmpty, chart: .uptime(site.days),
+            aside: site.uptime.map { l10n("admin.widget.uptime", DisplayFormat.percent($0, language, fraction: 0...2)) },
+            isAlert: !troubled.isEmpty, chart: .uptime(site.days),
             rows: (troubled + site.parts.filter { $0.health == .operational }).map { part in
                 .init(
                     id: part.id, name: part.name,
@@ -206,7 +218,7 @@ struct AdminWidgetFaces {
                 caption: next.first.map { l10n("admin.widget.live.next", $0.value) } ?? l10n("admin.live.nextNone"), rows: next)
         }
         return AdminWidgetFace(
-            headline: count(live.watching), caption: DisplayFormat.counted(live.onAir.count, "admin.live.watching", l10n),
+            headline: count(live.watching), caption: DisplayFormat.counted(live.total, "admin.live.watching", l10n),
             aside: live.onAir.map(\.peak).max().map { l10n("admin.live.peak", count($0)) },
             rowsTitle: l10n("admin.live.onAir"), rows: live.onAir.map { row($0, count($0.viewers)) } + next)
     }
@@ -225,7 +237,7 @@ struct AdminWidgetFaces {
             ],
             rows: jobs.pipelines.map { pipeline in
                 .init(
-                    id: pipeline.id, name: l10n("admin.pipeline.\(pipeline.id)"),
+                    id: pipeline.id, name: l10n.name("admin.pipeline", pipeline.id),
                     value: count(pipeline.running + pipeline.queued),
                     detail: pipeline.failed > 0 ? l10n("admin.widget.jobs.failed", count(pipeline.failed)) : nil,
                     isAlert: pipeline.failed > 0)
@@ -240,7 +252,7 @@ struct AdminWidgetFaces {
             aside: l10n("admin.widget.new", count(users.joined.last(period).total)), chart: trend(users.joined, .bars),
             stats: [
                 today(users.joined), stat("admin.users.creators", count(users.creators)),
-                stat("admin.widget.withoutTier", count(users.withoutTier), alert: users.withoutTier > 0),
+                stat("admin.widget.withoutTier", count(users.withoutTier), alert: (users.withoutTier ?? 0) > 0),
             ])
     }
 
@@ -260,7 +272,8 @@ struct AdminWidgetFaces {
     }
 
     private func playback(_ playback: AdminPlaybackFigures) -> AdminWidgetFace {
-        let start = l10n("admin.seconds", DisplayFormat.number(playback.startSeconds, language, fraction: 1...1))
+        let start =
+            playback.startSeconds.map { l10n("admin.seconds", DisplayFormat.number($0, language, fraction: 1...1)) } ?? "–"
         return AdminWidgetFace(
             headline: count(playback.plays.last(period).total), caption: days, change: playback.plays.change(period),
             aside: l10n("widget.today", count(playback.plays.today)), chart: trend(playback.plays),
@@ -277,8 +290,7 @@ struct AdminWidgetFaces {
             chart: trend(content.added, .bars),
             stats: [
                 stat("admin.content.shorts", count(content.shorts)), stat("admin.content.channels", count(content.channels)),
-                stat("admin.content.storage", DisplayFormat.fileSize(content.storageBytes, language)),
-            ])
+            ] + (content.storageBytes.map { [stat("admin.content.storage", DisplayFormat.fileSize($0, language))] } ?? []))
     }
 
     private func newsletter(_ letter: AdminNewsletterFigures) -> AdminWidgetFace {
@@ -294,15 +306,14 @@ struct AdminWidgetFaces {
     // MARK: Money
 
     private func costs(_ costs: AdminCostFigures) -> AdminWidgetFace {
-        let over = costs.projected > costs.budget
-        return AdminWidgetFace(
+        AdminWidgetFace(
             headline: money(costs.monthToDate), caption: l10n("admin.costs.month"),
-            aside: l10n("admin.widget.costs.forecast", money(costs.projected, cents: false)), isAlert: over,
-            chart: .days(costs.days, previous: nil, .bars), meter: costs.monthToDate / costs.budget,
+            aside: l10n("admin.widget.costs.forecast", money(costs.projected, cents: false)), isAlert: costs.isOver,
+            chart: .days(costs.days, previous: nil, .bars), meter: costs.budget.map { costs.monthToDate / $0 },
             stats: [
-                stat("admin.today", money(costs.days.today)),
-                stat("admin.widget.costs.budget", money(costs.budget, cents: false)),
-            ], rowsTitle: l10n("admin.costs.vendors"), rows: shares(costs.vendors, "admin.vendor") { money($0) })
+                stat("admin.today", money(costs.days.today))
+            ] + (costs.budget.map { [stat("admin.widget.costs.budget", money($0, cents: false))] } ?? []),
+            rowsTitle: l10n("admin.costs.vendors"), rows: shares(costs.vendors, "admin.vendor") { money($0) })
     }
 
     private func cloud(_ costs: AdminCostFigures) -> AdminWidgetFace {
@@ -312,12 +323,12 @@ struct AdminWidgetFaces {
         }
         let share = fullest.used / fullest.included
         return AdminWidgetFace(
-            headline: DisplayFormat.percent(share, language), caption: l10n("admin.meter.\(fullest.id)"),
+            headline: DisplayFormat.percent(share, language), caption: l10n.name("admin.meter", fullest.id),
             aside: l10n("admin.costs.month"), isAlert: share >= 1, meter: share,
             rows: meters.map { meter in
                 let share = meter.used / meter.included
                 return .init(
-                    id: meter.id, name: l10n("admin.meter.\(meter.id)"), value: DisplayFormat.percent(share, language),
+                    id: meter.id, name: l10n.name("admin.meter", meter.id), value: DisplayFormat.percent(share, language),
                     detail: l10n(
                         "admin.meter.of", DisplayFormat.compact(meter.used, language),
                         DisplayFormat.compact(meter.included, language)), share: share, isAlert: share >= 1)

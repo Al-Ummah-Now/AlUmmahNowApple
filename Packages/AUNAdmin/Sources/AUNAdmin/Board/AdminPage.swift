@@ -20,11 +20,7 @@ public enum AdminSection: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// Which figures a page is about.
-public enum AdminFigure: String, CaseIterable, Identifiable, Sendable {
-    case costs, visits, views, users, playback, content, newsletter
-
-    public var id: String { rawValue }
+extension AdminFigure {
     var titleKey: String { "admin.figure.\(rawValue)" }
 
     var icon: String {

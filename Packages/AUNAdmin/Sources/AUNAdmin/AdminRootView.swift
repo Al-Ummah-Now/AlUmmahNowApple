@@ -36,7 +36,9 @@ public struct AdminRootView: View {
                     identifier: "unverified", retry: true)
             case .ready:
                 if let board = session.services.board {
-                    BoardShell(session: session, capture: capture, push: push, language: l10n.language, source: board)
+                    BoardShell(
+                        session: session, capture: capture, push: push, language: l10n.language,
+                        figures: session.services.figures, source: board)
                 } else {
                     AdminShell(session: session, capture: capture, push: push)
                 }
