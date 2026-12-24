@@ -26,8 +26,11 @@ struct AlertsModelTests {
     private actor Devices: PushRegistering {
         private(set) var registered: Set<String> = []
         private var isBroken = false
+        private var isStrict = false
 
         func breaks() { isBroken = true }
+        /// As the server is: a device it does not know is a 404.
+        func isExact() { isStrict = true }
 
         func register(installID: String, token: String, platform: String, locale: String, appVersion: String) async throws {
             if isBroken { throw CoreError.offline }
@@ -36,6 +39,7 @@ struct AlertsModelTests {
 
         func unregister(installID: String) async throws {
             if isBroken { throw CoreError.offline }
+            if isStrict, !registered.contains(installID) { throw CoreError.notFound }
             registered.remove(installID)
         }
     }
@@ -106,6 +110,17 @@ struct AlertsModelTests {
         await #expect(throws: CoreError.offline) { try await push.turn(false) }
         await push.look()
         #expect(push.isOn)
+    }
+
+    /// Its registration failed, or the push token never came.
+    @Test func aDeviceTheServerNeverKnewCanBeTurnedOff() async throws {
+        let devices = Devices()
+        await devices.isExact()
+        let push = AdminPush(center: nil, defaults: defaults)
+        push.attach(await ready(devices), language: .en)
+        try await push.turn(false)
+        #expect(!push.isOn)
+        #expect(!AdminPush(center: nil, defaults: defaults).isOn)
     }
 
     /// Whoever has to use a passkey now is told so, instead of being called no staff.
