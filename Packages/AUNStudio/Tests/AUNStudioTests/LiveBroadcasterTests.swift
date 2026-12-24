@@ -155,6 +155,34 @@ struct LiveBroadcasterTests {
         #expect(live.state == .previewing)
     }
 
+    @Test(.timeLimit(.minutes(1))) func aCameraThatDoesNotStopHoldsNothingUp() async {
+        let live = broadcaster()
+        await live.openCamera()
+        camera.isStuck.value = true
+        await live.closeCamera()
+        #expect(live.state == .idle)
+        // Opening it again says so, and does not wait for good.
+        await live.openCamera()
+        #expect(live.state == .failed(.source(.system(0))))
+        #expect(!live.isCameraOpen)
+        // Once the system lets go, the next try opens it.
+        camera.isStuck.value = false
+        #expect(await eventually { camera.handler.value == nil })
+        await live.openCamera()
+        #expect(live.state == .previewing)
+        #expect(camera.handler.value != nil)
+        await live.closeCamera()
+    }
+
+    @Test func aPageThatGoesAwayStillGivesTheCameraItsTime() async {
+        let live = broadcaster(pause: { _ in try await Task.sleep(for: .seconds(3600)) })
+        await live.openCamera()
+        let closing = Task { await live.closeCamera() }
+        closing.cancel()
+        await closing.value
+        #expect(camera.handler.value == nil)
+    }
+
     @Test func muteAndSwitchCamera() async throws {
         let live = broadcaster()
         live.setMuted(true)

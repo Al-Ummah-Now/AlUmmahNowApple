@@ -178,6 +178,8 @@ final class SyntheticCamera: LiveFrameSource, @unchecked Sendable {
     let handler = LiveBox<(@Sendable (LiveSourceEvent) -> Void)?>(nil)
     let selected = LiveBox("back")
     let isUpright: Bool
+    /// The system holds the camera: it does not stop until this is false.
+    let isStuck = LiveBox(false)
     /// The encoder frames wait for, so that a slow computer loses none.
     let encoder = LiveBox<LiveEncoder?>(nil)
     private let devices = [LiveDevice(id: "back", name: "Back"), LiveDevice(id: "front", name: "Front")]
@@ -192,7 +194,11 @@ final class SyntheticCamera: LiveFrameSource, @unchecked Sendable {
         if let failure { throw failure }
         handler.value = events
     }
-    func stop() async { handler.value = nil }
+    func stop() async {
+        // The system's own call: it does not hear a cancelled task.
+        while isStuck.value { await Task { try? await Task.sleep(for: .milliseconds(5)) }.value }
+        handler.value = nil
+    }
     func lockOrientation() async -> Bool { isUpright }
     func cameras() async -> [LiveDevice] { devices }
     func microphones() async -> [LiveDevice] { [LiveDevice(id: "mic", name: "Mic")] }
