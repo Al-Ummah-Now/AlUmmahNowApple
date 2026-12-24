@@ -45,29 +45,31 @@ struct TeamView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
-                Text(l10n("studio.team.teamDescription")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Picker(l10n("studio.permissions.title"), selection: $page) {
-                    Text(l10n("studio.team.tabTeam")).tag(Page.team)
-                    Text(l10n("studio.team.tabActivity")).tag(Page.activity)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
+                    Text(l10n("studio.team.teamDescription")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Picker(l10n("studio.permissions.title"), selection: $page) {
+                        Text(l10n("studio.team.tabTeam")).tag(Page.team)
+                        Text(l10n("studio.team.tabActivity")).tag(Page.activity)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .accessibilityIdentifier("team-tabs")
+                    switch page {
+                    case .team: team(proxy)
+                    case .activity: TeamActivityView(model: model)
+                    }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .accessibilityIdentifier("team-tabs")
-                switch page {
-                case .team: team
-                case .activity: TeamActivityView(model: model)
-                }
+                .padding(FanousScale.spacingLg)
+                .frame(maxWidth: 820, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
-            .padding(FanousScale.spacingLg)
-            .frame(maxWidth: 820, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            #if os(iOS)
+                .scrollDismissesKeyboard(.interactively)
+            #endif
         }
-        #if os(iOS)
-            .scrollDismissesKeyboard(.interactively)
-        #endif
         .refreshable { await reload() }
         .fanousPage()
         .task { await model.refresh() }
@@ -96,12 +98,16 @@ struct TeamView: View {
         }
     }
 
-    @ViewBuilder private var team: some View {
+    @ViewBuilder private func team(_ proxy: ScrollViewProxy) -> some View {
         people
         if let invites = model.team?.invites, !invites.isEmpty { pending(invites) }
         if channel.role != .owner { leave }
         // Inviting is this page's one form: it ends the page, as on the web.
-        if !channel.grantableRoles.isEmpty, model.team != nil { TeamInviteForm(model: model, channel: channel) }
+        if !channel.grantableRoles.isEmpty, model.team != nil {
+            TeamInviteForm(model: model, channel: channel) {
+                withAnimation { proxy.scrollTo(TeamInviteForm.fieldID, anchor: .top) }
+            }
+        }
     }
 
     private var people: some View {
@@ -222,10 +228,14 @@ struct TeamView: View {
 
 /// Invite by @handle, with suggestions, or by an email typed in full.
 struct TeamInviteForm: View {
+    static let fieldID = "team-invite-field"
+
     @Environment(\.l10n) private var l10n
     @FocusState private var editing: Bool
     @Bindable var model: TeamModel
     let channel: StudioChannel
+    /// Brings the field to the top of the page.
+    let showField: () -> Void
 
     var body: some View {
         TeamCard(title: l10n("studio.team.inviteTitle")) {
@@ -248,6 +258,13 @@ struct TeamInviteForm: View {
                 .task(id: model.invitee) { await model.suggest() }
                 if editing || !model.people.isEmpty { suggestions }
             }
+            .id(Self.fieldID)
+            #if os(iOS)
+                // iOS keeps only the field above the keyboard, and the suggestions under it stayed hidden.
+                .onChange(of: model.people.isEmpty) { _, none in
+                    if editing, !none { showField() }
+                }
+            #endif
             VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
                 Text(l10n("studio.team.roleLabel")).fanousFont(.label).foregroundStyle(Fanous.textSecondary)
                     .accessibilityHidden(true)

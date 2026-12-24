@@ -43,7 +43,11 @@ extension StoreScreenshots {
         frames.reveal(team, "team-invite-send")
         frames.shoot(team, 62, "team-invite", waitingFor: "team-invite-form")
         frames.type(team, "@hu")
-        frames.shoot(team, 63, "team-suggestions", waitingFor: "team-suggestion-huda")
+        #if os(iOS)
+            frames.checkAboveKeyboard(team, "team-suggestion-huda")
+        #endif
+        // Moving the page would close the keyboard.
+        frames.shoot(team, 63, "team-suggestions", waitingFor: "team-suggestion-huda", movesPage: false)
         // Huda is already on the pending list, so the server refuses a second invitation.
         frames.press(team, "team-suggestion-huda")
         frames.reveal(team, "team-invite-send")
@@ -130,11 +134,11 @@ private struct TeamFrames {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    func shoot(_ app: XCUIApplication, _ index: Int, _ name: String, waitingFor identifier: String) {
+    func shoot(_ app: XCUIApplication, _ index: Int, _ name: String, waitingFor identifier: String, movesPage: Bool = true) {
         XCTAssertTrue(element(app, identifier).waitForExistence(timeout: 20), "\(identifier)\n\(app.debugDescription)")
         StoreScreenshot.capture(
             app, test, .init(language: language, theme: theme, index: index, name: name), edgeAttempts: 6,
-            adjustEdges: ViewerWatchChannelFrames.fit(app))
+            adjustEdges: movesPage ? ViewerWatchChannelFrames.fit(app) : nil)
     }
 
     func press(_ app: XCUIApplication, _ identifier: String) {
@@ -172,6 +176,20 @@ private struct TeamFrames {
         press(field)
         field.typeText(text)
     }
+
+    #if os(iOS)
+        /// What helps with typing is no help behind the keyboard.
+        func checkAboveKeyboard(_ app: XCUIApplication, _ identifier: String) {
+            let target = element(app, identifier)
+            XCTAssertTrue(target.waitForExistence(timeout: 20), identifier)
+            let keyboard = app.keyboards.firstMatch
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+            let above = NSPredicate { _, _ in target.frame.maxY <= keyboard.frame.minY }
+            let settled = XCTNSPredicateExpectation(predicate: above, object: nil)
+            XCTAssertEqual(
+                XCTWaiter.wait(for: [settled], timeout: 10), .completed, "\(target.frame) is behind \(keyboard.frame)")
+        }
+    #endif
 
     /// The Activity half of the page's switch: its label is the page's own word for it.
     func openActivity(_ app: XCUIApplication) {
