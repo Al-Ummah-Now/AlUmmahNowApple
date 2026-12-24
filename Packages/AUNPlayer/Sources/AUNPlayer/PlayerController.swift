@@ -101,6 +101,8 @@ public final class PlayerController {
     @ObservationIgnored private var savedTime: Double = 0
     /// Playing was asked for, whether or not the item can play.
     @ObservationIgnored private var isAskedToPlay = false
+    /// Set while the app reads the item's bytes itself.
+    @ObservationIgnored private var partLoader: MediaPartLoader?
     /// True until the seek to the kept position lands, so an early tick at 0 never replaces it.
     @ObservationIgnored private(set) var isResuming = false
 
@@ -127,9 +129,12 @@ public final class PlayerController {
         }
     }
 
-    public func load(_ newItem: PlaybackItem, autoplay: Bool = true) {
+    /// With a `reader` the item's address is only a name: its bytes come from the reader, part by part.
+    public func load(_ newItem: PlaybackItem, autoplay: Bool = true, reader: MediaReader? = nil) {
         savePosition()
         teardownObservers()
+        partLoader?.cancel()
+        partLoader = reader.map(MediaPartLoader.init)
         isSeeking = false
         item = newItem
         phase = .loading
@@ -141,7 +146,7 @@ public final class PlayerController {
         savedTime = currentTime
         duration = 0
 
-        let playerItem = AVPlayerItem(url: newItem.url)
+        let playerItem = AVPlayerItem(asset: partLoader?.asset(newItem.url) ?? AVURLAsset(url: newItem.url))
         playerItem.audioTimePitchAlgorithm = .timeDomain
         applyAudioOnlyPolicy(to: playerItem)
         player.defaultRate = speed
@@ -267,6 +272,8 @@ public final class PlayerController {
         player.pause()
         player.replaceCurrentItem(with: nil)
         teardownObservers()
+        partLoader?.cancel()
+        partLoader = nil
         phase = .idle
         item = nil
         isPlaying = false

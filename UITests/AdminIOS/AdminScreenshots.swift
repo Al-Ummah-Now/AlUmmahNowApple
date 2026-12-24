@@ -45,6 +45,7 @@ final class AdminScreenshots: XCTestCase {
         Page(name: "16-decision-kids-player", path: "decision/kids-1", identifier: "page-decision", taps: "play-from-74"),
         Page(name: "17-decision-kids-held", path: "decision/kids-held", identifier: "page-decision"),
         Page(name: "18-review-video", path: "decision/videos-fx-risk", identifier: "page-decision"),
+        Page(name: "19-review-audio", path: "decision/videos-fx-audio", identifier: "page-decision"),
         Page(name: "13-decision-request", path: "decision/access-1", identifier: "page-decision"),
         Page(name: "14-check-off", path: "decisions/videos", identifier: "page-decisions"),
         Page(name: "15-reviewer-only", path: "decisions", identifier: "page-decisions", role: "reviewer"),

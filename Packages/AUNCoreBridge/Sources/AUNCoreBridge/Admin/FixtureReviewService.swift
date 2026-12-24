@@ -3,12 +3,13 @@ import Foundation
 /// The review queue in memory, for UI tests, previews and unit tests: no network, no real pushes, no AI.
 ///
 /// `fx-conflict` is always decided first by "Amina" (a version conflict); `fx-minor` only exists for seniors, as on
-/// the server. Decisions move items to History and can be undone while `undoUntil` has not passed.
+/// the server; `fx-audio` is an audio track, in no list so that the counts stay as they are. Decisions move items to History and can be undone while `undoUntil` has not passed.
 public actor FixtureReviewService: ReviewServicing, PushRegistering {
     public enum Role: String, Sendable { case reviewer, senior, viewer, moderator, admin }
 
     private var open: [ReviewItem]
     private var decided: [ReviewItem]
+    private let unlisted: [ReviewItem]
     private let role: Role
     private let now: @Sendable () -> Date
     public private(set) var reveals: [String] = []
@@ -50,6 +51,12 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
                 at: 0)
         }
         open = items
+        var dub = ReviewItem(
+            id: "fx-audio", subjectID: "v-risk:t1a2b3c", title: "Charity drive update", channelID: "c-2",
+            channelName: "Hope Relief", channelTrust: "trusted", risk: 0.41, holdCause: .risk,
+            topCategory: "charity_scam", slaDueAt: due(12))
+        dub.subjectType = "audio_track"
+        unlisted = [dub]
         var earlier = ReviewItem(
             id: "fx-old", subjectID: "v-old", status: "approved", title: "Morning reminder", channelID: "c-2",
             channelName: "Hope Relief", risk: 0.2, holdCause: .risk, topCategory: "spam", slaDueAt: due(-60))
@@ -105,16 +112,18 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
 
     public func detail(_ id: String) async throws -> ReviewDetail {
         try online()
-        guard let item = (open + decided).first(where: { $0.id == id }) else { throw CoreError.notFound }
+        guard let item = (open + decided + unlisted).first(where: { $0.id == id }) else { throw CoreError.notFound }
+        let isAudio = item.subjectType == "audio_track"
         let findings = [
             ReviewFinding(
-                id: "\(id)-f1", source: "frame", category: item.topCategory ?? "other", score: item.risk ?? 0.5,
-                atMs: 42_000, mediaKey: "review/\(item.subjectID)/r1/frame-042.jpg",
-                rationale: "A frame scored above the screen threshold."),
+                id: "\(id)-f1", source: isAudio ? "transcript" : "frame", category: item.topCategory ?? "other",
+                score: item.risk ?? 0.5,
+                atMs: 42_000, mediaKey: isAudio ? nil : "review/\(item.subjectID)/r1/frame-042.jpg",
+                rationale: isAudio ? nil : "A frame scored above the screen threshold."),
             ReviewFinding(
                 id: "\(id)-f2", source: "metadata", category: "spam", score: 0.21, text: "Donate now, limited time"),
         ]
-        let manifest = (0..<4).map {
+        let manifest = (0..<(isAudio ? 0 : 4)).map {
             ReviewFrame(key: "review/\(item.subjectID)/r1/frame-0\($0)0.jpg", atMs: $0 * 10_000, flagged: false)
         }
         return ReviewDetail(
@@ -125,9 +134,10 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
             ],
             subject: ReviewSubject(
                 id: item.subjectID, title: item.title ?? "", description: "A short description from the creator.",
-                tags: ["community"], duration: 312),
+                tags: ["community"], duration: 312,
+                track: isAudio ? ReviewTrack(label: "Français", language: "fr", kind: "dub") : nil),
             frames: ReviewDetail.frames(findings: findings, manifest: manifest),
-            stream: FixtureCatalogService.playableClip.map { ReviewStream(url: $0) })
+            stream: isAudio ? .audio(of: id) : FixtureCatalogService.playableClip.map { ReviewStream(url: $0) })
     }
 
     public func claim(_ id: String) async throws {
@@ -174,7 +184,7 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
             return DecisionResult(item: item)
         }
         var item = open.remove(at: index)
-        item.status = decision == .approve ? "approved" : decision == .requestChanges ? "changes_requested" : "rejected"
+        item.status = decision == .approve ? "approved" : "rejected"
         item.decision = decision.rawValue
         item.decidedAt = now()
         item.decidedByName = role == .senior ? "Huda Karim" : "Yusuf Haddad"
@@ -192,6 +202,14 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
     public func media(_ id: String, key: String) async throws -> Data {
         try online()
         return Self.frame
+    }
+
+    public func audio(_ id: String, _ range: Range<Int>) async throws -> MediaPart {
+        try online()
+        guard unlisted.contains(where: { $0.id == id }), let clip = FixtureCatalogService.playableClip else {
+            throw CoreError.notFound
+        }
+        return MediaPart(range, of: try Data(contentsOf: clip))
     }
 
     public func recordCapture(_ event: CaptureEvent, reviewID: String?, installID: String) async throws {

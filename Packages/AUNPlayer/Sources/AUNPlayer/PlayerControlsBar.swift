@@ -57,7 +57,7 @@ func speedLabel(_ speed: Float, _ l10n: L10n) -> String {
                 .accessibilityIdentifier("skip-forward")
                 Spacer()
                 qualityMenu
-                speedMenu
+                SpeedMenu(controller: controller)
                 subtitleMenu
                 RoutePicker().frame(width: 28, height: 28)
             }
@@ -82,19 +82,6 @@ func speedLabel(_ speed: Float, _ l10n: L10n) -> String {
             .accessibilityIdentifier("quality-menu")
         }
 
-        private var speedMenu: some View {
-            Menu {
-                ForEach(PlayerController.speeds, id: \.self) { value in
-                    Toggle(
-                        speedLabel(value, l10n),
-                        isOn: Binding(get: { controller.speed == value }, set: { _ in controller.setSpeed(value) }))
-                }
-            } label: {
-                Image(systemName: "speedometer").accessibilityLabel(l10n("player.speed"))
-            }
-            .accessibilityIdentifier("speed-menu")
-        }
-
         private var subtitleMenu: some View {
             Menu {
                 Toggle(
@@ -112,6 +99,74 @@ func speedLabel(_ speed: Float, _ l10n: L10n) -> String {
                 Image(systemName: "captions.bubble").accessibilityLabel(l10n("player.subtitles"))
             }
             .accessibilityIdentifier("subtitles-menu")
+        }
+    }
+
+    private struct SpeedMenu: View {
+        @Environment(\.l10n) private var l10n
+        let controller: PlayerController
+
+        var body: some View {
+            Menu {
+                ForEach(PlayerController.speeds, id: \.self) { value in
+                    Toggle(
+                        speedLabel(value, l10n),
+                        isOn: Binding(get: { controller.speed == value }, set: { _ in controller.setSpeed(value) }))
+                }
+            } label: {
+                Image(systemName: "speedometer").accessibilityLabel(l10n("player.speed"))
+            }
+            .accessibilityIdentifier("speed-menu")
+        }
+    }
+
+    /// A player for sound alone: the scrubber with the times, then back, play, forward and speed. It has no way to
+    /// another screen or speaker, so private sound stays on this device.
+    public struct AudioControls: View {
+        @Environment(\.l10n) private var l10n
+        let controller: PlayerController
+        let knownDuration: Double?
+
+        public init(controller: PlayerController, knownDuration: Double? = nil) {
+            self.controller = controller
+            self.knownDuration = knownDuration
+        }
+
+        private var skipSeconds: String { DisplayFormat.number(Int(PlayerController.skipInterval), l10n.language) }
+
+        public var body: some View {
+            VStack(spacing: FanousScale.spacingXs) {
+                PlayerTimeline(controller: controller, knownDuration: knownDuration)
+                HStack(spacing: FanousScale.spacingLg) {
+                    button("gobackward.10", l10n("player.skipBack", skipSeconds), "skip-back") {
+                        controller.skip(by: -PlayerController.skipInterval)
+                    }
+                    button(
+                        controller.isPlaying ? "pause.fill" : "play.fill",
+                        l10n(controller.isPlaying ? "player.pause" : "player.play"), "audio-play"
+                    ) { controller.togglePlayback() }
+                    button("goforward.10", l10n("player.skipForward", skipSeconds), "skip-forward") {
+                        controller.skip(by: PlayerController.skipInterval)
+                    }
+                    SpeedMenu(controller: controller).frame(minWidth: 44, minHeight: 44)
+                }
+                .font(.title3)
+                .foregroundStyle(Fanous.textPrimary)
+                .buttonStyle(.plain)
+                #if os(macOS)
+                    .menuStyle(.borderlessButton).fixedSize()
+                #endif
+            }
+        }
+
+        private func button(
+            _ image: String, _ label: String, _ identifier: String, _ action: @escaping () -> Void
+        ) -> some View {
+            Button(action: action) {
+                Image(systemName: image).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel(label)
+            .accessibilityIdentifier(identifier)
         }
     }
 

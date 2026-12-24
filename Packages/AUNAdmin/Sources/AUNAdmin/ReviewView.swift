@@ -4,13 +4,14 @@ import AUNPlayer
 import SwiftUI
 
 /// One item: player, frame strip (flagged first), reasons and scores, metadata, channel history and the decisions.
-/// Everything NSFW or "minor present" is blurred until the audited "Show".
+/// Everything NSFW or "minor present" is blurred until the audited "Show". An audio track is only heard, so its player
+/// is never covered (as on the web); the frames and the words quoted from it are.
 struct ReviewScreen: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.scenePhase) private var phase
     @State private var model: ReviewModel
     @State private var player = PlayerController(subtitleLoader: { _ in "" }, privateMedia: true)
-    @State private var sheet: DecisionSheet.Kind?
+    @State private var isRejecting = false
     let capture: CaptureMonitor
     let isOffline: Bool
 
@@ -42,9 +43,9 @@ struct ReviewScreen: View {
         .onChange(of: phase) { _, now in if now != .active { model.hide() } }
         .onChange(of: capture.screenshots) { _, _ in model.hide() }
         .onChange(of: model.detail?.stream) { _, stream in load(stream) }
-        .sheet(item: $sheet) { kind in
-            DecisionSheet(kind: kind) { reason, note in
-                Task { await model.decide(kind == .reject ? .reject : .requestChanges, reason: reason, note: note) }
+        .sheet(isPresented: $isRejecting) {
+            RejectSheet { reason, note in
+                Task { await model.decide(.reject, reason: reason, note: note) }
             }
             .adminPrivacy(capture)
         }
@@ -66,7 +67,7 @@ struct ReviewScreen: View {
         }
         .simultaneousGesture(TapGesture().onEnded { model.interacted() })
         .safeAreaInset(edge: .bottom) {
-            ActionBar(model: model, isOffline: isOffline, sheet: $sheet)
+            ActionBar(model: model, isOffline: isOffline, isRejecting: $isRejecting)
         }
     }
 
@@ -89,19 +90,13 @@ struct ReviewScreen: View {
 
     @ViewBuilder private func media(_ detail: ReviewDetail) -> some View {
         VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-            ZStack {
-                if detail.stream != nil {
-                    PlayerSurface(controller: player)
-                        .aspectRatio(16 / 9, contentMode: .fit)
-                        .blur(radius: model.isBlurred ? 40 : 0, opaque: true)
-                        .allowsHitTesting(!model.isBlurred)
-                } else {
-                    Text(l10n("admin.review.noStream")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
-                        .frame(maxWidth: .infinity).aspectRatio(16 / 9, contentMode: .fit)
-                        .background(Fanous.surfaceRaised)
+            if detail.stream?.isAudio == true {
+                AudioTrackCard(track: detail.subject?.track, duration: detail.subject?.duration, player: player) {
+                    load(detail.stream, at: player.currentTime)
                 }
+            } else {
+                picture(detail)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 12))
             revealControl
             if !detail.frames.isEmpty {
                 Text(l10n("admin.review.frames")).fanousFont(.label).foregroundStyle(Fanous.textPrimary)
@@ -114,6 +109,22 @@ struct ReviewScreen: View {
                 .accessibilityIdentifier("frame-strip")
             }
         }
+    }
+
+    private func picture(_ detail: ReviewDetail) -> some View {
+        ZStack {
+            if detail.stream != nil {
+                PlayerSurface(controller: player)
+                    .aspectRatio(16 / 9, contentMode: .fit)
+                    .blur(radius: model.isBlurred ? 40 : 0, opaque: true)
+                    .allowsHitTesting(!model.isBlurred)
+            } else {
+                Text(l10n("admin.review.noStream")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
+                    .frame(maxWidth: .infinity).aspectRatio(16 / 9, contentMode: .fit)
+                    .background(Fanous.surfaceRaised)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
     @ViewBuilder private var revealControl: some View {
@@ -176,7 +187,7 @@ struct ReviewScreen: View {
                     )
                     .fanousFont(.label).foregroundStyle(Fanous.textPrimary)
                     Text(sourceLine(finding)).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                    if let at = finding.atMs, detail.stream != nil, !model.isBlurred {
+                    if let at = finding.atMs, let stream = detail.stream, stream.isAudio || !model.isBlurred {
                         PlayFrom(seconds: Double(at) / 1000) { seconds in
                             player.seek(to: seconds)
                             player.play()
@@ -248,8 +259,14 @@ struct ReviewScreen: View {
         Text(l10n(key)).fanousFont(.label).foregroundStyle(Fanous.textPrimary).accessibilityAddTraits(.isHeader)
     }
 
-    private func load(_ stream: ReviewStream?) {
+    private func load(_ stream: ReviewStream?, at start: Double? = nil) {
         guard let stream else { return player.stop() }
-        player.load(PlaybackItem(url: stream.url, title: "", others: stream.others), autoplay: false)
+        var reader: MediaReader?
+        if stream.isAudio {
+            let (service, id) = (model.service, model.id)
+            reader = { range in try await service.audio(id, range) }
+        }
+        let item = PlaybackItem(url: stream.url, title: "", startAt: start, others: stream.others)
+        player.load(item, autoplay: start != nil, reader: reader)
     }
 }

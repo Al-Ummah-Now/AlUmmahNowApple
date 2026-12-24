@@ -125,6 +125,7 @@ public struct NativeReviewService: ReviewServicing, PushRegistering {
                 AUNLog.admin.error("No address for the video in review: \(type(of: error))")
                 return nil
             }
+        case "audio_track": return ReviewStream.audio(of: item.id)
         default: return nil
         }
     }
@@ -163,6 +164,17 @@ public struct NativeReviewService: ReviewServicing, PushRegistering {
 
     public func media(_ id: String, key: String) async throws -> Data {
         try await send("GET", adminAPI, try reviewPath(id, "/media"), query: [URLQueryItem(name: "key", value: key)])
+    }
+
+    public func audio(_ id: String, _ range: Range<Int>) async throws -> MediaPart {
+        let (data, http) = try await AdminHTTP(accounts: accounts, session: session).answer(
+            "GET", adminAPI, try reviewPath(id, "/audio"),
+            headers: ["Accept": "audio/mp4", "Range": "bytes=\(range.lowerBound)-\(range.upperBound - 1)"])
+        // A server that does not cut files sends all of it.
+        guard http.statusCode == 206 else { return MediaPart(range, of: data) }
+        guard let total = http.value(forHTTPHeaderField: "Content-Range")?.split(separator: "/").last.flatMap({ Int($0) })
+        else { throw CoreError.decoding }
+        return MediaPart(data: data, total: total)
     }
 
     public func recordCapture(_ event: CaptureEvent, reviewID: String?, installID: String) async throws {

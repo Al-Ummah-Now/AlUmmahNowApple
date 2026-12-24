@@ -103,7 +103,36 @@ struct ReviewServiceTests {
 
     @Test func aReviewOpensWithoutItsVideo() async throws {
         #expect(try await detail(review("video", subject: [:]), video: (503, "")).stream == nil)
-        #expect(try await detail(review("audio_track", subject: ["trackId": "t1"])).stream == nil)
+    }
+
+    @Test func anAudioTrackInReviewCanBeHeard() async throws {
+        let track = ["language": "fr", "label": "Français", "kind": "dub"]
+        let found = try await detail(review("audio_track", subject: ["trackId": "t1", "track": track]))
+        #expect(found.subject?.track == ReviewTrack(label: "Français", language: "fr", kind: "dub"))
+        #expect(found.stream?.isAudio == true)
+        #expect(try await detail(review("video", subject: [:]), video: (200, "https://a.example/1")).stream?.isAudio == false)
+    }
+
+    /// The sound comes from admin-api in parts, each asked for with the person's token and kept by no cache.
+    @Test func theSoundIsReadInParts() async throws {
+        let part = try await service { request in
+            #expect(request.url?.path == "/api/review/r1/audio")
+            #expect(AdminRoutes.has("GET", "/api/review/r1/audio"))
+            #expect(request.value(forHTTPHeaderField: "Authorization")?.hasPrefix("Bearer ") == true)
+            #expect(request.value(forHTTPHeaderField: "Range") == "bytes=2-4")
+            #expect(request.cachePolicy == .reloadIgnoringLocalAndRemoteCacheData)
+            return (206, ["Content-Range": "bytes 2-4/9"], Data([2, 3, 4]))
+        }.audio("r1", 2..<5)
+        #expect(part == MediaPart(data: Data([2, 3, 4]), total: 9))
+    }
+
+    @Test func aWholeFileIsCutHere() async throws {
+        let whole = service { _ in (200, [:], Data(0..<9)) }
+        #expect(try await whole.audio("r1", 2..<5) == MediaPart(data: Data([2, 3, 4]), total: 9))
+        #expect(try await whole.audio("r1", 7..<20) == MediaPart(data: Data([7, 8]), total: 9))
+        await #expect(throws: CoreError.notFound) { try await whole.audio("../users", 0..<2) }
+        let gone = service { _ in (404, [:], Data()) }
+        await #expect(throws: CoreError.notFound) { try await gone.audio("r1", 0..<2) }
     }
 
     @Test func aRecordingComesWithItsAddress() async throws {
