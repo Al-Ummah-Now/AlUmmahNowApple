@@ -274,13 +274,28 @@ struct TeamTextTests {
         #expect(line(entry) == "Amina changed Omar from Channel moderator to Channel admin")
         entry.targetUserID = TeamActivity.deletedUser
         entry.actorName = nil
-        #expect(line(entry) == "someone changed a deleted account from Channel moderator to Channel admin")
+        #expect(line(entry) == "Someone changed a deleted account from Channel moderator to Channel admin")
         // An email invitation has no account, and the address never shows.
         entry.action = "invite_sent"
         entry.targetUserID = nil
-        #expect(line(entry) == "someone invited someone by email as Channel admin")
+        #expect(line(entry) == "Someone invited someone by email as Channel admin")
         entry.action = "something_new"
-        #expect(line(entry) == "someone edited the channel")
+        #expect(line(entry) == "Someone edited the channel")
+    }
+
+    /// Our own word starts a line with a capital; a name keeps the spelling its owner chose.
+    @Test func someoneWithoutANameStartsTheLine() {
+        func line(_ name: String?, _ language: AppLanguage = .en) -> String {
+            TeamText.invited(
+                MyChannelInvite(
+                    id: "i", role: .editor, channel: .init(id: "c", name: "Seerah"),
+                    invitedBy: .init(userId: "u", displayName: name), expiresAt: now), L10n(language)
+            ).filter { $0 != "\u{2068}" && $0 != "\u{2069}" }
+        }
+        #expect(line(nil) == "Someone invited you as Editor")
+        #expect(line("amina") == "amina invited you as Editor")
+        #expect(line(nil, .ar).hasPrefix("دعاك شخص"))
+        #expect(TeamText.name(TeamInvite(id: "i", role: .editor, expiresAt: now), L10n(.en)) == "Someone")
     }
 
     @Test func viaNamesTheAgentOrTheApp() {

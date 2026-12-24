@@ -20,8 +20,21 @@ enum TeamText {
     }
 
     static func name(_ invite: TeamInvite, _ l10n: L10n) -> String {
-        [invite.inviteeName, invite.inviteeEmail].compactMap(\.self).first { !$0.isEmpty } ?? l10n("studio.team.someone")
+        [invite.inviteeName, invite.inviteeEmail].compactMap(\.self).first { !$0.isEmpty } ?? atStart(l10n("studio.team.someone"))
     }
+
+    /// Our own word for an unnamed person ("someone") where it starts the line; a person's name keeps its spelling.
+    static func atStart(_ word: String) -> String { word.prefix(1).uppercased() + word.dropFirst() }
+
+    /// "Yusuf Rahman invited you as Channel admin".
+    static func invited(_ invitation: MyChannelInvite, _ l10n: L10n) -> String {
+        let key = "studio.invitations.invitedBy"
+        let someone = l10n("studio.team.someone")
+        let inviter = invitation.invitedBy.displayName.map(DisplayFormat.isolate)
+        return l10n(key, inviter ?? (startsWithPerson(key, l10n) ? atStart(someone) : someone), role(invitation.role, l10n))
+    }
+
+    private static func startsWithPerson(_ key: String, _ l10n: L10n) -> Bool { l10n(key).hasPrefix("%") }
 
     /// Whole days left; 0 on the last day and after it.
     static func daysLeft(until date: Date, now: Date = Date()) -> Int {
@@ -60,22 +73,23 @@ enum TeamText {
 
     /// One activity row in the reader's language. An action this version does not know reads "edited the channel".
     static func activity(_ entry: TeamActivity, _ l10n: L10n) -> String {
-        func person(_ id: String?, _ name: String?) -> String {
-            if id == TeamActivity.deletedUser { return l10n("studio.team.deletedAccount") }
-            return name.flatMap { $0.isEmpty ? nil : DisplayFormat.isolate($0) } ?? l10n("studio.team.someone")
-        }
         // An invitation by email has no account yet; the log never shows the address.
         var action = entry.action == "invite_sent" && entry.targetUserID == nil ? "invite_sent_email" : entry.action
         if parts[action] == nil { action = "channel_edited" }
-        let values = (parts[action] ?? []).map { part in
+        let key = "studio.team.activity.\(action)"
+        func person(_ id: String?, _ name: String?, first: Bool) -> String {
+            if id != TeamActivity.deletedUser, let name, !name.isEmpty { return DisplayFormat.isolate(name) }
+            let word = l10n(id == TeamActivity.deletedUser ? "studio.team.deletedAccount" : "studio.team.someone")
+            return first && startsWithPerson(key, l10n) ? atStart(word) : word
+        }
+        let values = (parts[action] ?? []).enumerated().map { index, part in
             switch part {
-            case .actor: person(entry.actorID, entry.actorName)
-            case .target: person(entry.targetUserID, entry.targetName)
+            case .actor: person(entry.actorID, entry.actorName, first: index == 0)
+            case .target: person(entry.targetUserID, entry.targetName, first: index == 0)
             case .role: entry.newRole.map { role($0, l10n) } ?? ""
             case .oldRole: entry.oldRole.map { role($0, l10n) } ?? ""
             }
         }
-        let key = "studio.team.activity.\(action)"
         return switch values.count {
         case 1: l10n(key, values[0])
         case 2: l10n(key, values[0], values[1])
