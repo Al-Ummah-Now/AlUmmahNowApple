@@ -527,7 +527,7 @@
 "admin.hold.nsfw" = "محتوى غير لائق";
 "admin.hold.risk" = "مُعلَّم";
 "admin.hold.escalation" = "مُصعَّد";
-"admin.hold.appeal" = "طعن";
+"admin.hold.appeal" = "اعتراض";
 "admin.hold.budget" = "الفحص متوقف";
 "admin.hold.check_failed" = "فشل الفحص";
 "admin.reason.minor" = "يظهر قاصر";
@@ -576,7 +576,7 @@
 "admin.sheet.noteOptional" = "ملاحظة لصانع المحتوى (اختيارية)";
 "admin.sheet.changes" = "ما الذي يجب أن يعدّله صانع المحتوى؟";
 "admin.sheet.notePlaceholder" = "اكتب ملاحظة قصيرة";
-"admin.sheet.creatorSees" = "يُبلَّغ صانع المحتوى فورًا ويمكنه الطعن مرة واحدة.";
+"admin.sheet.creatorSees" = "يُبلَّغ صانع المحتوى فورًا ويمكنه الاعتراض مرة واحدة.";
 "admin.sheet.send" = "إرسال";
 "admin.reason.sexual" = "محتوى جنسي";
 "admin.reason.child_safety" = "سلامة الأطفال";
@@ -2233,7 +2233,7 @@
 "admin.needs.late.many" = "%@ متأخرًا";
 "admin.needs.late.other" = "%@ متأخر";
 "admin.waiting.reviews" = "مرئيات للمراجعة";
-"admin.waiting.appeals" = "الطعون";
+"admin.waiting.appeals" = "الاعتراضات";
 "admin.waiting.kids" = "فحص محتوى الأطفال";
 "admin.waiting.reports" = "البلاغات";
 "admin.waiting.signals" = "التعليقات والدردشة";
@@ -2245,7 +2245,7 @@
 "admin.waiting.jobs" = "مهام فشلت";
 "admin.kind.all" = "الكل";
 "admin.kind.videos" = "المرئيات";
-"admin.kind.appeals" = "الطعون";
+"admin.kind.appeals" = "الاعتراضات";
 "admin.kind.kids" = "الأطفال";
 "admin.kind.reports" = "البلاغات";
 "admin.kind.text" = "التعليقات والدردشة";
