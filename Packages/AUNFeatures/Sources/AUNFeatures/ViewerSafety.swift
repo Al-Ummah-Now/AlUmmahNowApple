@@ -290,6 +290,7 @@ struct ViewerBlockConfirmSheet: View {
     @ScaledMetric(relativeTo: .title2) private var titleSize: CGFloat = 20
     @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 15
     @ScaledMetric(relativeTo: .subheadline) private var labelSize: CGFloat = 15
+    @State private var contentHeight: CGFloat = 240
 
     let title: String
     let message: String
@@ -320,6 +321,13 @@ struct ViewerBlockConfirmSheet: View {
             .padding(FanousScale.spacingXl)
             .frame(maxWidth: 460)
             .frame(maxWidth: .infinity)
+            #if os(iOS)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: { height in
+                    if height > 0 { contentHeight = ceil(height) }
+                }
+            #endif
         }
         .scrollBounceBehavior(.basedOnSize)
         .onAppear {
@@ -330,7 +338,7 @@ struct ViewerBlockConfirmSheet: View {
         .fanousPage()
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         #if os(iOS)
-            .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+            .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(contentHeight)])
             .presentationBackground { FanousSurfaceKind(kind: .page, shape: .rect) }
         #elseif os(macOS)
             .frame(minWidth: 400, minHeight: 280)

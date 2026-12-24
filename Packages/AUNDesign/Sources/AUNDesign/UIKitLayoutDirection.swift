@@ -59,13 +59,17 @@
     /// The navigation bar's own titles (inline and large) in the web header's text colour (`navText`), so the system
     /// title on the header matches the web header exactly. Applied per theme and mode by `fanousRoot`. Apple TV has no
     /// header bar: its titles sit on the page, where the system's grey read too faint, so they take the page text
-    /// colour (`textPrimary`).
+    /// colour (`textPrimary`). So do the titles in a sheet, which has no header behind its bar: `FanousHeaderBar` gives
+    /// the header's bar the dark appearance in every mode, and a bar without it follows the page. In light mode those
+    /// titles were cream on cream (Apple #263).
     public enum FanousHeaderText {
         @MainActor public static func apply(_ theme: FanousTheme) {
             #if os(tvOS)
                 let color = UIColor(Color(theme.colors.textPrimary))
             #else
-                let color = UIColor(Color(theme.parts.navText))
+                let header = UIColor(Color(theme.parts.navText))
+                let page = UIColor(Color(theme.colors.textPrimary))
+                let color = UIColor { $0.userInterfaceStyle == .dark ? header : page }
             #endif
             let bar = UINavigationBar.appearance()
             bar.titleTextAttributes = [.foregroundColor: color]
