@@ -206,7 +206,10 @@ public final class LiveBroadcaster {
         }
         defer { limit.cancel() }
         // A task of its own: a page that goes away cancels its tasks, and the camera still gets its time.
-        return await Task { await answers.first { _ in true } ?? false }.value
+        return await Task {
+            for await isFinished in answers { return isFinished }
+            return false
+        }.value
     }
 
     public func setMuted(_ muted: Bool) {
