@@ -180,7 +180,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        job: [ipad, tvos, mac, admin, admin-ipad, admin-mac]
+        job: [ipad, tvos, mac, admin, admin-ipad, admin-mac, admin-widgets]
         include:
           - job: ipad
             scheme: ViewerIOS

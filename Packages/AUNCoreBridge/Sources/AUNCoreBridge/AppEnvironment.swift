@@ -7,6 +7,7 @@ public enum AUNLog {
     public static let network = Logger(subsystem: subsystem, category: "network")
     public static let player = Logger(subsystem: subsystem, category: "player")
     public static let studio = Logger(subsystem: subsystem, category: "studio")
+    public static let widgets = Logger(subsystem: subsystem, category: "widgets")
     /// The Admin app. Never log a URL, a token or a review's content here.
     public static let admin = Logger(subsystem: subsystem, category: "admin")
 }

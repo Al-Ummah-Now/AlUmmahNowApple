@@ -123,6 +123,13 @@ targetTemplates:
     sources:
       - path: brands/default/Brand.json
       - path: brands/AdminBrands.json
+  AdminExtension:
+    configFiles:
+      Debug: brands/default/QA.xcconfig
+      QA: brands/default/QA.xcconfig
+      Release: brands/default/Prod.xcconfig
+    sources:
+      - path: brands/default/Brand.json
 
 targets:
   ViewerIOS:
@@ -292,7 +299,7 @@ targets:
         AUN_OAUTH_CLIENT_ID: $(AUN_STUDIO_CLIENT_ID_IOS)
         TARGETED_DEVICE_FAMILY: "1,2"
         # Where the app leaves the numbers its widgets show. One setting, never empty: scripts/adhoc_sign_archive.py
-        # refuses an undefined one. The owner registers it once (docs/RELEASING.md, "Studio widgets").
+        # refuses an undefined one. The owner registers it once (docs/RELEASING.md, "Widgets").
         AUN_WIDGETS_GROUP: group.$(AUN_STUDIO_BUNDLE_ID)$(AUN_BUNDLE_SUFFIX)
         # Universal links, native passkeys (webcredentials:) and App Attest only in the signed QA and Release builds;
         # Debug carries no entitlements.
@@ -334,7 +341,8 @@ targets:
       - package: AUNCoreBridge
       - package: AUNCoreKit
       - package: AUNStudioWidgets
-      # Copied to StudioIOS.app/PlugIns (scripts/check_studio_widgets.py).
+      - package: AUNWidgetParts
+      # Copied to StudioIOS.app/PlugIns (scripts/check_widgets.py).
       - target: StudioWidgets
     scheme:
       testTargets:
@@ -385,7 +393,8 @@ targets:
       - package: AUNCoreBridge
       - package: AUNCoreKit
       - package: AUNStudioWidgets
-      # Copied to StudioMac.app/Contents/PlugIns (scripts/check_studio_widgets.py).
+      - package: AUNWidgetParts
+      # Copied to StudioMac.app/Contents/PlugIns (scripts/check_widgets.py).
       - target: StudioMacWidgets
     scheme:
       testTargets:
@@ -462,6 +471,9 @@ targets:
     templates: [App, Admin]
     platform: iOS
     supportedDestinations: [iOS]
+    sources:
+      - path: Apps/AdminWidgets/Shared
+      - path: Apps/AdminShared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.alummahnow.admin$(AUN_BUNDLE_SUFFIX)
@@ -469,6 +481,8 @@ targets:
         AUN_APP_NAME_AR: الإدارة
         AUN_OAUTH_CLIENT_ID: $(AUN_ADMIN_CLIENT_ID_IOS)
         TARGETED_DEVICE_FAMILY: "1,2"
+        # Where the app leaves the numbers its widgets show, as Studio does (docs/RELEASING.md, "Widgets").
+        AUN_WIDGETS_GROUP: group.net.alummahnow.admin$(AUN_BUNDLE_SUFFIX)
         CODE_SIGN_ENTITLEMENTS: Apps/AdminIOS/AdminIOS.entitlements
       configs:
         Debug: {CODE_SIGN_ENTITLEMENTS: Apps/AdminIOS/AdminIOS.debug.entitlements}
@@ -487,7 +501,10 @@ targets:
         AUNAuthIssuer: "$(AUN_AUTH_ISSUER)"
         AUNOAuthClientID: "$(AUN_OAUTH_CLIENT_ID)"
         UILaunchScreen: {}
-        UIBackgroundModes: [remote-notification]
+        AUNWidgetsGroup: "$(AUN_WIDGETS_GROUP)"
+        # Alerts, and now and then new numbers for the widgets (AdminWidgetUpdater).
+        UIBackgroundModes: [remote-notification, fetch]
+        BGTaskSchedulerPermittedIdentifiers: ["$(PRODUCT_BUNDLE_IDENTIFIER).widgets"]
         NSFaceIDUsageDescription: "Unlock Al Ummah Now Admin with Face ID."
         # App Store upload rejects an iPhone + iPad app without these (iPad multitasking needs all four on iPad).
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -502,6 +519,10 @@ targets:
       - package: AUNCoreBridge
       - package: AUNCoreKit
       - package: AUNStudio
+      - package: AUNAdminWidgets
+      - package: AUNWidgetParts
+      # Copied to AdminIOS.app/PlugIns (scripts/check_widgets.py).
+      - target: AdminWidgets
     scheme:
       testTargets:
         - AdminIOSUITests
@@ -513,12 +534,17 @@ targets:
   AdminMac:
     templates: [App, Admin]
     platform: macOS
+    sources:
+      - path: Apps/AdminWidgets/Shared
+      - path: Apps/AdminShared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.alummahnow.admin.mac$(AUN_BUNDLE_SUFFIX)
         AUN_APP_NAME: Admin
         AUN_APP_NAME_AR: الإدارة
         AUN_OAUTH_CLIENT_ID: $(AUN_ADMIN_CLIENT_ID_MAC)
+        # The team's own group, which needs no registration (StudioMac above).
+        AUN_WIDGETS_GROUP: $(DEVELOPMENT_TEAM).net.alummahnow.admin.mac$(AUN_BUNDLE_SUFFIX)
         CODE_SIGN_ENTITLEMENTS: Apps/AdminMac/AdminMac.entitlements
       configs:
         Debug: {CODE_SIGN_ENTITLEMENTS: Apps/AdminMac/AdminMac.debug.entitlements}
@@ -534,6 +560,7 @@ targets:
         AUNEnvironment: "$(AUN_ENVIRONMENT)"
         AUNAuthIssuer: "$(AUN_AUTH_ISSUER)"
         AUNOAuthClientID: "$(AUN_OAUTH_CLIENT_ID)"
+        AUNWidgetsGroup: "$(AUN_WIDGETS_GROUP)"
         LSApplicationCategoryType: public.app-category.productivity
         CFBundleURLTypes:
           - CFBundleURLName: net.alummahnow.admin.mac
@@ -545,11 +572,67 @@ targets:
       - package: AUNCoreBridge
       - package: AUNCoreKit
       - package: AUNStudio
+      - package: AUNAdminWidgets
+      - package: AUNWidgetParts
+      # Copied to AdminMac.app/Contents/PlugIns (scripts/check_widgets.py).
+      - target: AdminMacWidgets
     scheme:
       testTargets:
         - AdminMacUITests
         - package: AUNAdmin/AUNAdminTests
         - package: AUNAdminWidgets/AUNAdminWidgetsTests
+
+  # The Admin app's widgets, as Studio's above: they only draw what the app left (Packages/AUNAdminWidgets).
+  AdminWidgets:
+    templates: [App, AdminExtension]
+    type: app-extension
+    platform: iOS
+    settings:
+      base:
+        # The suffix goes before ".widgets": an extension's ID is its app's and one more part.
+        PRODUCT_BUNDLE_IDENTIFIER: net.alummahnow.admin$(AUN_BUNDLE_SUFFIX).widgets
+        AUN_WIDGETS_GROUP: group.net.alummahnow.admin$(AUN_BUNDLE_SUFFIX)
+        AUN_APP_NAME: Admin
+        AUN_APP_NAME_AR: الإدارة
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        CODE_SIGN_ENTITLEMENTS: Apps/AdminWidgets/AdminWidgets.entitlements
+      configs:
+        Debug: {CODE_SIGN_ENTITLEMENTS: ""}
+    info:
+      path: Apps/AdminWidgets/Info.plist
+      properties: *widgetInfo
+    dependencies: &adminWidgetPackages
+      - package: AUNAdminWidgets
+      - package: AUNWidgetParts
+      - package: AUNDesign
+      - package: AUNCoreBridge
+    scheme: {}
+
+  AdminMacWidgets:
+    templates: [App, AdminExtension]
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: Apps/AdminWidgets
+        excludes: ["*.plist", "*.entitlements"]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.alummahnow.admin.mac$(AUN_BUNDLE_SUFFIX).widgets
+        AUN_WIDGETS_GROUP: $(DEVELOPMENT_TEAM).net.alummahnow.admin.mac$(AUN_BUNDLE_SUFFIX)
+        AUN_APP_NAME: Admin
+        AUN_APP_NAME_AR: الإدارة
+        APPLICATION_EXTENSION_API_ONLY: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        CODE_SIGN_ENTITLEMENTS: Apps/AdminMacWidgets/AdminMacWidgets.entitlements
+      configs:
+        Debug: {CODE_SIGN_ENTITLEMENTS: Apps/AdminMacWidgets/AdminMacWidgets.debug.entitlements}
+    info:
+      path: Apps/AdminMacWidgets/Info.plist
+      properties: *widgetInfo
+    dependencies: *adminWidgetPackages
+    scheme: {}
 
   ViewerIOSUITests:
     type: bundle.ui-testing

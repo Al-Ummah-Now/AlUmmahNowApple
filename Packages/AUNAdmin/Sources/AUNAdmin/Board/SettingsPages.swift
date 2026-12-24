@@ -9,6 +9,7 @@ import SwiftUI
 struct SettingsPage: View {
     @Environment(\.l10n) private var l10n
     @Environment(AppSettings.self) private var settings
+    @Environment(AdminWidgetUpdater.self) private var widgets: AdminWidgetUpdater?
     let model: BoardModel
     let session: AdminSession
     @State private var signsOut = false
@@ -50,11 +51,11 @@ struct SettingsPage: View {
                     icon: "checklist", title: l10n("admin.checks.title"), detail: checksSummary, action: { model.show(.checks) }
                 )
                 .accessibilityIdentifier("settings-checks")
-                if session.services.hasWidgets {
+                if let widgets {
                     BoardDivider()
                     BoardRow(
                         icon: "square.grid.2x2", title: l10n("widget.updates.title"),
-                        detail: l10n("admin.widgets.summary", l10n(model.frequency.key)),
+                        detail: l10n("admin.widgets.summary", l10n(WidgetsPage.name(widgets.frequency))),
                         action: { model.show(.widgets) }
                     )
                     .accessibilityIdentifier("settings-widgets")
@@ -216,21 +217,30 @@ struct ChecksPage: View {
     }
 }
 
-/// How often the widgets get new numbers, what the system allows, and how to add one.
+/// How often the widgets get new numbers, what the system allows, and how to add one. A build without widgets has no way here.
 struct WidgetsPage: View {
     @Environment(\.l10n) private var l10n
-    @Bindable var model: BoardModel
+    @Environment(AdminWidgetUpdater.self) private var updater: AdminWidgetUpdater?
 
     var body: some View {
         BoardPage {
-            BoardCard(title: l10n("widget.updates.heading"), icon: "arrow.clockwise") {
-                ForEach(WidgetFrequency.allCases, id: \.self) { choice in
-                    if choice != WidgetFrequency.allCases.first { BoardDivider() }
-                    ChoiceRow(
-                        title: l10n(choice == .whenOpen ? "admin.widgets.whenOpen" : choice.key),
-                        about: l10n("admin.widgets.\(choice.rawValue).about"), selected: model.frequency == choice
-                    ) { model.frequency = choice }
-                    .accessibilityIdentifier("widgets-\(choice.rawValue)")
+            if let updater {
+                BoardCard(title: l10n("widget.updates.heading"), icon: "arrow.clockwise") {
+                    ForEach(WidgetFrequency.allCases, id: \.self) { choice in
+                        if choice != WidgetFrequency.allCases.first { BoardDivider() }
+                        ChoiceRow(
+                            title: l10n(Self.name(choice)), about: l10n("admin.widgets.\(choice.rawValue).about"),
+                            selected: updater.frequency == choice
+                        ) { updater.frequency = choice }
+                        .accessibilityIdentifier("widgets-\(choice.rawValue)")
+                    }
+                    BoardDivider()
+                    BoardRow(
+                        icon: "arrow.clockwise", title: l10n("widget.updates.now"), detail: status(updater),
+                        action: { Task { await updater.refresh(force: true) } }
+                    )
+                    .disabled(updater.isReading)
+                    .accessibilityIdentifier("widgets-update-now")
                 }
             }
             BoardCard(title: l10n("admin.widgets.honest"), icon: "info.circle") {
@@ -247,6 +257,17 @@ struct WidgetsPage: View {
             }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("page-widgets")
+    }
+
+    static func name(_ choice: WidgetFrequency) -> String { choice == .whenOpen ? "admin.widgets.whenOpen" : choice.key }
+
+    private func status(_ updater: AdminWidgetUpdater) -> String {
+        if updater.hasNoWidgets { return l10n("admin.widgets.none") }
+        let time = updater.lastRead.map {
+            l10n("widget.updated", DisplayFormat.date($0, .dateTime.hour().minute(), l10n.language))
+        }
+        if updater.hasFailed { return [l10n("admin.widgets.failed"), time].compactMap(\.self).joined(separator: " ") }
+        return time ?? l10n("widget.updates.waiting")
     }
 
     #if os(macOS)

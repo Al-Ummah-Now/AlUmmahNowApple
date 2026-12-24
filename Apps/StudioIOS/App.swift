@@ -3,6 +3,7 @@ import AUNCoreKit
 import AUNDesign
 import AUNStudio
 import AUNStudioCapture
+import AUNWidgetParts
 import SwiftUI
 import UIKit
 @preconcurrency import UserNotifications
@@ -114,6 +115,6 @@ struct StudioIOSApp: App {
                 Task { await push.syncRegistration(language: lang) }
             }
         }
-        .backgroundTask(.appRefresh(StudioAppWidgets.wakeID)) { await widgets?.woken() }
+        .backgroundTask(.appRefresh(WidgetSystem.wakeID)) { await widgets?.woken() }
     }
 }

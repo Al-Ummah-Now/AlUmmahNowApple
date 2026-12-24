@@ -77,82 +77,16 @@ ARCHIVE="$WORK/$SCHEME.xcarchive"
 # (Only the Mac app targets read AUN_ENTITLEMENTS_VARIANT, so the package targets are untouched.)
 PLAIN_ENTITLEMENTS="AUN_ENTITLEMENTS_VARIANT=.debug"
 
-export_options() { # method destination
-  cat > "$WORK/ExportOptions.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-  <key>method</key><string>$1</string>
-  <key>destination</key><string>$2</string>
-  <key>signingStyle</key><string>automatic</string>
-  <key>teamID</key><string>${APPLE_TEAM_ID:-}</string>
-  <key>manageAppVersionAndBuildNumber</key><false/>
-</dict></plist>
-PLIST
-}
+source scripts/release-export.sh
 
 # Archives with no signing identity at all (so Xcode never asks for a development certificate or profile), then ad hoc
 # signs the bundles with their entitlements so the export keeps them.
 archive_for_distribution() {
-  local args=("${COMMON[@]}" -scheme "$SCHEME" -destination "$DEST" DEVELOPMENT_TEAM="$APPLE_TEAM_ID")
-  xcodebuild archive "${args[@]}" -archivePath "$ARCHIVE" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
-  python3 scripts/adhoc_sign_archive.py "$ARCHIVE" "${args[@]}"
+  ARCHIVE_ARGS=("${COMMON[@]}" -scheme "$SCHEME" -destination "$DEST" DEVELOPMENT_TEAM="$APPLE_TEAM_ID")
+  xcodebuild archive "${ARCHIVE_ARGS[@]}" -archivePath "$ARCHIVE" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+  python3 scripts/adhoc_sign_archive.py "$ARCHIVE" "${ARCHIVE_ARGS[@]}"
   # Before anything is exported or uploaded: the App Clip is inside, with the app's version, and tied to the app.
   if [[ "$SCHEME" == ViewerIOS ]]; then python3 scripts/check_app_clip.py --signed "$(archived_app)"; fi
-}
-
-# Signs with distribution signing only (ExportOptions.plist from export_options); a dry run keeps the result in
-# $WORK/export and checks it, a release uploads it.
-export_archive() {
-  xcodebuild -exportArchive "${AUTH[@]}" -archivePath "$ARCHIVE" -exportPath "$WORK/export" \
-    -exportOptionsPlist "$WORK/ExportOptions.plist"
-}
-
-# Dry run: the exported app kept the archive's entitlements and is distribution signed.
-check_export() {
-  local app pkg
-  rm -rf "$WORK/exported"
-  app=$(find "$WORK/export" -maxdepth 1 -name "*.app" | head -1)
-  if [[ -z "$app" ]] && pkg=$(find "$WORK/export" -maxdepth 1 -name "*.ipa" | head -1) && [[ -n "$pkg" ]]; then
-    ditto -x -k "$pkg" "$WORK/exported" && app=$(find "$WORK/exported/Payload" -maxdepth 1 -name "*.app" | head -1)
-  elif [[ -z "$app" ]] && pkg=$(find "$WORK/export" -maxdepth 1 -name "*.pkg" | head -1) && [[ -n "$pkg" ]]; then
-    pkgutil --expand-full "$pkg" "$WORK/exported" && app=$(find "$WORK/exported" -name "*.app" -maxdepth 4 | head -1)
-  fi
-  [[ -n "$app" ]] || { echo "::error::$SCHEME $CONFIG: no app in the export ($(ls "$WORK/export"))"; exit 1; }
-  # `|| return`: settle_widgets asks in an `if`, where a failing line alone does not end the function.
-  python3 scripts/adhoc_sign_archive.py --check "$ARCHIVE" "$app" || return 1
-  if [[ "$SCHEME" == ViewerIOS ]]; then python3 scripts/check_app_clip.py --exported "$app" || return 1; fi
-  if [[ $WIDGETS == 1 ]]; then python3 scripts/check_studio_widgets.py --signed "$app" || return 1; fi
-}
-
-# Studio's widgets are an extension with its own app ID and an App Group, which on iPhone has to exist on Apple's
-# developer site (docs/RELEASING.md, "Studio's widgets"). So Studio is first signed with them and nothing uploaded; when
-# Apple refuses, or the repository variable STUDIO_WIDGETS is "off", Studio ships without its widgets and the run says so.
-# Studio then has no widgets page either. An extension that was built wrong still fails the run: that is our own fault.
-WIDGETS=0
-settle_widgets() {
-  local app reason
-  app=$(archived_app)
-  python3 scripts/check_studio_widgets.py --signed "$app"
-  if [[ "${AUN_STUDIO_WIDGETS:-}" == off ]]; then
-    reason="the repository variable STUDIO_WIDGETS is off"
-  else
-    export_options app-store-connect export
-    WIDGETS=1
-    # A subshell: check_export leaves the script when it finds nothing.
-    if export_archive && (check_export); then
-      rm -rf "$WORK/export" "$WORK/exported"
-      return 0
-    fi
-    WIDGETS=0
-    reason="Apple did not sign the widget extension or its App Group (see the error above, and docs/RELEASING.md, Studio's widgets)"
-  fi
-  echo "::warning title=$SCHEME $CONFIG ships without widgets::$reason"
-  rm -rf "$WORK/export" "$WORK/exported"
-  python3 scripts/check_studio_widgets.py --remove "$app"
-  python3 scripts/adhoc_sign_archive.py --without-app-groups "$ARCHIVE" "${COMMON[@]}" -scheme "$SCHEME" \
-    -destination "$DEST" DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
-  python3 scripts/check_studio_widgets.py --absent "$app"
 }
 
 # A release build must not have made a development certificate (the count is read before and after).
@@ -167,8 +101,6 @@ check_dev_certificates() {
   echo "development certificates: ${DEV_CERTS_BEFORE:-?} before, ${after:-?} after"
 }
 
-# The .app inside an archive.
-archived_app() { echo "$ARCHIVE/Products/Applications/$(ls "$ARCHIVE/Products/Applications" | head -1)"; }
 # Its Info.plist (macOS apps keep it under Contents/).
 app_plist() {
   local app
@@ -188,7 +120,9 @@ if [[ $SIGNED == 1 ]]; then
   # No development signing (it needs a development certificate, and for tvOS a registered Apple TV): the export
   # does all the signing with App Store distribution signing.
   archive_for_distribution
-  if [[ "$SCHEME" == Studio* ]]; then settle_widgets; fi
+  if [[ "$SCHEME" == Studio* ]]; then
+    settle_widgets "$([[ "${AUN_STUDIO_WIDGETS:-}" != off ]] || echo "the repository variable STUDIO_WIDGETS is off")"
+  fi
   # Without an App Store Connect app record the upload fails with "Error Downloading App Information"; name the
   # record to create instead (scripts/asc_app_records.py, read-only). Each app is its own job, so the others go on.
   BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$(app_plist)")
@@ -216,7 +150,7 @@ else
   xcodebuild archive "${COMMON[@]}" -scheme "$SCHEME" -destination "$DEST" \
     -archivePath "$ARCHIVE" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
   if [[ "$SCHEME" == ViewerIOS ]]; then python3 scripts/check_app_clip.py "$(archived_app)"; fi
-  if [[ "$SCHEME" == StudioIOS ]]; then python3 scripts/check_studio_widgets.py "$(archived_app)"; fi
+  if [[ "$SCHEME" == StudioIOS ]]; then python3 scripts/check_widgets.py "$(archived_app)"; fi
   ditto -c -k --keepParent "$ARCHIVE" "$OUT/$FILE$SUFFIX-$VERSION-$OS-unsigned.xcarchive.zip"
 fi
 # The archive must be the brand this release is for, whatever brand the project was last generated for.

@@ -499,8 +499,6 @@ public struct AdminServices: Sendable {
     public var alerts: any AdminAlertServicing
     /// The whole app instead of the review queue alone: with fixtures and in QA builds, until it has been tried there.
     public var isWhole: Bool
-    /// Whether this build has widgets to set up.
-    public var hasWidgets: Bool
 
     public init(
         accounts: any AccountServicing, review: any ReviewServicing, push: any PushRegistering,
@@ -511,7 +509,7 @@ public struct AdminServices: Sendable {
         decisions: any AdminDecisionServicing = SampleAdminDecisions(), checks: any AdminCheckServicing = SampleAdminChecks(),
         work: any AdminWorkServicing = SampleAdminWork(),
         people: any AdminPeopleServicing = SampleAdminPeople(), alerts: any AdminAlertServicing = SampleAdminAlerts(),
-        isWhole: Bool = false, hasWidgets: Bool = true
+        isWhole: Bool = false
     ) {
         self.accounts = accounts
         self.review = review
@@ -527,7 +525,6 @@ public struct AdminServices: Sendable {
         self.people = people
         self.alerts = alerts
         self.isWhole = isWhole
-        self.hasWidgets = hasWidgets
     }
 }
 

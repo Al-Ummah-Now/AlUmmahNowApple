@@ -192,7 +192,7 @@ struct StudioWidgetUpdaterTests {
         #expect(desk.asked.withLock { $0 }.count == asked)
         await updater.refresh(force: true)
         #expect(desk.asked.withLock { $0 }.count == asked + 1)
-        #expect((1...8).map(StudioWidgetUpdater.pause) == [60, 120, 240, 480, 960, 1920, 3600, 3600])
+        #expect((1...8).map(WidgetFrequency.pause) == [60, 120, 240, 480, 960, 1920, 3600, 3600])
         desk.failure.withLock { $0 = nil }
         await updater.refresh(force: true)
         #expect(!updater.hasFailed)

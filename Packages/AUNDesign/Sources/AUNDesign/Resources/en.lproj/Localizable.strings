@@ -2017,6 +2017,7 @@
 "widget.intent.period" = "Period";
 "widget.intent.days7" = "Last 7 days";
 "widget.intent.days28" = "Last 28 days";
+"widget.intent.days30" = "Last 30 days";
 "widget.intent.days90" = "Last 90 days";
 "widget.updates.title" = "Widgets";
 "widget.updates.heading" = "Update widgets";
@@ -3237,6 +3238,11 @@
 "admin.preset.minimal" = "Minimal";
 "admin.widgets.which" = "The widgets";
 "admin.widgets.presets" = "The overview shows";
+"admin.widgets.none" = "No widgets of this app on this device yet.";
+"admin.widgets.failed" = "The last update didn’t work. The app will try again.";
+"admin.widget.intent.title" = "Admin widget";
+"admin.widget.intent.about" = "The figures for the period you choose.";
+"admin.widget.intent.about.overview" = "Which numbers the overview shows.";
 "admin.meter.logs_events" = "Workers Logs events";
 "admin.meter.logpush_requests" = "Logpush-enabled requests";
 "admin.meter.d1_rows_read" = "D1 rows read";

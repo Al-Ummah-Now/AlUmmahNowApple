@@ -4,7 +4,7 @@ import plistlib
 import tempfile
 import unittest
 
-import check_studio_widgets as widgets
+import check_widgets as widgets
 
 TEAM = "TEAM123456"
 

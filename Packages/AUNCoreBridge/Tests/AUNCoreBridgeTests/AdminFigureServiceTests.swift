@@ -139,6 +139,28 @@ struct AdminFigureServiceTests {
         #expect(asked.all == ["visits=7", "visits=90", "videos=90", "cloud=1&costs=1", "content=30"])
     }
 
+    /// One request a period, and one more for the days before the curves.
+    @Test func allWidgetsTogetherAskOnceAPeriod() async throws {
+        let data = try recorded()
+        let asked = Asked()
+        let service = service { request in
+            asked.add(request)
+            return request.url?.query == "visits=90" ? (500, [:], Data()) : (200, [:], data)
+        }
+        let answers = try await service.widgets([7: [.visits, .users], 30: [.costs, .cloud, .attention]], .en)
+        #expect(Set(answers.keys) == [7, 30])
+        #expect(asked.all.sorted() == ["attention=1&cloud=1&costs=1", "users=7&visits=7", "visits=90"])
+        let longer = Asked()
+        let answering = self.service { request in
+            longer.add(request)
+            return (200, [:], data)
+        }
+        _ = try await answering.widgets([7: [.visits], 90: [.visits]], .en)
+        #expect(longer.all.sorted() == ["visits=7", "visits=90"], "the 90 days are asked for already")
+        let failing = self.service { _ in (503, [:], Data()) }
+        await #expect(throws: CoreError.http(status: 503)) { try await failing.widgets([30: [.costs]], .en) }
+    }
+
     /// A step-up answer is a 401 as well: it must not sign the person out.
     @Test func aSignInThatIsTooOldIsNotASignOut() {
         let http = AdminHTTP(accounts: FixtureAccountService(), session: .shared)

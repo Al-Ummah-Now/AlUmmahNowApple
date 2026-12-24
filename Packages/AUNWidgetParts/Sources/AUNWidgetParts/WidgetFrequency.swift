@@ -32,6 +32,11 @@ public enum WidgetFrequency: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// How long the app waits after readings that failed in a row: one minute, then two, four… up to an hour.
+    public static func pause(afterFailures failures: Int) -> TimeInterval {
+        min(3600, 60 * pow(2, Double(min(failures, 7) - 1)))
+    }
+
     /// The strings' key: `widget.updates.<name>` and `.about`.
     public var key: String { "widget.updates.\(rawValue)" }
 }
