@@ -234,8 +234,12 @@ struct AdminFaceView: View {
         } else {
             let most = face.chart != nil ? (face.stats.isEmpty ? 5 : 4) : 8
             VStack(spacing: face.chart == nil ? 7 : 4) {
-                ForEach(face.rows.prefix(most - step)) { line($0, detailed: face.chart == nil) }
+                ForEach(face.rows.prefix(most - step)) {
+                    // Without a chart the rows share the room, up to a height that still reads as one list.
+                    line($0, detailed: face.chart == nil).frame(maxHeight: face.chart == nil ? 36 : nil)
+                }
             }
+            .layoutPriority(1)
         }
     }
 
@@ -297,7 +301,9 @@ struct AdminFaceView: View {
         return HStack(alignment: .top, spacing: 14) {
             ForEach(0..<2, id: \.self) { index in
                 VStack(spacing: kind == .health ? 4 : 6) {
-                    ForEach(index == 0 ? rows.prefix(half) : rows.dropFirst(half)) { line($0, detailed: size == .large) }
+                    ForEach(index == 0 ? rows.prefix(half) : rows.dropFirst(half)) {
+                        line($0, detailed: size == .large).frame(maxHeight: kind == .health ? nil : 26)
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: kind == .health ? nil : .infinity, alignment: .top)
             }
