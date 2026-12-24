@@ -40,13 +40,8 @@
             .task {
                 if session.live == nil || (session.live?.channelID != channelID && session.live?.isOnAir != true) {
                     await renew()
-                } else if session.creatorTerms.gate == nil {
-                    await session.live?.openCamera()
                 }
                 await load()
-            }
-            .onChange(of: session.creatorTerms.gate == nil) { _, agreed in
-                if agreed { Task { await session.live?.openCamera() } }
             }
             .onDisappear {
                 let model = session.live
@@ -67,7 +62,6 @@
                 hasChatFeature: session.shows(.liveChat), onError: { session.note($0) })
             session.live = model
             await old?.close()
-            if session.creatorTerms.gate == nil { await model.openCamera() }
             await load()
         }
 
@@ -114,7 +108,7 @@
                 FanousCard {
                     VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
                         picture
-                        if model.isOnAir { onAir } else { devices }
+                        if model.isOnAir { onAir } else if model.isCameraOn { devices }
                     }
                 }
             } else if model.isOnAir {
@@ -152,20 +146,22 @@
         private var picture: some View {
             ZStack {
                 Color(theme.colors.heroStart)
-                model.capture?.preview
+                if model.isCameraOn { model.capture?.preview }
             }
             .aspectRatio(16 / 9, contentMode: .fit)
             .clipShape(FanousShape.rounded(theme.radius.lg))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(l10n("studio.live.picture"))
             .accessibilityAddTraits(.isImage)
+            .accessibilityHidden(!model.isCameraOn)
+            .overlay { if !model.isCameraOn || model.isCameraStarting { cameraOff } }
             .overlay(alignment: .topLeading) {
                 VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
                     HStack(spacing: FanousScale.spacingSm) {
                         if model.isOnAir {
                             LiveTimePill(model: model)
                             if let viewers = model.viewers { LiveViewersPill(viewers: viewers) }
-                        } else {
+                        } else if model.isCameraOn, !model.isCameraStarting {
                             LivePill { Text(l10n("studio.live.preview")) }
                         }
                     }
@@ -173,6 +169,23 @@
                 }
                 .padding(FanousScale.spacingMd)
             }
+        }
+
+        /// Nothing films or listens until this button is pressed.
+        private var cameraOff: some View {
+            VStack(spacing: FanousScale.spacingMd) {
+                Text(l10n(model.isCameraStarting ? "studio.live.camera.starting" : "studio.live.camera.off"))
+                    .fanousFont(.body).foregroundStyle(Color(theme.player.icon))
+                    .multilineTextAlignment(.center)
+                if model.isCameraStarting {
+                    ProgressView().controlSize(.small).tint(Color(theme.player.icon))
+                } else {
+                    Button(l10n("studio.live.camera.turnOn")) { Task { await model.openCamera() } }
+                        .buttonStyle(FanousButtonStyle(.primary))
+                        .accessibilityIdentifier("live-camera-on")
+                }
+            }
+            .padding(FanousScale.spacingLg)
         }
 
         private var devices: some View {
@@ -271,8 +284,10 @@
                 if let problem = refusal ?? model.shownProblem {
                     LiveProblemView(key: problem, opensSettings: refusal == nil && model.needsSettings)
                 }
+                let needsCamera = model.source == .device && !model.isCameraOn
+                if needsCamera, refusal == nil { LiveNote(text: l10n("studio.live.camera.needed")) }
                 GoLiveButton(model: model)
-                    .disabled(refusal != nil || (model.source == .encoder && model.ingest == nil))
+                    .disabled(refusal != nil || needsCamera || (model.source == .encoder && model.ingest == nil))
             }
             .disabled(model.isStarting)
         }

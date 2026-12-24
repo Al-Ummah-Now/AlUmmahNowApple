@@ -1863,6 +1863,10 @@
 "studio.live.titleRequired" = "أضف عنوانًا.";
 "studio.live.microphone.none" = "لا يوجد ميكروفون";
 "studio.live.camera.none" = "لا توجد كاميرا";
+"studio.live.camera.off" = "الكاميرا والميكروفون متوقفان.";
+"studio.live.camera.turnOn" = "تشغيل الكاميرا";
+"studio.live.camera.starting" = "جارٍ تشغيل الكاميرا…";
+"studio.live.camera.needed" = "شغّل الكاميرا لتبدأ البث.";
 "studio.live.soundLevel" = "مستوى الصوت";
 "studio.live.openSettings" = "فتح الإعدادات";
 "studio.live.source" = "مصدر الصورة";

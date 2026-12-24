@@ -159,6 +159,20 @@ struct LiveStudioModelTests {
         #expect(model.shownProblem == nil)
     }
 
+    @Test func choosingThisDeviceLeavesTheCameraOff() async {
+        let camera = SyntheticCamera()
+        let model = model(.encoder, camera: camera)
+        await model.use(.device)
+        #expect(model.source == .device)
+        #expect(!model.isCameraOn)
+        #expect(camera.handler.value == nil)
+        await model.openCamera()
+        #expect(model.isCameraOn && !model.isCameraStarting)
+        await model.use(.encoder)
+        #expect(!model.isCameraOn)
+        #expect(camera.handler.value == nil)
+    }
+
     @Test func withoutACameraOnlyAnEncoderIsLeft() async {
         let model = model(hasCamera: false)
         #expect(model.source == .encoder)

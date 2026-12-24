@@ -104,6 +104,15 @@ final class LiveStudioModel {
 
     /// Go live was pressed and nobody can watch yet.
     var isStarting: Bool { isBusy || (source == .device && broadcaster?.state == .preparing) }
+    /// The camera and microphone are on, or are being turned on.
+    var isCameraOn: Bool { broadcaster?.isCameraOpen == true }
+    var isCameraStarting: Bool {
+        guard isCameraOn else { return false }
+        return switch broadcaster?.state {
+        case .idle, .failed(.source): true
+        default: false
+        }
+    }
     var isEnding: Bool { broadcaster?.state == .ending || (stage == .onAir && isBusy) }
 
     /// Leaving now would take the stream off air, or leave it running with nobody at it.
@@ -161,6 +170,7 @@ final class LiveStudioModel {
         await loadControls()
     }
 
+    /// This device's camera stays off until it is asked for (`openCamera`).
     func use(_ source: Source) async {
         guard source != self.source, stage == .setup || stage == .encoder, !isStarting, !isEncoderStarted else { return }
         guard source == .encoder || capture != nil else { return }
@@ -169,7 +179,6 @@ final class LiveStudioModel {
         if source == .device {
             stopFollowing()
             ingest = nil
-            await openCamera()
         } else {
             await broadcaster?.closeCamera()
             isLit = false
