@@ -12,10 +12,12 @@ public final class StudioSession {
     public internal(set) var accounts: [StudioAccount] = []
     public private(set) var account: StudioAccount? { didSet { if account?.id != oldValue?.id { onAccountChange?() } } }
     /// Every channel the account can work in, owned first.
-    public private(set) var allChannels: [StudioChannel] = []
+    public internal(set) var allChannels: [StudioChannel] = []
     public private(set) var channelsState: ChannelsState = .idle
-    public private(set) var channel: StudioChannel?
-    private(set) var firstChannel: FirstChannelModel?
+    public internal(set) var channel: StudioChannel?
+    var firstChannel: FirstChannelModel?
+    /// The channels that invited this person (`Team/`).
+    let invitations = InvitationsModel()
     private(set) var channelReadError: String?
     public internal(set) var isSigningIn = false
     public private(set) var isAddingPasskey = false
@@ -52,7 +54,7 @@ public final class StudioSession {
     /// A link's channel that arrived before the channels were read.
     private var linkedChannelID: String?
     /// Monotonic generation counters that drop stale async completions across account/channel switches.
-    private var channelsGeneration = 0
+    var channelsGeneration = 0
     private var selectionGeneration = 0
     private var featuresGeneration = 0
     /// Waits between reads of the features after one fails, so one lost answer does not leave Upload hidden.
@@ -488,7 +490,6 @@ public final class StudioSession {
             if (error as? CoreError) == .signInRequired { notice = StudioNotice("studio.error.signIn") }
         }
     }
-
 }
 
 extension StudioSession {
@@ -584,9 +585,8 @@ extension StudioSession {
         accountState = uploads.accountBlocks[next.id]
     }
 
-    /// The current channel, then the last channel picked on this device, then the account's active channel, the main channel, an uploadable one,
-    /// then the first accessible channel.
-    private func preferredChannel() -> StudioChannel? {
+    /// The current channel, the last one picked on this device, the account's active one, the main one, an uploadable one, the first.
+    func preferredChannel() -> StudioChannel? {
         let eligible = channels
         let remembered = account.flatMap { defaults.string(forKey: Self.channelKey($0.id)) }
         for id in [channel?.id, remembered, account?.activeChannelID].compactMap({ $0 }) {
