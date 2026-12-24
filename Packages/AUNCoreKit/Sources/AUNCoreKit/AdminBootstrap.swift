@@ -60,7 +60,8 @@ public enum AdminBootstrap {
             accounts = FixtureAccountService()
         }
         let native = NativeReviewService(
-            adminAPI: environment.adminAPIBaseURL, videosAPI: environment.apiBaseURL, accounts: accounts)
+            adminAPI: environment.adminAPIBaseURL, videosAPI: environment.apiBaseURL, accounts: accounts,
+            servesAllStaff: isWhole(environment))
         let telemetry = CoreTelemetryService.live(
             environment: environment, bundle: bundle, defaults: defaults,
             userAgentPrefix: AdminApp.userAgent,
@@ -74,8 +75,12 @@ public enum AdminBootstrap {
             checks: NativeAdminChecks(adminAPI: environment.adminAPIBaseURL, accounts: accounts),
             work: NativeAdminWork(adminAPI: environment.adminAPIBaseURL, accounts: accounts),
             people: NativeAdminPeople(adminAPI: environment.adminAPIBaseURL, accounts: accounts),
-            alerts: NativeAdminAlerts(adminAPI: environment.adminAPIBaseURL, accounts: accounts))
+            alerts: NativeAdminAlerts(adminAPI: environment.adminAPIBaseURL, accounts: accounts),
+            isWhole: isWhole(environment), hasWidgets: false)
     }
+
+    /// Production keeps the review queue alone until the whole app has been tried against QA.
+    static func isWhole(_ environment: AppEnvironment) -> Bool { environment.name == "qa" }
 
     /// What reading the sample board answers with instead, if anything.
     private static func failure(_ defaults: UserDefaults) -> CoreError? {
