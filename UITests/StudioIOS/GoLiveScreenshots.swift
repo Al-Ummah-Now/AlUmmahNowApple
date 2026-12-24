@@ -46,13 +46,16 @@ extension StoreScreenshots {
                 shoot(weak, 36, "live-weak")
                 weak.terminate()
 
-                let encoder = launch(language, theme, scrollTo: nil)
-                encoder.openLive(language, card: "create-encoder")
-                encoder.typeLiveTitle(language)
-                encoder.tapLive("live-encoder-get")
-                XCTAssertTrue(encoder.live("live-key").waitForExistence(timeout: 15))
-                shoot(encoder, 37, "live-encoder")
-                encoder.terminate()
+                // OBS over RTMP, and over HTTPS.
+                for (index, name, mode) in [(37, "live-encoder", "normal"), (40, "live-encoder-https", "encoderHTTPS")] {
+                    let encoder = launch(language, theme, scrollTo: nil, extra: ["-AUNFixtureLive", mode])
+                    encoder.openLive(language, card: "create-encoder")
+                    encoder.typeLiveTitle(language)
+                    encoder.tapLive("live-encoder-get")
+                    XCTAssertTrue(encoder.live("live-key").waitForExistence(timeout: 15))
+                    shoot(encoder, index, name)
+                    encoder.terminate()
+                }
 
                 let refused = launch(language, theme, scrollTo: nil, extra: ["-AUNFixtureLive", "hoursUsed"])
                 open(refused, tab: language == "ar" ? "إنشاء" : "Create")
