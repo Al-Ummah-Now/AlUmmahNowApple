@@ -19,7 +19,7 @@ let package = Package(
             name: "AUNCoreBridgeTests", dependencies: ["AUNCoreBridge"],
             resources: [
                 .copy("Resources/app-update-versions.json"), .copy("Resources/admin-summary.json"),
-                .copy("Resources/admin-summary-moderator.json"),
+                .copy("Resources/admin-summary-moderator.json"), .copy("Resources/admin-qa-answers.json"),
             ]),
     ]
 )
