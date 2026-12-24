@@ -202,7 +202,7 @@ struct AdminFaceView: View {
             if face.headline != nil {
                 HStack(alignment: .center, spacing: 8) {
                     VStack(alignment: .leading, spacing: 0) {
-                        WidgetFigure(text: face.headline ?? "", role: .largeFigure)
+                        WidgetFigure(text: face.headline ?? "", role: .largeFigure, neverCut: true)
                         caption
                     }
                     Spacer(minLength: 0)
@@ -258,7 +258,7 @@ struct AdminFaceView: View {
         if let headline = face.headline {
             // A state in words is no number to shout.
             if headline.contains(where: \.isNumber) {
-                WidgetFigure(text: headline, role: role)
+                WidgetFigure(text: headline, role: role, neverCut: true)
             } else {
                 Text(headline).widgetText(.value, lines: 2).foregroundStyle(
                     face.isAlert ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textPrimary))

@@ -126,17 +126,20 @@ public struct WidgetFigure: View {
     @Environment(\.widgetTextScale) private var scale
     let text: String
     var role: WidgetTextRole = .figure
+    /// In large text too it grows smaller before it is cut: "$202.…" is another amount.
+    var neverCut = false
 
-    public init(text: String, role: WidgetTextRole = .figure) {
+    public init(text: String, role: WidgetTextRole = .figure, neverCut: Bool = false) {
         self.text = text
         self.role = role
+        self.neverCut = neverCut
     }
 
     public var body: some View {
         Text(attributed)
             .monospacedDigit()
             .lineLimit(1)
-            .minimumScaleFactor(role.shrink(0.5, scale))
+            .minimumScaleFactor(neverCut ? 0.4 : role.shrink(0.5, scale))
             .fixedSize(horizontal: false, vertical: scale > 1)
             .foregroundStyle(Fanous.textPrimary)
             .widgetAccentable()

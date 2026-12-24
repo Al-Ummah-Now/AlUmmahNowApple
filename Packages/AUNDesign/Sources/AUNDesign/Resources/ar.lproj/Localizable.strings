@@ -2891,7 +2891,7 @@
 "admin.job.why.pipeline_off" = "إعادة المحاولة والإلغاء متوقفان لهذا المسار.";
 "admin.job.why.actions_off" = "إعادة المحاولة والإلغاء متوقفان.";
 "admin.job.why.pending" = "هناك إجراء جارٍ على هذه المهمة.";
-"admin.jobEvent.with" = "%@: %@";
+"admin.jobEvent.with" = "\U200F%@: %@";
 "admin.causes.title" = "يحتاج إلى إصلاح";
 "admin.causes.none" = "لا أعطال";
 "admin.causes.none.message" = "كل ما فشل أُصلح أو أُغلق.";

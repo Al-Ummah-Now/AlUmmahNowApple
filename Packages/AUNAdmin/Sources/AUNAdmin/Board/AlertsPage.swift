@@ -108,6 +108,7 @@ private struct AlertSwitch: View {
             Toggle(isOn: Binding(get: isOn) { wanted in Task { await set(wanted) } }) {
                 HStack {
                     Text(title).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
                     if action.sending == id { ProgressView().controlSize(.small).tint(Fanous.accent) }
                 }
             }

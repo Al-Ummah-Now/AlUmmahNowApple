@@ -28,9 +28,15 @@ final class AdminWidgetFrames: XCTestCase {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["AUN_SCREENSHOTS"] == "1", "rendered by scripts/screenshots.sh")
     }
 
+    /// Both looks, `<name>-dark` and `<name>-light`.
     private func keep(_ view: some View, _ folder: String, _ name: String, scale: CGFloat? = nil) throws {
+        for dark in [true, false] { try keep(view, folder, "\(name)-\(dark ? "dark" : "light")", scale: scale, dark: dark) }
+    }
+
+    private func keep(_ view: some View, _ folder: String, _ name: String, scale: CGFloat? = nil, dark: Bool) throws {
         let attachment = XCTAttachment(
-            data: try FrameImage.render(view, scale: scale ?? self.scale), uniformTypeIdentifier: "public.png")
+            data: try FrameImage.render(view.environment(\.framesAreDark, dark), scale: scale ?? self.scale),
+            uniformTypeIdentifier: "public.png")
         attachment.name = "widgetframe__\(platform)-\(folder)__\(name)"
         attachment.lifetime = .keepAlways
         add(attachment)
@@ -64,7 +70,7 @@ final class AdminWidgetFrames: XCTestCase {
                     try keep(
                         ComposedScene(size: CGSize(width: 440, height: 520), arabic: arabic) {
                             AdminLockScreen(language: language, board: board)
-                        }, "1-in-place", "composed-lock-\(name)")
+                        }, "1-in-place", "composed-lock-\(name)", dark: true)
                 #endif
             }
         }
@@ -85,7 +91,7 @@ final class AdminWidgetFrames: XCTestCase {
             let presets = HStack(alignment: .top, spacing: 18) {
                 ForEach(AdminWidgetPreset.allCases, id: \.self) { self.frame(.overview, .large, language, preset: $0) }
             }
-            try keep(presets.padding(24).background(AdminFrames.wall), "2-each-widget", "presets-\(language.rawValue)", scale: 2)
+            try keep(presets.padding(24).background(FrameWall()), "2-each-widget", "presets-\(language.rawValue)", scale: 2)
         }
     }
 
@@ -126,7 +132,7 @@ final class AdminWidgetFrames: XCTestCase {
                 ForEach(states.indices, id: \.self) { index in
                     let (name, kind, state, now) = states[index]
                     HStack(alignment: .center, spacing: 16) {
-                        Text(verbatim: name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
+                        Text(verbatim: name).font(.system(size: 13, weight: .semibold)).foregroundStyle(FrameInk())
                             .frame(width: 130, alignment: .leading)
                         ForEach([WidgetSize.small, .medium], id: \.self) { size in
                             FramedAdminWidget(
@@ -135,7 +141,7 @@ final class AdminWidgetFrames: XCTestCase {
                     }
                 }
             }
-            try keep(sheet.padding(24).background(AdminFrames.wall), "4-states", "states-\(language.rawValue)", scale: 2)
+            try keep(sheet.padding(24).background(FrameWall()), "4-states", "states-\(language.rawValue)", scale: 2)
         }
     }
 
@@ -158,14 +164,13 @@ final class AdminWidgetFrames: XCTestCase {
                 }
             }
         }
-        .padding(24).background(AdminFrames.wall)
+        .padding(24).background(FrameWall())
     }
 }
 
 @MainActor
 enum AdminFrames {
     static let now = ISO8601DateFormatter().date(from: "2026-12-24T09:41:45Z")!
-    static let wall = Color(white: 0.12)
 
     static func figures(_ language: AppLanguage, _ state: AdminSampleBoard.State) -> AdminFigures {
         AdminSampleBoard.figures(language, state: state, now: now)
@@ -177,8 +182,26 @@ enum AdminFrames {
         playback: .forbidden, newsletter: .forbidden, content: .forbidden, site: .forbidden, live: .forbidden, jobs: .forbidden)
 }
 
+extension EnvironmentValues {
+    /// The look a picture is drawn in.
+    @Entry var framesAreDark = true
+}
+
+/// What a sheet of widgets lies on.
+private struct FrameWall: View {
+    @Environment(\.framesAreDark) private var dark
+
+    var body: some View { Color(white: dark ? 0.12 : 0.84) }
+}
+
+/// The names on a sheet.
+private struct FrameInk: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color { environment.framesAreDark ? .white : .black }
+}
+
 /// A widget as the system frames it: its own ground and margins in the given box.
 struct FramedAdminWidget: View {
+    @Environment(\.framesAreDark) private var dark
     let kind: AdminWidgetKind
     let size: WidgetSize
     let language: AppLanguage
@@ -196,13 +219,13 @@ struct FramedAdminWidget: View {
             .background {
                 if !size.isAccessory {
                     AdminWidgetView.ground(size)
-                        .modifier(WidgetLook(language: language, theme: FanousTheme(.fallback, dark: true)))
+                        .modifier(WidgetLook(language: language, theme: FanousTheme(.fallback, dark: dark)))
                         .modifier(WidgetTextScale())
                 }
             }
             .containerShape(shape)
             .clipShape(size.isAccessory ? AnyShape(Rectangle()) : AnyShape(shape))
-            .environment(\.colorScheme, .dark)
+            .environment(\.colorScheme, dark ? .dark : .light)
             .environment(\.hasWidgetLinks, false)
     }
 }
@@ -227,6 +250,7 @@ extension AdminScreen {
 }
 
 struct AdminPhone: AdminScreen {
+    @Environment(\.framesAreDark) private var dark
     let language: AppLanguage
     let board: AdminSampleBoard.State
     let page: Int
@@ -235,7 +259,7 @@ struct AdminPhone: AdminScreen {
 
     var body: some View {
         ZStack(alignment: .top) {
-            FrameWallpaper(dark: true)
+            FrameWallpaper(dark: dark)
             VStack(spacing: 24) {
                 clock.font(.system(size: 17, weight: .semibold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 52).padding(.top, 22).padding(.bottom, 6)
@@ -294,6 +318,7 @@ struct AdminLockScreen: AdminScreen {
 }
 
 struct AdminDesktop: AdminScreen {
+    @Environment(\.framesAreDark) private var dark
     let language: AppLanguage
     let board: AdminSampleBoard.State
 
@@ -301,7 +326,7 @@ struct AdminDesktop: AdminScreen {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            FrameWallpaper(dark: true)
+            FrameWallpaper(dark: dark)
             Rectangle().fill(.black.opacity(0.25)).frame(height: 28)
             HStack(alignment: .top, spacing: 20) {
                 VStack(spacing: 20) {
