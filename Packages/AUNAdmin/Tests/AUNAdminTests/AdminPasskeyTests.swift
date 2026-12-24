@@ -32,6 +32,49 @@ struct AdminPasskeyTests {
         #expect(session.passkeyDialog == nil)
     }
 
+    /// Signed in, unlocked, and then told that the account needs a passkey.
+    private func atThePasskeyPage() async -> AdminSession {
+        let session = session(signedIn: true)
+        await session.start()
+        await session.unlock(reason: "test")
+        try? await session.services.push.register(
+            installID: "install-test-1", token: "aa", platform: "ios", locale: "en", appVersion: "1")
+        session.passkeyIsNeeded()
+        #expect(session.phase == .needsPasskey)
+        return session
+    }
+
+    /// An answer that comes after the app has locked itself must not open it.
+    @Test func theLockStaysWhenAPasskeyIsNeeded() async {
+        let locked = session(signedIn: true)
+        await locked.start()
+        locked.passkeyIsNeeded()
+        #expect(locked.phase == .locked)
+        let signedOut = session()
+        await signedOut.start()
+        signedOut.passkeyIsNeeded()
+        #expect(signedOut.phase == .signedOut)
+    }
+
+    @Test func someoneElsesPasskeyReplacesTheAccountBefore() async throws {
+        let session = await atThePasskeyPage()
+        await session.signInWithPasskey()
+        #expect(session.account?.id == "fixture-account-1")
+        #expect(session.phase == .ready)
+        #expect(try await session.services.accounts.accounts().map(\.id) == ["fixture-account-1"])
+        let review = try #require(session.services.push as? FixtureReviewService)
+        #expect(await review.registeredInstalls.isEmpty)
+    }
+
+    @Test func anAccountThatCannotBeSignedOutKeepsTheOtherOut() async throws {
+        let session = await atThePasskeyPage()
+        let accounts = try #require(session.services.accounts as? FixtureAccountService)
+        await accounts.fail(switching: CoreError.http(status: 0))
+        await session.signInWithPasskey()
+        #expect((session.account?.id, session.phase) == ("fx-reviewer", .needsPasskey))
+        #expect(await accounts.accounts().map(\.id) == ["fx-reviewer"])
+    }
+
     @Test func passkeySignInNeedsADevicePasscodeToo() async {
         let session = session(passcode: false)
         await session.start()
