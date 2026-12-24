@@ -164,7 +164,12 @@ private struct TeamFrames {
         XCTAssertTrue(tabs.waitForExistence(timeout: 20))
         let named = tabs.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).firstMatch
         if named.waitForExistence(timeout: 5) {
-            press(named)
+            #if os(macOS)
+                // XCTest finds no hit point on a segment, so the mouse goes to its middle.
+                named.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+            #else
+                press(named)
+            #endif
         } else {
             press(tabs.descendants(matching: .any).element(boundBy: 1))
         }
