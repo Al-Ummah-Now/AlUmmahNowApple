@@ -3,10 +3,12 @@ import AUNDesign
 import AUNWidgetParts
 import SwiftUI
 
-/// What failed and why, with Retry; and the server's jobs.
+/// What failed and why, with Retry; and the site's jobs.
 struct ErrorsPage: View {
     @Environment(\.l10n) private var l10n
     @Bindable var model: BoardModel
+
+    private var work: WorkModel { model.work }
 
     var body: some View {
         BoardPage(columns: model.showsJobs) {
@@ -15,31 +17,62 @@ struct ErrorsPage: View {
                     JobsCard(jobs: jobs)
                     PipelinesCard(pipelines: jobs.pipelines)
                 }
-                JobList(model: model)
-            } else if model.causes.isEmpty {
-                NothingCard(icon: "checkmark.seal", title: l10n("admin.causes.none"), message: l10n("admin.causes.none.message"))
+                FetchedContent(source: work.jobs, retry: { await work.loadJobs() }) { JobList(list: $0, model: model) }
             } else {
-                ForEach(model.causes) { cause in CauseCard(cause: cause, model: model) }
+                FetchedContent(source: work.causes, retry: { await work.loadCauses() }) { causes($0) }
             }
         }
+        .refreshable { await load() }
+        .task(id: model.showsJobs) { await load(ifOlderThan: 30) }
         .safeAreaInset(edge: .top, spacing: 0) {
             if model.access.seesErrors, model.access.seesJobs { filter }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("page-errors")
     }
 
+    private func load(ifOlderThan seconds: TimeInterval = 0) async {
+        if model.showsJobs {
+            await model.loadOverview(ifOlderThan: seconds)
+            await work.loadJobs(ifOlderThan: seconds)
+        } else {
+            await work.loadCauses(ifOlderThan: seconds)
+        }
+    }
+
+    @ViewBuilder private func causes(_ list: AdminCauseList) -> some View {
+        if list.causes.isEmpty {
+            NothingCard(icon: "checkmark.seal", title: l10n("admin.causes.none"), message: l10n("admin.causes.none.message"))
+        } else {
+            ForEach(list.causes) { cause in CauseCard(cause: cause, work: work) { model.show(.cause(cause.id)) } }
+            if list.total > list.causes.count { MoreLine() }
+        }
+    }
+
     private var filter: some View {
-        ChoiceChips(
+        let waiting = Dictionary(model.waiting.map { ($0.kind, $0.count) }, uniquingKeysWith: { first, _ in first })
+        return ChoiceChips(
             choices: [
                 .init(
                     value: false, title: l10n("admin.causes.title"), icon: "exclamationmark.triangle",
-                    count: DisplayFormat.number(model.causes.count, l10n.language), identifier: "errors-causes"),
+                    count: DisplayFormat.number(work.causes.value?.total ?? waiting[.errors] ?? 0, l10n.language),
+                    identifier: "errors-causes"),
                 .init(
                     value: true, title: l10n("admin.jobs.title"), icon: "gearshape.arrow.triangle.2.circlepath",
-                    count: DisplayFormat.number(model.board.jobs.count, l10n.language), identifier: "errors-jobs"),
+                    count: DisplayFormat.number(work.jobs.value?.failed ?? waiting[.jobs] ?? 0, l10n.language),
+                    identifier: "errors-jobs"),
             ], selection: $model.showsJobs
         )
         .background { FanousSurfaceKind(kind: .page, shape: .rect) }
+    }
+}
+
+/// Under a list that is not all there is.
+struct MoreLine: View {
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        Text(l10n("admin.list.more")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+            .frame(maxWidth: .infinity).padding(.vertical, FanousScale.spacingSm).accessibilityIdentifier("list-more")
     }
 }
 
@@ -47,264 +80,168 @@ struct ErrorsPage: View {
 private struct CauseCard: View {
     @Environment(\.l10n) private var l10n
     let cause: AdminCause
-    let model: BoardModel
+    let work: WorkModel
+    let open: () -> Void
 
     var body: some View {
         FanousCard {
-            Button {
-                model.show(.cause(cause.id))
-            } label: {
+            Button(action: open) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(cause.part).fanousFont(.caption).foregroundStyle(Fanous.accent)
+                        Text(l10n.reason("admin.part", cause.app)).fanousFont(.caption).foregroundStyle(Fanous.accent)
                         Spacer()
-                        Text(Figures.ago(cause.lastSeen, model.board.figures.asOf, l10n.language)).fanousFont(.caption)
+                        Text(Figures.ago(cause.lastSeen, .now, l10n.language)).fanousFont(.caption)
                             .foregroundStyle(Fanous.textMuted)
                     }
                     HStack(alignment: .firstTextBaseline) {
-                        Text(cause.title).fanousFont(.body).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary)
+                        Text(cause.name(l10n)).fanousFont(.body).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary)
                         Spacer(minLength: FanousScale.spacingSm)
                         Chevron()
                     }
-                    Text(cause.reason).fanousFont(.label).foregroundStyle(Fanous.textSecondary)
+                    Text(cause.why(l10n)).fanousFont(.label).foregroundStyle(Fanous.textSecondary)
                 }
                 .multilineTextAlignment(.leading).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("cause-\(cause.id)")
         } status: {
-            Text(cause.state(l10n)).fanousFont(.label)
-                .foregroundStyle(Fanous.textSecondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(cause.state(l10n)).fanousFont(.label).foregroundStyle(Fanous.textSecondary)
+                RefusalLine(id: cause.id, action: work.action)
+            }
         } actions: {
-            CauseActions(cause: cause, model: model)
+            CauseActions(cause: cause, work: work, isWhole: false)
         }
     }
 }
 
-extension AdminCause {
-    /// "5 items stopped · 3 can be tried again": the second part only when it is not all of them.
-    func state(_ l10n: L10n) -> String {
-        let some = retryable > 0 && retryable < count ? DisplayFormat.counted(retryable, "admin.cause.some", l10n) : nil
-        return DisplayFormat.meta([DisplayFormat.counted(count, "admin.cause.items", l10n), some], l10n.language)
-    }
-
-    /// "Retry all 5", or "Retry 3" when only those can be.
-    func retryTitle(_ l10n: L10n) -> String {
-        DisplayFormat.counted(retryable, retryable < count ? "admin.cause.retrySome" : "admin.cause.retry", l10n)
-    }
-}
-
+/// Try again, where that can be; and "fixed", asked again first because it closes everything the cause stopped.
 private struct CauseActions: View {
     @Environment(\.l10n) private var l10n
     let cause: AdminCause
-    let model: BoardModel
+    let work: WorkModel
+    /// On the cause's own page both are there.
+    let isWhole: Bool
+    @State private var asks = false
 
     var body: some View {
-        if cause.retryable > 0 {
-            Button {
-                model.finish(cause.id, l10n("admin.cause.retried", cause.title), l10n)
-            } label: {
-                Label(cause.retryTitle(l10n), systemImage: "arrow.clockwise")
+        HStack(spacing: FanousScale.spacingSm) {
+            if cause.canRetry > 0 {
+                Button {
+                    Task { await work.retry(cause, l10n) }
+                } label: {
+                    SendingLabel(isSending: work.action.sending == cause.id) {
+                        Label(cause.retryTitle(l10n), systemImage: "arrow.clockwise")
+                    }
+                }
+                .buttonStyle(FanousButtonStyle(.primary))
+                .accessibilityIdentifier("cause-retry")
             }
-            .buttonStyle(FanousButtonStyle(.primary))
-            .accessibilityIdentifier("cause-retry")
-        } else {
-            Button(l10n("admin.cause.close")) { model.finish(cause.id, l10n("admin.cause.closed", cause.title), l10n) }
-                .buttonStyle(FanousButtonStyle(.secondary))
-                .accessibilityIdentifier("cause-close")
+            if isWhole || (cause.canRetry == 0 && cause.retrying == 0) {
+                Button(l10n("admin.cause.close")) { asks = true }
+                    .buttonStyle(FanousButtonStyle(.secondary))
+                    .accessibilityIdentifier("cause-close")
+            }
+        }
+        .disabled(work.action.sending != nil)
+        .confirmationDialog(
+            DisplayFormat.counted(cause.count, "admin.cause.close.ask", l10n), isPresented: $asks, titleVisibility: .visible
+        ) {
+            Button(l10n("admin.cause.close")) { Task { await work.close(cause, l10n) } }
+            Button(l10n("common.cancel"), role: .cancel) {}
+        } message: {
+            Text(l10n("admin.cause.close.about"))
+        }
+    }
+}
+
+/// A button's words, with a spinner in their place while the server is asked.
+struct SendingLabel<Words: View>: View {
+    @Environment(\.l10n) private var l10n
+    let isSending: Bool
+    @ViewBuilder let words: Words
+
+    var body: some View {
+        ZStack {
+            words.opacity(isSending ? 0 : 1)
+            if isSending { ProgressView().accessibilityLabel(l10n("common.loading")) }
         }
     }
 }
 
 struct CausePage: View {
     @Environment(\.l10n) private var l10n
-    let cause: AdminCause
-    let model: BoardModel
+    let id: String
+    let work: WorkModel
 
     var body: some View {
         BoardPage(columns: false) {
-            VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-                Text(cause.part).fanousFont(.label).foregroundStyle(Fanous.accent)
-                Text(cause.title).fanousFont(.headline).foregroundStyle(Fanous.textPrimary).accessibilityAddTraits(.isHeader)
-            }
-            BoardCard(title: l10n("admin.cause.why"), icon: "questionmark.circle") {
-                Text(cause.reason).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
-            }
-            HStack {
-                CauseActions(cause: cause, model: model)
-                if cause.retryable > 0 {
-                    Button(l10n("admin.cause.close")) {
-                        model.finish(cause.id, l10n("admin.cause.closed", cause.title), l10n)
-                    }
-                    .buttonStyle(FanousButtonStyle(.secondary))
+            FetchedContent(source: work.causes, retry: { await work.loadCauses() }) { list in
+                if let cause = list.causes.first(where: { $0.id == id }) {
+                    facts(cause)
+                } else {
+                    NothingCard(
+                        icon: "checkmark.seal", title: l10n("admin.cause.gone"), message: l10n("admin.cause.gone.message")
+                    )
+                    .accessibilityElement(children: .contain).accessibilityIdentifier("cause-gone")
                 }
             }
-            BoardCard(
-                title: l10n("admin.cause.stopped"), icon: "film.stack", note: DisplayFormat.number(cause.count, l10n.language)
-            ) {
-                VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-                    ForEach(cause.items, id: \.self) { item in
-                        if item != cause.items.first { BoardDivider() }
-                        Text(item).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
-                    }
-                    if cause.count > cause.items.count {
-                        Text(DisplayFormat.counted(cause.count - cause.items.count, "admin.andMore", l10n)).fanousFont(.caption)
-                            .foregroundStyle(Fanous.textMuted)
-                    }
-                }
-            }
-            BoardCard(title: l10n("admin.facts"), icon: "info.circle") {
-                let now = model.board.figures.asOf
-                FactLine(name: l10n("admin.cause.times"), value: DisplayFormat.number(cause.times, l10n.language))
-                FactLine(name: l10n("admin.cause.first"), value: Figures.ago(cause.firstSeen, now, l10n.language))
-                FactLine(name: l10n("admin.cause.last"), value: Figures.ago(cause.lastSeen, now, l10n.language))
-                FactLine(
-                    name: l10n("admin.cause.retryable"),
-                    value: l10n(
-                        "admin.meter.of", DisplayFormat.number(cause.retryable, l10n.language),
-                        DisplayFormat.number(cause.count, l10n.language)))
-            }
+        }
+        .refreshable { await work.loadCauses() }
+        .task {
+            work.action.forgetRefusal()
+            await work.loadCauses(ifOlderThan: 30)
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("page-cause")
     }
-}
 
-/// Which kinds of work are busy.
-private struct PipelinesCard: View {
-    @Environment(\.l10n) private var l10n
-    let pipelines: [AdminPipeline]
-
-    var body: some View {
-        if !pipelines.isEmpty {
-            BoardCard(title: l10n("admin.pipelines"), icon: "square.stack.3d.up") {
-                DividedRows(items: pipelines) { pipeline in
-                    HStack {
-                        Text(l10n("admin.pipeline.\(pipeline.id)")).foregroundStyle(Fanous.textPrimary)
-                        Spacer()
-                        Text(counts(pipeline)).foregroundStyle(
-                            pipeline.failed > 0 ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textSecondary))
-                    }
-                    .fanousFont(.label)
-                    .accessibilityElement(children: .combine)
-                }
-            }
+    @ViewBuilder private func facts(_ cause: AdminCause) -> some View {
+        VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+            Text(l10n.reason("admin.part", cause.app)).fanousFont(.label).foregroundStyle(Fanous.accent)
+            Text(cause.name(l10n)).fanousFont(.headline).foregroundStyle(Fanous.textPrimary).accessibilityAddTraits(.isHeader)
         }
-    }
-
-    private func counts(_ pipeline: AdminPipeline) -> String {
-        let parts = [("failed", pipeline.failed), ("running", pipeline.running), ("queued", pipeline.queued)]
-        return DisplayFormat.meta(
-            parts.filter { $0.1 > 0 }.map {
-                "\(DisplayFormat.number($0.1, l10n.language)) \(l10n("admin.job.\($0.0)"))"
-            }, l10n.language)
-    }
-}
-
-private struct JobList: View {
-    @Environment(\.l10n) private var l10n
-    let model: BoardModel
-
-    var body: some View {
-        let jobs = model.board.jobs.filter { !model.answered.contains($0.id) }
-        BoardCard(title: l10n("admin.jobs.list"), icon: "list.bullet") {
-            if jobs.isEmpty {
-                Text(l10n("admin.jobs.none")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
-            } else {
-                DividedRows(items: jobs) { job in
-                    BoardRow(
-                        icon: job.state.icon, title: job.title,
-                        detail: DisplayFormat.meta(
-                            [l10n("admin.pipeline.\(job.pipeline)"), job.reason ?? job.channel], l10n.language),
-                        isAlert: job.state == .failed, action: { model.show(.job(job.id)) }
-                    ) {
-                        if let progress = job.progress {
-                            Text(DisplayFormat.percent(progress, l10n.language)).fanousFont(.label).monospacedDigit()
-                                .foregroundStyle(Fanous.textPrimary)
-                        }
-                    }
-                    .accessibilityIdentifier("job-\(job.id)")
-                }
-            }
-        }
-    }
-}
-
-extension AdminJob.State {
-    var icon: String {
-        switch self {
-        case .failed: "exclamationmark.triangle"
-        case .running: "play.circle"
-        case .queued: "tray"
-        case .waiting: "clock"
-        }
-    }
-}
-
-struct JobPage: View {
-    @Environment(\.l10n) private var l10n
-    let job: AdminJob
-    let model: BoardModel
-
-    var body: some View {
-        BoardPage(columns: false) {
+        BoardCard(title: l10n("admin.cause.why"), icon: "questionmark.circle") {
             VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-                Label(l10n("admin.job.\(job.state.rawValue)"), systemImage: job.state.icon).fanousFont(.label)
-                    .foregroundStyle(job.state == .failed ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.accent))
-                Text(job.title).fanousFont(.headline).foregroundStyle(Fanous.textPrimary).accessibilityAddTraits(.isHeader)
-                Text(DisplayFormat.meta([l10n("admin.pipeline.\(job.pipeline)"), job.channel], l10n.language)).fanousFont(.body)
-                    .foregroundStyle(Fanous.textSecondary)
-            }
-            if let reason = job.reason {
-                BoardCard(title: l10n("admin.cause.why"), icon: "questionmark.circle") {
-                    Text(reason).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
+                Text(cause.why(l10n)).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
+                if let words = cause.reason, words != cause.why(l10n) {
+                    // The site's own words, in English.
+                    Text(words).fanousFont(.caption).foregroundStyle(Fanous.textMuted).textSelection(.enabled)
+                        .environment(\.layoutDirection, .leftToRight)
                 }
             }
-            if job.state == .failed {
-                Button {
-                    model.finish(job.id, l10n("admin.job.retried", job.title), l10n)
-                } label: {
-                    Label(l10n("admin.job.retry"), systemImage: "arrow.clockwise")
-                }
-                .buttonStyle(FanousButtonStyle(.primary)).accessibilityIdentifier("job-retry")
-            } else {
-                Button {
-                    model.finish(job.id, l10n("admin.job.cancelled", job.title), l10n)
-                } label: {
-                    Label(l10n("admin.job.cancel"), systemImage: "stop.circle")
-                }
-                .buttonStyle(FanousButtonStyle(.secondary)).accessibilityIdentifier("job-cancel")
-            }
-            if let progress = job.progress {
-                BoardCard(
-                    title: l10n("admin.job.progress"), icon: "hourglass", note: DisplayFormat.percent(progress, l10n.language)
-                ) {
-                    MeterBar(share: progress)
-                }
-            }
-            if !job.lines.isEmpty {
-                BoardCard(title: l10n("admin.job.log"), icon: "list.bullet.rectangle") {
-                    VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-                        ForEach(job.lines) { line in
-                            HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingMd) {
-                                Text(Figures.time(line.at, l10n.language)).monospacedDigit().foregroundStyle(Fanous.textMuted)
-                                Text(line.text).foregroundStyle(Fanous.textPrimary)
-                            }
-                            .fanousFont(.label)
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                }
-            }
-            BoardCard(title: l10n("admin.facts"), icon: "info.circle") {
-                FactLine(
-                    name: l10n("admin.job.attempt"),
-                    value: l10n(
-                        "admin.job.attemptOf", DisplayFormat.number(job.attempt, l10n.language),
-                        DisplayFormat.number(job.attempts, l10n.language)))
-                FactLine(
-                    name: l10n("admin.job.updated"), value: Figures.ago(job.updatedAt, model.board.figures.asOf, l10n.language))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+            RefusalLine(id: cause.id, action: work.action)
+            CauseActions(cause: cause, work: work, isWhole: true)
+            if cause.retrying > 0 {
+                Label(DisplayFormat.counted(cause.retrying, "admin.cause.retrying", l10n), systemImage: "arrow.clockwise")
+                    .fanousFont(.label).foregroundStyle(Fanous.textSecondary)
             }
         }
-        .accessibilityElement(children: .contain).accessibilityIdentifier("page-job")
+        BoardCard(title: l10n("admin.cause.stopped"), icon: "film.stack", note: DisplayFormat.number(cause.count, l10n.language))
+        {
+            VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+                ForEach(cause.items) { item in
+                    if item.id != cause.items.first?.id { BoardDivider() }
+                    Text(DisplayFormat.meta([item.kind.flatMap { l10n.found("admin.item.\($0)") }, item.name], l10n.language))
+                        .fanousFont(.body).foregroundStyle(Fanous.textPrimary)
+                }
+                if cause.count > cause.items.count {
+                    Text(DisplayFormat.counted(cause.count - cause.items.count, "admin.andMore", l10n)).fanousFont(.caption)
+                        .foregroundStyle(Fanous.textMuted)
+                }
+            }
+        }
+        BoardCard(title: l10n("admin.facts"), icon: "info.circle") {
+            FactLine(name: l10n("admin.cause.times"), value: DisplayFormat.number(cause.times, l10n.language))
+            FactLine(name: l10n("admin.cause.first"), value: Figures.ago(cause.firstSeen, .now, l10n.language))
+            FactLine(name: l10n("admin.cause.last"), value: Figures.ago(cause.lastSeen, .now, l10n.language))
+            FactLine(
+                name: l10n("admin.cause.retryable"),
+                value: l10n(
+                    "admin.meter.of", DisplayFormat.number(cause.retryable, l10n.language),
+                    DisplayFormat.number(cause.count, l10n.language)))
+        }
     }
 }

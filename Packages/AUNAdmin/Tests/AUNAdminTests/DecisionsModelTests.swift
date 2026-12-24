@@ -54,7 +54,7 @@ struct DecisionsModelTests {
 
     private func model(_ roles: [String] = ["super_admin"], permissions: [String] = []) async -> DecisionsModel {
         let model = DecisionsModel(
-            service: server, checks: SampleAdminChecks(),
+            service: server, checks: SampleAdminChecks(), action: ServerAction { _ in },
             access: AdminAccess(StaffProfile(userID: "u", roles: roles, permissions: permissions)), language: .en,
             toasts: ToastCenter(), onFailure: { _ in })
         await model.load()
@@ -80,7 +80,7 @@ struct DecisionsModelTests {
         let item = try await first(model)
         #expect(await model.answer(item, .takeDown, l10n))
         #expect(model.open.map(\.ref) == ["video-1"])
-        #expect((model.count(.reports), told, model.sending) == (1, ["reports-video-2"], nil))
+        #expect((model.count(.reports), told, model.action.sending) == (1, ["reports-video-2"], nil))
     }
 
     @Test func aRefusedAnswerChangesNothingAndSaysWhy() async throws {
@@ -92,7 +92,7 @@ struct DecisionsModelTests {
         ] {
             await server.refuses([error])
             #expect(await !model.answer(item, .takeDown, l10n))
-            #expect(model.refusal == .init(id: item.id, key: "admin.refused.\(key)"))
+            #expect(model.action.refusal == .init(id: item.id, key: "admin.refused.\(key)"))
             #expect(model.open.count == 2)
         }
     }
@@ -102,16 +102,16 @@ struct DecisionsModelTests {
         let item = try await first(model)
         await server.refuses([CoreError.offline])
         #expect(await !model.answer(item, .leaveUp, l10n))
-        #expect(model.refusal?.key == "admin.refused.unconfirmed")
+        #expect(model.action.refusal?.key == "admin.refused.unconfirmed")
         #expect(model.open.count == 2)
     }
 
     @Test func offlineSendsNothing() async throws {
         let model = await model()
         let item = try await first(model)
-        model.isOffline = { true }
+        model.action.isOffline = { true }
         #expect(await !model.answer(item, .leaveUp, l10n))
-        #expect(model.refusal?.key == "admin.refused.offline")
+        #expect(model.action.refusal?.key == "admin.refused.offline")
         #expect(await server.given.isEmpty)
     }
 
@@ -129,7 +129,7 @@ struct DecisionsModelTests {
         let model = await model()
         let item = try await first(model)
         var asked = 0
-        model.signInAgain = {
+        model.action.signInAgain = {
             asked += 1
             return true
         }
@@ -144,7 +144,7 @@ struct DecisionsModelTests {
         let item = try await first(model)
         await server.refuses([ReviewError.stepUpRequired])
         #expect(await !model.answer(item, .takeDown, l10n))
-        #expect(model.refusal?.key == "admin.refused.signIn")
+        #expect(model.action.refusal?.key == "admin.refused.signIn")
         #expect(await server.given.isEmpty)
     }
 
@@ -180,6 +180,6 @@ struct DecisionsModelTests {
         let model = await model()
         #expect(model.state(.videos) == .off)
         await model.set(.videos, .narrow, l10n)
-        #expect((model.state(.videos), model.checkRefused) == (.narrow, false))
+        #expect((model.state(.videos), model.action.refusal) == (.narrow, nil))
     }
 }

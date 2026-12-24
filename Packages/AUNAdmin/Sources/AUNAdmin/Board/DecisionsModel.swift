@@ -7,13 +7,6 @@ import Observation
 /// the lists only when the server has taken the answer.
 @MainActor @Observable
 final class DecisionsModel {
-    /// Why an answer did not count, for the item it was about.
-    struct Refusal: Equatable {
-        let id: String
-        /// A key of the strings.
-        let key: String
-    }
-
     struct Unread: Identifiable {
         let kind: AdminDecision.Kind
         let failure: AdminFailure
@@ -24,11 +17,6 @@ final class DecisionsModel {
     var kind: AdminDecision.Kind?
     let kinds: [AdminDecision.Kind]
     let checks = Fetched<[AdminCheck]>()
-    /// The item whose answer is on its way.
-    private(set) var sending: String?
-    private(set) var refusal: Refusal?
-    private(set) var checkBeingSet: AdminCheck.Kind?
-    private(set) var checkRefused = false
 
     private let lists: [AdminDecision.Kind: Fetched<AdminDecisionList>]
     /// Items read in full, by ID.
@@ -42,17 +30,17 @@ final class DecisionsModel {
     private let onFailure: (AdminFailure) -> Void
     /// Tells the rest of the app that something was decided: pages close, the counts are read again.
     @ObservationIgnored var onAnswered: (String) -> Void = { _ in }
-    /// Asks for a new sign-in; true when it was given.
-    @ObservationIgnored var signInAgain: () async -> Bool = { false }
-    @ObservationIgnored var isOffline: () -> Bool = { false }
+    let action: ServerAction
     @ObservationIgnored private let toasts: ToastCenter
 
     init(
-        service: any AdminDecisionServicing, checks checkService: any AdminCheckServicing, access: AdminAccess,
+        service: any AdminDecisionServicing, checks checkService: any AdminCheckServicing, action: ServerAction,
+        access: AdminAccess,
         language: AppLanguage, toasts: ToastCenter, onFailure: @escaping (AdminFailure) -> Void
     ) {
         self.service = service
         self.checkService = checkService
+        self.action = action
         self.access = access
         self.language = language
         self.toasts = toasts
@@ -165,71 +153,31 @@ final class DecisionsModel {
         return item.answers.isEmpty && item.moreAnswers.isEmpty ? "admin.closed.\(item.closed ?? "readOnly")" : nil
     }
 
-    func forgetRefusal() { refusal = nil }
-
     /// True once the server has taken the answer. Until then, and when it refuses, everything stays as it was.
     @discardableResult
     func answer(
         _ item: AdminDecision, _ answer: AdminAnswer, text: String? = nil, choice: String? = nil, _ l10n: L10n
     ) async -> Bool {
-        guard sending == nil else { return false }
-        refusal = nil
-        guard !isOffline() else {
-            refusal = Refusal(id: item.id, key: "admin.refused.offline")
-            return false
+        // Refused because it has changed: show it as it is now, next to why the answer did not count.
+        let readAgain = {
+            await self.loadDetail(item.id)
+            await self.load(item.kind)
         }
-        sending = item.id
-        defer { sending = nil }
-        do {
-            let outcome = try await decide(item, answer, text: text, choice: choice)
-            let name = item.name(l10n)
-            if outcome == .sentForApproval {
-                toasts.show(l10n("admin.answer.sentForApproval", name))
-            } else {
-                answered.insert(item.id)
-                whole[item.id] = nil
-                toasts.show(l10n("admin.answer.\(answer.rawValue).done", name))
-            }
-            onAnswered(item.id)
-            Task { await load(item.kind) }
-            return true
-        } catch {
-            await refuse(item, error)
-            return false
+        let outcome = await action.run(item.id, readAgain: readAgain) { [service] in
+            try await service.decide(item, answer, text: text, choice: choice)
         }
-    }
-
-    private func decide(
-        _ item: AdminDecision, _ answer: AdminAnswer, text: String?, choice: String?
-    ) async throws -> AdminDecisionOutcome {
-        do {
-            return try await service.decide(item, answer, text: text, choice: choice)
-        } catch ReviewError.stepUpRequired {
-            guard await signInAgain() else { throw ReviewError.stepUpRequired }
-            return try await service.decide(item, answer, text: text, choice: choice)
+        guard let outcome else { return false }
+        let name = item.name(l10n)
+        if outcome == .sentForApproval {
+            toasts.show(l10n("admin.answer.sentForApproval", name))
+        } else {
+            answered.insert(item.id)
+            whole[item.id] = nil
+            toasts.show(l10n("admin.answer.\(answer.rawValue).done", name))
         }
-    }
-
-    private func refuse(_ item: AdminDecision, _ error: any Error) async {
-        let refusal = error as? AdminRefusal
-        let failure = AdminFailure(error)
-        let name =
-            switch error {
-            case is AdminRefusal: refusal?.code ?? "failed"
-            case ReviewError.stepUpRequired: "signIn"
-            case CoreError.notFound: "gone"
-            // The answer may have arrived although nothing came back.
-            case CoreError.offline: "unconfirmed"
-            default: failure == .forbidden ? "forbidden" : "failed"
-            }
-        AUNLog.admin.error("An answer was refused: \(name, privacy: .public)")
-        self.refusal = Refusal(id: item.id, key: "admin.refused.\(name)")
-        if failure == .signedOut { onFailure(failure) }
-        // Show it as it is now, next to why the answer did not count.
-        if refusal?.itemHasChanged == true || failure == .offline || failure == .missing {
-            await loadDetail(item.id)
-            await load(item.kind)
-        }
+        onAnswered(item.id)
+        Task { await load(item.kind) }
+        return true
     }
 
     // MARK: Checks
@@ -238,21 +186,13 @@ final class DecisionsModel {
     func state(_ check: AdminCheck.Kind) -> AdminCheck.State? { checks.value?.first { $0.kind == check }?.state }
 
     func set(_ check: AdminCheck.Kind, _ state: AdminCheck.State, _ l10n: L10n) async {
-        guard checkBeingSet == nil else { return }
-        checkBeingSet = check
-        checkRefused = false
-        defer { checkBeingSet = nil }
-        do {
-            let now = try await checkService.set(check, state)
-            await checks.load { [current = checks.value ?? []] in current.map { $0.kind == check ? now : $0 } }
-            toasts.show(l10n("admin.checks.saved"))
-        } catch {
-            AUNLog.admin.error("A check was not changed: \(AdminFailure(error).name, privacy: .public)")
-            checkRefused = true
-            if AdminFailure(error) == .signedOut { onFailure(.signedOut) }
-            // It may have been changed although nothing came back.
-            await loadChecks()
+        // Read again after a refusal: it may have been changed although nothing came back.
+        let now = await action.run(check.rawValue, readAgain: { await self.loadChecks() }) { [checkService] in
+            try await checkService.set(check, state)
         }
+        guard let now else { return }
+        await checks.load { [current = checks.value ?? []] in current.map { $0.kind == check ? now : $0 } }
+        toasts.show(l10n("admin.checks.saved"))
     }
 }
 

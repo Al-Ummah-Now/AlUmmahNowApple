@@ -426,7 +426,9 @@ public struct AdminServices: Sendable {
     /// What waits for a person, and the automatic checks that fill some of it.
     public var decisions: any AdminDecisionServicing
     public var checks: any AdminCheckServicing
-    /// The rest of the app: errors, people and channels. Nil keeps the app to the review queue: only
+    /// What failed, and the site's jobs.
+    public var work: any AdminWorkServicing
+    /// The rest of the app: people and channels. Nil keeps the app to the review queue: only
     /// fixtures have it until the pages are read from admin-api.
     public var board: (@Sendable (AppLanguage) -> AdminBoard)?
 
@@ -437,6 +439,7 @@ public struct AdminServices: Sendable {
         site: URL = AppEnvironment.qa.webBaseURL,
         figures: any AdminFigureReading = SampleAdminFigures(),
         decisions: any AdminDecisionServicing = SampleAdminDecisions(), checks: any AdminCheckServicing = SampleAdminChecks(),
+        work: any AdminWorkServicing = SampleAdminWork(),
         board: (@Sendable (AppLanguage) -> AdminBoard)? = nil
     ) {
         self.accounts = accounts
@@ -449,6 +452,7 @@ public struct AdminServices: Sendable {
         self.figures = figures
         self.decisions = decisions
         self.checks = checks
+        self.work = work
         self.board = board
     }
 }

@@ -21,6 +21,9 @@ final class BoardModel {
     /// The figures page: the kind and period shown now.
     let figures = Fetched<AdminFigures>()
     let decisions: DecisionsModel
+    let work: WorkModel
+    /// What is on its way to the server, on whatever page.
+    let action: ServerAction
     private(set) var board: AdminBoard
     let access: AdminAccess
     let site: URL
@@ -31,7 +34,6 @@ final class BoardModel {
     private(set) var tab: AdminSection
     var paths: [AdminSection: [AdminRoute]] = [:]
     var showsJobs = false
-    var jobState: AdminJob.State?
     var showsChannels = false
     var figure: AdminFigure = .costs {
         // The old kind's answer says nothing about the new one.
@@ -62,9 +64,12 @@ final class BoardModel {
         let board = source(language)
         self.board = board
         access = AdminAccess(profile)
+        action = ServerAction(onFailure: onFailure)
         decisions = DecisionsModel(
-            service: services.decisions, checks: services.checks, access: access, language: language, toasts: toasts,
-            onFailure: onFailure)
+            service: services.decisions, checks: services.checks, action: action, access: access, language: language,
+            toasts: toasts, onFailure: onFailure)
+        work = WorkModel(
+            service: services.work, action: action, access: access, language: language, toasts: toasts, onFailure: onFailure)
         section = access.sections.first ?? .decisions
         tab = access.sections.first ?? .decisions
         figure = access.figures.first ?? .visits
@@ -72,6 +77,10 @@ final class BoardModel {
         overview.onFailure = onFailure
         decisions.onAnswered = { [weak self] id in
             self?.close(.decision(id))
+            Task { [weak self] in await self?.loadOverview() }
+        }
+        work.onChanged = { [weak self] closed in
+            if let closed { self?.close(.cause(closed)) }
             Task { [weak self] in await self?.loadOverview() }
         }
         figures.onFailure = onFailure
@@ -84,6 +93,7 @@ final class BoardModel {
         await loadOverview()
         if figures.value != nil { await loadFigures() }
         await decisions.reload(language)
+        await work.reload(language)
     }
 
     // MARK: Figures
@@ -154,14 +164,17 @@ final class BoardModel {
     /// Takes something out of the lists, with a way back.
     func finish(_ id: String, _ text: String, _ l10n: L10n) {
         answered.insert(id)
-        paths[section]?.removeAll { $0 == .cause(id) || $0 == .job(id) }
+        paths[section]?.removeAll { $0 == .person(id) || $0 == .channel(id) }
         toasts.show(text, actionTitle: l10n("admin.undo")) { [weak self] in self?.answered.remove(id) }
     }
 
     // MARK: Errors, jobs
 
-    var causes: [AdminCause] { board.causes.filter { !answered.contains($0.id) } }
-    var failedJobs: [AdminJob] { board.jobs.filter { $0.state == .failed && !answered.contains($0.id) } }
+    /// How many reasons and jobs need somebody: what their pages say once they are read, before that the overview's counts.
+    var brokenCount: Int {
+        func counted(_ kind: AdminWaiting.Kind) -> Int { waiting.first { $0.kind == kind }?.count ?? 0 }
+        return (work.causes.value?.total ?? counted(.errors)) + (work.jobs.value?.failed ?? counted(.jobs))
+    }
 
     // MARK: Ways
 

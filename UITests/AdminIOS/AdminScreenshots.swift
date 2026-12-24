@@ -48,7 +48,7 @@ final class AdminScreenshots: XCTestCase {
         Page(name: "20-errors", path: "errors", identifier: "page-errors"),
         Page(name: "21-error", path: "cause/c-1", identifier: "page-cause", scrolls: true),
         Page(name: "22-jobs", path: "jobs", identifier: "page-errors", scrolls: true),
-        Page(name: "23-job", path: "job/j-1", identifier: "page-job", scrolls: true),
+        Page(name: "23-job", path: "job/transcode:1", identifier: "page-job", scrolls: true),
         Page(name: "30-people", path: "people", identifier: "page-people"),
         Page(name: "31-person", path: "person/p-2", identifier: "page-person"),
         Page(name: "32-channels", path: "channels", identifier: "page-people"),

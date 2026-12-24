@@ -45,7 +45,8 @@ public enum AdminBootstrap {
                 passkeys: FixturePasskeyService(outcome: passkey ?? .success),
                 figures: SampleAdminFigures(state: state, failure: failure),
                 decisions: SampleAdminDecisions(state: state, failure: failure),
-                checks: SampleAdminChecks(failure: failure), board: sampleBoard(defaults))
+                checks: SampleAdminChecks(failure: failure), work: SampleAdminWork(state: state, failure: failure),
+                board: sampleBoard(defaults))
         }
         let environment = environment(for: brand, bundle: bundle)
         let bundleID = bundleID(bundle)
@@ -69,7 +70,8 @@ public enum AdminBootstrap {
             passkeys: NativePasskeyService(), authIssuer: environment.authIssuer, site: environment.webBaseURL,
             figures: NativeAdminFigures(adminAPI: environment.adminAPIBaseURL, accounts: accounts),
             decisions: NativeAdminDecisions(adminAPI: environment.adminAPIBaseURL, accounts: accounts, review: native),
-            checks: NativeAdminChecks(adminAPI: environment.adminAPIBaseURL, accounts: accounts))
+            checks: NativeAdminChecks(adminAPI: environment.adminAPIBaseURL, accounts: accounts),
+            work: NativeAdminWork(adminAPI: environment.adminAPIBaseURL, accounts: accounts))
     }
 
     /// What reading the sample board answers with instead, if anything.
