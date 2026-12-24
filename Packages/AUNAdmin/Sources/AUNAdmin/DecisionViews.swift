@@ -2,13 +2,13 @@ import AUNCoreBridge
 import AUNDesign
 import SwiftUI
 
-/// Approve, Reject, Request changes and Escalate, with ⌘⇧A, ⌘⇧R, ⌘⇧C and ⌘⇧E on a keyboard (never a bare key, which a search field could type). Offline every
-/// button says so and nothing is queued for later.
+/// Approve, Reject and Escalate, with ⌘⇧A, ⌘⇧R and ⌘⇧E on a keyboard (never a bare key, which a search field could
+/// type). Offline every button says so and nothing is queued for later.
 struct ActionBar: View {
     @Environment(\.l10n) private var l10n
     let model: ReviewModel
     let isOffline: Bool
-    @Binding var sheet: DecisionSheet.Kind?
+    @Binding var isRejecting: Bool
 
     var body: some View {
         VStack(spacing: FanousScale.spacingSm) {
@@ -47,21 +47,13 @@ struct ActionBar: View {
         .accessibilityHint(l10n(item.escalate ? "admin.action.approve.stepUp" : "admin.action.approve.hint"))
         .accessibilityIdentifier("approve")
         Button {
-            sheet = .reject
+            isRejecting = true
         } label: {
             Label(l10n("admin.action.reject"), systemImage: "xmark.circle").frame(maxWidth: .infinity)
         }
         .buttonStyle(FanousButtonStyle(.secondary))
         .keyboardShortcut("r", modifiers: [.command, .shift])
         .accessibilityIdentifier("reject")
-        Button {
-            sheet = .requestChanges
-        } label: {
-            Label(l10n("admin.action.requestChanges"), systemImage: "pencil.circle").frame(maxWidth: .infinity)
-        }
-        .buttonStyle(FanousButtonStyle(.secondary))
-        .keyboardShortcut("c", modifiers: [.command, .shift])
-        .accessibilityIdentifier("request-changes")
         if !item.escalate {
             Button {
                 Task { await model.decide(.escalate) }
@@ -75,16 +67,10 @@ struct ActionBar: View {
     }
 }
 
-/// Reject with a reason (the fixed, admin-managed list) or Request changes with a note to the creator.
-struct DecisionSheet: View {
-    enum Kind: String, Identifiable {
-        case reject, requestChanges
-        var id: String { rawValue }
-    }
-
+/// Reject with a reason (the fixed, admin-managed list) and, if wanted, a note to the creator.
+struct RejectSheet: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.dismiss) private var dismiss
-    let kind: Kind
     let submit: (ReviewReason?, String) -> Void
     @State private var reason: ReviewReason?
     @State private var note = ""
@@ -92,35 +78,33 @@ struct DecisionSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if kind == .reject {
-                    Section {
-                        ForEach(ReviewReason.allCases) { option in
-                            Button {
-                                reason = option
-                            } label: {
-                                HStack {
-                                    Text(l10n("admin.reason.\(option.rawValue)")).foregroundStyle(Fanous.textPrimary)
-                                    Spacer()
-                                    if reason == option {
-                                        Image(systemName: "checkmark").foregroundStyle(Fanous.accent)
-                                            .accessibilityHidden(true)
-                                    }
+                Section {
+                    ForEach(ReviewReason.allCases) { option in
+                        Button {
+                            reason = option
+                        } label: {
+                            HStack {
+                                Text(l10n("admin.reason.\(option.rawValue)")).foregroundStyle(Fanous.textPrimary)
+                                Spacer()
+                                if reason == option {
+                                    Image(systemName: "checkmark").foregroundStyle(Fanous.accent)
+                                        .accessibilityHidden(true)
                                 }
                             }
-                            .accessibilityAddTraits(reason == option ? [.isSelected] : [])
-                            .accessibilityIdentifier("reason-\(option.rawValue)")
                         }
-                    } header: {
-                        Text(l10n("admin.sheet.reason")).fanousSectionText()
-                            .accessibilityIdentifier("decision-reason-header")
+                        .accessibilityAddTraits(reason == option ? [.isSelected] : [])
+                        .accessibilityIdentifier("reason-\(option.rawValue)")
                     }
+                } header: {
+                    Text(l10n("admin.sheet.reason")).fanousSectionText()
+                        .accessibilityIdentifier("decision-reason-header")
                 }
                 Section {
                     TextField(l10n("admin.sheet.notePlaceholder"), text: $note, axis: .vertical)
                         .lineLimit(3...8)
                         .accessibilityIdentifier("decision-note")
                 } header: {
-                    Text(l10n(kind == .reject ? "admin.sheet.noteOptional" : "admin.sheet.changes"))
+                    Text(l10n("admin.sheet.noteOptional"))
                         .fanousSectionText()
                         .accessibilityIdentifier("decision-note-header")
                 }
@@ -143,7 +127,7 @@ struct DecisionSheet: View {
                         dismiss()
                         submit(reason, note)
                     }
-                    .disabled(!canSend)
+                    .disabled(reason == nil)
                     .accessibilityIdentifier("sheet-send")
                 }
             }
@@ -151,9 +135,7 @@ struct DecisionSheet: View {
         .frame(minWidth: 360, minHeight: 420)
     }
 
-    private var title: String {
-        l10n(kind == .reject ? "admin.action.reject" : "admin.action.requestChanges")
-    }
+    private var title: String { l10n("admin.action.reject") }
 
     #if os(iOS)
         private var heading: some View {
@@ -170,13 +152,6 @@ struct DecisionSheet: View {
                 .accessibilityIdentifier("decision-title")
         }
     #endif
-
-    private var canSend: Bool {
-        switch kind {
-        case .reject: reason != nil
-        case .requestChanges: !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }
-    }
 }
 
 /// The toast at the bottom of the window (Undo for 10 s).

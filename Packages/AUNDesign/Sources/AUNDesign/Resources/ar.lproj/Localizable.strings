@@ -46,6 +46,7 @@
 "watch.chapters" = "الفصول";
 "watch.description" = "الوصف";
 "player.play" = "تشغيل";
+"player.pause" = "إيقاف مؤقت";
 "player.quality" = "الجودة";
 "player.quality.auto" = "تلقائي";
 "player.quality.height" = "%@ بكسل";
@@ -570,11 +571,9 @@
 "admin.action.approve.hint" = "يُنشر المرئي الآن.";
 "admin.action.approve.stepUp" = "عنصر مُصعَّد: يُطلب منك تسجيل الدخول مجددًا أولًا.";
 "admin.action.reject" = "رفض";
-"admin.action.requestChanges" = "طلب تعديلات";
 "admin.action.escalate" = "تصعيد";
 "admin.sheet.reason" = "السبب";
 "admin.sheet.noteOptional" = "ملاحظة لصانع المحتوى (اختيارية)";
-"admin.sheet.changes" = "ما الذي يجب أن يعدّله صانع المحتوى؟";
 "admin.sheet.notePlaceholder" = "اكتب ملاحظة قصيرة";
 "admin.sheet.creatorSees" = "يُبلَّغ صانع المحتوى فورًا ويمكنه الاعتراض مرة واحدة.";
 "admin.sheet.send" = "إرسال";
@@ -595,12 +594,10 @@
 "admin.decision.approve" = "تمت الموافقة";
 "admin.decision.reject" = "مرفوض";
 "admin.decision.escalate" = "مُصعَّد";
-"admin.decision.request_changes" = "طُلبت تعديلات";
 "admin.decision.by" = "%@ بواسطة %@";
 "admin.decision.failed" = "لم يُنفَّذ القرار. حاول مرة أخرى.";
 "admin.done.approve" = "تمت الموافقة على «%@»";
 "admin.done.reject" = "رُفض «%@»";
-"admin.done.request_changes" = "طُلبت تعديلات على «%@»";
 "admin.done.escalate" = "صُعِّد «%@» إلى مراجع أول";
 "admin.undo" = "تراجع";
 "admin.undone" = "تم التراجع وأُبلغ صانع المحتوى.";
@@ -609,7 +606,6 @@
 "admin.conflict.approve" = "وافق عليه %@ %@";
 "admin.conflict.reject" = "رفضه %@ %@";
 "admin.conflict.escalate" = "صعّده %@ %@";
-"admin.conflict.request_changes" = "طلب %@ تعديلات %@";
 "admin.conflict.generic" = "سبقك مراجع آخر إلى هذا العنصر.";
 "live.title" = "البث المباشر";
 "live.seeAll" = "عرض الكل";
@@ -2337,6 +2333,13 @@
 "admin.video.watch" = "شاهد المرئي";
 "admin.video.playAt" = "التشغيل من %@";
 "admin.video.failed" = "تعذّر فتح المرئي. حاول مرة أخرى.";
+"admin.audio.title" = "مسار صوتي";
+"admin.audio.hint" = "مسار صوتي إضافي للمرئي. لا يستطيع المشاهدون اختياره إلا بعد قبوله، ورفضه يُبقي المرئي ومساراته الأخرى.";
+"admin.audio.failed" = "تعذّر تشغيل الصوت. حاول مرة أخرى.";
+"admin.audio.kind.original" = "الأصلي";
+"admin.audio.kind.dub" = "دبلجة";
+"admin.audio.kind.commentary" = "تعليق";
+"admin.audio.kind.description" = "وصف صوتي";
 "admin.held" = "أُرسل هذا إلى بلاغات سلامة الأطفال، فلا تُعرض صورته هنا. انظر فيه هناك قبل أن تقرّر.";
 "admin.openOnSite" = "فتح على الموقع";
 "admin.changes" = "ما الذي سيتغير";

@@ -54,7 +54,7 @@ Nothing is signed, notarised or uploaded by hand. `workflow_dispatch` builds the
 - App Attest on writes from Studio for iPhone and iPad, once videos admin turns attestation on.
 - Diagnostics, light and dark, right-to-left and Dynamic Type throughout.
 
-**Admin (iPhone, iPad, Mac; staff only)**: sign in with SSO and a staff check, a device unlock (Face ID or passcode) on open, the review queue sorted by deadline with seniors seeing escalations first, approve, reject with a reason, request changes and escalate, each with undo; sensitive media blurred until an audited *Show*, and media that is only ever streamed, never stored. Review alerts arrive by push (Open and Claim actions only) once the server side sends them.
+**Admin (iPhone, iPad, Mac; staff only)**: sign in with SSO and a staff check, a device unlock (Face ID or passcode) on open, the review queue sorted by deadline with seniors seeing escalations first, approve, reject with a reason and escalate, each with undo; sensitive media blurred until an audited *Show*, and media that is only ever streamed, never stored. Review alerts arrive by push (Open and Claim actions only) once the server side sends them.
 
 ## Build, run and test
 

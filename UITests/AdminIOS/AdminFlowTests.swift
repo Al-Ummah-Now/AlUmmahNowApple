@@ -196,11 +196,10 @@ final class AdminFlowTests: AdminUITestCase {
             in: app
         )
         app.buttons["sheet-cancel"].tap()
-        app.buttons["request-changes"].tap()
-        verifyHeader(
-            "decision-note-header", label: arabic ? "ما الذي يجب أن يعدّله صانع المحتوى؟" : "What should the creator change?",
-            in: app
-        )
+        // The website offers these three, and the server accepts no other.
+        XCTAssertTrue(app.buttons["escalate"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["approve"].exists)
+        XCTAssertFalse(app.buttons["request-changes"].exists)
     }
 
     @MainActor

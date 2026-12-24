@@ -46,6 +46,7 @@
 "watch.chapters" = "Chapters";
 "watch.description" = "Description";
 "player.play" = "Play";
+"player.pause" = "Pause";
 "player.quality" = "Quality";
 "player.quality.auto" = "Auto";
 "player.quality.height" = "%@p";
@@ -570,11 +571,9 @@
 "admin.action.approve.hint" = "Publishes the video now.";
 "admin.action.approve.stepUp" = "Escalated item: asks you to sign in again first.";
 "admin.action.reject" = "Reject";
-"admin.action.requestChanges" = "Request changes";
 "admin.action.escalate" = "Escalate";
 "admin.sheet.reason" = "Reason";
 "admin.sheet.noteOptional" = "Note to the creator (optional)";
-"admin.sheet.changes" = "What should the creator change?";
 "admin.sheet.notePlaceholder" = "Write a short note";
 "admin.sheet.creatorSees" = "The creator is told at once and can appeal once.";
 "admin.sheet.send" = "Send";
@@ -595,12 +594,10 @@
 "admin.decision.approve" = "Approved";
 "admin.decision.reject" = "Rejected";
 "admin.decision.escalate" = "Escalated";
-"admin.decision.request_changes" = "Changes requested";
 "admin.decision.by" = "%@ by %@";
 "admin.decision.failed" = "The decision didn’t go through. Try again.";
 "admin.done.approve" = "Approved “%@”";
 "admin.done.reject" = "Rejected “%@”";
-"admin.done.request_changes" = "Asked for changes to “%@”";
 "admin.done.escalate" = "Escalated “%@” to a senior reviewer";
 "admin.undo" = "Undo";
 "admin.undone" = "Reversed. The creator is told.";
@@ -609,7 +606,6 @@
 "admin.conflict.approve" = "Already approved by %@ %@";
 "admin.conflict.reject" = "Already rejected by %@ %@";
 "admin.conflict.escalate" = "Already escalated by %@ %@";
-"admin.conflict.request_changes" = "%@ already asked for changes %@";
 "admin.conflict.generic" = "Someone else already decided this item.";
 "live.title" = "Live";
 "live.seeAll" = "See all";
@@ -2337,6 +2333,13 @@
 "admin.video.watch" = "Watch the video";
 "admin.video.playAt" = "Play from %@";
 "admin.video.failed" = "The video could not be opened. Try again.";
+"admin.audio.title" = "Audio track";
+"admin.audio.hint" = "An extra audio track of the video. Viewers can pick it only once it is approved; rejecting it keeps the video and its other tracks.";
+"admin.audio.failed" = "The audio could not be played. Try again.";
+"admin.audio.kind.original" = "Original";
+"admin.audio.kind.dub" = "Dub";
+"admin.audio.kind.commentary" = "Commentary";
+"admin.audio.kind.description" = "Audio description";
 "admin.held" = "This was sent to child safety reports, so its picture is not shown here. Look at it there before you decide.";
 "admin.openOnSite" = "Open on the site";
 "admin.changes" = "What would change";

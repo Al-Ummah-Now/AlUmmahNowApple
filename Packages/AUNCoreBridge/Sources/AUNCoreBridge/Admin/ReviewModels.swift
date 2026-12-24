@@ -74,10 +74,9 @@ public enum ReviewReason: String, CaseIterable, Sendable, Hashable, Identifiable
     public var id: String { rawValue }
 }
 
-/// A decision a reviewer sends. `requestChanges` keeps the video private and asks the creator to edit.
+/// A decision a reviewer sends.
 public enum ReviewDecision: String, Sendable, Hashable {
     case approve, reject, escalate, undo
-    case requestChanges = "request_changes"
 }
 
 /// One row of the queue (`content_reviews`), text only: no media, so it is safe to show offline.
@@ -282,6 +281,38 @@ public struct ReviewHistoryEntry: Identifiable, Hashable, Sendable, Decodable {
     }
 }
 
+/// An extra audio track of a video, in review by itself.
+public struct ReviewTrack: Hashable, Sendable, Decodable {
+    /// The creator's own name for it.
+    public var label: String
+    public var language: String
+    /// `original`, `dub`, `commentary` or `description`.
+    public var kind: String
+
+    public init(label: String, language: String, kind: String) {
+        self.label = label
+        self.language = language
+        self.kind = kind
+    }
+}
+
+/// Some bytes of a file, and how long the whole file is.
+public struct MediaPart: Sendable, Hashable {
+    public var data: Data
+    public var total: Int
+
+    public init(data: Data, total: Int) {
+        self.data = data
+        self.total = total
+    }
+
+    /// That part of a file that came whole.
+    init(_ range: Range<Int>, of whole: Data) {
+        data = Data(whole.dropFirst(range.lowerBound).prefix(range.count))
+        total = whole.count
+    }
+}
+
 public struct ReviewSubject: Hashable, Sendable, Decodable {
     public var id: String
     public var title: String
@@ -289,20 +320,26 @@ public struct ReviewSubject: Hashable, Sendable, Decodable {
     public var tags: [String]
     public var channelID: String?
     public var duration: Double?
+    /// Set when an audio track is what waits, not the video itself.
+    public var track: ReviewTrack?
     /// A live stream's recording, already signed; a video's address is asked for by itself.
     var playUrl: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, description, tags, duration, playUrl
+        case id, title, description, tags, duration, track, playUrl
         case channelID = "channelId"
     }
 
-    public init(id: String, title: String, description: String = "", tags: [String] = [], duration: Double? = nil) {
+    public init(
+        id: String, title: String, description: String = "", tags: [String] = [], duration: Double? = nil,
+        track: ReviewTrack? = nil
+    ) {
         self.id = id
         self.title = title
         self.description = description
         self.tags = tags
         self.duration = duration
+        self.track = track
     }
 }
 
@@ -320,6 +357,15 @@ public struct ReviewStream: Hashable, Sendable, Decodable {
         self.expiresAt = expiresAt
         self.preview = preview
     }
+
+    private static let audioScheme = "review-audio"
+
+    /// The sound of an audio track. The address is only a name: the bytes come from ``ReviewServicing/audio(_:_:)``.
+    static func audio(of review: String) -> ReviewStream? {
+        URL(string: "\(audioScheme)://\(review)/track.mp4").map { ReviewStream(url: $0) }
+    }
+
+    public var isAudio: Bool { url.scheme == Self.audioScheme }
 
     /// Nil without an address.
     init?(_ addresses: [URL]) {
@@ -418,6 +464,8 @@ public protocol ReviewServicing: Sendable {
     ) async throws -> DecisionResult
     /// A frame or thumbnail of the review, as bytes in memory.
     func media(_ id: String, key: String) async throws -> Data
+    /// A part of the audio track in review, as bytes in memory.
+    func audio(_ id: String, _ range: Range<Int>) async throws -> MediaPart
     func recordCapture(_ event: CaptureEvent, reviewID: String?, installID: String) async throws
 }
 

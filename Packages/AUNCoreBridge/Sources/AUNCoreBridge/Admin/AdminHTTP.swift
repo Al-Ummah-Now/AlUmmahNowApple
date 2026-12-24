@@ -41,6 +41,13 @@ struct AdminHTTP: Sendable {
         _ method: String, _ base: URL, _ path: String, query: [URLQueryItem] = [], body: [String: Any]? = nil,
         headers: [String: String] = [:]
     ) async throws -> Data {
+        try await answer(method, base, path, query: query, body: body, headers: headers).data
+    }
+
+    func answer(
+        _ method: String, _ base: URL, _ path: String, query: [URLQueryItem] = [], body: [String: Any]? = nil,
+        headers: [String: String] = [:]
+    ) async throws -> (data: Data, http: HTTPURLResponse) {
         guard let url = SafeInput.resolveSameOrigin(base: base, path: path, query: query) else {
             throw SafeInput.isSafeNetworkURL(base) ? CoreError.notFound : CoreError.forbidden
         }
@@ -62,9 +69,9 @@ struct AdminHTTP: Sendable {
         } catch let error as URLError where [.notConnectedToInternet, .networkConnectionLost, .timedOut].contains(error.code) {
             throw CoreError.offline
         }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw failure(status: status, data: data) }
-        return data
+        guard let http = response as? HTTPURLResponse else { throw CoreError.http(status: 0) }
+        guard (200..<300).contains(http.statusCode) else { throw failure(status: http.statusCode, data: data) }
+        return (data, http)
     }
 
     private struct VideoAddress: Decodable {

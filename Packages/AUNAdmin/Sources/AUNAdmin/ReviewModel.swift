@@ -200,7 +200,7 @@ public final class ReviewModel {
     /// "Already approved by Amina 20 s ago".
     static func conflictText(decision: String?, name: String?, at: Date?, now: Date, l10n: L10n) -> String {
         guard let decision, let name, !name.isEmpty else { return l10n("admin.conflict.generic") }
-        let verb = ["approve", "reject", "escalate", "request_changes"].contains(decision) ? decision : "generic"
+        let verb = ["approve", "reject", "escalate"].contains(decision) ? decision : "generic"
         let when: String
         if let at {
             when = DisplayFormat.relative(at, to: now, l10n.language)

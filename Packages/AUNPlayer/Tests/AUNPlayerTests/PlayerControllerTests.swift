@@ -32,6 +32,29 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
         SubtitleTrack(id: "ar", language: "ar", label: "AR", url: URL(fileURLWithPath: "/tmp/ar.vtt"))
     }
 
+    /// Bytes the app reads itself: the address is never fetched, and a seek reads on from there.
+    @Test func playsWhatAReaderGives() async throws {
+        let whole = try Data(contentsOf: try localVideo())
+        let sut = PlayerController(subtitleLoader: { _ in "" }, privateMedia: true)
+        let item = PlaybackItem(url: try #require(URL(string: "review-audio://r1/track.mp4")), title: "")
+        sut.load(item, autoplay: false) { range in
+            MediaPart(data: whole.dropFirst(range.lowerBound).prefix(range.count), total: whole.count)
+        }
+        try await waitUntil { sut.phase == .ready && sut.duration > 1 }
+        sut.seek(to: 1)
+        try await waitUntil { !sut.isSeeking }
+        #expect(abs(sut.player.currentTime().seconds - 1) < 0.1)
+        sut.stop()
+    }
+
+    @Test func aReaderThatFailsFailsThePlayer() async throws {
+        let sut = controller()
+        let item = PlaybackItem(url: try #require(URL(string: "review-audio://r1/track.mp4")), title: "")
+        sut.load(item, autoplay: false) { _ in throw CoreError.offline }
+        try await waitUntil { sut.phase == .failed }
+        sut.stop()
+    }
+
     @Test func loadsLocalVideoAndReportsDuration() async throws {
         let sut = controller()
         sut.load(PlaybackItem(url: try localVideo(), title: "T"), autoplay: false)
