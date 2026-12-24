@@ -20,6 +20,7 @@ COMMON=(-workspace AlUmmahNow.xcworkspace -derivedDataPath "$DERIVED" -configura
         -skipPackagePluginValidation -skipMacroValidation
         CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= AUN_ENTITLEMENTS_VARIANT=.debug)
 START=$(mktemp)
+step() { echo "$(date -u +%T) UTC: $*"; }
 
 crashed() { # what
   echo "::error title=$SCHEME stopped::$SCHEME did not stay open: $1"
@@ -36,7 +37,7 @@ alive() { # pid what
     waited=$((waited + 5))
     kill -0 "$1" 2>/dev/null || crashed "$2, after at most ${waited} s"
   done
-  echo "$SCHEME: $2, still open after ${STAY} s"
+  step "$SCHEME: $2, still open after ${STAY} s"
 }
 
 opened() { # udid bundle: the pid of the app, once it is told to open
@@ -62,13 +63,17 @@ simulator() { # device platform version home-app [udid]
 }
 round() { # as simulator
   local udid bundle app pid back again
+  step "waiting for $1"
   udid="${5:-$(settled "$1" "$2" "$3")}"
   [[ -n "$udid" ]] || return 75
   bounded 600 xcrun simctl bootstatus "$udid" -b >/dev/null || { stuck "$udid" "booting $1"; return; }
   app=$(find "$DERIVED/Build/Products" -maxdepth 2 -path "*simulator*" -name "$SCHEME.app" | head -1)
   bundle=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$app/Info.plist")
   echo "== $SCHEME on $1, $2 $3"
-  xcrun simctl uninstall "$udid" "$bundle" 2>/dev/null || true
+  step "removing an earlier copy"
+  # Fails when the app was never installed, which is fine; a simulator that does not answer shows at the install.
+  bounded 60 xcrun simctl uninstall "$udid" "$bundle" 2>/dev/null || true
+  step "installing"
   bounded 180 xcrun simctl install "$udid" "$app" || { stuck "$udid" "installing on $1"; return; }
   pid=$(opened "$udid" "$bundle") || { stuck "$udid" "it could not be opened on $1"; return; }
   alive "$pid" "first run on $1"
@@ -81,7 +86,8 @@ round() { # as simulator
   bounded 60 xcrun simctl terminate "$udid" "$bundle" || { stuck "$udid" "closing it on $1"; return; }
   again=$(opened "$udid" "$bundle") || { stuck "$udid" "it could not be opened a second time on $1"; return; }
   alive "$again" "second run on $1"
-  bounded 60 xcrun simctl terminate "$udid" "$bundle" || { stuck "$udid" "closing it on $1"; return; }
+  # Everything is proven by now, so a simulator that is slow to close the app does not start the round again.
+  bounded 60 xcrun simctl terminate "$udid" "$bundle" || true
 }
 
 mac() {
@@ -105,7 +111,13 @@ esac
 # An iPhone, iPad or Apple TV gives the main thread 1 MB of stack and a simulator 8 MB, so the crash App Review found
 # (2026-12-24: the home hero ran out of stack) could not happen in a simulator. The simulator builds get 1 MB as well.
 if [[ "$DEST" == generic/* ]]; then COMMON+=('OTHER_LDFLAGS=$(inherited) -Wl,-stack_size,0x100000'); fi
-xcodebuild build "${COMMON[@]}" -destination "$DEST" ARCHS=arm64
+# The iPhone viewer builds in about 5 minutes. Twice on 2026-12-24 the iPhone check ran into the job's limit without a word.
+step "building"
+status=0
+bounded 1800 xcodebuild build "${COMMON[@]}" -destination "$DEST" ARCHS=arm64 || status=$?
+if ((status == 142)); then echo "::error title=$SCHEME build::The build did not finish in 30 minutes, so $SCHEME was not checked"; fi
+if ((status != 0)); then exit "$status"; fi
+step "built"
 case "$SCHEME" in
   ViewerIOS | StudioIOS)
     simulator "iPhone 17" iOS "$IOS_OS" com.apple.Preferences
