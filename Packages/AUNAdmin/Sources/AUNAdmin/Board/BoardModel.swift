@@ -170,6 +170,14 @@ final class BoardModel {
 
     func path(_ section: AdminSection) -> [AdminRoute] { paths[section] ?? [] }
 
+    /// The review of a video on screen now, for the record of screenshots and recordings.
+    var openReviewID: String? {
+        guard case .decision(let id)? = path(section).last, let item = AdminDecision.parse(id), item.kind == .videos else {
+            return nil
+        }
+        return item.ref
+    }
+
     func show(_ route: AdminRoute) { paths[section, default: []].append(route) }
 
     /// Opens a page from a tile, a widget or an alert, if this account may see it.

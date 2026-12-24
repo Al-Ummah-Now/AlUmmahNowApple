@@ -91,6 +91,26 @@ struct BoardTests {
         #expect(arabic.contains("أغسطس ٢٠٢٦") && !arabic.contains("/"))
     }
 
+    /// A screenshot is recorded with the review it shows, and with none on any other page.
+    @Test func aCaptureKnowsTheOpenReview() async throws {
+        let model = try await model()
+        #expect(model.openReviewID == nil)
+        model.open(.item("decision", "videos-v-123"))
+        #expect(model.openReviewID == "v-123")
+        model.open(.item("decision", "reports-r1"))
+        #expect(model.openReviewID == nil)
+        model.open(.section(.overview))
+        #expect(model.openReviewID == nil)
+    }
+
+    @Test func badgesCountToNinetyNine() {
+        #expect(DisplayFormat.badgeCap(0, upTo: 99, .en) == nil)
+        #expect(DisplayFormat.badgeCap(15, upTo: 99, .en) == "15")
+        #expect(DisplayFormat.badgeCap(99, upTo: 99, .ar) == "٩٩")
+        #expect(DisplayFormat.badgeCap(120, upTo: 99, .en) == "99+")
+        #expect(DisplayFormat.badgeCap9(12, .ar) == "٩+")
+    }
+
     @Test func everyWidgetOpensAPage() throws {
         for kind in AdminWidgetKind.allCases { #expect(AdminPage(path: kind.path) != nil, "\(kind)") }
         #expect(AdminPage(path: "decisions/kids") == .decisions(.kids))

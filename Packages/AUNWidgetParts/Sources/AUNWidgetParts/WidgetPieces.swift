@@ -109,15 +109,26 @@ public struct WidgetShareBar: View {
     @Environment(\.widgetTheme) private var shared
     /// 0–1.
     let share: Double
+    /// Red: over, or heading over, what it is measured against.
+    let isAlert: Bool
 
-    public init(share: Double) { self.share = share }
+    public init(share: Double, isAlert: Bool = false) {
+        self.share = share
+        self.isAlert = isAlert
+    }
 
     public var body: some View {
         let gold = WidgetGold(shared.theme)
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule().fill(gold.ghost.opacity(0.25))
-                Capsule().fill(LinearGradient(colors: [gold.deep, gold.line], startPoint: .leading, endPoint: .trailing))
+                Capsule()
+                    .fill(
+                        isAlert
+                            ? AnyShapeStyle(Fanous.errorText)
+                            : AnyShapeStyle(
+                                LinearGradient(colors: [gold.deep, gold.line], startPoint: .leading, endPoint: .trailing))
+                    )
                     .frame(width: max(share > 0 ? 4 : 0, proxy.size.width * min(1, share)))
                     .widgetAccentable()
             }

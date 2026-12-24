@@ -333,10 +333,12 @@ public enum DisplayFormat {
     }
 
     /// Header bell badge label (`nil` for 0, `"9+"` / `"٩+"` above 9, Eastern Arabic numerals in `ar`).
-    public static func badgeCap9(_ count: Int, _ language: AppLanguage) -> String? {
+    public static func badgeCap9(_ count: Int, _ language: AppLanguage) -> String? { badgeCap(count, upTo: 9, language) }
+
+    /// A badge's number, `nil` for 0 and `"99+"` / `"٩٩+"` above the highest it shows.
+    public static func badgeCap(_ count: Int, upTo most: Int, _ language: AppLanguage) -> String? {
         guard count > 0 else { return nil }
-        if count > 9 { return "\(number(9, language, grouping: false))+" }
-        return number(count, language, grouping: false)
+        return number(min(count, most), language, grouping: false) + (count > most ? "+" : "")
     }
 
     /// Formats a minute-of-day (`0..1439`) in the app language (`10:00 PM`, `١٠:٠٠ م`).
