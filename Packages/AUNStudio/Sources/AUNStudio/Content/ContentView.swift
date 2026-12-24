@@ -278,7 +278,7 @@ struct ContentView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         } action: {
-                            if opensOnTap && model.canEdit() && !offersReupload(video) {
+                            if opensOnTap && model.canEdit() && !offersReupload(video) && model.retryOffered(video) == nil {
                                 // The card's action at its trailing end (owner rule); a tap anywhere also opens it.
                                 Button(l10n("studio.content.edit")) { editing = video }
                                     .buttonStyle(FanousButtonStyle(.secondary))

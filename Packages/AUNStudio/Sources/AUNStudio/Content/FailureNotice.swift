@@ -51,6 +51,8 @@ struct FailureNotice: View {
             .buttonStyle(FanousButtonStyle(.primary, textRole: .caption))
             .disabled(model.retrying.contains(video.id))
             .accessibilityIdentifier("retry-\(video.id)")
+            // The card's action at its trailing end (owner rule), as Upload again.
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 }

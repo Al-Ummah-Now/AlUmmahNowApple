@@ -323,7 +323,7 @@ struct DashboardContent: View {
     let session: StudioSession
     let channel: StudioChannel
     @State private var model: DashboardModel
-    @ScaledMetric(relativeTo: .caption) private var kpiWidth: CGFloat = 120
+    @ScaledMetric(relativeTo: .caption) private var kpiWidth: CGFloat = 104
 
     init(session: StudioSession, channel: StudioChannel, accountID: String) {
         self.session = session
@@ -403,10 +403,12 @@ struct DashboardContent: View {
 
     /// The channel's videos by status, as tiles; Failed turns red when there are any. As many per row as fit (three
     /// on a phone, all five on iPad and Mac), wrapping instead of running off the edge, in either language.
+    /// Fewer at larger text sizes, so no status breaks inside a word.
     private var kpis: some View {
         let statuses = StudioStatus.allCases.filter { !$0.isReviewStatus || (model.counts[$0] ?? 0) > 0 }
         return LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 104), spacing: FanousScale.spacingMd)], spacing: FanousScale.spacingMd
+            columns: [GridItem(.adaptive(minimum: kpiWidth), spacing: FanousScale.spacingMd, alignment: .top)],
+            spacing: FanousScale.spacingMd
         ) {
             ForEach(statuses, id: \.self) { status in
                 KPITile(
@@ -452,6 +454,8 @@ private struct DashboardVideoRow: View {
                 VideoRow(video: video, showsStatus: true)
                 OpensChevron()
             }
+            // Its own height, so large text never squeezes the thumbnail.
+            .fixedSize(horizontal: false, vertical: true)
         }
         .buttonStyle(OpensButtonStyle(material: nil))
         .accessibilityIdentifier("dashboard-video-\(video.id)")
