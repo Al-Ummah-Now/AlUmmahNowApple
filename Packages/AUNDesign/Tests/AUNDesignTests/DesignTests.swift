@@ -83,6 +83,12 @@ import Testing
         }
     #endif
 
+    /// Every view that reads the theme holds it, and the views around it hold that view. With the tokens inside (12 KB)
+    /// the home hero used up the 1 MB stack of an iPhone's main thread, and the app stopped as it opened.
+    @Test func aThemeIsSmallEnoughToHoldInEveryView() {
+        #expect(MemoryLayout<FanousTheme>.size <= 16)
+    }
+
     static let everyTheme = FanousThemeID.allCases.flatMap { [FanousTheme($0, dark: false), FanousTheme($0, dark: true)] }
 
     @Test(arguments: everyTheme)
