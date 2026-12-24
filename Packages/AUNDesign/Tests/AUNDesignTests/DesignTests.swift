@@ -85,6 +85,20 @@ import Testing
             return FanousRGBA(hex).contrast(with: background)
         }
 
+        /// In Arabic every field is right to left, and "@huda" showed as "huda@" while it was typed.
+        @MainActor @Test func aHandleReadsLeftToRightAndOtherFieldsAreLeftAlone() {
+            let handle = UITextField()
+            handle.accessibilityIdentifier = "handle"
+            let name = UITextField()
+            name.accessibilityIdentifier = "name"
+            for field in [handle, name] {
+                field.semanticContentAttribute = .forceRightToLeft
+                HandleField.readLeftToRight(field, identifier: "handle")
+            }
+            #expect(handle.effectiveUserInterfaceLayoutDirection == .leftToRight)
+            #expect(name.effectiveUserInterfaceLayoutDirection == .rightToLeft)
+        }
+
         /// Sheets read their direction from the window's traits: the app's language sets it, whatever the system's.
         @MainActor @Test func theWindowsTraitsCarryTheAppLanguagesDirectionToSheets() {
             // Presentations take the window's traits; an off-screen window does not push them to children at once,

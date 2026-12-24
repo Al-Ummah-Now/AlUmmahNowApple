@@ -244,7 +244,7 @@ struct TeamInviteForm: View {
                 .submitLabel(.done).onSubmit { editing = false }
                 .liveField()
                 .disabled(model.busy == .form)
-                .accessibilityIdentifier("team-invitee")
+                .fanousHandleField("team-invitee")
                 .task(id: model.invitee) { await model.suggest() }
                 if editing || !model.people.isEmpty { suggestions }
             }

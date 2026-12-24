@@ -1,6 +1,10 @@
 import AUNCoreBridge
 import SwiftUI
 
+#if os(iOS)
+    import UIKit
+#endif
+
 /// Remote thumbnail in the theme's large radius with the web's hairline ring; `lifted` adds the focus and press edge.
 public struct ThumbnailImage: View {
     @Environment(\.fanous) private var theme
@@ -522,7 +526,28 @@ extension View {
     /// A text field's placeholder and text start where the line starts: at the right in Arabic. A latin value (a title
     /// pattern like {{filename}}) stays readable: the line starts at the right, its characters keep their own order.
     public func fanousFieldAlignment() -> some View { modifier(FieldAlignment()) }
+
+    /// A text field for handles and email addresses, found by its accessibility identifier. In Arabic, iOS reads what is
+    /// being typed right to left, so "@huda" showed as "huda@" until the field lost the focus.
+    public func fanousHandleField(_ identifier: String) -> some View {
+        accessibilityIdentifier(identifier)
+            #if os(iOS)
+                .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) {
+                    HandleField.readLeftToRight($0.object, identifier: identifier)
+                }
+            #endif
+    }
 }
+
+#if os(iOS)
+    @MainActor enum HandleField {
+        /// SwiftUI has no setting for this: neither the layout direction nor `writingDirection` reaches the typed text.
+        static func readLeftToRight(_ object: Any?, identifier: String) {
+            guard let field = object as? UITextField, field.accessibilityIdentifier == identifier else { return }
+            field.semanticContentAttribute = .forceLeftToRight
+        }
+    }
+#endif
 
 private struct FieldAlignment: ViewModifier {
     @Environment(\.locale) private var locale
