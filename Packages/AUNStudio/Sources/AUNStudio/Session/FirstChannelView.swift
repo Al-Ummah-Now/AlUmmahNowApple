@@ -9,9 +9,12 @@ struct FirstChannelView: View {
     var body: some View {
         GeometryReader { bounds in
             ScrollView {
-                page
-                    .padding(FanousScale.spacingLg)
-                    .frame(maxWidth: .infinity, minHeight: bounds.size.height)
+                VStack(spacing: FanousScale.spacingLg) {
+                    page
+                    FirstInvitations(session: session).frame(maxWidth: 520)
+                }
+                .padding(FanousScale.spacingLg)
+                .frame(maxWidth: .infinity, minHeight: bounds.size.height)
             }
             .scrollDismissesKeyboard(.interactively)
         }

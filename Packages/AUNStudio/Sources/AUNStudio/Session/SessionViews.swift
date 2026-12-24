@@ -242,6 +242,7 @@ struct IdentityMenu: View {
                 }
                 ChannelShareMenuItem(session: session)
             }
+            Section { TeamMenuItems(session: session) }
             Section {
                 StudioSupportLinksSection(environment: session.environment, idPrefix: "identity")
             }

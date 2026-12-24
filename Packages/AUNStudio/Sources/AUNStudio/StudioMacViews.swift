@@ -4,7 +4,7 @@
     import SwiftUI
 
     enum StudioSection: String, CaseIterable, Identifiable {
-        case home, channels, content, deleted, upload, live, captions, analytics, brand, assets, encode, editor
+        case home, channels, content, deleted, upload, live, captions, analytics, permissions, brand, assets, encode, editor
         var id: String { rawValue }
         var titleKey: String { "studio.\(rawValue).title" }
 
@@ -23,6 +23,7 @@
             case .live: "dot.radiowaves.left.and.right"
             case .captions: "captions.bubble"
             case .analytics: "chart.bar"
+            case .permissions: "person.badge.key"
             case .brand: "paintpalette"
             case .assets: "photo.on.rectangle.angled"
             case .encode: "cpu"

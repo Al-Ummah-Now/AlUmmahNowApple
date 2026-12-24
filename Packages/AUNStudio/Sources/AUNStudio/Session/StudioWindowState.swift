@@ -12,6 +12,8 @@ final class StudioWindowState {
     /// The Videos list the Dashboard asked for, until the Videos page showed it.
     private(set) var linkedContent: LinkedContent?
     var linkSerial = 0
+    /// The team page, the invitations or the leave dialog open over Studio.
+    var teamSheet: TeamSheet?
 
     struct LinkedContent {
         let channelID: String
@@ -31,11 +33,27 @@ final class StudioWindowState {
     }
 
     private func open(_ link: StudioLink, content: LinkedContent?, in session: StudioSession) async {
+        var link = link
+        if link.section == .permissions {
+            // Whether the page may be shown depends on the role in the link's channel, so that channel opens first.
+            await session.start()
+            await session.openChannel(for: link)
+            let opened = link.channelID == nil || link.channelID == session.channel?.id
+            if !opened || !session.showsPermissions { link.section = .home }
+        }
         linkedContent = content
         linkedSection = link.section
         linkedAnalytics = link.section == .analytics && (link.period != nil || link.videoID != nil) ? link : nil
         linkSerial += 1
         await session.openChannel(for: link)
+    }
+
+    /// The team page a notification named, or the person's invitations.
+    func open(_ link: TeamLink, in session: StudioSession) async {
+        switch link {
+        case .invitations: teamSheet = .invitations
+        case .team(let id): await open(StudioLink(channelID: id, section: .permissions), in: session)
+        }
     }
 
     /// The link's period and video for the page of `channelID`, once.

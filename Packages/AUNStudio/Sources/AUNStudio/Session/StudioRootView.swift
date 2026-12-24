@@ -25,7 +25,7 @@ public struct StudioRootView: View {
             switch session.phase {
             case .loading: ThemeLoader().frame(maxWidth: .infinity, maxHeight: .infinity).fanousPage()
             case .signedOut: SignInView(session: session)
-            case .signedIn: StudioShell(session: session)
+            case .signedIn: StudioShell(session: session).teamSheets(session: session)
             }
         }
         .passkeyDialog(session: session)
@@ -154,6 +154,11 @@ struct ChannelGate<Content: View>: View {
                 .sheet(isPresented: $showingAccounts) { AccountsView(session: session) }
                 .task(id: window.linkSerial) {
                     guard let section = window.linkedSection else { return }
+                    if section == .permissions {
+                        window.linkedSection = nil
+                        if session.showsPermissions { window.teamSheet = .permissions }
+                        return
+                    }
                     let linked = Self.tab(for: section)
                     let target =
                         session.channelsState == .loaded
@@ -246,6 +251,8 @@ struct ChannelGate<Content: View>: View {
             case .content, .deleted: .content
             case .analytics: .analytics
             case .live: .create
+            // A page of its own over the tabs (`TeamSheet`).
+            case .permissions: .home
             }
         }
 
@@ -418,6 +425,7 @@ struct ChannelGate<Content: View>: View {
                             ChannelGate(session: session) { BrandKitView(services: session.services, channelID: $0) }
                         case .assets:
                             ChannelGate(session: session) { AssetLibraryView(services: session.services, channelID: $0) }
+                        case .permissions: PermissionsSection(session: session)
                         case .encode: EncodeQueueView(queue: encodes)
                         case .editor:
                             let generation = session.composer.pickGeneration
@@ -534,6 +542,7 @@ struct ChannelGate<Content: View>: View {
                 // A stream on air stays in reach whatever channel is chosen meanwhile.
                 case .live: session.showsLive || session.live?.isOnAir == true
                 case .analytics: session.showsAnalytics
+                case .permissions: session.showsPermissions
                 default: true
                 }
             }
@@ -553,6 +562,7 @@ struct ChannelGate<Content: View>: View {
             case .deleted: .deleted
             case .analytics: .analytics
             case .live: .live
+            case .permissions: .permissions
             }
         }
     }
