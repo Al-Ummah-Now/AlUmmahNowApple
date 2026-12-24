@@ -216,6 +216,7 @@ public struct FixtureStudioService: StudioServicing {
     let store = FixtureContentStore()
     let media = FixtureMediaStore()
     let live = FixtureLiveStore()
+    let teams: FixtureTeamStore
     let termsState = FixtureTermsState()
     private let heldStore = FixtureHeldCommentStore()
     private let original = FixtureContentStore()
@@ -244,6 +245,13 @@ public struct FixtureStudioService: StudioServicing {
         self.accountState = accountState
         self.featuresOff = featuresOff
         self.termsMode = termsMode
+        teams = FixtureTeamStore()
+    }
+
+    /// With a team store tests hold on to.
+    init(teams: FixtureTeamStore) {
+        (channelsMode, accountState, featuresOff, termsMode) = (.all, .creator, [], .accepted)
+        self.teams = teams
     }
 
     /// Uploads are refused until the Terms are accepted.
@@ -385,7 +393,7 @@ public struct FixtureStudioService: StudioServicing {
 
     public func channels(accountID: String?) async throws -> [StudioChannel] {
         if let accountID, let channel = await created.channels[accountID] { return [channel] }
-        return try await channels()
+        return await teams.channels(try await channels())
     }
 
     public func createChannel(name: String, accountID: String) async throws -> StudioChannel {
