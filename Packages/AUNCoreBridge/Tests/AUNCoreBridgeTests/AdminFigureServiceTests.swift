@@ -160,6 +160,6 @@ struct AdminFigureServiceTests {
 }
 
 extension AdminPart {
-    fileprivate var isForbidden: Bool { if case .forbidden = self { true } else { false } }
+    var isForbidden: Bool { if case .forbidden = self { true } else { false } }
     fileprivate var isUnavailable: Bool { if case .unavailable = self { true } else { false } }
 }
