@@ -6,6 +6,7 @@
 "common.settings" = "Settings";
 "common.language" = "Language";
 "common.theme" = "Theme";
+"common.themeAndLanguage" = "Theme and language";
 "common.loading" = "Loading";
 "language.device.en" = "Match device (English)";
 "language.device.ar" = "Match device (Arabic)";

@@ -63,6 +63,9 @@ struct AccountsView: View {
                     ForEach(session.accounts) { account in row(account) }
                 }
                 .studioRows()
+                // Under the accounts, in sight as the sheet opens.
+                ThemeAndLanguageRow()
+                    .studioRows()
                 if session.canAddPasskey {
                     Section(l10n("passkey.heading")) {
                         AddPasskeyRow(isBusy: session.isAddingPasskey) {

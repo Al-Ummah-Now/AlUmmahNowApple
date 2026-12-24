@@ -45,7 +45,7 @@ final class WidgetScreenshots: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 15))
         #if os(macOS)
             // The list goes on under the sheet's button bar.
-            app.sheets.firstMatch.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -160)
+            app.sheets.firstMatch.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -220)
             RunLoop.current.run(until: Date().addingTimeInterval(1))
             row.click()
         #else

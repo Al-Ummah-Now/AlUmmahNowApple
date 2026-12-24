@@ -587,6 +587,7 @@ targets:
       - UITests/StudioMac
       - UITests/StudioIOS/FirstChannelScreenshots.swift
       - UITests/StudioIOS/WidgetScreenshots.swift
+      - UITests/StudioIOS/ThemeAndLanguageTests.swift
       - UITests/Shared
     settings: {base: {GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: StudioMac}}
     dependencies: [{target: StudioMac}]
