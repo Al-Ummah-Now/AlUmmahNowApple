@@ -47,6 +47,8 @@ public final class LiveBroadcaster {
 
     /// Seconds the last segments get to leave the device after End stream.
     static let drainSeconds = 15.0
+    /// Seconds the camera gets to stop. macOS can hold it for good, and no page waits for that.
+    static let stopSeconds = 5.0
     private static let endAttempts = 4
 
     public private(set) var state = State.idle
@@ -88,6 +90,8 @@ public final class LiveBroadcaster {
     private var interruption: LiveInterruption?
     private var sender = LiveSenderStatus()
     private var sourceTask: Task<Void, Never>?
+    /// The camera's last stop, while it has not finished.
+    private var stopping: Task<Void, Never>?
     /// The stream whose end the server has not confirmed.
     private var unconfirmed: (streamID: String, channelID: String?)?
 
@@ -127,6 +131,14 @@ public final class LiveBroadcaster {
     public func openCamera() async {
         guard !isCameraOpen else { return }
         isCameraOpen = true
+        if let stopping, await !Self.finishes(stopping, within: Self.stopSeconds, pause) {
+            // Starting would wait behind it. The next try looks again.
+            isCameraOpen = false
+            state = .failed(.source(.system(0)))
+            return
+        }
+        // The page closed while the camera was still stopping.
+        guard isCameraOpen else { return }
         let (states, continuation) = AsyncStream<LiveSourceEvent>.makeStream()
         let router = router
         sourceTask = Task { [weak self] in
@@ -143,7 +155,7 @@ public final class LiveBroadcaster {
             }
             guard isCameraOpen else {
                 // The page closed while access was being asked for: the camera does not stay on behind it.
-                await source.stop()
+                await stopSource()
                 return
             }
             await loadDevices()
@@ -164,8 +176,37 @@ public final class LiveBroadcaster {
         isCameraOpen = false
         sourceTask?.cancel()
         interruption = nil
-        await source.stop()
+        await stopSource()
         if state == .previewing { state = .idle }
+    }
+
+    /// Stops the camera, and waits for it for `stopSeconds` at most.
+    private func stopSource() async {
+        let stop = Task { [source] in await source.stop() }
+        stopping = stop
+        if await Self.finishes(stop, within: Self.stopSeconds, pause) {
+            if stopping == stop { stopping = nil }
+        } else {
+            AUNLog.studio.error("Live: the camera did not stop in time")
+        }
+    }
+
+    /// Whether `work` ends in time. It is left running when it does not: the system's own calls cannot be cancelled.
+    private static func finishes(
+        _ work: Task<Void, Never>, within seconds: Double, _ pause: @escaping @Sendable (Double) async throws -> Void
+    ) async -> Bool {
+        let (answers, answer) = AsyncStream<Bool>.makeStream()
+        Task {
+            await work.value
+            answer.yield(true)
+        }
+        let limit = Task {
+            try await pause(seconds)
+            answer.yield(false)
+        }
+        defer { limit.cancel() }
+        // A task of its own: a page that goes away cancels its tasks, and the camera still gets its time.
+        return await Task { await answers.first { _ in true } ?? false }.value
     }
 
     public func setMuted(_ muted: Bool) {
@@ -215,7 +256,7 @@ public final class LiveBroadcaster {
             isCameraOpen = false
             interruption = nil
             sourceTask?.cancel()
-            Task { [source] in await source.stop() }
+            Task { await stopSource() }
             return
         case .video, .audio: return
         }
