@@ -43,6 +43,10 @@ public protocol StudioServicing: Sendable {
     func contentSummary(channelID: String, accountID: String?) async throws -> ContentSummary
     func updateVideo(_ id: String, _ edit: VideoEdit, channelID: String) async throws
     func updateVideo(_ id: String, _ edit: VideoEdit, channelID: String, accountID: String?) async throws
+    /// Processes a failed video again from its stored original (needs `video.upload`).
+    func reprocessVideo(_ id: String, channelID: String, accountID: String?) async throws -> ReprocessOutcome
+    /// Publishes a video whose scheduled publish failed (needs `video.schedule`).
+    func publishNow(_ id: String, channelID: String, accountID: String?) async throws
     /// Soft delete: hidden at once, restorable for 30 days from Recently deleted.
     /// `bulk-delete` and `bulk-update` take the `channelId` header, as the web sends it (bulk-delete requires it).
     func deleteVideos(_ ids: [String], channelID: String) async throws -> BulkResult
@@ -379,6 +383,25 @@ public struct NativeStudioService: StudioServicing {
     public func updateVideo(_ id: String, _ edit: VideoEdit, channelID: String, accountID: String?) async throws {
         try await client.sendRaw(
             .put, "/api/videos/\(try Self.checkedSegment(id))", channelID: channelID, body: edit, accountID: accountID)
+    }
+
+    private struct Reprocessed: Decodable {
+        struct Item: Decodable { let outcome: String }
+        let results: [Item]
+    }
+
+    /// An outcome this app does not know yet reads as one the video could not take.
+    public func reprocessVideo(_ id: String, channelID: String, accountID: String?) async throws -> ReprocessOutcome {
+        let reply = try await client.send(
+            .post, "/api/channels/\(try Self.checkedSegment(channelID))/content/reprocess", channelID: channelID,
+            body: ["videoId": id], accountID: accountID, as: ResultEnvelope<Reprocessed>.self
+        ).result
+        return reply.results.first.flatMap { ReprocessOutcome(rawValue: $0.outcome) } ?? .skipped
+    }
+
+    public func publishNow(_ id: String, channelID: String, accountID: String?) async throws {
+        try await client.sendRaw(
+            .post, "/api/videos/\(try Self.checkedSegment(id))/publish-now", channelID: channelID, accountID: accountID)
     }
 
     private struct BulkBody: Decodable {

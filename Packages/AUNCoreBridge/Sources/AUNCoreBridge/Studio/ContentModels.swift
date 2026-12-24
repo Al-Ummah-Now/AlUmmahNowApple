@@ -146,6 +146,8 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
     public var fileSize: Int64?
     /// What fixes a failed video (`processingFailure.recovery`): "process_again", "upload_again" or "contact_team".
     public var failureRecovery: String?
+    /// Why it failed (`processingFailure.reason`), a code of ``failureReasons`` or a newer one.
+    public var failureReason: String?
 
     enum CodingKeys: String, CodingKey {
         case id, title, titleLocalized, description, descriptionLocalized, isPublic, isDraft, tags, category, language
@@ -167,7 +169,7 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
         uploadStatus: String? = "ready", studioStatus: StudioStatus? = .published, failureKind: String? = nil,
         scheduledPublishDate: Date? = nil, attention: [StudioAttentionReason] = [], duplicateGroupID: String? = nil,
         captionTitleReady: Bool = false, originalFilename: String? = nil, fileSize: Int64? = nil,
-        failureRecovery: String? = nil
+        failureRecovery: String? = nil, failureReason: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -196,9 +198,10 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
         self.originalFilename = originalFilename
         self.fileSize = fileSize
         self.failureRecovery = failureRecovery
+        self.failureReason = failureReason
     }
 
-    private struct ProcessingFailure: Decodable { var recovery: String? }
+    private struct ProcessingFailure: Decodable { var reason, recovery: String? }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -241,7 +244,9 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
             (try? c.decodeIfPresent(Int64.self, forKey: .fileSize))
             ?? (try? c.decodeIfPresent(Double.self, forKey: .fileSize)).map { Int64($0) }
         fileSize = size.flatMap { $0 > 0 ? $0 : nil }
-        failureRecovery = (try? c.decodeIfPresent(ProcessingFailure.self, forKey: .processingFailure))??.recovery
+        let failure = try? c.decodeIfPresent(ProcessingFailure.self, forKey: .processingFailure)
+        failureRecovery = failure?.recovery
+        failureReason = failure?.reason
     }
 
     /// A failed upload whose only fix is sending the file again (Studio's "Upload again", as on the web and Desktop).
@@ -249,9 +254,31 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
         failureKind == "upload" && failureRecovery == "upload_again" && (studioStatus ?? .failed) == .failed
     }
 
+    /// The reasons of the web's `VIDEO_FAILURE_REASONS`; the apps have words for each.
+    public static let failureReasons = [
+        "audio_only", "half_written", "unreadable", "colour_unsupported", "too_long", "source_changed", "source_missing",
+        "upload_missing", "container_start_failed", "capacity_full", "container_refused", "source_not_ready", "launch_lost",
+        "container_stopped", "container_restarted", "attempt_timeout", "container_silent", "upload_failed", "start_failed",
+        "stalled", "no_video_stream", "encode_failed", "bunny_failed", "unknown",
+    ]
+
+    /// What a failed video can be asked to do again without its file.
+    public enum FailureRetry: Sendable { case processAgain, publishAgain }
+
+    public var failureRetry: FailureRetry? {
+        guard (studioStatus ?? .failed) == .failed else { return nil }
+        if failureKind == "publish" { return .publishAgain }
+        return failureKind == "upload" && failureRecovery == "process_again" ? .processAgain : nil
+    }
+
     public func displayTitle(_ language: AppLanguage) -> String {
         titleLocalized?.value(for: language, fallback: title) ?? title
     }
+}
+
+/// What the server did when asked to process a failed video again.
+public enum ReprocessOutcome: String, Decodable, Sendable {
+    case queued, cooldown, teamReview = "team_review", uploadAgain = "upload_again", skipped, unavailable
 }
 
 /// One page request of the Videos list, with the web Studio's parameters (`GET /api/channels/:id/content`).
