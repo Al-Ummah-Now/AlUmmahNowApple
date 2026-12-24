@@ -341,6 +341,35 @@ import Testing
         #expect(ago(30 * 86_400, .ar).contains("٢٠٢٦"))
     }
 
+    /// Deleting and editing several videos: never "1 video(s)" or «١ من المرئيات».
+    @Test func videoActionsNameTheirCountInWords() {
+        let said: (Int, String, AppLanguage) -> String = { Self.visible(DisplayFormat.counted($0, $1, L10n($2))) }
+        let delete = "studio.content.deleteTitle"
+        #expect(said(1, delete, .en) == "Delete 1 video?")
+        #expect(said(3, delete, .en) == "Delete 3 videos?")
+        #expect(said(1, delete, .ar) == "حذف مرئي واحد؟")
+        #expect(said(2, delete, .ar) == "حذف مرئيين؟")
+        #expect(said(3, delete, .ar) == "حذف ٣ مرئيات؟")
+        #expect(said(11, delete, .ar) == "حذف ١١ مرئيًا؟")
+        #expect(said(100, delete, .ar) == "حذف ١٠٠ مرئي؟")
+        #expect(said(1, "studio.deleted.purgeTitle", .en) == "Delete 1 video permanently?")
+        #expect(said(2, "studio.deleted.purgeTitle", .ar) == "حذف مرئيين نهائيًا؟")
+        #expect(said(1, "studio.deleted.purgeMessage", .en).hasPrefix("It is erased"))
+        #expect(said(2, "studio.deleted.purgeMessage", .en).hasPrefix("They are erased"))
+        #expect(said(1, "studio.bulk.footer", .en).hasPrefix("Applies to 1 selected video."))
+        #expect(said(3, "studio.bulk.footer", .ar).hasPrefix("يُطبَّق على ٣ مرئيات محددة."))
+        #expect(said(1, "studio.editor.clips", .en) == "1 clip")
+        #expect(said(1, "studio.captions.cues", .en) == "1 caption")
+    }
+
+    /// No text guesses at a plural with "(s)".
+    @Test func noTextHedgesItsPlural() {
+        for language in AppLanguage.allCases {
+            let l10n = L10n(language)
+            for key in l10n.allKeys { #expect(!l10n(key).contains("(s)"), "\(key)") }
+        }
+    }
+
     /// Sentences whose noun follows a count agree with it at every CLDR category (owner 2026-12-20,
     /// «أطول من ١٠٠ حرفًا»): 1 and 2 are words, 3–10 plural, 11–99 accusative singular, 100+ genitive singular.
     @Test func countedSentencesAgreeWithTheirNumber() {

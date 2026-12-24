@@ -304,7 +304,7 @@ struct CaptionsPanel: View {
                         .foregroundStyle(Fanous.textSecondary)
                         .accessibilityIdentifier("draft-origin-\(draft.language)")
                 }
-                Text(l10n("studio.captions.cues", DisplayFormat.number(draft.cueCount, l10n.language)))
+                Text(DisplayFormat.counted(draft.cueCount, "studio.captions.cues", l10n))
                     .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                 if draft.pendingQuran > 0 {
                     Text(l10n("studio.captions.quranPending", DisplayFormat.number(draft.pendingQuran, l10n.language)))

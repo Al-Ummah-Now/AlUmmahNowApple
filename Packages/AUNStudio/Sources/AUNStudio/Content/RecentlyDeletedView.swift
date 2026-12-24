@@ -54,8 +54,9 @@ struct RecentlyDeletedView: View {
         .sheet(isPresented: Binding(get: { confirmingPurge != nil }, set: { if !$0 { confirmingPurge = nil } })) {
             let ids = confirmingPurge ?? []
             ConfirmSheet(
-                title: l10n("studio.deleted.purgeTitle", DisplayFormat.number(ids.count, l10n.language)),
-                message: l10n("studio.deleted.purgeMessage"), actionTitle: l10n("studio.deleted.purge")
+                title: DisplayFormat.counted(ids.count, "studio.deleted.purgeTitle", l10n),
+                message: DisplayFormat.counted(ids.count, "studio.deleted.purgeMessage", l10n),
+                actionTitle: l10n("studio.deleted.purge")
             ) {
                 Task { await model.purge(ids) }
             }
