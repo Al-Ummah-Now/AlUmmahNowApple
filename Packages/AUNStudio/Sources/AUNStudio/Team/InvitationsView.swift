@@ -80,13 +80,7 @@ struct InvitationsView: View {
                             Text(verbatim: "@\(handle)").fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                                 .environment(\.layoutDirection, .leftToRight)
                         }
-                        Text(
-                            l10n(
-                                "studio.invitations.invitedBy",
-                                invitation.invitedBy.displayName.map(DisplayFormat.isolate) ?? l10n("studio.team.someone"),
-                                TeamText.role(invitation.role, l10n))
-                        )
-                        .fanousFont(.body).foregroundStyle(Fanous.textPrimary)
+                        Text(TeamText.invited(invitation, l10n)).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
                         Text(l10n("studio.team.roleHelp.\(invitation.role.rawValue)")).fanousFont(.body)
                             .foregroundStyle(Fanous.textSecondary)
                         Text(TeamText.expires(invitation.expiresAt, l10n)).fanousFont(.caption)

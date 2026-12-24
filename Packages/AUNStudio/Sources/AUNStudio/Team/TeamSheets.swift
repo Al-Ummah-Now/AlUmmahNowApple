@@ -129,6 +129,7 @@ struct LeaveChannelSheet: View {
     let channel: StudioChannel
     @State private var leaving = false
     @State private var failed = false
+    @State private var contentHeight: CGFloat = 240
 
     var body: some View {
         ScrollView {
@@ -153,14 +154,21 @@ struct LeaveChannelSheet: View {
             .padding(FanousScale.spacingXl)
             .frame(maxWidth: 480)
             .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: { height in
+                if height > 0 { contentHeight = ceil(height) }
+            }
         }
         .scrollBounceBehavior(.basedOnSize)
         .fanousPage()
         .interactiveDismissDisabled(leaving)
+        // As tall as its words, like every other confirmation (Apple #264).
         #if os(iOS)
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.height(contentHeight)])
+            .presentationBackground { FanousSurfaceKind(kind: .page, shape: .rect) }
         #else
-            .frame(width: 480, height: 320)
+            .frame(width: 480, height: contentHeight)
         #endif
     }
 
