@@ -6,6 +6,26 @@ enum ViewerPlayerPageFrames {
     static func record(_ test: XCTestCase, language: String, theme: String) {
         let shorts = openShorts(language, theme)
         StoreScreenshot.capture(shorts, test, .init(language: language, theme: theme, index: 72, name: "shorts-page"))
+        #if !os(iOS)
+            // The Mac and Apple TV step with two buttons: a full click size, on the screen.
+            let step = shorts.buttons["viewer-short-next"].firstMatch.frame
+            XCTAssertGreaterThanOrEqual(step.height, 44)
+            XCTAssertTrue(shorts.windows.firstMatch.frame.contains(step), "\(step)")
+        #endif
+        #if os(tvOS)
+            let picture = shorts.buttons["viewer-short-channel"].firstMatch
+            XCTAssertTrue(picture.waitForExistence(timeout: 15), shorts.debugDescription)
+            // Its accessibility frame is smaller than what is drawn, so this measures from its middle to the Share icon:
+            // half the picture and the 12 points between them.
+            let share = shorts.buttons["square.and.arrow.up"].firstMatch.frame
+            XCTAssertGreaterThanOrEqual(picture.frame.midY - share.maxY, 12 + 35, "as large as the icons above it")
+        #endif
+        #if !os(iOS)
+            ViewerNavigationFrames.open(shorts.buttons["viewer-short-next"].firstMatch, in: shorts)
+            let back = shorts.buttons["viewer-short-previous"].firstMatch
+            let steppedOn = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: back)
+            XCTAssertEqual(XCTWaiter().wait(for: [steppedOn], timeout: 15), .completed, "the second Short")
+        #endif
         shorts.terminate()
 
         let playlist = openPlaylistPlayer(language, theme)

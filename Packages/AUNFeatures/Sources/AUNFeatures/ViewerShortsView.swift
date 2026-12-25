@@ -48,10 +48,11 @@ struct ViewerShortsView: View {
                     }
                 #endif
                 #if !os(iOS)
-                    HStack {
+                    HStack(spacing: FanousScale.spacingMd) {
                         Button(action: previous) {
                             Label(l10n("viewer.short.previous"), systemImage: "arrow.up").labelStyle(.iconOnly)
                         }
+                        .accessibilityIdentifier("viewer-short-previous")
                         .disabled(index == 0)
                         Button(action: next) {
                             Label(l10n("viewer.short.next"), systemImage: "arrow.down").labelStyle(.iconOnly)
@@ -59,7 +60,7 @@ struct ViewerShortsView: View {
                         .accessibilityIdentifier("viewer-short-next")
                         .disabled(!hasNext)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(FanousButtonStyle(.secondary, size: .tenFoot))
                 #endif
             }
             if loading {
@@ -181,6 +182,15 @@ private struct ShortPlayer: View {
         .onDisappear { model.player.stop() }
     }
 
+    /// The channel's picture is no smaller than the icons above it, which are far larger on Apple TV.
+    private var channelPicture: CGFloat {
+        #if os(tvOS)
+            72
+        #else
+            40
+        #endif
+    }
+
     private func short(_ video: Video) -> some View {
         HStack(alignment: .bottom, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
@@ -250,9 +260,10 @@ private struct ShortPlayer: View {
                                 Image(systemName: "person.crop.circle.fill").resizable().scaledToFit()
                             }
                         }
-                        .frame(width: 40, height: 40)
+                        .frame(width: channelPicture, height: channelPicture)
                         .accessibilityLabel(video.displayChannelName(l10n.language) ?? l10n("viewer.search.channel"))
                     }
+                    .accessibilityIdentifier("viewer-short-channel")
                     ViewerChannelSubscribeButton(id: id, profile: profile, service: collections, showsCount: false)
                         .font(.caption)
                 }
