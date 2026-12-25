@@ -144,8 +144,9 @@ final class ViewerFlowTests: XCTestCase {
     /// A library page has the site header too: without it the light clock stood on the cream page in light mode.
     @MainActor
     func testALibraryPageHasTheSiteHeader() throws {
-        let app = StoreScreenshot.launch("en", "light", extra: ["-AUNFixtureSignedIn", "YES"])
-        app.tabBars.buttons["More"].firstMatch.tap()
+        // Opened on More, which is a tab on iPhone and a sidebar row on iPad.
+        let app = StoreScreenshot.launch(
+            "en", "light", extra: ["-AUNFixtureSignedIn", "YES", "-AUNReviewDestination", "more"])
         let history = app.descendants(matching: .any)["more-library-history"].firstMatch
         XCTAssertTrue(history.waitForExistence(timeout: 15))
         history.tap()
