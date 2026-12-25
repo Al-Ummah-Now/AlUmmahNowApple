@@ -470,7 +470,7 @@
             )
             .fanousFieldAlignment()
             .lineLimit(3...8)
-            .fanousFieldFont(.body)
+            .fanousFieldFont(.body, severalLines: true)
             .foregroundStyle(Fanous.textPrimary)
             .accessibilityLabel(l10n("viewer.report.details"))
             .accessibilityIdentifier("report-details")
