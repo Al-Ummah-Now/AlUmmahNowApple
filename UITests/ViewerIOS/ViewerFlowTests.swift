@@ -144,6 +144,28 @@ final class ViewerFlowTests: XCTestCase {
         }
     }
 
+    /// A library page has the site header too: without it the light clock stood on the cream page in light mode.
+    @MainActor
+    func testALibraryPageHasTheSiteHeader() throws {
+        let app = StoreScreenshot.launch("en", "light", extra: ["-AUNFixtureSignedIn", "YES"])
+        app.tabBars.buttons["More"].firstMatch.tap()
+        let history = app.descendants(matching: .any)["more-library-history"].firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 15))
+        history.tap()
+        XCTAssertTrue(app.buttons["history-clear"].waitForExistence(timeout: 15))
+
+        // Beside the clock, at the leading edge of the screen: the header's dark blue, not the page.
+        let screen = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = try XCTUnwrap(
+            CGContext(
+                data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let corner = try XCTUnwrap(screen.cropping(to: CGRect(x: 12, y: screen.height / 25, width: 1, height: 1)))
+        context.draw(corner, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        XCTAssertLessThan(pixel[..<3].max() ?? 255, 100, "the header behind the clock: \(pixel)")
+    }
+
     @MainActor
     func testBlockChannelHidesWatchDetailsAndHomeAndUnblocksFromSettings() {
         let app = launch("en")
