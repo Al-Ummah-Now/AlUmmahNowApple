@@ -407,6 +407,9 @@ struct AccountMenu: View {
             .accessibilityIdentifier("account-menu")
             .sheet(isPresented: $showingSettings) {
                 DiagnosticsConsentSheet(telemetry: session.services.telemetry, identifier: "admin-diagnostics")
+                    #if os(macOS)
+                        .toggleStyle(FanousCheckboxStyle())
+                    #endif
             }
             .sheet(isPresented: $confirmSignOut) { signOutConfirmation }
         #endif
