@@ -59,7 +59,7 @@ struct ViewerPlaylistPlayer: View {
         Button {
             index -= 1
         } label: {
-            Label(l10n("viewer.playlist.previous"), systemImage: "backward.end")
+            step("viewer.playlist.previous", "backward.end")
         }
         .disabled(index == 0)
         .accessibilityIdentifier("playlist-player-previous")
@@ -69,10 +69,19 @@ struct ViewerPlaylistPlayer: View {
         Button {
             advance()
         } label: {
-            Label(l10n("viewer.playlist.next"), systemImage: "forward.end")
+            step("viewer.playlist.next", "forward.end")
         }
         .disabled(index + 1 >= queue.count)
         .accessibilityIdentifier("playlist-player-next")
+    }
+
+    /// The row runs from right to left in Arabic, and the arrows turn with it: each points away from the number.
+    private func step(_ key: String, _ symbol: String) -> some View {
+        Label {
+            Text(l10n(key))
+        } icon: {
+            Image(systemName: symbol).flipsForRightToLeftLayoutDirection(true)
+        }
     }
 
     private func number(_ value: Int) -> String { DisplayFormat.number(value, l10n.language) }
