@@ -167,6 +167,27 @@ final class ViewerFlowTests: XCTestCase {
         XCTAssertLessThan(pixel[..<3].max() ?? 255, 100, "the header behind the clock: \(pixel)")
     }
 
+    /// Shorts and the playlist player stand on the theme's cream page in light mode, not on the system's white.
+    @MainActor
+    func testPlayerPagesHaveTheThemesPageColour() throws {
+        for (page, open) in [
+            ("Shorts", ViewerPlayerPageFrames.openShorts), ("playlist", ViewerPlayerPageFrames.openPlaylistPlayer),
+        ] {
+            let app = open("en", "light")
+            // At the leading edge, a quarter down: beside the player, where only the page shows.
+            let screen = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
+            let edge = try XCTUnwrap(screen.cropping(to: CGRect(x: 6, y: screen.height / 4, width: 1, height: 1)))
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let context = try XCTUnwrap(
+                CGContext(
+                    data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(edge, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            XCTAssertLessThan(pixel[2], 250, "\(page): \(pixel)")
+            app.terminate()
+        }
+    }
+
     @MainActor
     func testBlockChannelHidesWatchDetailsAndHomeAndUnblocksFromSettings() {
         let app = launch("en")

@@ -35,6 +35,7 @@ struct ViewerPlaylistPlayer: View {
                 .buttonStyle(.bordered)
             }
             .padding()
+            .fanousPage()
             .navigationTitle(title)
             #if os(iOS) || os(macOS)
                 .fanousHeaderBar()
