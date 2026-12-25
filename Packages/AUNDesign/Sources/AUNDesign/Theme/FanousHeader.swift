@@ -150,6 +150,27 @@ extension View {
     }
 }
 
+#if os(iOS)
+    extension View {
+        /// The page below the header's edge. On iOS 26 the glass of the bar's buttons (Back and "Done" too) takes its shade
+        /// from a list that reaches up under the bar, not from the bar: in light mode the white bell stood on pale blue,
+        /// 1.63:1. There the page starts below the header instead, and the glass is dark as on iOS 27. The bar is
+        /// opaque, so nothing that could be seen is lost.
+        @ViewBuilder fileprivate func underHeaderEdge() -> some View {
+            if #available(iOS 27, *) {
+                safeAreaInset(edge: .top, spacing: 0) { FanousHeaderEdge() }
+            } else if #available(iOS 26, *) {
+                VStack(spacing: 0) {
+                    FanousHeaderEdge().background(Fanous.background)
+                    self.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            } else {
+                safeAreaInset(edge: .top, spacing: 0) { FanousHeaderEdge() }
+            }
+        }
+    }
+#endif
+
 private struct FanousHeaderBar: ViewModifier {
     @Environment(\.fanous) private var theme
     let title: String?
@@ -164,7 +185,7 @@ private struct FanousHeaderBar: ViewModifier {
                 .toolbar {
                     if let title { ToolbarItem(placement: .principal) { FanousHeaderTitle(title) } }
                 }
-                .safeAreaInset(edge: .top, spacing: 0) { FanousHeaderEdge() }
+                .underHeaderEdge()
         #elseif os(macOS)
             content
                 .toolbarBackground(FanousHeader.style(theme), for: .windowToolbar)
