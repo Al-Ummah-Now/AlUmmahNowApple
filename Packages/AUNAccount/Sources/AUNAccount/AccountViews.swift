@@ -104,8 +104,8 @@ public struct AvatarView: View {
     }
 
     public var body: some View {
-        let background = inHeader ? AnyShapeStyle(Fanous.part(\.navSearchBg)) : AnyShapeStyle(Fanous.surfaceRaised)
-        let foreground = inHeader ? AnyShapeStyle(Fanous.part(\.navText)) : AnyShapeStyle(Fanous.accent)
+        let background = inHeader ? AnyShapeStyle(Fanous.part(\.navSearchBg)) : AnyShapeStyle(Fanous.initialFill)
+        let foreground = inHeader ? AnyShapeStyle(Fanous.part(\.navText)) : AnyShapeStyle(Fanous.initialText)
         ZStack {
             Circle().fill(background)
             Text(Self.initial(of: name)).fanousFont(.label).foregroundStyle(foreground)
