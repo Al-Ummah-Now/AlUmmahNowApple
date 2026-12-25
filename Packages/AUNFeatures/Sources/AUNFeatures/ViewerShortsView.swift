@@ -71,6 +71,9 @@ struct ViewerShortsView: View {
             }
         }
         .padding()
+        // The whole screen, also while the first video loads.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .fanousPage()
         .navigationTitle(l10n("viewer.search.short"))
         #if os(iOS) || os(macOS)
             .fanousHeaderBar()
