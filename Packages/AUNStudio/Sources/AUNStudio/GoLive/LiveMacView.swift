@@ -255,11 +255,10 @@
         private var form: some View {
             VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
                 if model.capture != nil {
-                    Picker(l10n("studio.live.source"), selection: source) {
-                        Text(l10n("studio.live.source.device")).tag(LiveStudioModel.Source.device)
-                        Text(l10n("studio.live.source.encoder")).tag(LiveStudioModel.Source.encoder)
+                    ViewThatFits(in: .horizontal) {
+                        sourcePicker.pickerStyle(.segmented)
+                        sourcePicker.pickerStyle(.radioGroup)
                     }
-                    .pickerStyle(.segmented)
                     .labelsHidden()
                     .controlSize(.large)
                     .disabled(model.isEncoderStarted)
@@ -276,6 +275,13 @@
                     .disabled(refusal != nil || (model.source == .encoder && model.ingest == nil))
             }
             .disabled(model.isStarting)
+        }
+
+        private var sourcePicker: some View {
+            Picker(l10n("studio.live.source"), selection: source) {
+                Text(l10n("studio.live.source.device")).tag(LiveStudioModel.Source.device)
+                Text(l10n("studio.live.source.encoder")).tag(LiveStudioModel.Source.encoder)
+            }
         }
 
         private var source: Binding<LiveStudioModel.Source> {
