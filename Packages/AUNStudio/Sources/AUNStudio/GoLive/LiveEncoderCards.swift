@@ -172,7 +172,11 @@ private struct LiveEncoderSteps: View {
         VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
             ForEach(Array(way.steps.enumerated()), id: \.offset) { index, step in
                 HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
-                    Text(verbatim: DisplayFormat.count(index + 1, l10n.language) + ".").fontWeight(.semibold)
+                    // As wide as the widest number, so every step's text starts on one line
+                    ZStack(alignment: .leading) {
+                        ForEach(way.steps.indices, id: \.self) { number($0).hidden() }
+                        number(index)
+                    }
                     Text(l10n(step)).fixedSize(horizontal: false, vertical: true)
                 }
                 .fanousFont(.body).foregroundStyle(Fanous.textPrimary)
@@ -181,6 +185,10 @@ private struct LiveEncoderSteps: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("live-encoder-steps")
+    }
+
+    private func number(_ index: Int) -> Text {
+        Text(verbatim: DisplayFormat.count(index + 1, l10n.language) + ".").fontWeight(.semibold)
     }
 }
 
