@@ -13,27 +13,33 @@ struct ViewerPlaylistPlayer: View {
 
     var body: some View {
         if queue.indices.contains(index) {
-            VStack {
+            VStack(spacing: FanousScale.spacingMd) {
                 PlaylistPlaybackItem(id: queue[index], catalog: catalog) { advance() }
                     .id(index)
-                HStack {
-                    Button {
-                        index -= 1
-                    } label: {
-                        Label(l10n("viewer.playlist.previous"), systemImage: "backward.end")
+                // One line where it fits, which leaves a phone on its side the most room for the video.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: FanousScale.spacingMd) {
+                        previous
+                        position
+                        next
                     }
-                    .disabled(index == 0)
-                    Text(l10n("viewer.playlist.position", number(index + 1), number(queue.count)))
-                        .monospacedDigit()
-                    Button {
-                        advance()
-                    } label: {
-                        Label(l10n("viewer.playlist.next"), systemImage: "forward.end")
+                    VStack(spacing: FanousScale.spacingMd) {
+                        position
+                        HStack(spacing: FanousScale.spacingMd) {
+                            previous
+                            next
+                        }
                     }
-                    .disabled(index + 1 >= queue.count)
+                    VStack(spacing: FanousScale.spacingMd) {
+                        position
+                        previous
+                        next
+                    }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FanousButtonStyle(.secondary, size: .tenFoot))
             }
+            // The words and buttons follow the video; what is left of the screen stays below them.
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding()
             .fanousPage()
             .navigationTitle(title)
@@ -41,6 +47,32 @@ struct ViewerPlaylistPlayer: View {
                 .fanousHeaderBar()
             #endif
         }
+    }
+
+    private var position: some View {
+        Text(l10n("viewer.playlist.position", number(index + 1), number(queue.count)))
+            .monospacedDigit().foregroundStyle(Fanous.textMuted)
+            .accessibilityIdentifier("playlist-player-position")
+    }
+
+    private var previous: some View {
+        Button {
+            index -= 1
+        } label: {
+            Label(l10n("viewer.playlist.previous"), systemImage: "backward.end")
+        }
+        .disabled(index == 0)
+        .accessibilityIdentifier("playlist-player-previous")
+    }
+
+    private var next: some View {
+        Button {
+            advance()
+        } label: {
+            Label(l10n("viewer.playlist.next"), systemImage: "forward.end")
+        }
+        .disabled(index + 1 >= queue.count)
+        .accessibilityIdentifier("playlist-player-next")
     }
 
     private func number(_ value: Int) -> String { DisplayFormat.number(value, l10n.language) }
@@ -61,22 +93,25 @@ private struct PlaylistPlaybackItem: View {
     }
 
     var body: some View {
-        VStack {
+        VStack(spacing: FanousScale.spacingMd) {
             switch model.state {
             case .loading:
-                ProgressView()
+                videoBox(isShort: false) { ProgressView() }
             case .failed:
                 ErrorStateView { Task { await load() } }
             case .loaded(let content):
                 if content.video.isPlayable && !model.isHeldBack {
                     PlayerSurface(controller: model.player)
+                        .aspectRatio(content.video.isShort ? 9 / 16 : 16 / 9, contentMode: .fit)
+                        .accessibilityIdentifier("playlist-player")
                 } else {
-                    Text(l10n("viewer.playlist.unavailable"))
+                    videoBox(isShort: content.video.isShort) { Text(l10n("viewer.playlist.unavailable")) }
                 }
                 Text(content.video.displayTitle(l10n.language)).font(.headline)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("playlist-player-title")
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task {
             model.player.onItemEnded = onEnd
             await load()
@@ -85,6 +120,11 @@ private struct PlaylistPlaybackItem: View {
             model.player.onItemEnded = nil
             model.player.stop()
         }
+    }
+
+    /// The place a video takes, for what stands there instead of one: as wide as the page, no taller than the screen.
+    private func videoBox(isShort: Bool, @ViewBuilder _ content: () -> some View) -> some View {
+        Color.clear.aspectRatio(isShort ? 9 / 16 : 16 / 9, contentMode: .fit).overlay(content: content)
     }
 
     private func load() async {

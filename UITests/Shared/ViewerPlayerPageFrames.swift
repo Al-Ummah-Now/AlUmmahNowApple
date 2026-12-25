@@ -10,7 +10,21 @@ enum ViewerPlayerPageFrames {
 
         let playlist = openPlaylistPlayer(language, theme)
         StoreScreenshot.capture(playlist, test, .init(language: language, theme: theme, index: 73, name: "playlist-player"))
+        #if os(iOS)
+            XCUIDevice.shared.orientation = .landscapeLeft
+            StoreScreenshot.capture(
+                playlist, test, .init(language: language, theme: theme, index: 75, name: "playlist-player-landscape"))
+            XCUIDevice.shared.orientation = .portrait
+        #endif
         playlist.terminate()
+
+        // A Short in a playlist: a tall box, no higher than the screen leaves room for.
+        let short = openPlaylistPlayer(language, theme, extra: ["-AUNFixturePlaylistShort", "YES"])
+        StoreScreenshot.capture(short, test, .init(language: language, theme: theme, index: 74, name: "playlist-short"))
+        XCTAssertEqual(
+            short.staticTexts["playlist-player-title"].firstMatch.label,
+            language == "ar" ? "تذكيرات رمضان" : "Ramadan reminders", "still the Short after the picture")
+        short.terminate()
     }
 
     static func openShorts(_ language: String, _ theme: String) -> XCUIApplication {
@@ -22,15 +36,14 @@ enum ViewerPlayerPageFrames {
         return app
     }
 
-    static func openPlaylistPlayer(_ language: String, _ theme: String) -> XCUIApplication {
+    static func openPlaylistPlayer(_ language: String, _ theme: String, extra: [String] = []) -> XCUIApplication {
         let title = language == "ar" ? "مرئيات مختارة" : "Selected videos"
         let app = StoreScreenshot.launch(
-            language, theme, extra: ["-AUNReviewDestination", "search", "-AUNReviewQuery", title])
+            language, theme, extra: ["-AUNReviewDestination", "search", "-AUNReviewQuery", title] + extra)
         ViewerNavigationFrames.open(app.buttons[title].firstMatch, in: app)
         ViewerNavigationFrames.open(app.buttons["viewer-playlist-play-all"].firstMatch, in: app)
         XCTAssertTrue(
-            app.buttons[language == "ar" ? "المرئي التالي" : "Next video"].firstMatch.waitForExistence(timeout: 30),
-            app.debugDescription)
+            app.staticTexts["playlist-player-title"].firstMatch.waitForExistence(timeout: 30), app.debugDescription)
         return app
     }
 }

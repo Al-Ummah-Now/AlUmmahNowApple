@@ -152,6 +152,8 @@ struct FixtureClipTests {
         let playable = try await FixtureCatalogService(playable: true).video(id: "fixture-1")
         #expect(playable.playURL == FixtureCatalogService.playableClip)
         #expect(playable.playURL?.isFileURL == true)
+        let card = try await FixtureCatalogService(playable: true).video(id: "fixture-7")
+        #expect(card.playURL?.lastPathComponent.hasPrefix("kahf") == true)
         let plain = try await FixtureCatalogService().video(id: "fixture-1")
         #expect(plain.playURL?.host() == "fixtures.invalid")
         let rails = try await FixtureCatalogService(playable: true).homeRails(limit: 2)
