@@ -88,15 +88,22 @@ import Testing
             let title = try #require(UINavigationBar.appearance().titleTextAttributes?[.foregroundColor] as? UIColor)
             let sheet = UITraitCollection(userInterfaceStyle: theme.isDark ? .dark : .light)
             #expect(try contrast(title.resolvedColor(with: sheet), theme.colors.background) >= 4.5, "\(theme.id) sheet")
+            // The Admin app's review queue is a system list: its large title lies on the system's grey (#277).
+            let large = try #require(UINavigationBar.appearance().largeTitleTextAttributes?[.foregroundColor] as? UIColor)
+            let list = try rgba(UIColor.systemGroupedBackground.resolvedColor(with: sheet))
+            #expect(try contrast(large.resolvedColor(with: sheet), list) >= 4.5, "\(theme.id) list")
             let header = title.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
             #expect(header == UIColor(Color(theme.parts.navText)).resolvedColor(with: .current), "\(theme.id) header")
         }
 
         private func contrast(_ color: UIColor, _ background: FanousRGBA) throws -> Double {
+            try rgba(color).contrast(with: background)
+        }
+
+        private func rgba(_ color: UIColor) throws -> FanousRGBA {
             var (red, green, blue, alpha) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
             try #require(color.getRed(&red, green: &green, blue: &blue, alpha: &alpha))
-            let hex = [red, green, blue].reduce(UInt32(0)) { $0 << 8 | UInt32(($1 * 255).rounded()) }
-            return FanousRGBA(hex).contrast(with: background)
+            return FanousRGBA([red, green, blue].reduce(UInt32(0)) { $0 << 8 | UInt32(($1 * 255).rounded()) })
         }
 
         /// Escape on a hardware keyboard closes the header menu and the settings popover.
