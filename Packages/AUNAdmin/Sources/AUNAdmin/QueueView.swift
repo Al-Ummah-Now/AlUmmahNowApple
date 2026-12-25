@@ -139,7 +139,8 @@ struct QueueRow: View {
             if let channel = item.channelName {
                 Text(channelLine(channel)).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
             }
-            Text(reasons).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+            // Said outright: a list on the Mac keeps a text to one line.
+            Text(reasons).fanousFont(.caption).foregroundStyle(Fanous.textSecondary).lineLimit(3)
             if let other = claimedBy {
                 Text(l10n("admin.item.beingReviewed", other)).fanousFont(.caption).foregroundStyle(Fanous.accent)
             }

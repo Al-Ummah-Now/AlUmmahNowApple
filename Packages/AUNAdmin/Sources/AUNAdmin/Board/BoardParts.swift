@@ -140,7 +140,7 @@ struct BoardRow<Trailing: View>: View {
                 if let detail {
                     Text(detail).fanousFont(.caption)
                         .foregroundStyle(isAlert ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textSecondary))
-                        .lineLimit(2)
+                        .lineLimit(3)
                 }
             }
             .multilineTextAlignment(.leading)
