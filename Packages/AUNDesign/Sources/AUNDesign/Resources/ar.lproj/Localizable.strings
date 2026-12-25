@@ -48,6 +48,7 @@
 "player.play" = "تشغيل";
 "player.quality" = "الجودة";
 "player.quality.auto" = "تلقائي";
+"player.quality.height" = "%@ بكسل";
 "player.speed" = "السرعة";
 "player.speed.normal" = "عادية";
 "player.subtitles" = "الترجمة";

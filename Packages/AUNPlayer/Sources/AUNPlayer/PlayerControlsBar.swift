@@ -7,7 +7,7 @@ extension PlayerQuality {
     func label(_ l10n: L10n) -> String {
         switch self {
         case .auto: l10n("player.quality.auto")
-        case .maximum(let height): DisplayFormat.number(height, l10n.language, grouping: false) + "p"
+        case .maximum(let height): l10n("player.quality.height", DisplayFormat.number(height, l10n.language, grouping: false))
         }
     }
 }
