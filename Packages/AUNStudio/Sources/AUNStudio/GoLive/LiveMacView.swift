@@ -335,6 +335,8 @@
                 }
                 .accessibilityElement(children: .combine)
             }
+            .disclosureGroupStyle(ReadingDirectionDisclosure())
+            .foregroundStyle(Fanous.textPrimary)
             .accessibilityIdentifier("live-more")
         }
 
