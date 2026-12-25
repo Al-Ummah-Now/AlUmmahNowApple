@@ -144,6 +144,21 @@ final class ViewerFlowTests: XCTestCase {
         }
     }
 
+    /// With an iPhone on its side the header's gold line runs from edge to edge, as the header does.
+    @MainActor
+    func testHeaderLineReachesTheEdgesInLandscape() throws {
+        continueAfterFailure = true
+        for language in ["en", "ar"] {
+            for (page, theme) in [("home", "light"), ("home", "dark"), ("more", "light")] {
+                let app = StoreScreenshot.launch(
+                    language, theme, extra: ["-AUNFixtureSignedIn", "YES", "-AUNReviewDestination", page])
+                XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 30))
+                try LandscapeHeader.check(app, self, name: "\(page)-\(language)-\(theme)")
+                app.terminate()
+            }
+        }
+    }
+
     /// A library page has the site header too: without it the light clock stood on the cream page in light mode.
     @MainActor
     func testALibraryPageHasTheSiteHeader() throws {

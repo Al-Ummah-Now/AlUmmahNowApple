@@ -307,4 +307,18 @@ final class StudioSignInTests: XCTestCase {
         let app = launch("en", signedIn: true, ["-AUNFixtureDeletionStage", "deleted", "-AUNFixtureDeleteMode", "lost"])
         XCTAssertTrue(app.buttons["sign-in"].waitForExistence(timeout: 30))
     }
+
+    /// With an iPhone on its side the header's gold line runs from edge to edge, as the header does.
+    @MainActor
+    func testHeaderLineReachesTheEdgesInLandscape() throws {
+        continueAfterFailure = true
+        for language in ["en", "ar"] {
+            for theme in ["light", "dark"] {
+                let app = StoreScreenshot.launch(language, theme, extra: ["-AUNFixtureSignedIn", "YES"])
+                XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 30))
+                try LandscapeHeader.check(app, self, name: "studio-\(language)-\(theme)")
+                app.terminate()
+            }
+        }
+    }
 }
