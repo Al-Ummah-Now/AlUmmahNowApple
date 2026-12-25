@@ -101,7 +101,12 @@ final class AdminScreenshots: XCTestCase {
                     if let button = page.taps {
                         let button = app.descendants(matching: .any).matching(identifier: button).firstMatch
                         XCTAssertTrue(button.waitForExistence(timeout: 10), "\(page.name) has no \(button)")
-                        button.tap()
+                        #if os(macOS)
+                            // A Mac app takes no notice of a tap.
+                            button.click()
+                        #else
+                            button.tap()
+                        #endif
                         let shown = app.descendants(matching: .any).matching(identifier: page.opens).firstMatch
                         XCTAssertTrue(shown.waitForExistence(timeout: 20), "\(page.name) did not open \(page.opens)")
                     }
