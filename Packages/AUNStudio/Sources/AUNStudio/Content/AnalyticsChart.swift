@@ -237,7 +237,7 @@ struct DailyTable: View {
                 Button {
                     withAnimation(.easeOut(duration: 0.2)) { configuration.isExpanded.toggle() }
                 } label: {
-                    HStack(spacing: FanousScale.spacingSm) {
+                    HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
                         Image(systemName: "chevron.forward")
                             .font(.caption.weight(.semibold))
                             .rotationEffect(.degrees(configuration.isExpanded ? (direction == .rightToLeft ? -90 : 90) : 0))
