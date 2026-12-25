@@ -75,6 +75,42 @@ final class IdentityMenuUITests: XCTestCase {
         assertClosed(app, "Escape")
     }
 
+    /// What VoiceOver goes through: every row is a button with its words as its name, from top to bottom, and the channel
+    /// in use is selected. Apple's audit of names, traits, touch areas and cut text finds nothing in the panel.
+    @MainActor
+    func testReadsAsAListOfButtons() throws {
+        let app = launch()
+        // One reading of the screen: asking for each button on its own takes minutes. The panel's rows come first, the
+        // page behind it after them.
+        let buttons = Self.buttons(in: try app.snapshot())
+        let last = try XCTUnwrap(buttons.firstIndex { $0.identifier == "accounts-manage" })
+        let rows = buttons[...last]
+        XCTAssertEqual(rows.count, 3 + Self.rows.count, "three channels, then the rows: \(rows.map(\.label))")
+        XCTAssertEqual(rows.map(\.identifier).suffix(Self.rows.count), Self.rows[...])
+        XCTAssertFalse(rows.contains { $0.label.isEmpty }, "\(rows.map(\.label))")
+        XCTAssertEqual(rows.map(\.frame.minY), rows.map(\.frame.minY).sorted(), "top to bottom")
+        XCTAssertEqual(rows.map(\.isSelected), [true] + Array(repeating: false, count: rows.count - 1))
+        XCTAssertEqual(rows.first { $0.identifier == "channel-leave" }?.label, "Leave this channel")
+
+        // Left out of the audit: `.dynamicType`, as the app's type only partly follows the system's text size (Apple #107);
+        // `.contrast`, which fails "Help" where it is drawn at 14:1 (AUNDesign's `headerMenuTextPassesOnItsPanel` checks
+        // the colours in every theme); `.elementDetection`, which does not say what it found.
+        let kinds: XCUIAccessibilityAuditType = [.hitRegion, .sufficientElementDescription, .textClipped, .trait]
+        let words = Set(rows.map(\.label))
+        var found: [String] = []
+        try app.performAccessibilityAudit(for: kinds) { issue in
+            // The page behind the panel is audited with it: only what belongs to the panel counts here.
+            let label = issue.element?.label ?? ""
+            if words.contains(label) { found.append("\(label): \(issue.compactDescription)") }
+            return true
+        }
+        XCTAssertEqual(found, [])
+    }
+
+    private static func buttons(in element: any XCUIElementSnapshot) -> [any XCUIElementSnapshot] {
+        (element.elementType == .button ? [element] : []) + element.children.flatMap(buttons)
+    }
+
     /// At the largest text size the last row is reached by scrolling.
     @MainActor
     func testLargestTextScrolls() {
