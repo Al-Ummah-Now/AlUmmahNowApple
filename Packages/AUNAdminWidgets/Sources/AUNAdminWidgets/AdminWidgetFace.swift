@@ -25,7 +25,7 @@ final class AdminWidgetFace: Sendable {
         var isAlert = false
         var hasPlainValue = false
         var hasPlainDetail = false
-        /// The neutral value where `value` does not fit beside the name; the sign then says that something is wrong.
+        /// The neutral value where `value` does not fit beside the name; the sign of an alert then says that something is wrong.
         var brief: String?
         /// For a screen reader: always the full words.
         var spoken: [String?] { [name, fullValue ?? value, detail] }
@@ -237,15 +237,14 @@ struct AdminWidgetFaces {
             .init(id: stream.id, name: stream.title ?? l10n("admin.live.private"), value: value, isTitle: true)
         }
         let next = live.next.map { stream in
-            row(
-                stream,
-                DisplayFormat.meta(
-                    [
-                        // Beside the time, today's date only takes the title's room.
-                        DisplayFormat.gregorian.isDate(stream.startedAt, inSameDayAs: figures.asOf)
-                            ? nil : DisplayFormat.shortDay(stream.startedAt, language, now: figures.asOf),
-                        DisplayFormat.date(stream.startedAt, .dateTime.hour().minute(), language),
-                    ], language))
+            // Beside the time, today's date only takes the title's room.
+            let day =
+                DisplayFormat.gregorian.isDate(stream.startedAt, inSameDayAs: figures.asOf)
+                ? nil : DisplayFormat.shortDay(stream.startedAt, language, now: figures.asOf)
+            let time = DisplayFormat.date(stream.startedAt, .dateTime.hour().minute(), language)
+            var next = row(stream, DisplayFormat.meta([day, time], language))
+            next.brief = day
+            return next
         }
         guard !live.onAir.isEmpty else {
             return AdminWidgetFace(

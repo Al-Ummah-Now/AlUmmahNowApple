@@ -127,6 +127,16 @@ struct AdminWidgetFaceTests {
         #expect(face.rows(most: 8).map(\.id) == face.rows.map(\.id))
     }
 
+    /// Beside a long title only the day is said; a screen reader still has the time.
+    @Test func aStreamOfAnotherDayLeavesItsTitleRoom() throws {
+        let rows = try faces().face(.live).rows
+        let later = try #require(rows.last)
+        let day = try #require(later.brief)
+        #expect(later.isTitle && later.value.contains(day) && later.value != day)
+        #expect(later.spoken.contains(later.value))
+        #expect(rows.dropLast().allSatisfy { $0.brief == nil })
+    }
+
     @Test func overTheBudgetIsAnAlert() throws {
         let (usual, trouble) = (try faces(.en, .usual).face(.costs), try faces(.en, .trouble).face(.costs))
         #expect(!usual.isAlert)
