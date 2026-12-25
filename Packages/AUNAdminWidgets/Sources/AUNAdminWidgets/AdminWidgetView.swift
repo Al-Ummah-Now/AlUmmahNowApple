@@ -490,6 +490,11 @@ private struct AdminWidgetLine: View {
                     line(showsChange: true)
                     line(showsChange: false)
                 }
+            } else if row.isTitle, let brief = row.brief {
+                ViewThatFits(in: .horizontal) {
+                    line(showsChange: true)
+                    line(showsChange: true, value: brief)
+                }
             } else {
                 line(showsChange: true)
             }
@@ -504,7 +509,7 @@ private struct AdminWidgetLine: View {
     /// The least the line needs to be read whole.
     var least: some View { line(showsChange: false).fixedSize() }
 
-    private func line(showsChange: Bool, detail: String? = nil, detailScale: Double? = nil) -> some View {
+    private func line(showsChange: Bool, value: String? = nil, detail: String? = nil, detailScale: Double? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             // A neutral value has nothing else to mark it.
             if row.isAlert, showsSign || row.hasPlainValue {
@@ -517,7 +522,7 @@ private struct AdminWidgetLine: View {
                     row.isAlert && !row.hasPlainDetail ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textMuted))
             }
             if showsChange, let change = row.change { WidgetChange(change: change, role: .note) }
-            Text(row.value).widgetText(.body, weight: .semibold).layoutPriority(1).foregroundStyle(
+            Text(value ?? row.value).widgetText(.body, weight: .semibold).layoutPriority(1).foregroundStyle(
                 row.isAlert && !row.hasPlainValue ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textPrimary))
         }
     }
