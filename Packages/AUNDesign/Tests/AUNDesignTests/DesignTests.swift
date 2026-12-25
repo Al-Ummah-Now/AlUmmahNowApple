@@ -127,6 +127,9 @@ import Testing
         #expect(theme.initialText.contrast(with: theme.initialFill) >= 4.5, "\(theme.id) dark=\(theme.isDark)")
         #expect(theme.initialFill.alpha == 1)
         #expect(theme.initialFill.contrast(with: theme.colors.surface) >= 1.1, "\(theme.id) dark=\(theme.isDark)")
+        for ground in [theme.colors.surface, theme.colors.background] {
+            #expect(theme.initialEdge.contrast(with: ground) >= 3, "\(theme.id) dark=\(theme.isDark)")
+        }
     }
 
     @Test(arguments: everyTheme)

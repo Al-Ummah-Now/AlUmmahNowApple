@@ -43,4 +43,13 @@ extension XCUIApplication {
         tapLive("live-go")
         XCTAssertTrue(live("live-end").waitForExistence(timeout: 20), "never went on air")
     }
+
+    /// How many are watching and the chat both come with the stream's next read.
+    @MainActor
+    func waitForLiveNumbersAndChat(_ language: String) {
+        XCTAssertTrue(live("live-viewers").waitForExistence(timeout: 30), "no count of viewers")
+        let words = language == "ar" ? "السلام عليكم" : "Assalamu alaikum"
+        let message = descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 30), "no chat")
+    }
 }
