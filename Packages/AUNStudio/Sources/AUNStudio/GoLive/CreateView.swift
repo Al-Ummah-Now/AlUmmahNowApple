@@ -70,7 +70,7 @@
             .confirmationDialog(chosen?.title ?? "", isPresented: isChoosing, titleVisibility: .visible, presenting: chosen) {
                 stream in
                 if liveCapture != nil { Button(l10n("studio.live.source.device")) { start(.device, with: stream) } }
-                Button(l10n("studio.live.source.encoder")) { start(.encoder, with: stream) }
+                Button(l10n("studio.create.encoder")) { start(.encoder, with: stream) }
                 Button(l10n("common.cancel"), role: .cancel) {}
             }
             .fullScreenCover(item: $live, onDismiss: { Task { await load() } }) { model in
