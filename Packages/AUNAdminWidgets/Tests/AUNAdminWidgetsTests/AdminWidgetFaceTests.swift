@@ -104,6 +104,25 @@ struct AdminWidgetFaceTests {
         #expect(!quiet.isAlert && quiet.detail == nil)
     }
 
+    /// Twenty that wait are not twenty that are late.
+    @Test func onlyWhatIsLateIsRed() throws {
+        let face = try faces().face(.attention)
+        #expect(face.headline == "20" && face.hasPlainHeadline)
+        #expect(face.aside == "1 overdue")
+        #expect(face.rows.first?.hasPlainValue == true)
+        let row = try #require(try faces().face(.overview).rows.first)
+        #expect(row.value == "1 overdue" && row.isAlert && !row.hasPlainValue)
+        #expect(row.detail == "20 waiting" && row.hasPlainDetail)
+    }
+
+    /// The fifth of the eight has failures: where only four fit, it takes the place of one that is well.
+    @Test func whatNeedsAttentionIsNeverLeftOut() throws {
+        let face = try faces().face(.overview)
+        #expect(face.rows.count == 8)
+        #expect(face.rows(most: 4).map(\.id) == ["attention", "health", "costs", "jobs"])
+        #expect(face.rows(most: 8).map(\.id) == face.rows.map(\.id))
+    }
+
     @Test func overTheBudgetIsAnAlert() throws {
         let (usual, trouble) = (try faces(.en, .usual).face(.costs), try faces(.en, .trouble).face(.costs))
         #expect(!usual.isAlert)
