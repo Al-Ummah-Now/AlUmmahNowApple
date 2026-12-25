@@ -12,6 +12,7 @@ let package = Package(
             name: "AUNCoreBridge", dependencies: ["AUNBrand"],
             resources: [
                 .copy("Resources/fixture-video.mp4"), .copy("Resources/thumbs"), .copy("Resources/shorts"),
+                .copy("Resources/videos"),
                 .copy("Resources/channels"),
             ]),
         .testTarget(

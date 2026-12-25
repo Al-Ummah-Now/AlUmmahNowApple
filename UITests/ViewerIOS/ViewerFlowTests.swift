@@ -167,13 +167,34 @@ final class ViewerFlowTests: XCTestCase {
         XCTAssertLessThan(pixel[..<3].max() ?? 255, 100, "the header behind the clock: \(pixel)")
     }
 
+    /// The playlist player's title and buttons stand directly under a wide video, and the buttons step through the list.
+    @MainActor
+    func testPlaylistPlayerStepsThroughTheListUnderTheVideo() {
+        let app = ViewerPlayerPageFrames.openPlaylistPlayer("en", "light")
+        let title = app.staticTexts["playlist-player-title"].firstMatch
+        let position = app.staticTexts["playlist-player-position"].firstMatch
+        let previous = app.buttons["playlist-player-previous"].firstMatch
+        let next = app.buttons["playlist-player-next"].firstMatch
+        XCTAssertEqual(position.label, "1 of 5")
+        XCTAssertFalse(previous.isEnabled)
+        // A 16:9 video as wide as a phone is less than a third of its height, header included less than half.
+        XCTAssertLessThan(title.frame.maxY, app.frame.height / 2)
+        XCTAssertLessThan(next.frame.minY - title.frame.maxY, 60)
+
+        next.tap()
+        XCTAssertTrue(app.staticTexts["2 of 5"].waitForExistence(timeout: 15))
+        XCTAssertTrue(previous.isEnabled)
+        previous.tap()
+        XCTAssertTrue(app.staticTexts["1 of 5"].waitForExistence(timeout: 15))
+    }
+
     /// Shorts and the playlist player stand on the theme's cream page in light mode, not on the system's white.
     @MainActor
     func testPlayerPagesHaveTheThemesPageColour() throws {
-        for (page, open) in [
-            ("Shorts", ViewerPlayerPageFrames.openShorts), ("playlist", ViewerPlayerPageFrames.openPlaylistPlayer),
-        ] {
-            let app = open("en", "light")
+        for page in ["Shorts", "playlist"] {
+            let app =
+                page == "Shorts"
+                ? ViewerPlayerPageFrames.openShorts("en", "light") : ViewerPlayerPageFrames.openPlaylistPlayer("en", "light")
             // At the leading edge, a quarter down: beside the player, where only the page shows.
             let screen = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
             let edge = try XCTUnwrap(screen.cropping(to: CGRect(x: 6, y: screen.height / 4, width: 1, height: 1)))

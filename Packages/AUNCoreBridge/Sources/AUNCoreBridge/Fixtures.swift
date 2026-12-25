@@ -8,6 +8,9 @@ public struct FixtureCatalogService: CatalogServicing {
 
     public init(playable: Bool = false) { self.playable = playable }
 
+    /// Videos that stream their own title card, in the app's language, instead of the plain clip.
+    static let titleCardClips = ["fixture-7": "kahf"]
+
     /// A few seconds of a still frame (8 KB), bundled with AUNCoreBridge.
     public static var playableClip: URL? { Bundle.module.url(forResource: "fixture-video", withExtension: "mp4") }
 
@@ -66,7 +69,10 @@ public struct FixtureCatalogService: CatalogServicing {
             video.likesCount = video.views * 13 / 1000
             video.commentsCount = 2
             if playable {
-                video.playURL = Bundle.module.url(forResource: name, withExtension: "mp4", subdirectory: "shorts")
+                // In a playlist, a still two minutes long: the real clip ends, and the playlist moves on, in 12 seconds.
+                let still = UserDefaults.standard.bool(forKey: "AUNFixturePlaylistShort") && name == "ramadan"
+                video.playURL = Bundle.module.url(
+                    forResource: name, withExtension: "mp4", subdirectory: still ? "videos" : "shorts")
             }
             return video
         }
@@ -82,7 +88,12 @@ public struct FixtureCatalogService: CatalogServicing {
             video.id = id
             return served(video)
         }
-        guard let video = Self.videos.first(where: { $0.id == id }) else { throw CoreError.notFound }
+        guard var video = Self.videos.first(where: { $0.id == id }) else { throw CoreError.notFound }
+        if playable, let name = Self.titleCardClips[id] {
+            let file = FixtureLibrary.prefersArabic() ? name : "\(name)-en"
+            video.playURL = Bundle.module.url(forResource: file, withExtension: "mp4", subdirectory: "videos")
+            return video
+        }
         return served(video)
     }
 

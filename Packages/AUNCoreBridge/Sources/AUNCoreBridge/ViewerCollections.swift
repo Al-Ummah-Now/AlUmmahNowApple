@@ -153,10 +153,13 @@ extension FixtureCatalogService: ViewerCollectionsServing {
 
     public func viewerPlaylist(id: String) async throws -> ViewerPlaylistDetails {
         guard id == "fixture-playlist" else { throw CoreError.notFound }
+        // `-AUNFixturePlaylistShort YES` starts it with a Short, for the player's tall shape.
+        let shortFirst = UserDefaults.standard.bool(forKey: "AUNFixturePlaylistShort")
+        let short = fixtureEntries.filter { shortFirst && $0.id == "fixture-5" }
         return .init(
             title: fixturePlaylistCard.title, titleLocalized: fixturePlaylistCard.titleLocalized,
             channelName: FixtureLibrary.channelName.en, channelNameLocalized: FixtureLibrary.channelName,
-            videosCount: nil, videos: nil, videoItems: Array(fixtureEntries.prefix(5)))
+            videosCount: nil, videos: nil, videoItems: Array((short + fixtureEntries).prefix(5)))
     }
 
     private var fixturePlaylistCard: ViewerCollectionEntry {
