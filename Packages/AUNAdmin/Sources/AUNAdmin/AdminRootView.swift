@@ -205,6 +205,10 @@ struct AdminShell: View {
             QueueColumn(model: queue, selection: $selection, session: session)
                 .toolbar { toolbar }
                 .onAppear { LaunchClock.mark("queue column appeared") }
+                #if os(macOS)
+                    // The system's own width breaks a title's words in two.
+                    .navigationSplitViewColumnWidth(min: 280, ideal: 320)
+                #endif
         } detail: {
             if let selection {
                 ReviewScreen(model: reviewModel(selection), capture: capture, isOffline: session.isOffline)
