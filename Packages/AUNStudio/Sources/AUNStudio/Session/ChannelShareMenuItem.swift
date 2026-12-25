@@ -13,10 +13,8 @@ struct ChannelShareMenuItem: View {
             if let channel = session.channel,
                 let url = StudioShareLinks.channel(channel, environment: session.environment, language: l10n.language)
             {
-                ShareLink(item: url) {
-                    Label(l10n("studio.channel.share"), systemImage: "square.and.arrow.up")
-                }
-                .accessibilityIdentifier("channel-share")
+                FanousMenuShare(l10n("studio.channel.share"), url: url)
+                    .accessibilityIdentifier("channel-share")
             }
         #endif
     }

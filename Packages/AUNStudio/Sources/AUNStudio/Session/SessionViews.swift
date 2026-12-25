@@ -226,33 +226,25 @@ struct IdentityMenu: View {
     enum Style { case avatar, sidebar }
 
     var body: some View {
-        Menu {
-            Section(session.account?.label ?? "") {
+        FanousMenu {
+            FanousMenuSection(session.account?.label ?? "", divided: false) {
                 ForEach(session.channels) { channel in
-                    Button {
+                    FanousMenuButton(title(channel), isSelected: channel.id == session.channel?.id) {
                         Task { await session.select(channel) }
-                    } label: {
-                        if channel.id == session.channel?.id {
-                            Label(title(channel), systemImage: "checkmark")
-                        } else {
-                            Text(title(channel))
-                        }
                     }
                     .accessibilityIdentifier("channel-\(channel.id)")
                 }
                 ChannelShareMenuItem(session: session)
             }
-            Section { TeamMenuItems(session: session) }
-            Section {
-                StudioSupportLinksSection(environment: session.environment, idPrefix: "identity")
+            if TeamMenuItems.isShown(session) {
+                FanousMenuSection { TeamMenuItems(session: session) }
             }
-            Section {
-                Button {
-                    showingAccounts = true
-                } label: {
-                    Label(l10n("studio.account.title"), systemImage: "person.2")
-                }
-                .accessibilityIdentifier("accounts-manage")
+            FanousMenuSection {
+                StudioSupportLinksMenuItems(environment: session.environment)
+            }
+            FanousMenuSection {
+                FanousMenuButton(l10n("studio.account.title"), symbol: "person.2") { showingAccounts = true }
+                    .accessibilityIdentifier("accounts-manage")
             }
         } label: {
             label

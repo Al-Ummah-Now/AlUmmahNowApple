@@ -85,6 +85,18 @@ import Testing
             return FanousRGBA(hex).contrast(with: background)
         }
 
+        /// Escape on a hardware keyboard closes the header menu and the settings popover.
+        @MainActor @Test func escapeClosesAPopover() throws {
+            var closed = 0
+            let listener = SettingsPopoverEscapeKey.Listener { closed += 1 }
+            #expect(listener.canBecomeFirstResponder)
+            let command = try #require(listener.keyCommands?.first)
+            #expect(command.input == UIKeyCommand.inputEscape)
+            #expect(command.modifierFlags.isEmpty)
+            listener.perform(try #require(command.action))
+            #expect(closed == 1)
+        }
+
         /// In Arabic every field is right to left, and "@huda" showed as "huda@" while it was typed.
         @MainActor @Test func aHandleReadsLeftToRightAndOtherFieldsAreLeftAlone() {
             let handle = UITextField()
@@ -146,6 +158,16 @@ import Testing
         #expect(c.textMuted.contrast(with: c.background) >= 4.5, "\(label) textMuted on background")
         #expect(c.onPrimary.contrast(with: c.primary) >= 4.5, "\(label) onPrimary")
         #expect(theme.parts.buttonDestructiveText.contrast(with: theme.parts.buttonDestructiveBg) >= 4.5, "\(label) badge")
+    }
+
+    /// The header menu is solid, so its words read the same over any page. Its red row was 1.93:1 on the system's menu.
+    @Test(arguments: everyTheme)
+    func headerMenuTextPassesOnItsPanel(_ theme: FanousTheme) {
+        let panel = theme.parts.menuBg
+        #expect(panel.alpha == 1, "\(theme.id) dark=\(theme.isDark)")
+        for text in [theme.colors.textPrimary, theme.colors.textSecondary, theme.colors.errorText] {
+            #expect(text.contrast(with: panel) >= 4.5, "\(theme.id) dark=\(theme.isDark)")
+        }
     }
 
     @Test(arguments: everyTheme)

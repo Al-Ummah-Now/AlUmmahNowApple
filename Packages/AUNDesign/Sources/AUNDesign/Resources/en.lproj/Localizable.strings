@@ -84,6 +84,7 @@
 "studio.editor.moveUp" = "Move earlier";
 "studio.editor.moveDown" = "Move later";
 "common.cancel" = "Cancel";
+"menu.destructive.hint" = "Asks you to confirm first";
 "common.dismiss" = "Dismiss";
 "studio.signIn.title" = "Sign in to Studio";
 "studio.signIn.message" = "Upload and manage videos for your channels.";

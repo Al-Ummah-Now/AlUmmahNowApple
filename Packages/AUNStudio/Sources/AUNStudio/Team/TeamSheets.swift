@@ -200,31 +200,37 @@ struct TeamMenuItems: View {
     @Environment(StudioWindowState.self) private var window
     let session: StudioSession
 
+    /// Whether any row is shown, so the menu draws no empty group.
+    static func isShown(_ session: StudioSession) -> Bool {
+        #if os(iOS)
+            if session.showsPermissions { return true }
+        #endif
+        return !session.invitations.isEmpty || leavable(session) != nil
+    }
+
+    /// The channel the person can leave: any but their own.
+    private static func leavable(_ session: StudioSession) -> StudioChannel? {
+        guard let channel = session.channel, channel.role != .owner else { return nil }
+        return channel
+    }
+
     var body: some View {
         #if os(iOS)
             if session.showsPermissions {
-                Button {
+                FanousMenuButton(l10n("studio.permissions.title"), symbol: "person.badge.key") {
                     window.teamSheet = .permissions
-                } label: {
-                    Label(l10n("studio.permissions.title"), systemImage: "person.badge.key")
                 }
                 .accessibilityIdentifier("channel-permissions")
             }
         #endif
         if !session.invitations.isEmpty {
-            Button {
-                window.teamSheet = .invitations
-            } label: {
-                Label(invitationsTitle(session, l10n), systemImage: "envelope")
-            }
-            .accessibilityIdentifier("channel-invitations")
+            FanousMenuButton(invitationsTitle(session, l10n), symbol: "envelope") { window.teamSheet = .invitations }
+                .accessibilityIdentifier("channel-invitations")
         }
-        if let channel = session.channel, channel.role != .owner {
-            Button(role: .destructive) {
-                window.teamSheet = .leave(channel)
-            } label: {
-                Label(l10n("studio.team.leave"), systemImage: "rectangle.portrait.and.arrow.right")
-            }
+        if let channel = Self.leavable(session) {
+            FanousMenuButton(
+                l10n("studio.team.leave"), symbol: "rectangle.portrait.and.arrow.right", role: .destructive
+            ) { window.teamSheet = .leave(channel) }
             .accessibilityIdentifier("channel-leave")
         }
     }
