@@ -31,6 +31,8 @@ final class AdminScreenshots: XCTestCase {
         var failure = ""
         /// A second picture further down.
         var scrolls = false
+        /// How far down its end is.
+        var screens = 1
         /// What to tap before the picture is taken.
         var taps: String?
         /// What the tap opens.
@@ -83,7 +85,7 @@ final class AdminScreenshots: XCTestCase {
         Page(name: "46-newsletter", path: "newsletter", identifier: "page-figures"),
         Page(name: "50-settings", path: "settings", identifier: "page-settings", scrolls: true),
         Page(name: "51-checks", path: "checks", identifier: "page-checks"),
-        Page(name: "52-alerts", path: "alerts", identifier: "page-alerts"),
+        Page(name: "52-alerts", path: "alerts", identifier: "page-alerts", scrolls: true, screens: 2),
         Page(name: "53-widgets", path: "widgets", identifier: "page-widgets", scrolls: true),
     ]
 
@@ -130,7 +132,7 @@ final class AdminScreenshots: XCTestCase {
                     settle()
                     keep(app, "\(page.name)-\(theme)-\(language)")
                     if page.scrolls {
-                        scrollDown(app)
+                        for _ in 0..<page.screens { scrollDown(app) }
                         keep(app, "\(page.name)-more-\(theme)-\(language)")
                     }
                     // The pictures are taken by now: a simulator that is slow to close the app must not cost them.
