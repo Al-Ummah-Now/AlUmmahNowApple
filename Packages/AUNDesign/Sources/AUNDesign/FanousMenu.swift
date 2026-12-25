@@ -32,8 +32,7 @@ public struct FanousMenu<Items: View, Title: View>: View {
             .accessibilityFocused($isFocused)
             .popover(isPresented: $isOpen) {
                 SettingsPopover { items }
-                    // Solid: over a bright picture on a dark page, the system's glass left the red row at 2.96:1.
-                    .presentationBackground(Fanous.part(\.menuBg))
+                    .fanousMenuPanel()
                     .environment(
                         \.fanousMenuChoice,
                         FanousMenuChoice { action in
@@ -186,6 +185,12 @@ public struct FanousMenuLink: View {
 #endif
 
 #if os(iOS)
+    extension View {
+        /// The theme's menu colour behind a popover. Solid: over a bright picture on a dark page, words on the system's glass
+        /// fell to 2.96:1.
+        public func fanousMenuPanel() -> some View { presentationBackground(Fanous.part(\.menuBg)) }
+    }
+
     /// Closes the menu, then runs what was chosen.
     struct FanousMenuChoice {
         typealias Action = @MainActor (FanousMenuAnchor) -> Void

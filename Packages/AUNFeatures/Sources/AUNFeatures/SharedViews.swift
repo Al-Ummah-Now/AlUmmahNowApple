@@ -147,6 +147,7 @@ struct SettingsMenu: View {
                         .padding(.vertical, FanousScale.spacingSm)
                     supportLinks
                 }
+                .fanousMenuPanel()
                 .onDisappear {
                     if openBlockedListAfterDismissal {
                         openBlockedListAfterDismissal = false

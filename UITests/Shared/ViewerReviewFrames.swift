@@ -36,7 +36,25 @@
             let guestCapture = Capture(app: guest, test: self, language: language, theme: theme)
             guestCapture.openWatch()
             guestCapture.save(9, "guest")
+
+            #if os(iOS)
+                guest.terminate()
+                recordSettings(language: language, theme: theme)
+            #endif
         }
+
+        #if os(iOS)
+            /// The settings panel, over Home's pictures.
+            @MainActor
+            private func recordSettings(language: String, theme: String) {
+                let app = StoreScreenshot.launch(language, theme, extra: ["-AUNFixtureSignedIn", "YES"])
+                defer { app.terminate() }
+                let home = Capture(app: app, test: self, language: language, theme: theme)
+                home.press("settings-menu")
+                home.waitFor("settings-terms")
+                home.save(12, "settings-menu", includesMenu: true)
+            }
+        #endif
 
         @MainActor
         private func launch(language: String, theme: String, signedIn: Bool) -> XCUIApplication {
@@ -103,6 +121,10 @@
             shot.waitFor("playlist-video-fixture-7")
             shot.save(7, "playlist")
             shot.press("playlist-actions")
+            #if os(iOS)
+                shot.waitFor("playlist-delete")
+                shot.save(11, "playlist-menu", includesMenu: true)
+            #endif
             shot.press("playlist-edit")
             shot.waitFor("playlist-edit-save")
             shot.save(10, "playlist-edit")
