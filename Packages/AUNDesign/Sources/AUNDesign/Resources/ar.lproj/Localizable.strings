@@ -464,7 +464,7 @@
 /* Admin app (wiki AUN-ADMIN-NATIVE) */
 "admin.name" = "إدارة {brand}";
 "admin.account" = "الحساب";
-"admin.signIn.title" = "سجّل الدخول للمراجعة";
+"admin.signIn.title" = "سجّل الدخول إلى الإدارة";
 "admin.signIn.message" = "لفريق عمل {brand}. سجّل الدخول بحساب الفريق. يحتاج هذا الجهاز إلى رمز قفل.";
 "admin.signIn.button" = "تسجيل الدخول";
 "admin.signIn.progress" = "جارٍ تسجيل الدخول…";

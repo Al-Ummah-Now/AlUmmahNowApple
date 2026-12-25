@@ -67,7 +67,7 @@ final class AdminFlowTests: AdminUITestCase {
         let app = launch(signedIn: false)
         let signIn = app.buttons["sign-in"]
         XCTAssertTrue(signIn.waitForExistence(timeout: 30))
-        XCTAssertTrue(app.staticTexts["Sign in to review"].exists)
+        XCTAssertTrue(app.staticTexts["Sign in to Admin"].exists)
         signIn.tap()
         let first = row(app, "fx-nsfw")
         XCTAssertTrue(first.waitForExistence(timeout: 20))

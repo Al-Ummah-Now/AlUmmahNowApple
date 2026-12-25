@@ -464,7 +464,7 @@
 /* Admin app (wiki AUN-ADMIN-NATIVE) */
 "admin.name" = "{brand} Admin";
 "admin.account" = "Account";
-"admin.signIn.title" = "Sign in to review";
+"admin.signIn.title" = "Sign in to Admin";
 "admin.signIn.message" = "For {brand} staff. Sign in with your staff account. This device needs a passcode.";
 "admin.signIn.button" = "Sign in";
 "admin.signIn.progress" = "Signing in…";
