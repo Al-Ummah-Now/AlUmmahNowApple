@@ -204,7 +204,7 @@ public actor SampleAdminDecisions: AdminDecisionServicing {
 
     public func video(_ item: AdminDecision) async throws -> [URL] {
         if let failure { throw failure }
-        return item.videoID == nil ? [] : [FixtureCatalogService.playableClip].compactMap(\.self)
+        return item.videoID == nil ? [] : [FixtureReviewService.clip()].compactMap(\.self)
     }
 
     public func decide(

@@ -255,4 +255,12 @@ struct ReviewServiceTests {
         #expect(!StaffProfile(userID: "a", roles: ["content_reviewer"]).isSeniorReviewer)
         #expect(!StaffProfile(userID: "a", roles: ["creator"]).isReviewer)
     }
+
+    /// The sample's frames are pictures of its video: a different card for each, in both languages.
+    @Test(arguments: [true, false]) func theSampleVideoHasItsFrames(_ arabic: Bool) async throws {
+        #expect(FixtureReviewService.clip(arabic: arabic) != nil)
+        let frames = try await FixtureReviewService().detail("fx-risk").frames
+        let cards = try frames.map { try FixtureReviewService.frame($0.key, arabic: arabic) }
+        #expect(cards.count == 5 && Set(cards).count == 5)
+    }
 }
