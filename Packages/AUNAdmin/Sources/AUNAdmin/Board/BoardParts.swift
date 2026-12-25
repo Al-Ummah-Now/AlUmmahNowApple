@@ -436,6 +436,17 @@ enum Figures {
         DisplayFormat.date(date, .dateTime.hour().minute(), language)
     }
 
+    /// "Aug 11, 2026", «١١ أغسطس ٢٠٢٦»: one value, so without the comma the system writes before an Arabic year.
+    static func day(_ date: Date, _ language: AppLanguage) -> String {
+        let day = DisplayFormat.day(date, language)
+        return language == .ar ? day.replacing("،", with: "") : day
+    }
+
+    /// "Aug 11, 2026 · 5:00 PM", «١١ أغسطس ٢٠٢٦، ٥:٠٠ م»: the month by its name, as on the charts.
+    static func dayAndTime(_ date: Date, _ language: AppLanguage) -> String {
+        DisplayFormat.meta([day(date, language), time(date, language)], language)
+    }
+
     /// "Yesterday 21:14" would need the day too: a day and a time.
     static func moment(_ date: Date, _ now: Date, _ language: AppLanguage) -> String {
         DisplayFormat.meta([DisplayFormat.shortDay(date, language, now: now), time(date, language)], language)

@@ -79,6 +79,13 @@ struct BoardTests {
         }
     }
 
+    @Test func aDateNamesItsMonth() {
+        let date = Date(timeIntervalSince1970: 1_786_435_200)
+        #expect(Figures.dayAndTime(date, .en).contains("Aug"))
+        let arabic = Figures.dayAndTime(date, .ar)
+        #expect(arabic.contains("أغسطس ٢٠٢٦") && !arabic.contains("/"))
+    }
+
     @Test func everyWidgetOpensAPage() throws {
         for kind in AdminWidgetKind.allCases { #expect(AdminPage(path: kind.path) != nil, "\(kind)") }
         #expect(AdminPage(path: "decisions/kids") == .decisions(.kids))
