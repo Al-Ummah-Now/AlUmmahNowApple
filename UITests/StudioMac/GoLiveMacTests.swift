@@ -33,7 +33,7 @@ extension XCUIApplication {
     /// The form's second choice: OBS or another encoder.
     @MainActor
     func chooseEncoder(_ language: String) {
-        let label = language == "ar" ? "OBS أو برنامج بث" : "OBS or encoder"
+        let label = language == "ar" ? "\u{200F}OBS أو برنامج بث" : "OBS or encoder"
         let choice = radioButtons[label].firstMatch
         XCTAssertTrue(choice.waitForExistence(timeout: 10))
         choice.click()

@@ -1831,7 +1831,7 @@
 "studio.create.upload" = "رفع مرئي";
 "studio.create.upload.body" = "من الصور أو الملفات";
 "studio.create.live.body" = "بكاميرا هذا الجهاز";
-"studio.create.encoder" = "OBS أو برنامج بث آخر";
+"studio.create.encoder" = "‏OBS أو برنامج بث آخر";
 "studio.create.encoder.body" = "عنوان الخادم ومفتاح البث";
 "studio.live.title" = "البث المباشر";
 "studio.live.new" = "بث مباشر جديد";
@@ -1867,7 +1867,7 @@
 "studio.live.openSettings" = "فتح الإعدادات";
 "studio.live.source" = "مصدر الصورة";
 "studio.live.source.device" = "هذا الجهاز";
-"studio.live.source.encoder" = "OBS أو برنامج بث";
+"studio.live.source.encoder" = "‏OBS أو برنامج بث";
 "studio.live.more" = "خيارات أخرى";
 "studio.live.more.body" = "الوصف ووقت البدء والوضع البطيء";
 "studio.live.slowMode" = "الوضع البطيء";
