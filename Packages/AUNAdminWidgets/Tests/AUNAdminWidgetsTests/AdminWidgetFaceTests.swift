@@ -113,6 +113,10 @@ struct AdminWidgetFaceTests {
         let row = try #require(try faces().face(.overview).rows.first)
         #expect(row.value == "1 overdue" && row.isAlert && !row.hasPlainValue)
         #expect(row.detail == "20 waiting" && row.hasPlainDetail)
+        // Where that does not fit: the total with the sign, and the full words for a screen reader.
+        let brief = row.briefly
+        #expect(brief.value == "20" && brief.isAlert && brief.hasPlainValue)
+        #expect(brief.spoken == ["Needs attention", "1 overdue", "20 waiting"])
     }
 
     /// The fifth of the eight has failures: where only four fit, it takes the place of one that is well.

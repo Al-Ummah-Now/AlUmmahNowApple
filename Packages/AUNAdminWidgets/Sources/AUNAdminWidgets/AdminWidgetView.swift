@@ -161,7 +161,7 @@ struct AdminFaceView: View {
             if face.headline == nil {
                 Spacer(minLength: 0)
                 let rows = face.rows(most: 4 - step)
-                AdminWidgetEven(rows: rows, columns: 1) { showsSigns in
+                AdminWidgetEven(rows: rows, columns: 1) { rows, showsSigns in
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(rows) { line($0, detailed: false, showsSign: showsSigns) }
                     }
@@ -197,7 +197,7 @@ struct AdminFaceView: View {
             if face.headline == nil {
                 // The rows are the person's choice: only the eight of "All" may lose two, where they do not fit.
                 let rows = face.rows(most: step == 0 ? 8 : 6)
-                AdminWidgetEven(rows: rows, columns: 2) { columns(rows, showsSigns: $0) }
+                AdminWidgetEven(rows: rows, columns: 2) { columns($0, showsSigns: $1) }
             } else if face.rows.isEmpty || isChartFirst {
                 HStack(alignment: .center, spacing: 14) {
                     lead.frame(maxWidth: 130, alignment: .leading)
@@ -221,7 +221,7 @@ struct AdminFaceView: View {
         if rows.contains(where: \.isTitle) {
             VStack(spacing: 5) { ForEach(rows) { line($0, detailed: false) } }
         } else {
-            AdminWidgetEven(rows: rows, columns: 1) { showsSigns in
+            AdminWidgetEven(rows: rows, columns: 1) { rows, showsSigns in
                 VStack(spacing: 5) { ForEach(rows) { line($0, detailed: false, showsSign: showsSigns) } }
             }
         }
@@ -413,36 +413,42 @@ private struct AdminWidgetEven<Content: View>: View {
     @Environment(\.widgetTextScale) private var scale
     let rows: [AdminWidgetFace.Row]
     let columns: Int
-    @ViewBuilder let content: (_ showsSigns: Bool) -> Content
+    @ViewBuilder let content: (_ rows: [AdminWidgetFace.Row], _ showsSigns: Bool) -> Content
 
     private struct Try {
         var scale: Double
         var showsSigns: Bool
+        var isBrief = false
     }
+
+    private static var smaller: [Double] { [0.93, 0.86, 0.8, 0.74] }
 
     private var tries: [Try] {
         let least = min(1, scale)
         let larger = scale > 1 ? [1, 0.75, 0.5, 0.25].map { 1 + (scale - 1) * $0 } : []
         return (larger + [least]).flatMap { [Try(scale: $0, showsSigns: true), Try(scale: $0, showsSigns: false)] }
-            + [0.93, 0.86, 0.8, 0.74].map { Try(scale: least * $0, showsSigns: false) }
+            + Self.smaller.map { Try(scale: least * $0, showsSigns: false) }
+            // A total with the sign, where the words about what is wrong do not fit.
+            + ([1] + Self.smaller).map { Try(scale: least * $0, showsSigns: false, isBrief: true) }
     }
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             ForEach(Array(tries.enumerated()), id: \.offset) { _, one in
+                let rows = one.isBrief ? rows.map(\.briefly) : rows
                 ZStack {
-                    widest(one.showsSigns)
-                    content(one.showsSigns).frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity)
+                    widest(rows, one.showsSigns)
+                    content(rows, one.showsSigns).frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity)
                 }
                 .environment(\.widgetTextScale, one.scale)
             }
             // Too narrow for all of them: each line shrinks on its own.
-            content(false).environment(\.widgetTextScale, min(1, scale))
+            content(rows.map(\.briefly), false).environment(\.widgetTextScale, min(1, scale))
         }
     }
 
     /// As wide as the longest name needs in every column, and nothing to see: the rows themselves have no say.
-    private func widest(_ showsSigns: Bool) -> some View {
+    private func widest(_ rows: [AdminWidgetFace.Row], _ showsSigns: Bool) -> some View {
         HStack(spacing: 14) {
             ForEach(0..<columns, id: \.self) { _ in
                 VStack(spacing: 0) {
@@ -465,6 +471,7 @@ private struct AdminWidgetLine: View {
     }
 
     @Environment(\.widgetTextScale) private var scale
+    @Environment(\.l10n) private var l10n
     let row: AdminWidgetFace.Row
     let detailed: Bool
     let fit: Fit
@@ -488,8 +495,11 @@ private struct AdminWidgetLine: View {
             }
             if let share = row.share { WidgetShareBar(share: share, isAlert: row.isAlert) }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(DisplayFormat.meta(row.spoken + [change], l10n.language))
     }
+
+    private var change: String? { row.change.map { DisplayFormat.percent($0, l10n.language, signed: true) } }
 
     /// The least the line needs to be read whole.
     var least: some View { line(showsChange: false).fixedSize() }
