@@ -1758,7 +1758,7 @@
 "studio.create.upload" = "رفع مرئي";
 "studio.create.upload.body" = "من الصور أو الملفات";
 "studio.create.live.body" = "بكاميرا هذا الجهاز";
-"studio.create.encoder" = "برنامج بث آخر";
+"studio.create.encoder" = "OBS أو برنامج بث آخر";
 "studio.create.encoder.body" = "عنوان الخادم ومفتاح البث";
 "studio.live.title" = "البث المباشر";
 "studio.live.new" = "بث مباشر جديد";
@@ -1794,7 +1794,7 @@
 "studio.live.openSettings" = "فتح الإعدادات";
 "studio.live.source" = "مصدر الصورة";
 "studio.live.source.device" = "هذا الجهاز";
-"studio.live.source.encoder" = "برنامج بث آخر";
+"studio.live.source.encoder" = "OBS أو برنامج بث";
 "studio.live.more" = "خيارات أخرى";
 "studio.live.more.body" = "الوصف ووقت البدء والوضع البطيء";
 "studio.live.slowMode" = "الوضع البطيء";
@@ -1818,7 +1818,7 @@
 "studio.live.end.title" = "إنهاء هذا البث المباشر؟";
 "studio.live.end.body" = "سيتوقف المشاهدون عن رؤيته فورًا. يُنشر التسجيل عندما يجهز.";
 "studio.live.end.stay" = "متابعة البث";
-"studio.live.encoder.help" = "أرسل الصورة من برنامج بث آخر.";
+"studio.live.encoder.help" = "أرسل الصورة من OBS أو من برنامج بث آخر.";
 "studio.live.encoder.steps.rtmp" = "في OBS افتح «الإعدادات» (Settings) ثم «البث» (Stream). اختر الخدمة «مخصّص» (Custom)، ثم الصق عنوان الخادم ومفتاح البث.";
 "studio.live.encoder.steps.https" = "على حاسوبك، افتح هذا البث في الاستوديو على الموقع أو في تطبيق الحاسوب، وانسخ إعدادات OBS من هناك.";
 "studio.live.encoder.steps.https.mac" = "افتح هذا البث في الاستوديو على الموقع، وانسخ إعدادات OBS من هناك.";
@@ -1872,12 +1872,12 @@
 "studio.live.error.concurrent" = "لديك أقصى عدد من البثوث المباشرة المتزامنة. أنهِ أحدها لتبدأ البث.";
 "studio.live.error.removed" = "أزال أحد المشرفين هذا البث.";
 "studio.live.error.pendingDeletion" = "حسابك قيد الحذف، لذا لا يمكنك البث المباشر.";
-"studio.live.error.notFromThisDevice" = "لا يمكن البث من هذا الجهاز الآن. ما زال بإمكانك استخدام برنامج بث آخر.";
+"studio.live.error.notFromThisDevice" = "لا يمكن البث من هذا الجهاز الآن. ما زال بإمكانك استخدام OBS أو برنامج بث آخر.";
 "studio.live.error.stopped" = "توقف البث. اضغط «ابدأ البث» لمتابعته.";
 "studio.live.error.end" = "تعذّر التأكد من انتهاء البث. حاول مرة أخرى.";
 "studio.live.error.camera" = "اسمح بالوصول إلى الكاميرا من الإعدادات لتبدأ البث.";
 "studio.live.error.microphone" = "اسمح بالوصول إلى الميكروفون من الإعدادات لتبدأ البث.";
-"studio.live.error.noCamera" = "لم يُعثر على كاميرا. وصّل كاميرا أو استخدم برنامج بث آخر.";
+"studio.live.error.noCamera" = "لم يُعثر على كاميرا. وصّل كاميرا، أو استخدم OBS أو برنامج بث آخر.";
 "studio.live.error.cameraFailed" = "لم تبدأ الكاميرا. حاول مرة أخرى.";
 
 /* Studio widgets */
