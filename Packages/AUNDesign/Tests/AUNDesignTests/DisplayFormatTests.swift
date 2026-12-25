@@ -420,4 +420,11 @@ import Testing
         #expect(DisplayFormat.country("EG", .en) == "Egypt")
         #expect(DisplayFormat.country("EG", .ar) == "مصر")
     }
+
+    /// A menu takes a row's direction from its first letter, and a speech model's name is Latin.
+    @Test(arguments: ["studio.captions.onDevice.installed", "studio.captions.onDevice.notInstalled"])
+    func aModelsNameLeavesItsArabicRowRightToLeft(_ key: String) {
+        #expect(L10n(.ar)(key, "large-v3", "٣ غيغابايت").hasPrefix("\u{200F}large-v3"))
+        #expect(L10n(.en)(key, "large-v3", "3 GB").hasPrefix("large-v3"))
+    }
 }

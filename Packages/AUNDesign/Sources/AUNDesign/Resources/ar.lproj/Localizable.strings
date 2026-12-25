@@ -870,8 +870,8 @@
 "studio.captions.onDevice.title" = "التفريغ على هذا الحاسوب";
 "studio.captions.onDevice.body" = "يُفرَّغ ملف المرئي هنا على حاسوبك، ولا يُرسل إلا النص وتوقيته، فيصبح مسودة تراجعها ثم تنشرها.";
 "studio.captions.onDevice.model" = "نموذج الكلام";
-"studio.captions.onDevice.installed" = "%@ (%@، على هذا الحاسوب)";
-"studio.captions.onDevice.notInstalled" = "%@ (%@ للتنزيل)";
+"studio.captions.onDevice.installed" = "‏%@ (%@، على هذا الحاسوب)";
+"studio.captions.onDevice.notInstalled" = "‏%@ (%@ للتنزيل)";
 "studio.captions.onDevice.pickFile" = "اختيار ملف المرئي";
 "studio.captions.onDevice.noFile" = "لم يُختر ملف";
 "studio.captions.onDevice.download" = "تنزيل النموذج";
