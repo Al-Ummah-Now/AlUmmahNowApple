@@ -104,7 +104,7 @@ extension StoreScreenshots {
         let height: CGFloat = 780
         let formHeight: CGFloat = 732
         let refusedHeight: CGFloat = 720
-        let encoderHeight: CGFloat = 960
+        let encoderHeight: CGFloat = 1020
         for language in StoreScreenshot.languages {
             for theme in StoreScreenshot.themes {
                 func shoot(_ app: XCUIApplication, _ index: Int, _ name: String) {
