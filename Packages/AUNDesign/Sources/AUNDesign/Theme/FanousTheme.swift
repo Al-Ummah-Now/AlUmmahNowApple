@@ -38,6 +38,8 @@ public struct FanousTheme: Sendable, Equatable {
     public var initialFill: FanousRGBA { isDark ? colors.surfaceRaised : colors.accent.over(colors.surfaceRaised, opacity: 0.14) }
     /// The letter in that circle. The accent itself is too close to the circle in some themes.
     public var initialText: FanousRGBA { colors.link }
+    /// A ring round that circle where it stands on a card or a page of nearly its own colour, as in the live chat.
+    public var initialEdge: FanousRGBA { colors.link.over(colors.surface, opacity: 0.7) }
 
     public static func == (lhs: FanousTheme, rhs: FanousTheme) -> Bool { lhs.id == rhs.id && lhs.isDark == rhs.isDark }
 }
@@ -120,6 +122,7 @@ public enum Fanous {
     public static let focusRing = FanousRole(key: \.focusRing)
     public static let initialFill = FanousDerivedRole(key: \.initialFill)
     public static let initialText = FanousDerivedRole(key: \.initialText)
+    public static let initialEdge = FanousDerivedRole(key: \.initialEdge)
 
     public static func part(_ key: KeyPath<FanousParts, FanousRGBA> & Sendable) -> FanousPartRole { FanousPartRole(key: key) }
 }

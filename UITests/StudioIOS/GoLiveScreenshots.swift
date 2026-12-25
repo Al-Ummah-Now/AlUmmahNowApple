@@ -20,15 +20,19 @@ extension StoreScreenshots {
                 shoot(app, 31, "live-setup")
                 app.tapLive("live-go")
                 XCTAssertTrue(app.live("live-end").waitForExistence(timeout: 20))
-                XCTAssertTrue(app.live("live-viewers").waitForExistence(timeout: 15))
+                app.waitForLiveNumbersAndChat(language)
                 shoot(app, 32, "live-on-air")
-                app.tapLive("live-chat-button")
-                shoot(app, 33, "live-chat")
+                // On iPad the chat is open beside the picture already, and the button closes it.
+                if UIDevice.current.userInterfaceIdiom == .phone {
+                    app.tapLive("live-chat-button")
+                    XCTAssertTrue(app.live("live-chat-field").waitForExistence(timeout: 10))
+                    shoot(app, 33, "live-chat")
+                }
                 app.terminate()
 
                 let ending = launch(language, theme, scrollTo: nil)
                 ending.goLiveFromThisDevice(language)
-                XCTAssertTrue(ending.live("live-viewers").waitForExistence(timeout: 15))
+                ending.waitForLiveNumbersAndChat(language)
                 ending.tapLive("live-end")
                 XCTAssertTrue(ending.buttons["live-end-confirm"].waitForExistence(timeout: 10))
                 shoot(ending, 34, "live-end")
@@ -43,6 +47,7 @@ extension StoreScreenshots {
                 let text = language == "ar" ? "الاتصال ضعيف" : "Weak connection"
                 expectation(for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: warning)
                 waitForExpectations(timeout: 30)
+                weak.waitForLiveNumbersAndChat(language)
                 shoot(weak, 36, "live-weak")
                 weak.terminate()
 
