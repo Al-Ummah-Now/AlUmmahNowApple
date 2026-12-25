@@ -17,6 +17,20 @@ import Testing
         #expect(en == ar)
     }
 
+    /// AppKit takes a label's direction from its first letter: "OBS أو برنامج" would read left to right, with OBS last.
+    /// A right-to-left mark in front keeps the words in order.
+    @Test func arabicTextsThatStartWithALatinWordKeepTheArabicOrder() {
+        let l10n = L10n(.ar)
+        let turned = l10n.allKeys.filter { key in
+            let letters = l10n(key).unicodeScalars.filter {
+                $0.properties.isAlphabetic || "\u{200F}%{".unicodeScalars.contains($0)
+            }
+            guard let first = letters.first, first.isASCII, first != "%", first != "{" else { return false }
+            return letters.contains { ("\u{0621}"..."\u{064A}").contains($0) }
+        }
+        #expect(turned.isEmpty, "\(turned.sorted())")
+    }
+
     @Test func profileCreateStringsHaveEnAndArParity() {
         let keys = [
             "profile.create.title",
