@@ -141,6 +141,12 @@ jobs:
           plans=(build/ios-tests/*.xctestrun)
           test "${#plans[@]}" = 1 && test -f "${plans[0]}"
           echo "AUN_TEST_XCTESTRUN=${plans[0]}" >> "$GITHUB_ENV"
+      # The Dock takes the bottom of the display, and a window that needs its height opens shorter (the Go live steps).
+      - name: Keep the Dock out of Studio's Mac frames
+        if: matrix.app == 'studio-mac'
+        run: |
+          defaults write com.apple.dock autohide -bool true
+          killall Dock 2>/dev/null || true
       - env:
           AUN_SCREENSHOT_TEST: ${{ inputs.test != '' && format('/{0}', inputs.test) || (inputs.notifications_only && startsWith(matrix.app, 'studio-') && '/testNotificationScreenshots' || '') }}
         run: scripts/screenshots.sh ${{ matrix.app }} build/screenshots
