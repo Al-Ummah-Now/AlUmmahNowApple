@@ -375,12 +375,11 @@ extension AdminWidgetFace {
 
 /// What the number is of, beside its change; under it where large text leaves no room for both.
 private struct AdminWidgetCaption: View {
-    @Environment(\.widgetTextScale) private var scale
     let text: String
     let change: Double?
 
     var body: some View {
-        if scale > 1, change != nil {
+        if change != nil {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) { parts }
                 VStack(alignment: .leading, spacing: 0) { parts }
