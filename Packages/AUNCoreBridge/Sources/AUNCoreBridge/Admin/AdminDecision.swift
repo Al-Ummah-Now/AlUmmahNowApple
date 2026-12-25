@@ -4,6 +4,8 @@ import Foundation
 public enum AdminAnswer: String, CaseIterable, Identifiable, Sendable {
     case suitable, notSuitable, takeDown, leaveUp, hide, putBack, keepHidden, agree, approve, decline
     case reply, close, accept, chooseOther, checkAgain, warn, ban, delete, spam
+    /// The emails about a message that failed, once more.
+    case sendAgain
 
     public var id: String { rawValue }
 
@@ -63,6 +65,21 @@ public final class AdminDecision: Sendable, Identifiable {
         public var after: Value
     }
 
+    /// An email about a message that failed.
+    public struct Unsent: Sendable, Hashable {
+        /// The reply, the automatic confirmation to the sender, and the alert to the team. The names are the server's.
+        public enum Email: String, CaseIterable, Sendable { case reply, ack, notify }
+
+        public var email: Email
+        /// The note of the thread that a reply is.
+        public var note: String?
+
+        public init(_ email: Email, note: String? = nil) {
+            self.email = email
+            self.note = note
+        }
+    }
+
     /// `<kind>-<ref>`, so that a link or an alert can name one thing.
     public var id: String { "\(kind.rawValue)-\(ref)" }
     public let kind: Kind
@@ -108,6 +125,10 @@ public final class AdminDecision: Sendable, Identifiable {
     public let picture: URL?
     /// Its page on the site: a path after the language, like `video/<id>`.
     public let sitePath: String?
+    /// An email about it failed for good.
+    public let isUnsent: Bool
+    /// Which ones; known with the whole item only.
+    public let unsent: [Unsent]
 
     public init(
         kind: Kind, ref: String, title: String, what: String? = nil, by: String = "", place: String? = nil,
@@ -115,7 +136,8 @@ public final class AdminDecision: Sendable, Identifiable {
         reports: Int = 0, score: Double? = nil, proposal: String? = nil, isWithheld: Bool = false,
         isHeld: Bool = false, videoID: String? = nil, answers: [AdminAnswer] = [], moreAnswers: [AdminAnswer] = [],
         choices: [Choice] = [], closed: String? = nil,
-        seen: String? = nil, picture: URL? = nil, sitePath: String? = nil
+        seen: String? = nil, picture: URL? = nil, sitePath: String? = nil, isUnsent: Bool = false,
+        unsent: [Unsent] = []
     ) {
         self.kind = kind
         self.ref = ref
@@ -141,6 +163,8 @@ public final class AdminDecision: Sendable, Identifiable {
         self.seen = seen
         self.picture = picture
         self.sitePath = sitePath
+        self.isUnsent = isUnsent
+        self.unsent = unsent
     }
 
     /// The kind and the server's ID in an ID that came from a link or an alert; nil for anything but plain IDs.
@@ -198,6 +222,7 @@ public struct AdminRefusal: Error, Equatable {
     static let changed: Set<String> = [
         "conflict", "already_closed", "already_decided", "kids_changed_since", "request_closed", "version_conflict",
         "tier_request_not_pending", "job_changed", "job_in_progress", "not_banned", "tier_not_found",
+        "reply_not_sent",
     ]
     public static let known: Set<String> = changed.union([
         "different_reviewer", "kids_age_restricted", "kids_kids_category", "kids_not_marked", "kids_still_kids",

@@ -173,6 +173,7 @@ struct BoardTests {
         for answer in AdminAnswer.allCases {
             keys += ["admin.answer.\(answer.rawValue)", "admin.answer.\(answer.rawValue).done"]
         }
+        keys += ["admin.unsent"] + AdminDecision.Unsent.Email.allCases.map { "admin.unsent.\($0.rawValue)" }
         let items = AdminSampleBoard.decisions(language)
         for item in items {
             for answer in item.answers + item.moreAnswers where answer.isAskedAgain(item) || item.needs(answer) != .nothing {
@@ -186,7 +187,7 @@ struct BoardTests {
         }
         keys += items.flatMap(\.reasons).map { "admin.why.\($0)" } + items.compactMap(\.what).map { "admin.item.\($0)" }
         keys += items.filter { $0.proposal != nil }.map { "admin.fact.\($0.kind.rawValue)" }
-        keys += (AdminRefusal.known + ["failed", "offline", "unconfirmed", "signIn", "forbidden", "gone", "reply_not_sent"]).map {
+        keys += (AdminRefusal.known + ["failed", "offline", "unconfirmed", "signIn", "forbidden", "gone"]).map {
             "admin.refused.\($0)"
         }
         for (check, states) in [AdminCheck.Kind.videos, .kids].map({ ($0, AdminCheck(kind: $0, state: .on).states) })

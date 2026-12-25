@@ -14,6 +14,26 @@ extension AdminSampleBoard.Words {
 
     var decisions: [AdminDecision] { reports + texts + kids + requests }
 
+    /// The first message once it was answered and the email with the reply failed.
+    var unsent: AdminDecision {
+        let khalid = say("Khalid N.", "خالد ن.")
+        return AdminDecision(
+            kind: .messages, ref: "1", title: say("I cannot sign in on my new phone", "لا أستطيع الدخول من هاتفي الجديد"),
+            by: khalid, reasons: ["messages.account"],
+            evidence: said(
+                (
+                    say(
+                        "I changed my phone and the passkey is on the old one. How do I get back in?",
+                        "غيّرت هاتفي ومفتاح المرور على القديم. كيف أعود إلى حسابي؟"), khalid, nil
+                ),
+                (
+                    say(
+                        "Choose “Use another way” and sign in by email.", "اختر «طريقة أخرى» وسجّل الدخول بالبريد الإلكتروني."),
+                    nil, nil
+                )),
+            since: ago(21 * 60), answers: [.close], isUnsent: true, unsent: [.init(.reply, note: "n-1")])
+    }
+
     private var reports: [AdminDecision] {
         let viewer = say("A viewer", "أحد المشاهدين")
         return [
@@ -171,10 +191,12 @@ extension AdminSampleBoard {
 }
 
 /// The sample queues as a service, for UI tests and pictures: an answered item stays answered while the app runs.
+/// In trouble, the email of one message failed.
 public actor SampleAdminDecisions: AdminDecisionServicing {
     private let state: AdminSampleBoard.State
     private let failure: CoreError?
     private var answered: Set<String> = []
+    private var isSentAgain = false
 
     public init(state: AdminSampleBoard.State = .usual, failure: CoreError? = nil) {
         self.state = state
@@ -183,7 +205,9 @@ public actor SampleAdminDecisions: AdminDecisionServicing {
 
     private func all(_ language: AppLanguage) -> [AdminDecision] {
         guard state != .quiet else { return [] }
-        return AdminSampleBoard.decisions(language).filter { !answered.contains($0.id) }
+        let unsent = state == .trouble && !isSentAgain ? AdminSampleBoard.Words(arabic: language == .ar, now: .now).unsent : nil
+        return AdminSampleBoard.decisions(language).map { $0.id == unsent?.id ? unsent ?? $0 : $0 }
+            .filter { !answered.contains($0.id) }
     }
 
     public func list(_ kind: AdminDecision.Kind, _ language: AppLanguage) async throws -> AdminDecisionList {
@@ -211,6 +235,10 @@ public actor SampleAdminDecisions: AdminDecisionServicing {
         _ item: AdminDecision, _ answer: AdminAnswer, text: String?, choice: String?
     ) async throws -> AdminDecisionOutcome {
         if let failure { throw failure }
+        if answer == .sendAgain {
+            isSentAgain = true
+            return .done
+        }
         guard answered.insert(item.id).inserted else { throw AdminRefusal(code: "already_decided") }
         return .done
     }

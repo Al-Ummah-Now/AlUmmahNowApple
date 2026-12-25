@@ -2389,7 +2389,7 @@
 "admin.refused.request_stale" = "تغيّر هذا منذ تقديم الطلب. يجب اقتراحه من جديد.";
 "admin.refused.unsupported" = "لا يمكن إخفاء هذا أو إظهاره من هنا.";
 "admin.refused.passkey_required" = "يحتاج حسابك إلى مفتاح مرور لهذا. أضف واحدًا من الإعدادات.";
-"admin.refused.reply_not_sent" = "حُفظ ردك، لكن تعذّر إرسال البريد. أعد إرساله من لوحة الإدارة على الويب.";
+"admin.refused.reply_not_sent" = "حُفظ ردك، لكن تعذّر إرسال البريد. يمكنك أن تحاول مرة أخرى من هنا.";
 "admin.closed.readOnly" = "يتيح لك دورك قراءة هذا دون الإجابة عنه.";
 "admin.closed.adminsOnly" = "لا يجيب عن هذه إلا المشرفون.";
 "admin.closed.senior" = "يجب أن ينظر في هذا مراجع أول.";
@@ -2455,6 +2455,12 @@
 "admin.answer.accept.done" = "قُبل تصنيف «%@».";
 "admin.answer.chooseOther.done" = "تغيّر تصنيف «%@».";
 "admin.answer.checkAgain.done" = "يُعاد فحص «%@».";
+"admin.answer.sendAgain" = "إعادة المحاولة";
+"admin.answer.sendAgain.done" = "يُعاد إرسال البريد الخاص بـ«%@».";
+"admin.unsent" = "لم يُرسل البريد";
+"admin.unsent.reply" = "لم يصل الرد إلى المرسل.";
+"admin.unsent.ack" = "لم تصل رسالة التأكيد التلقائية إلى المرسل.";
+"admin.unsent.notify" = "لم يصل التنبيه إلى بريد الفريق.";
 "admin.answer.warn.done" = "حُذّر صاحب «%@».";
 "admin.answer.ban.done" = "حُظر صاحب «%@».";
 "admin.answer.delete.done" = "حُذف «%@».";

@@ -2389,7 +2389,7 @@
 "admin.refused.request_stale" = "This changed since the request was made. It has to be proposed again.";
 "admin.refused.unsupported" = "This can’t be hidden or shown again from here.";
 "admin.refused.passkey_required" = "Your account needs a passkey for this. Add one in the settings.";
-"admin.refused.reply_not_sent" = "Your reply was saved, but the email could not be sent. Send it again from the web admin.";
+"admin.refused.reply_not_sent" = "Your reply was saved, but the email could not be sent. You can try again here.";
 "admin.closed.readOnly" = "Your role can read this but not answer it.";
 "admin.closed.adminsOnly" = "Only admins answer these.";
 "admin.closed.senior" = "A senior reviewer has to look at this one.";
@@ -2455,6 +2455,12 @@
 "admin.answer.accept.done" = "The category of “%@” was accepted.";
 "admin.answer.chooseOther.done" = "“%@” has another category.";
 "admin.answer.checkAgain.done" = "“%@” is being checked again.";
+"admin.answer.sendAgain" = "Try again";
+"admin.answer.sendAgain.done" = "The email about “%@” is being sent again.";
+"admin.unsent" = "The email was not sent";
+"admin.unsent.reply" = "The reply did not reach the sender.";
+"admin.unsent.ack" = "The automatic confirmation did not reach the sender.";
+"admin.unsent.notify" = "The alert did not reach the team’s inbox.";
 "admin.answer.warn.done" = "The author of “%@” was warned.";
 "admin.answer.ban.done" = "The author of “%@” is banned.";
 "admin.answer.delete.done" = "“%@” was deleted.";

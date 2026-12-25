@@ -57,13 +57,21 @@ struct DecisionsModelTests {
     private let l10n = L10n(.en)
     private let server = Server()
 
-    private func model(_ roles: [String] = ["super_admin"], permissions: [String] = []) async -> DecisionsModel {
+    private func model(
+        _ roles: [String] = ["super_admin"], permissions: [String] = [], service: (any AdminDecisionServicing)? = nil
+    ) async -> DecisionsModel {
         let model = DecisionsModel(
-            service: server, checks: SampleAdminChecks(), action: ServerAction { _ in },
+            service: service ?? server, checks: SampleAdminChecks(), action: ServerAction { _ in },
             access: AdminAccess(StaffProfile(userID: "u", roles: roles, permissions: permissions)), language: .en,
             toasts: ToastCenter(), onFailure: { _ in })
         await model.load()
         return model
+    }
+
+    private func message(_ service: SampleAdminDecisions) async throws -> (DecisionsModel, AdminDecision) {
+        let model = await model(service: service)
+        await model.loadDetail("messages-1")
+        return (model, try #require(model.detail("messages-1").value))
     }
 
     private func first(_ model: DecisionsModel) async throws -> AdminDecision {
@@ -101,6 +109,29 @@ struct DecisionsModelTests {
         now += DecisionsModel.sending
         await model.load(.reports)
         #expect((model.open.count, model.count(.reports)) == (2, 2))
+    }
+
+    @Test func anEmailThatFailedIsSentAgainAndTheMessageShownAsItIsThen() async throws {
+        let (model, item) = try await message(SampleAdminDecisions(state: .trouble))
+        #expect((item.isUnsent, item.unsent.map(\.email)) == (true, [.reply]))
+        var told: [String] = []
+        model.onAnswered = { told.append($0) }
+        #expect(await model.answer(item, .sendAgain, l10n))
+        #expect(model.detail(item.id).value?.isUnsent == false)
+        #expect(model.listed(item.id)?.isUnsent == false)
+        // Nothing was decided, so its page stays.
+        #expect(told.isEmpty)
+        #expect(model.open.contains { $0.id == item.id })
+    }
+
+    @Test func aReplyThatWasKeptIsNotAskedForTwiceWhenItsEmailFailed() async throws {
+        let model = await model()
+        let item = try await first(model)
+        await server.refuses([AdminRefusal(code: "reply_not_sent"), CoreError.http(status: 500)])
+        #expect(await model.answer(item, .reply, text: "Thank you", l10n))
+        #expect(model.action.refusal?.key == "admin.refused.reply_not_sent")
+        #expect(model.open.count == 2)
+        #expect(await !model.answer(item, .reply, text: "Thank you", l10n))
     }
 
     @Test func anyOtherAnswerIsAsTheServerHasIt() async throws {

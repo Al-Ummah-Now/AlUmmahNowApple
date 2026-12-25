@@ -64,6 +64,8 @@ final class AdminScreenshots: XCTestCase {
         Page(name: "13-decision-request", path: "decision/access-1", identifier: "page-decision"),
         Page(name: "14-check-off", path: "decisions/videos", identifier: "page-decisions"),
         Page(name: "15-reviewer-only", path: "decisions", identifier: "page-decisions", role: "reviewer"),
+        Page(name: "24-messages-unsent", path: "decisions/messages", identifier: "page-decisions", board: "trouble"),
+        Page(name: "25-message-unsent", path: "decision/messages-1", identifier: "decision-unsent", board: "trouble"),
     ]
     private let working: [Page] = [
         Page(name: "20-errors", path: "errors", identifier: "page-errors"),
