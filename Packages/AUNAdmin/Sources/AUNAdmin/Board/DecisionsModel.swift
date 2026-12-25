@@ -23,8 +23,11 @@ final class DecisionsModel {
     private let lists: [AdminDecision.Kind: Fetched<AdminDecisionList>]
     /// Items read in full, by ID.
     @ObservationIgnored private var whole: [String: Fetched<AdminDecision>] = [:]
-    /// Answered here, and so out of the lists until these are read again.
-    private var answered: Set<String> = []
+    /// Answered here, and so out of the lists until these are read again after the time given.
+    private var answered: [String: Date] = [:]
+    /// A message counts as answered on the server only once the reply has been sent, which takes a moment.
+    static let sending: TimeInterval = 60
+    @ObservationIgnored var now: () -> Date = { .now }
     private var language: AppLanguage
     private let service: any AdminDecisionServicing
     private let checkService: any AdminCheckServicing
@@ -70,9 +73,9 @@ final class DecisionsModel {
     func load(_ kind: AdminDecision.Kind) async {
         guard let list = lists[kind] else { return }
         // What was answered before this reading is no longer in the server's list; what is answered during it may be.
-        let before = answered
+        let settled = answered.filter { $0.value <= now() && AdminDecision.parse($0.key)?.kind == kind }.keys
         await list.load { [service, language] in try await service.list(kind, language) }
-        if list.failure == nil { answered.subtract(before.filter { AdminDecision.parse($0)?.kind == kind }) }
+        if list.failure == nil { for id in settled { answered[id] = nil } }
     }
 
     func loadChecks() async { await checks.load { [checkService] in try await checkService.checks() } }
@@ -114,7 +117,7 @@ final class DecisionsModel {
     /// What waits of the chosen kind, the overdue first and then the longest wait.
     var open: [AdminDecision] {
         let now = Date.now
-        return (kind.map { [$0] } ?? kinds).flatMap { lists[$0]?.value?.items ?? [] }.filter { !answered.contains($0.id) }
+        return (kind.map { [$0] } ?? kinds).flatMap { lists[$0]?.value?.items ?? [] }.filter { answered[$0.id] == nil }
             .sorted {
                 let late = ($0.isLate(now), $1.isLate(now))
                 return late.0 != late.1 ? late.0 : ($0.since ?? .distantPast) < ($1.since ?? .distantPast)
@@ -143,7 +146,7 @@ final class DecisionsModel {
     /// How many wait, as the server counts them; nil until it has.
     func count(_ kind: AdminDecision.Kind) -> Int? {
         guard let list = lists[kind]?.value else { return nil }
-        let gone = list.items.count { answered.contains($0.id) }
+        let gone = list.items.count { answered[$0.id] != nil }
         return max(0, (list.total ?? list.items.count) - gone)
     }
 
@@ -181,7 +184,7 @@ final class DecisionsModel {
         if outcome == .sentForApproval {
             toasts.show(l10n("admin.answer.sentForApproval", name))
         } else {
-            answered.insert(item.id)
+            answered[item.id] = answer == .reply ? now().addingTimeInterval(Self.sending) : .distantPast
             whole[item.id] = nil
             toasts.show(l10n("admin.answer.\(answer.rawValue).done", name))
         }

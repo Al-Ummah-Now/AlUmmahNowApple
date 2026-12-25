@@ -15,11 +15,14 @@ struct DecisionsModelTests {
         /// Thrown by the coming answers, one each.
         var refusals: [any Error] = []
         var outcome = AdminDecisionOutcome.done
+        /// Answered items stay in the list, as a message does while its reply is on its way.
+        var isSlow = false
         private(set) var given: [(String, AdminAnswer, String?)] = []
 
         func breaks(_ kinds: Set<AdminDecision.Kind>) { broken = kinds }
         func refuses(_ errors: [any Error]) { refusals = errors }
         func answers(_ outcome: AdminDecisionOutcome) { self.outcome = outcome }
+        func isSlow(_ slow: Bool) { isSlow = slow }
         func loses(_ ref: String) { waiting.removeAll { $0 == ref } }
 
         private func item(_ ref: String) -> AdminDecision {
@@ -46,7 +49,7 @@ struct DecisionsModelTests {
         ) async throws -> AdminDecisionOutcome {
             if !refusals.isEmpty { throw refusals.removeFirst() }
             given.append((item.ref, answer, text))
-            if outcome == .done { waiting.removeAll { $0 == item.ref } }
+            if outcome == .done, !isSlow { waiting.removeAll { $0 == item.ref } }
             return outcome
         }
     }
@@ -83,6 +86,30 @@ struct DecisionsModelTests {
         #expect(await model.answer(item, .takeDown, l10n))
         #expect(model.open.map(\.ref) == ["video-1"])
         #expect((model.count(.reports), told, model.action.sending) == (1, ["reports-video-2"], nil))
+    }
+
+    @Test func aReplyOnItsWayDoesNotBringTheMessageBack() async throws {
+        let model = await model()
+        var now = Date(timeIntervalSince1970: 1_000)
+        model.now = { now }
+        await server.isSlow(true)
+        let item = try await first(model)
+        #expect(await model.answer(item, .reply, text: "Thank you", l10n))
+        await model.load(.reports)
+        #expect((model.open.map(\.ref), model.count(.reports)) == (["video-1"], 1))
+        // Still there after that time: the reply was not sent, and it is shown again.
+        now += DecisionsModel.sending
+        await model.load(.reports)
+        #expect((model.open.count, model.count(.reports)) == (2, 2))
+    }
+
+    @Test func anyOtherAnswerIsAsTheServerHasIt() async throws {
+        let model = await model()
+        await server.isSlow(true)
+        let item = try await first(model)
+        #expect(await model.answer(item, .leaveUp, l10n))
+        await model.load(.reports)
+        #expect(model.open.count == 2)
     }
 
     @Test func aRefusedAnswerChangesNothingAndSaysWhy() async throws {
