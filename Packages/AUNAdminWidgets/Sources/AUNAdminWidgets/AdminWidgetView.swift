@@ -160,7 +160,7 @@ struct AdminFaceView: View {
             AdminWidgetHeader(kind: kind)
             if face.headline == nil {
                 Spacer(minLength: 0)
-                let rows = Array(face.rows.prefix(4 - step))
+                let rows = face.rows(most: 4 - step)
                 AdminWidgetEven(rows: rows, columns: 1) { showsSigns in
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(rows) { line($0, detailed: false, showsSign: showsSigns) }
@@ -195,8 +195,8 @@ struct AdminFaceView: View {
         return VStack(alignment: .leading, spacing: 4) {
             AdminWidgetHeader(kind: kind, note: face.headline == nil ? face.caption : nil)
             if face.headline == nil {
-                // The rows are the person's choice: only the eight of "All" may lose their last two, where they do not fit.
-                let rows = Array(face.rows.prefix(step == 0 ? 8 : 6))
+                // The rows are the person's choice: only the eight of "All" may lose two, where they do not fit.
+                let rows = face.rows(most: step == 0 ? 8 : 6)
                 AdminWidgetEven(rows: rows, columns: 2) { columns(rows, showsSigns: $0) }
             } else if face.rows.isEmpty || isChartFirst {
                 HStack(alignment: .center, spacing: 14) {
@@ -307,12 +307,13 @@ struct AdminFaceView: View {
 
     @ViewBuilder private func aside(_ role: WidgetTextRole) -> some View {
         if let aside = face.aside {
+            let isRed = face.isAlert && !face.hasPlainAside
             HStack(spacing: 3) {
-                if face.isAlert { Image(systemName: "exclamationmark.triangle.fill").imageScale(.small) }
+                if isRed { Image(systemName: "exclamationmark.triangle.fill").imageScale(.small) }
                 Text(aside)
             }
             .widgetText(role)
-            .foregroundStyle(face.isAlert ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textSecondary))
+            .foregroundStyle(isRed ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textSecondary))
         }
     }
 
@@ -495,7 +496,8 @@ private struct AdminWidgetLine: View {
 
     private func line(showsChange: Bool, detail: String? = nil, detailScale: Double? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
-            if row.isAlert, showsSign {
+            // A neutral value has nothing else to mark it.
+            if row.isAlert, showsSign || row.hasPlainValue {
                 Image(systemName: "exclamationmark.triangle.fill").widgetText(.note).foregroundStyle(Fanous.errorText)
             }
             Text(row.name).widgetText(.body, smallest: 0.85, neverCut: !row.isTitle).foregroundStyle(Fanous.textPrimary)

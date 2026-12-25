@@ -3209,6 +3209,7 @@
 "admin.widget.costs.about" = "The month so far, its forecast and the budget. Never on the Lock Screen.";
 "admin.widget.cloud.about" = "How much of the Cloudflare plan is used this month, the fullest first.";
 "admin.widget.newsletter.about" = "Confirmed subscribers and the new ones each day.";
+"admin.widget.attention.all" = "%@ waiting";
 "admin.widget.attention.caption" = "waiting for a person";
 "admin.widget.content.caption" = "videos and Shorts";
 "admin.widget.uptime" = "up %@, 90 days";

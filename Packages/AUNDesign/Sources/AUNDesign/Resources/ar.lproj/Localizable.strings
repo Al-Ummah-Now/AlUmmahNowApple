@@ -3209,6 +3209,7 @@
 "admin.widget.costs.about" = "ما أُنفق هذا الشهر والمتوقّع والميزانية. لا تظهر على شاشة القفل أبدًا.";
 "admin.widget.cloud.about" = "ما استُخدم من خطة Cloudflare هذا الشهر، الأقرب إلى الامتلاء أولًا.";
 "admin.widget.newsletter.about" = "المشتركون المؤكَّدون والجدد كل يوم.";
+"admin.widget.attention.all" = "تنتظر %@";
 "admin.widget.attention.caption" = "تنتظر من ينظر فيها";
 "admin.widget.content.caption" = "مرئي ومقطع قصير";
 "admin.widget.uptime" = "%@ في ٩٠ يومًا";

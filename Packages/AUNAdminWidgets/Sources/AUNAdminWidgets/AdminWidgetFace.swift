@@ -48,6 +48,8 @@ final class AdminWidgetFace: Sendable {
     let isAlert: Bool
     /// The headline has nothing to do with the alarm: only `aside` is red.
     let hasPlainHeadline: Bool
+    /// Only the headline is red.
+    let hasPlainAside: Bool
     let chart: Chart?
     let meter: Double?
     let stats: [Stat]
@@ -56,7 +58,8 @@ final class AdminWidgetFace: Sendable {
 
     init(
         headline: String?, caption: String, change: Double? = nil, aside: String? = nil, isAlert: Bool = false,
-        hasPlainHeadline: Bool = false, chart: Chart? = nil, meter: Double? = nil, stats: [Stat] = [], rowsTitle: String? = nil,
+        hasPlainHeadline: Bool = false, hasPlainAside: Bool = false, chart: Chart? = nil, meter: Double? = nil,
+        stats: [Stat] = [], rowsTitle: String? = nil,
         rows: [Row] = []
     ) {
         self.headline = headline
@@ -65,6 +68,7 @@ final class AdminWidgetFace: Sendable {
         self.aside = aside
         self.isAlert = isAlert
         self.hasPlainHeadline = hasPlainHeadline
+        self.hasPlainAside = hasPlainAside
         self.chart = chart
         self.meter = meter
         self.stats = stats
@@ -79,6 +83,14 @@ enum AdminWidgetGap: Error {
 
     var key: String { self == .forbidden ? "admin.widget.state.forbidden" : "admin.widget.state.failed" }
     var icon: String { self == .forbidden ? "lock" : "wifi.exclamationmark" }
+}
+
+extension AdminWidgetFace {
+    /// As many rows as there is room for, in their order: one with an alarm is never left out for one without.
+    func rows(most: Int) -> [Row] {
+        let kept = Set((rows.filter(\.isAlert) + rows.filter { !$0.isAlert }).prefix(most).map(\.id))
+        return rows.filter { kept.contains($0.id) }
+    }
 }
 
 extension AdminPart {
@@ -168,14 +180,14 @@ struct AdminWidgetFaces {
             aside: late > 0
                 ? DisplayFormat.counted(late, "admin.needs.late", l10n)
                 : rows.compactMap(\.oldest).min().map { l10n("admin.needs.oldest", ago($0)) },
-            isAlert: late > 0,
+            isAlert: late > 0, hasPlainHeadline: true,
             rows: rows.map { row in
                 .init(
                     id: row.kind.rawValue, name: l10n("admin.waiting.\(row.kind.rawValue)"),
                     value: count(row.count) + (row.hasMore ? "+" : ""),
                     detail: row.overdue > 0
                         ? DisplayFormat.counted(row.overdue, "admin.needs.late", l10n) : row.oldest.map(ago),
-                    isAlert: row.overdue > 0, path: Self.path(row.kind))
+                    isAlert: row.overdue > 0, hasPlainValue: true, path: Self.path(row.kind))
             })
     }
 
@@ -198,7 +210,7 @@ struct AdminWidgetFaces {
                     "admin.site.working", DisplayFormat.number(site.working, language),
                     DisplayFormat.number(site.parts.count, language)),
             aside: site.uptime.map { l10n("admin.widget.uptime", DisplayFormat.percent($0, language, fraction: 0...2)) },
-            isAlert: !troubled.isEmpty, chart: .uptime(site.days),
+            isAlert: !troubled.isEmpty, hasPlainAside: true, chart: .uptime(site.days),
             rows: (troubled + site.parts.filter { $0.health == .operational }).map { part in
                 .init(
                     id: part.id, name: part.name,
@@ -355,11 +367,20 @@ struct AdminWidgetFaces {
             rows: preset.kinds.compactMap { kind in
                 guard let face = try? face(kind), let headline = face.headline else { return nil }
                 if kind == .jobs, let jobs = figures.jobs.value { return row(jobs) }
+                if kind == .attention, face.isAlert, let late = face.aside { return row(late: late, of: headline) }
                 return .init(
                     id: kind.rawValue, name: l10n(kind.titleKey), value: short(kind) ?? headline,
                     detail: kind == .health && face.isAlert ? headline : face.aside, change: face.change,
-                    isAlert: face.isAlert, path: kind.path)
+                    isAlert: face.isAlert, hasPlainValue: kind != .cloud, path: kind.path)
             })
+    }
+
+    /// What is late, in red; all that waits is only a number.
+    private func row(late: String, of all: String) -> AdminWidgetFace.Row {
+        .init(
+            id: AdminWidgetKind.attention.rawValue, name: l10n(AdminWidgetKind.attention.titleKey), value: late,
+            detail: l10n("admin.widget.attention.all", all), isAlert: true, hasPlainDetail: true,
+            path: AdminWidgetKind.attention.path)
     }
 
     /// One number with its word: what failed, or else what runs.
