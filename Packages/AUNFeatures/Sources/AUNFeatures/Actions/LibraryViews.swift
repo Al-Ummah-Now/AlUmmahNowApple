@@ -442,24 +442,23 @@
             .navigationTitle(model.playlist.displayTitle(l10n.language))
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Menu {
+                    FanousMenu {
                         #if os(iOS)
-                            Button(l10n(editMode.isEditing ? "common.done" : "viewer.playlist.reorder")) {
+                            FanousMenuButton(
+                                l10n(editMode.isEditing ? "common.done" : "viewer.playlist.reorder"),
+                                symbol: editMode.isEditing ? "checkmark" : "arrow.up.arrow.down"
+                            ) {
                                 withAnimation { editMode = editMode.isEditing ? .inactive : .active }
                             }
                             .accessibilityIdentifier("playlist-reorder")
                         #endif
-                        Button {
+                        FanousMenuButton(l10n("viewer.playlist.edit"), symbol: "pencil") {
                             (title, visibility) = (model.playlist.displayTitle(l10n.language), model.playlist.visibility)
                             editing = true
-                        } label: {
-                            Label(l10n("viewer.playlist.edit"), systemImage: "pencil")
                         }
                         .accessibilityIdentifier("playlist-edit")
-                        Button(role: .destructive) {
+                        FanousMenuButton(l10n("viewer.playlist.delete"), symbol: "trash", role: .destructive) {
                             confirmDelete = true
-                        } label: {
-                            Label(l10n("viewer.playlist.delete"), systemImage: "trash")
                         }
                         .accessibilityIdentifier("playlist-delete")
                     } label: {
