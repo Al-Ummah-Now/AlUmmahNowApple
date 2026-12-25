@@ -424,6 +424,11 @@ struct LiveSessionTests {
         #expect(!session.showsLive)
     }
 
+    @Test func aWeakConnectionLightsFewerBars() {
+        #expect(LiveConnectionView.strength(.good) == 1)
+        #expect(LiveConnectionView.strength(.weak) < 0.5)
+    }
+
     @Test func aStreamOnAirKeepsTheAccount() async {
         let session = await session()
         let model = LiveStudioModel(

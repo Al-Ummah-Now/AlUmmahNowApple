@@ -72,7 +72,8 @@ struct LiveConnectionView: View {
     var body: some View {
         if let text = Self.text(connection) {
             HStack(spacing: FanousScale.spacingMd) {
-                Image(systemName: icon).foregroundStyle(Color(theme.player.accent)).accessibilityHidden(true)
+                Image(systemName: icon, variableValue: Self.strength(connection))
+                    .foregroundStyle(Color(theme.player.accent)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: FanousScale.spacingXxs) {
                     Text(l10n(text.title)).fanousFont(.label).fontWeight(.semibold).foregroundStyle(Color(theme.player.icon))
                     Text(l10n(text.body)).fanousFont(.caption).foregroundStyle(Color(theme.player.dim))
@@ -102,6 +103,11 @@ struct LiveConnectionView: View {
         case .reconnecting: "wifi.exclamationmark"
         case .paused: "pause.circle"
         }
+    }
+
+    /// How much of the bars is lit: all of them only while the sending keeps up. The other signs have no bars.
+    static func strength(_ connection: LiveStudioModel.Connection) -> Double {
+        connection == .weak ? 0.4 : 1
     }
 
     /// nil while there is nothing to explain.
