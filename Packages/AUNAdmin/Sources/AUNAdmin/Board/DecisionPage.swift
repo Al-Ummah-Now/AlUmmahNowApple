@@ -188,7 +188,7 @@ private struct AnswerBar: View {
             if let refusal = decisions.refusal, refusal.id == item.id { RefusalLine(key: refusal.key) }
             if let closed = decisions.closed(item) {
                 Label(l10n(closed), systemImage: "lock").fanousFont(.label).foregroundStyle(Fanous.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("answers-closed")
+                    .accessibilityIdentifier("answers-closed")
             } else {
                 HStack(spacing: FanousScale.spacingSm) {
                     ForEach(Array(first.enumerated()), id: \.element) { index, answer in button(answer, isFirst: index == 0) }
@@ -197,6 +197,7 @@ private struct AnswerBar: View {
                 .disabled(decisions.sending != nil)
             }
         }
+        // Its texts have no fixed height: on the Mac that, at no width, is the least height of the window.
         .frame(maxWidth: 760)
         .padding(FanousScale.spacingMd)
         .frame(maxWidth: .infinity)

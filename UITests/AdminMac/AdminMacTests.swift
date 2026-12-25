@@ -5,7 +5,7 @@ final class AdminMacTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     @MainActor
-    private func launch(_ language: String = "en") -> XCUIApplication {
+    private func launch(_ language: String = "en", extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "YES", "-AUNFixtureRole", "reviewer", "-AUNLanguage",
@@ -13,6 +13,7 @@ final class AdminMacTests: XCTestCase {
             // Toasts stay up while XCUITest waits for the app to go idle (24 s on a busy runner).
             "-AUNFixtureUndoSeconds", "60",
         ]
+        app.launchArguments += extra
         app.launch()
         return app
     }
@@ -43,6 +44,15 @@ final class AdminMacTests: XCTestCase {
         XCTAssertTrue(app.buttons["toast-action"].waitForExistence(timeout: 10))
         app.typeKey("z", modifierFlags: .command)
         XCTAssertTrue(app.staticTexts["Reversed. The creator is told."].waitForExistence(timeout: 10))
+    }
+
+    /// The note why there are no answers once made the page taller than its window, and so lay below it.
+    @MainActor
+    func testAReviewerIsToldWhyThereAreNoAnswers() {
+        let app = launch(extra: ["-AUNFixtureBoard", "usual", "-AUNAdminPage", "decisions"])
+        let note = app.descendants(matching: .any).matching(identifier: "answers-closed").firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(note.frame), "the note is outside the window")
     }
 
     @MainActor
