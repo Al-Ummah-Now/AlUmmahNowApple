@@ -85,7 +85,8 @@ final class ViewerFlowTests: XCTestCase {
         XCTAssertLessThan(forward.frame.midX, app.buttons["skip-back"].frame.midX, "RTL places back on the right")
         app.buttons["quality-menu"].tap()
         // An Arabic format puts invisible direction marks around the number, so the label is matched by its two parts.
-        let quality = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label ENDSWITH %@", "٣٦٠", " بكسل")).firstMatch
+        let quality = app.buttons.matching(NSPredicate(format: "label CONTAINS %@ AND label ENDSWITH %@", "٣٦٠", " بكسل"))
+            .firstMatch
         XCTAssertTrue(quality.waitForExistence(timeout: 5), "Arabic shows Eastern Arabic (Hindi) numerals and no Latin letter")
         XCTAssertTrue(app.buttons["تلقائي"].exists)
     }
