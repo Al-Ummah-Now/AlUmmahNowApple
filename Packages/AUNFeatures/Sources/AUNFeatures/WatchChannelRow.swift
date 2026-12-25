@@ -35,7 +35,7 @@
                         .font(.system(size: size * 0.45, weight: .semibold))
                         .foregroundStyle(Fanous.textSecondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Fanous.surfaceRaised)
+                        .background(Fanous.initialFill)
                 }
             }
             .frame(width: size, height: size)

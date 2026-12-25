@@ -400,9 +400,9 @@ private struct LiveChatLine: View {
     var body: some View {
         HStack(alignment: .top, spacing: FanousScale.spacingSm) {
             Text(message.authorName.prefix(1)).fanousFont(.caption).fontWeight(.semibold)
-                .foregroundStyle(Fanous.accent)
+                .foregroundStyle(Fanous.initialText)
                 .frame(width: side, height: side)
-                .background(Fanous.surfaceRaised, in: Circle())
+                .background(Fanous.initialFill, in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(message.authorName).fanousFont(.caption)

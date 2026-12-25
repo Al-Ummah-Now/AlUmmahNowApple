@@ -33,6 +33,12 @@ public struct FanousTheme: Sendable, Equatable {
     public var player: FanousPlayerTokens { shared.tokens.player }
     public var radius: FanousRadii { shared.tokens.radius }
 
+    /// The circle behind a name's first letter. A light card is as white as a raised surface, so there the circle has the
+    /// icon tiles' tint. It is opaque: it also stands on the header and over a picture.
+    public var initialFill: FanousRGBA { isDark ? colors.surfaceRaised : colors.accent.over(colors.surfaceRaised, opacity: 0.14) }
+    /// The letter in that circle. The accent itself is too close to the circle in some themes.
+    public var initialText: FanousRGBA { colors.link }
+
     public static func == (lhs: FanousTheme, rhs: FanousTheme) -> Bool { lhs.id == rhs.id && lhs.isDark == rhs.isDark }
 }
 
@@ -60,7 +66,8 @@ extension FanousRGBA {
     }
 
     /// This colour composited over an opaque one, as the screen shows it.
-    public func over(_ base: FanousRGBA) -> FanousRGBA {
+    public func over(_ base: FanousRGBA, opacity: Double = 1) -> FanousRGBA {
+        let alpha = alpha * opacity
         let mix = { (top: Double, bottom: Double) in top * alpha + bottom * (1 - alpha) }
         let hex =
             (UInt32((mix(red, base.red) * 255).rounded()) << 16) | (UInt32((mix(green, base.green) * 255).rounded()) << 8)
@@ -80,6 +87,12 @@ public struct FanousRole: ShapeStyle {
 public struct FanousPartRole: ShapeStyle {
     let key: KeyPath<FanousParts, FanousRGBA> & Sendable
     public func resolve(in environment: EnvironmentValues) -> Color { Color(environment.fanous.parts[keyPath: key]) }
+}
+
+/// A colour the theme works out from its tokens.
+public struct FanousDerivedRole: ShapeStyle {
+    let key: KeyPath<FanousTheme, FanousRGBA> & Sendable
+    public func resolve(in environment: EnvironmentValues) -> Color { Color(environment.fanous[keyPath: key]) }
 }
 
 /// Fanous semantic colours, by the names the web uses.
@@ -105,6 +118,8 @@ public enum Fanous {
     public static let outline = FanousRole(key: \.outline)
     public static let divider = FanousRole(key: \.divider)
     public static let focusRing = FanousRole(key: \.focusRing)
+    public static let initialFill = FanousDerivedRole(key: \.initialFill)
+    public static let initialText = FanousDerivedRole(key: \.initialText)
 
     public static func part(_ key: KeyPath<FanousParts, FanousRGBA> & Sendable) -> FanousPartRole { FanousPartRole(key: key) }
 }

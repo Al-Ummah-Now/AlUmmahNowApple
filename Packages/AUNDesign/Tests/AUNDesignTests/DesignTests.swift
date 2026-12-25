@@ -184,6 +184,14 @@ import Testing
         }
     }
 
+    /// A person without a photo: the letter reads, and its circle is not the card's own white.
+    @Test(arguments: everyTheme)
+    func anInitialStandsInACircleThatShows(_ theme: FanousTheme) {
+        #expect(theme.initialText.contrast(with: theme.initialFill) >= 4.5, "\(theme.id) dark=\(theme.isDark)")
+        #expect(theme.initialFill.alpha == 1)
+        #expect(theme.initialFill.contrast(with: theme.colors.surface) >= 1.1, "\(theme.id) dark=\(theme.isDark)")
+    }
+
     @Test(arguments: everyTheme)
     func goldPrimaryActionTextPassesOnEveryStopOfThePrimaryMaterial(_ theme: FanousTheme) {
         let text = theme.parts.buttonPrimaryText
