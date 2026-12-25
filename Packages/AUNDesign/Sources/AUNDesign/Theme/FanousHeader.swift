@@ -158,15 +158,20 @@ extension View {
         /// opaque, so nothing that could be seen is lost.
         @ViewBuilder fileprivate func underHeaderEdge() -> some View {
             if #available(iOS 27, *) {
-                safeAreaInset(edge: .top, spacing: 0) { FanousHeaderEdge() }
+                safeAreaInset(edge: .top, spacing: 0) { edgeAcrossTheScreen }
             } else if #available(iOS 26, *) {
                 VStack(spacing: 0) {
-                    FanousHeaderEdge().background(Fanous.background)
+                    edgeAcrossTheScreen.background(Fanous.background)
                     self.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else {
-                safeAreaInset(edge: .top, spacing: 0) { FanousHeaderEdge() }
+                safeAreaInset(edge: .top, spacing: 0) { edgeAcrossTheScreen }
             }
+        }
+
+        /// The edge as wide as the bar: with an iPhone on its side the page is inset, and the bar is not (#283).
+        private var edgeAcrossTheScreen: some View {
+            FanousHeaderEdge().ignoresSafeArea(.container, edges: .horizontal)
         }
     }
 #endif
