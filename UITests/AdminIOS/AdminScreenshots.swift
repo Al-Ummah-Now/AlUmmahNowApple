@@ -28,6 +28,8 @@ final class AdminScreenshots: XCTestCase {
         Page(name: "03-overview-quiet", path: "overview", identifier: "page-overview", board: "quiet"),
         Page(name: "04-site", path: "site", identifier: "page-site", board: "trouble", scrolls: true),
         Page(name: "05-live", path: "live", identifier: "page-live"),
+        // The live app's queue, which has no header behind its bar: the title lies on the page (#277).
+        Page(name: "09-review-queue", path: "", identifier: "queue-tabs", board: ""),
     ]
     private let deciding: [Page] = [
         Page(name: "10-decisions", path: "decisions", identifier: "page-decisions"),
