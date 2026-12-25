@@ -166,7 +166,8 @@ final class DecisionsModel {
         return item.answers.isEmpty && item.moreAnswers.isEmpty ? "admin.closed.\(item.closed ?? "readOnly")" : nil
     }
 
-    /// True once the server has taken the answer. Until then, and when it refuses, everything stays as it was.
+    /// True once the server has taken the answer. Until then, and when it refuses, everything stays as it was. A reply that
+    /// was kept although its email failed is taken too: written again, it would go out twice.
     @discardableResult
     func answer(
         _ item: AdminDecision, _ answer: AdminAnswer, text: String? = nil, choice: String? = nil, _ l10n: L10n
@@ -179,8 +180,14 @@ final class DecisionsModel {
         let outcome = await action.run(item.id, readAgain: readAgain) { [service] in
             try await service.decide(item, answer, text: text, choice: choice)
         }
-        guard let outcome else { return false }
+        guard let outcome else { return action.refusal?.key == "admin.refused.reply_not_sent" }
         let name = item.name(l10n)
+        if answer == .sendAgain {
+            // Decides nothing: the message is shown as it is now, without the email that is on its way.
+            toasts.show(l10n("admin.answer.sendAgain.done", name))
+            await readAgain()
+            return true
+        }
         if outcome == .sentForApproval {
             toasts.show(l10n("admin.answer.sentForApproval", name))
         } else {

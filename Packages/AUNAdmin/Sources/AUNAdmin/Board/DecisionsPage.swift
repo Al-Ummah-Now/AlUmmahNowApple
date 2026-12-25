@@ -148,6 +148,7 @@ private struct DecisionRow: View {
                 Text(about).fanousFont(.label).foregroundStyle(Fanous.textSecondary).lineLimit(1)
             }
             if !item.reasons.isEmpty || item.reports > 1 { ReasonTags(item: item, limit: 2) }
+            if item.isUnsent { UnsentLine() }
         }
         .multilineTextAlignment(.leading)
         .padding(FanousScale.spacingLg)
@@ -155,6 +156,16 @@ private struct DecisionRow: View {
         .fanousMaterial(.card) { .rounded($0.lg) }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// An email about the message failed.
+struct UnsentLine: View {
+    @Environment(\.l10n) private var l10n
+
+    var body: some View {
+        Label(l10n("admin.unsent"), systemImage: "exclamationmark.triangle").fanousFont(.label)
+            .foregroundStyle(Fanous.errorText).accessibilityIdentifier("unsent")
     }
 }
 

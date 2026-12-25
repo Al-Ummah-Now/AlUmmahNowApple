@@ -53,7 +53,9 @@ private struct DecisionContent: View {
                 .accessibilityElement(children: .contain).accessibilityIdentifier("decision-gone")
             } else {
                 if let item = detail.value ?? decisions.listed(id) {
-                    DecisionFacts(item: item, site: model.site, video: video) { seconds in play(item, seconds) }
+                    DecisionFacts(item: item, decisions: decisions, site: model.site, video: video) { seconds in
+                        play(item, seconds)
+                    }
                 }
                 if let failure = detail.failure {
                     FailureCard(failure: failure) { await decisions.loadDetail(id) }
@@ -95,6 +97,7 @@ private struct DecisionFacts: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.openURL) private var openURL
     let item: AdminDecision
+    let decisions: DecisionsModel
     let site: URL
     let video: DecisionVideo
     let play: (Double?) -> Void
@@ -109,6 +112,7 @@ private struct DecisionFacts: View {
             }
             if !item.reasons.isEmpty { ReasonTags(item: item) }
         }
+        if item.isUnsent { unsent }
         if item.isHeld {
             if !item.isWithheld { held }
         } else if item.videoID != nil {
@@ -128,6 +132,27 @@ private struct DecisionFacts: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background { FanousSurfaceKind(kind: .raised, shape: .rounded(18)) }
             .accessibilityIdentifier("decision-held")
+    }
+
+    /// Which email about the message failed, and the way to send it again.
+    private var unsent: some View {
+        VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+            UnsentLine()
+            let failed = Set(item.unsent.map(\.email))
+            ForEach(AdminDecision.Unsent.Email.allCases.filter(failed.contains), id: \.self) { email in
+                Text(l10n("admin.unsent.\(email.rawValue)")).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !failed.isEmpty, decisions.closed(item) == nil {
+                Button(l10n("admin.answer.sendAgain")) { Task { await decisions.answer(item, .sendAgain, l10n) } }
+                    .buttonStyle(FanousButtonStyle(.secondary)).disabled(decisions.action.sending != nil)
+                    .accessibilityIdentifier("answer-sendAgain")
+            }
+        }
+        .padding(FanousScale.spacingLg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { FanousSurfaceKind(kind: .raised, shape: .rounded(18)) }
+        .accessibilityElement(children: .contain).accessibilityIdentifier("decision-unsent")
     }
 
     private var evidence: some View {

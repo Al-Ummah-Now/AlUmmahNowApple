@@ -323,6 +323,33 @@ struct AdminDecisionServiceTests {
         #expect(try await sending.decide(item, .reply, text: "Hi", choice: nil) == .done)
     }
 
+    @Test func everyEmailOfAMessageThatFailedIsSentAgain() async throws {
+        func thread(_ status: String) -> String {
+            """
+            {"message":{"id":"m1","status":"\(status)","message":"Hello","notify_status":"failed","ack_status":"sent"},
+            "notes":[{"id":"n1","kind":"reply","body":"Hi","email_status":"failed"},
+            {"id":"n2","kind":"reply","body":"Hi","email_status":"sent"},{"id":"n3","kind":"note","body":"Seen","email_status":null}]}
+            """
+        }
+        let path = "/api/contact/messages/m1"
+        let queue = #"{"items":[{"id":"m1","excerpt":"Hello","sendFailed":true},{"id":"m2","sendFailed":false}],"total":2}"#
+        let log = Log()
+        let service = service([path: thread("replied"), "/api/contact/queue": queue, "\(path)/retry": "{}"], log: log)
+        #expect(try await service.list(.messages, .en).items.map(\.isUnsent) == [true, false])
+        let item = try await service.detail(.messages, "m1", .en)
+        #expect(item.unsent == [.init(.reply, note: "n1"), .init(.notify)])
+        // Answered already; what is left is to send it again or to let it be.
+        #expect((item.answers, item.closed) == ([.close], nil))
+        _ = try await service.decide(item, .sendAgain, text: nil, choice: nil)
+        let sent = log.all.suffix(2)
+        #expect(sent.map(\.0) == ["POST \(path)/retry", "POST \(path)/retry"])
+        #expect(sent.map { $0.1["kind"] as? String } == ["reply", "notify"])
+        #expect(sent.map { $0.1["noteId"] as? String } == ["n1", nil])
+        // Closed, it is settled.
+        let closed = try await self.service([path: thread("closed")]).detail(.messages, "m1", .en)
+        #expect((closed.isUnsent, closed.answers, closed.closed) == (false, [], "decided"))
+    }
+
     @Test func aCategoryCountsOnlyWhenItsVideoWasChanged() async throws {
         let answers = [
             "/api/category-suggestions":

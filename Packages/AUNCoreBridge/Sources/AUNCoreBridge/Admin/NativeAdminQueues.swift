@@ -337,6 +337,7 @@ extension NativeAdminDecisions {
         let name: String?
         let excerpt: String?
         let createdAt: String?
+        let sendFailed: Bool?
     }
 
     struct MessagePage: Decodable, Sendable {
@@ -352,13 +353,26 @@ extension NativeAdminDecisions {
             let name: String?
             let message: String?
             let created_at: String?
+            let notify_status: String?
+            let ack_status: String?
         }
         struct Note: Decodable, Sendable {
+            let id: String?
             let kind: String?
             let body: String?
+            let email_status: String?
         }
         let message: Message
         let notes: Kept<Note>?
+
+        /// The emails that failed, what the sender waits for first.
+        var unsent: [AdminDecision.Unsent] {
+            var unsent = (notes?.rows ?? []).filter { $0.kind == "reply" && $0.email_status == "failed" }
+                .compactMap { note in note.id.map { AdminDecision.Unsent(.reply, note: $0) } }
+            if message.ack_status == "failed" { unsent.append(.init(.ack)) }
+            if message.notify_status == "failed" { unsent.append(.init(.notify)) }
+            return unsent
+        }
     }
 
     private struct Replied: Decodable, Sendable {
@@ -372,7 +386,8 @@ extension NativeAdminDecisions {
             items: page.items.rows.map { item in
                 AdminDecision(
                     kind: .messages, ref: item.id, title: item.excerpt ?? "", by: item.name ?? "",
-                    reasons: item.topic.map { ["messages.\($0)"] } ?? [], since: AdminHTTP.date(item.createdAt))
+                    reasons: item.topic.map { ["messages.\($0)"] } ?? [], since: AdminHTTP.date(item.createdAt),
+                    isUnsent: item.sendFailed == true)
             }, total: page.total)
     }
 
@@ -387,6 +402,8 @@ extension NativeAdminDecisions {
                 note.body.map { ($0, nil) }
             }
         let isOpen = ["open", "in_progress"].contains(message.status ?? "open")
+        // Closed, it is settled whatever became of its emails.
+        let unsent = isOpen || message.status == "replied" ? thread.unsent : []
         let start = words.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
         return AdminDecision(
             kind: .messages, ref: message.id, title: String(start.prefix(120)), by: message.name ?? "",
@@ -394,8 +411,9 @@ extension NativeAdminDecisions {
             evidence: said.enumerated().map {
                 AdminDecision.Evidence(id: $0.offset, text: $0.element.0, by: $0.element.1)
             },
-            since: AdminHTTP.date(message.created_at), answers: isOpen ? [.reply, .close] : [],
-            moreAnswers: isOpen ? [.spam] : [], closed: isOpen ? nil : "decided")
+            since: AdminHTTP.date(message.created_at), answers: isOpen ? [.reply, .close] : unsent.isEmpty ? [] : [.close],
+            moreAnswers: isOpen ? [.spam] : [], closed: isOpen || !unsent.isEmpty ? nil : "decided",
+            isUnsent: !unsent.isEmpty, unsent: unsent)
     }
 
     func decideMessage(_ item: AdminDecision, _ answer: AdminAnswer, reply: String?) async throws {
@@ -404,11 +422,17 @@ extension NativeAdminDecisions {
         case .reply:
             guard let reply else { throw CoreError.notFound }
             let data = try await send("POST", "\(path)/reply", ["body": reply])
-            // The reply is kept, but its email could not be handed over: the web's inbox sends it again.
+            // The reply is kept, but its email could not be handed over: it can be sent again.
             if (try? AdminHTTP.decode(Replied.self, data))?.note?.email_status == "failed" {
                 throw AdminRefusal(code: "reply_not_sent")
             }
         case .close, .spam: try await send("PATCH", path, ["status": answer == .close ? "closed" : "spam"])
+        case .sendAgain:
+            for unsent in item.unsent {
+                var body = ["kind": unsent.email.rawValue]
+                body["noteId"] = unsent.note
+                try await send("POST", "\(path)/retry", body)
+            }
         default: throw CoreError.notFound
         }
     }

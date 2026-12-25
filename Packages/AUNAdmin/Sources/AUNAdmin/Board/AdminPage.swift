@@ -222,6 +222,7 @@ extension AdminAnswer {
         case .ban: "person.crop.circle.badge.xmark"
         case .delete: "trash"
         case .spam: "xmark.bin"
+        case .sendAgain: "arrow.clockwise"
         }
     }
 
