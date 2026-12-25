@@ -5,7 +5,9 @@
 
     @testable import AUNDesign
 
-    struct AppKitLayoutDirectionTests {
+    /// The launch arguments belong to the whole process, not to one suite of defaults. On the main actor these tests run
+    /// one at a time, and never while a test of `AppSettings` (also there) reads the language.
+    @MainActor struct AppKitLayoutDirectionTests {
         @Test func arabicMirrorsTheChromeAndKeepsLaunchArguments() throws {
             let defaults = try #require(UserDefaults(suiteName: "AppKitLayoutDirectionTests"))
             let saved = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
