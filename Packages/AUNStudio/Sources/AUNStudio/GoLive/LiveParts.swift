@@ -192,7 +192,7 @@ struct LiveDestructiveButtonStyle: ButtonStyle {
 
 /// A choice as a field: its icon, the value and a chevron.
 struct LiveMenuField<Content: View>: View {
-    @Environment(\.fanous) private var theme
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
     let icon: String
     let value: String
@@ -207,8 +207,8 @@ struct LiveMenuField<Content: View>: View {
                 HStack(spacing: FanousScale.spacingSm) {
                     Image(systemName: icon).foregroundStyle(Fanous.accent)
                     Text(value).fanousFont(.body).foregroundStyle(Fanous.part(\.formInputText))
-                        .multilineTextAlignment(.leading).lineLimit(2)
-                    Spacer(minLength: 0)
+                        .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+                        .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)  // fields side by side stay equally high
                     Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Fanous.part(\.formInputText))
                 }
