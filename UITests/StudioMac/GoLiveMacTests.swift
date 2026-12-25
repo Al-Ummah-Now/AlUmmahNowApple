@@ -110,13 +110,13 @@ extension StoreScreenshots {
     func testGoLiveScreenshots() throws {
         try XCTSkipUnless(StoreScreenshot.reviewShots)
         // The window bottom is a crop (UITests/Shared/FrameEdges.swift). On air it falls below the chat's field; the form
-        // ends between two streams of the list (to 720 and from 736), and with the refusal above Go live between the
-        // list's title and its first stream (to 709 and from 725).
+        // ends between two streams of the list (to 712 and from 728), and with the refusal above Go live between the
+        // list's title and its first stream (to 701 and from 717).
         let height: CGFloat = 780
-        let formHeight: CGFloat = 732
-        // With the note above Go live the streams sit lower (the first to 757, the second from 773).
-        let cameraOffHeight: CGFloat = 765
-        let refusedHeight: CGFloat = 720
+        let formHeight: CGFloat = 720
+        // With the note above Go live the streams sit lower (the first to 749, the second from 765).
+        let cameraOffHeight: CGFloat = 757
+        let refusedHeight: CGFloat = 709
         let encoderHeight: CGFloat = 1020
         for language in StoreScreenshot.languages {
             for theme in StoreScreenshot.themes {
