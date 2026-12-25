@@ -88,6 +88,22 @@ struct AdminWidgetFaceTests {
         #expect(row.isAlert)
     }
 
+    /// "4 running" in red reads as four failures.
+    @Test(arguments: [(AppLanguage.en, "2 failed", "4 running"), (.ar, "فشلت \u{2068}٢\u{2069}", "تعمل \u{2068}٤\u{2069}")])
+    func onlyTheFailedJobsAreRed(_ language: AppLanguage, _ failed: String, _ running: String) throws {
+        let jobs = try faces(language).face(.jobs)
+        #expect(jobs.isAlert && jobs.hasPlainHeadline)
+        #expect(jobs.aside == failed)
+        let bad = jobs.rows.filter { $0.isAlert }
+        #expect(bad.count == 2)
+        #expect(bad.filter { $0.hasPlainValue }.count == 2)
+        let row = try #require(try faces(language, preset: .critical).face(.overview).rows.first { $0.id == "jobs" })
+        #expect(row.value == failed && row.isAlert && !row.hasPlainValue)
+        #expect(row.detail == running && row.hasPlainDetail)
+        let quiet = try #require(try faces(language, .quiet).face(.overview).rows.first { $0.id == "jobs" })
+        #expect(!quiet.isAlert && quiet.detail == nil)
+    }
+
     @Test func overTheBudgetIsAnAlert() throws {
         let (usual, trouble) = (try faces(.en, .usual).face(.costs), try faces(.en, .trouble).face(.costs))
         #expect(!usual.isAlert)

@@ -144,7 +144,7 @@ struct AdminFaceView: View {
     let isOld: Bool
 
     var body: some View {
-        WidgetFit(steps: 2, always: size == .large) { step in
+        WidgetFit(steps: 2, always: size == .large || (size == .medium && kind == .overview)) { step in
             switch size {
             case .medium: medium(step)
             case .large: large(step)
@@ -195,7 +195,8 @@ struct AdminFaceView: View {
         return VStack(alignment: .leading, spacing: 4) {
             AdminWidgetHeader(kind: kind, note: face.headline == nil ? face.caption : nil)
             if face.headline == nil {
-                let rows = Array(face.rows.prefix(step == 0 ? 6 : 4))
+                // The rows are the person's choice: only the eight of "All" may lose their last two, where they do not fit.
+                let rows = Array(face.rows.prefix(step == 0 ? 8 : 6))
                 AdminWidgetEven(rows: rows, columns: 2) { columns(rows, showsSigns: $0) }
             } else if face.rows.isEmpty || isChartFirst {
                 HStack(alignment: .center, spacing: 14) {
@@ -296,7 +297,8 @@ struct AdminFaceView: View {
                 WidgetFigure(text: headline, role: role, neverCut: true)
             } else {
                 Text(headline).widgetText(.value, lines: 2).foregroundStyle(
-                    face.isAlert ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textPrimary))
+                    face.isAlert && !face.hasPlainHeadline
+                        ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textPrimary))
             }
         }
     }
@@ -500,11 +502,11 @@ private struct AdminWidgetLine: View {
             Spacer(minLength: 2)
             if let detail {
                 Text(detail).widgetText(.note).environment(\.widgetTextScale, detailScale ?? scale).foregroundStyle(
-                    row.isAlert ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textMuted))
+                    row.isAlert && !row.hasPlainDetail ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textMuted))
             }
             if showsChange, let change = row.change { WidgetChange(change: change, role: .note) }
             Text(row.value).widgetText(.body, weight: .semibold).layoutPriority(1).foregroundStyle(
-                row.isAlert ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textPrimary))
+                row.isAlert && !row.hasPlainValue ? AnyShapeStyle(Fanous.errorText) : AnyShapeStyle(Fanous.textPrimary))
         }
     }
 }
