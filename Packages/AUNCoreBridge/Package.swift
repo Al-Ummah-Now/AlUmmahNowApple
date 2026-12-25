@@ -13,7 +13,8 @@ let package = Package(
             resources: [
                 .copy("Resources/fixture-video.mp4"), .copy("Resources/thumbs"), .copy("Resources/shorts"),
                 .copy("Resources/videos"),
-                .copy("Resources/channels"),
+                .copy("Resources/channels"), .copy("Resources/fixture-review.mp4"),
+                .copy("Resources/fixture-review-en.mp4"),
             ]),
         .testTarget(
             name: "AUNCoreBridgeTests", dependencies: ["AUNCoreBridge"],

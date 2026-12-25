@@ -137,7 +137,7 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
                 tags: ["community"], duration: 312,
                 track: isAudio ? ReviewTrack(label: "Français", language: "fr", kind: "dub") : nil),
             frames: ReviewDetail.frames(findings: findings, manifest: manifest),
-            stream: isAudio ? .audio(of: id) : FixtureCatalogService.playableClip.map { ReviewStream(url: $0) })
+            stream: isAudio ? .audio(of: id) : Self.clip().map { ReviewStream(url: $0) })
     }
 
     public func claim(_ id: String) async throws {
@@ -194,14 +194,25 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
         return DecisionResult(item: item)
     }
 
-    /// A 2×2 grey PNG: decoded in memory like a real frame.
-    static let frame = Data(
-        base64Encoded:
-            "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAAAAABX3VL4AAAADklEQVR4nGNgYGBgYAAAAAUAAXpeqz8AAAAASUVORK5CYII=")!
+    /// The title cards of the sample video, ten seconds each, from the start again after the last.
+    private static let cards = ["ramadan", "seerah", "khutbah", "patience", "fiqh"]
+
+    /// The sample video in the app's language: `cards`, without sound (`Resources/fixture-review.mp4`).
+    static func clip(arabic: Bool = FixtureLibrary.prefersArabic()) -> URL? {
+        Bundle.module.url(forResource: arabic ? "fixture-review" : "fixture-review-en", withExtension: "mp4")
+    }
+
+    /// What `clip` shows at the frame's second, the number at the end of its key.
+    static func frame(_ key: String, arabic: Bool = FixtureLibrary.prefersArabic()) throws -> Data {
+        guard let second = key.split(separator: "-").last.flatMap({ Int($0.prefix { $0.isNumber }) }),
+            let card = FixtureLibrary.thumbnail(cards[second / 10 % cards.count], arabic: arabic)
+        else { throw CoreError.notFound }
+        return try Data(contentsOf: card)
+    }
 
     public func media(_ id: String, key: String) async throws -> Data {
         try online()
-        return Self.frame
+        return try Self.frame(key)
     }
 
     public func audio(_ id: String, _ range: Range<Int>) async throws -> MediaPart {

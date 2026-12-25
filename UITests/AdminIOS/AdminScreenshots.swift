@@ -24,6 +24,8 @@ final class AdminScreenshots: XCTestCase {
         var scrolls = false
         /// What to tap before the picture is taken.
         var taps: String?
+        /// What the tap opens.
+        var opens = ""
     }
 
     private let looking: [Page] = [
@@ -42,7 +44,9 @@ final class AdminScreenshots: XCTestCase {
         Page(name: "10-decisions", path: "decisions", identifier: "page-decisions"),
         Page(name: "11-decision-report", path: "decision/reports-comment-1", identifier: "page-decision"),
         Page(name: "12-decision-kids", path: "decision/kids-1", identifier: "page-decision"),
-        Page(name: "16-decision-kids-player", path: "decision/kids-1", identifier: "page-decision", taps: "play-from-74"),
+        Page(
+            name: "16-decision-kids-player", path: "decision/kids-1", identifier: "page-decision",
+            taps: "decision-video", opens: "decision-player"),
         Page(name: "17-decision-kids-held", path: "decision/kids-held", identifier: "page-decision"),
         Page(name: "18-review-video", path: "decision/videos-fx-risk", identifier: "page-decision"),
         Page(name: "19-review-audio", path: "decision/videos-fx-audio", identifier: "page-decision"),
@@ -97,9 +101,9 @@ final class AdminScreenshots: XCTestCase {
                     if let button = page.taps {
                         let button = app.descendants(matching: .any).matching(identifier: button).firstMatch
                         XCTAssertTrue(button.waitForExistence(timeout: 10), "\(page.name) has no \(button)")
-                        if !button.isHittable { scrollDown(app) }
                         button.tap()
-                        settle()
+                        let shown = app.descendants(matching: .any).matching(identifier: page.opens).firstMatch
+                        XCTAssertTrue(shown.waitForExistence(timeout: 20), "\(page.name) did not open \(page.opens)")
                     }
                     settle()
                     keep(app, "\(page.name)-\(theme)-\(language)")
