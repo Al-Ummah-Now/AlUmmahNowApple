@@ -84,6 +84,7 @@
 "studio.editor.moveUp" = "نقل للأمام";
 "studio.editor.moveDown" = "نقل للخلف";
 "common.cancel" = "إلغاء";
+"menu.destructive.hint" = "يطلب منك التأكيد أولًا";
 "common.dismiss" = "إغلاق";
 "studio.signIn.title" = "سجّل الدخول إلى الاستوديو";
 "studio.signIn.message" = "ارفع مرئياتك وأدِرها في قنواتك.";
