@@ -21,9 +21,16 @@ enum ViewerPlayerPageFrames {
         // A Short in a playlist: a tall box, no higher than the screen leaves room for.
         let short = openPlaylistPlayer(language, theme, extra: ["-AUNFixturePlaylistShort", "YES"])
         StoreScreenshot.capture(short, test, .init(language: language, theme: theme, index: 74, name: "playlist-short"))
-        XCTAssertEqual(
-            short.staticTexts["playlist-player-title"].firstMatch.label,
-            language == "ar" ? "تذكيرات رمضان" : "Ramadan reminders", "still the Short after the picture")
+        // The Mac gives a text's words as its value.
+        let title = short.staticTexts["playlist-player-title"].firstMatch
+        let words = [title.label, title.value as? String ?? ""]
+        XCTAssertTrue(
+            words.contains(language == "ar" ? "تذكيرات رمضان" : "Ramadan reminders"), "still the Short: \(words)")
+        // The next button answers a tap, a click and the Apple TV remote.
+        ViewerNavigationFrames.open(short.buttons["playlist-player-next"].firstMatch, in: short)
+        let previous = short.buttons["playlist-player-previous"].firstMatch
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: previous)
+        XCTAssertEqual(XCTWaiter().wait(for: [enabled], timeout: 15), .completed, "the second video")
         short.terminate()
     }
 
