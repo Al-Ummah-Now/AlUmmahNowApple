@@ -25,6 +25,18 @@ final class AdminWidgetFace: Sendable {
         var isAlert = false
         var hasPlainValue = false
         var hasPlainDetail = false
+        /// The neutral value where `value` does not fit beside the name; the sign then says that something is wrong.
+        var brief: String?
+        /// For a screen reader: always the full words.
+        var spoken: [String?] { [name, fullValue ?? value, detail] }
+        /// Of a row said `briefly`.
+        var fullValue: String?
+        var briefly: Row {
+            guard let brief else { return self }
+            var row = self
+            (row.value, row.fullValue, row.hasPlainValue) = (brief, value, true)
+            return row
+        }
         /// Somebody's own words, of any length: they may end in "…". Any other name is always whole.
         var isTitle = false
         /// The page of the app this row opens.
@@ -379,7 +391,7 @@ struct AdminWidgetFaces {
     private func row(late: String, of all: String) -> AdminWidgetFace.Row {
         .init(
             id: AdminWidgetKind.attention.rawValue, name: l10n(AdminWidgetKind.attention.titleKey), value: late,
-            detail: l10n("admin.widget.attention.all", all), isAlert: true, hasPlainDetail: true,
+            detail: l10n("admin.widget.attention.all", all), isAlert: true, hasPlainDetail: true, brief: all,
             path: AdminWidgetKind.attention.path)
     }
 
