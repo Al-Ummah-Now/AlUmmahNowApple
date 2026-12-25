@@ -44,6 +44,10 @@
                         }
                         // The selected row's outline is drawn in the tint: in its fill's colour it is part of the fill.
                         .tint(Fanous.part(\.drawerActiveBg))
+                        .contentMargins(.top, FanousScale.spacingMd, for: .scrollContent)
+                        // The header across the whole window. The status bar has one look for all of it, taken from the
+                        // sidebar: in light mode the battery was black on the dark header beside it, 1.43:1.
+                        .fanousHeaderBar()
                     } detail: {
                         sectionStack(section ?? "home")
                     }

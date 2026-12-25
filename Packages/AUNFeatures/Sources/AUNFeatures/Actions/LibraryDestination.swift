@@ -53,6 +53,10 @@ enum LibraryRoute: Hashable {
                 }
                 .scrollContentBackground(.hidden)
                 .fanousPage()
+                #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .fanousHeaderBar()
+                #endif
                 .overlay(alignment: .bottom) { if !route.showsOwnNotice { ViewerActionToast(actions: actions) } }
             }
         }
@@ -80,6 +84,15 @@ enum LibraryRoute: Hashable {
     }
 
     extension View {
+        /// The words or icon of a button on a library page's bar: the site header on iPhone and iPad.
+        func libraryBarLabel(icon: Bool = true) -> some View {
+            #if os(iOS)
+                foregroundStyle(icon ? Fanous.part(\.navIcon) : Fanous.part(\.navText))
+            #else
+                foregroundStyle(Fanous.textPrimary)
+            #endif
+        }
+
         /// Registers the library's pages on this navigation stack.
         func libraryDestinations(actions: ViewerActions, openVideo: @escaping (String) -> Void) -> some View {
             modifier(LibraryDestinations(actions: actions, openVideo: openVideo))

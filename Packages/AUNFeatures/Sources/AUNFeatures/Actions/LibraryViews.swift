@@ -166,10 +166,7 @@
                     Button {
                         confirmClear = true
                     } label: {
-                        Text(l10n("viewer.history.clear"))
-                            #if os(macOS)
-                                .foregroundStyle(Fanous.textPrimary)
-                            #endif
+                        Text(l10n("viewer.history.clear")).libraryBarLabel(icon: false)
                     }
                     .disabled(model.list.items.isEmpty)
                     .accessibilityIdentifier("history-clear")
@@ -343,7 +340,11 @@
                     Button {
                         creating.toggle()
                     } label: {
-                        Image(systemName: "plus").accessibilityLabel(l10n("viewer.playlist.new"))
+                        Image(systemName: "plus")
+                            #if os(iOS)
+                                .libraryBarLabel()
+                            #endif
+                            .accessibilityLabel(l10n("viewer.playlist.new"))
                     }
                     .accessibilityIdentifier("playlists-new")
                 }
@@ -462,10 +463,7 @@
                         }
                         .accessibilityIdentifier("playlist-delete")
                     } label: {
-                        Image(systemName: "ellipsis.circle")
-                            #if os(macOS)
-                                .foregroundStyle(Fanous.textPrimary)
-                            #endif
+                        Image(systemName: "ellipsis.circle").libraryBarLabel()
                             .accessibilityLabel(l10n("safety.moreActions"))
                     }
                     .accessibilityIdentifier("playlist-actions")
