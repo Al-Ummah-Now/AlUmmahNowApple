@@ -198,7 +198,8 @@ import Testing
                     .textFieldStyle(.plain)
                 }
                 func field(_ text: String, _ prompt: String) -> some View {
-                    plain(text, prompt).fanousFieldFont(.body).frame(width: 200).padding(.vertical, 8)
+                    plain(text, prompt)
+                        .fanousFieldFont(.body, severalLines: axis == .vertical).frame(width: 200).padding(.vertical, 8)
                 }
                 let typed = try #require(drawHosted(item) { shown in field(shown ? item.word : " ", " ") })
                 let prompt = try #require(drawHosted(item) { shown in field("", shown ? item.word : " ") })

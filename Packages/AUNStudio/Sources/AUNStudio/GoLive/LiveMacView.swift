@@ -317,7 +317,7 @@
                         )
                         .textFieldStyle(.plain)
                         .lineLimit(3...6)
-                        .fanousFieldFont(.body).foregroundStyle(Fanous.part(\.formInputText))
+                        .fanousFieldFont(.body, severalLines: true).foregroundStyle(Fanous.part(\.formInputText))
                         .fanousFieldAlignment()
                         .liveField()
                         .accessibilityIdentifier("live-description")

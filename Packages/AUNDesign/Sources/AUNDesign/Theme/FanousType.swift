@@ -296,9 +296,11 @@ private struct FanousFieldFontModifier: ViewModifier {
     @ScaledMetric private var hundred: CGFloat
     @FocusState private var isEditing: Bool
     let role: FanousTextRole
+    let oneLine: Bool
 
-    init(role: FanousTextRole) {
+    init(role: FanousTextRole, oneLine: Bool) {
         self.role = role
+        self.oneLine = oneLine
         _hundred = ScaledMetric(wrappedValue: 100, relativeTo: role.textStyle)
     }
 
@@ -306,14 +308,19 @@ private struct FanousFieldFontModifier: ViewModifier {
         let scale = hundred / 100
         let arabic = locale.language.languageCode == .arabic
         let style = role.style(arabic: arabic)
-        let styled =
-            content
-            .font(theme.font(role, arabic: arabic, scale: scale))
-            .tracking(style.letterSpacing * scale)
-            .modifier(NaturalLine())
+        let font = theme.font(role, arabic: arabic, scale: scale)
+        let styled = content.font(font).tracking(style.letterSpacing * scale).modifier(NaturalLine())
         #if os(macOS)
             // An AppKit field is one natural line tall, centred by the box around it.
-            styled
+            if oneLine {
+                FieldLine {
+                    styled
+                    FieldHeight().accessibilityHidden(true)
+                    Text(verbatim: " ").font(font).modifier(NaturalLine()).hidden()
+                }
+            } else {
+                styled
+            }
         #else
             let family = FanousTypeface.family(arabic ? theme.tokens.font.arabic : theme.tokens.font.latin)
             let insets = FanousTypeface.fieldInsets(
@@ -349,14 +356,17 @@ private struct NaturalLine: ViewModifier {
 }
 
 extension View {
-    /// `fanousFont` for a `TextField`: its text and its placeholder at the centre of the same line box.
-    public func fanousFieldFont(_ role: FanousTextRole) -> some View { modifier(FanousFieldFontModifier(role: role)) }
+    /// `fanousFont` for a `TextField`: its text and its placeholder at the centre of the same line box. A field that grows
+    /// (`axis: .vertical`) says `severalLines`.
+    public func fanousFieldFont(_ role: FanousTextRole, severalLines: Bool = false) -> some View {
+        modifier(FanousFieldFontModifier(role: role, oneLine: !severalLines))
+    }
 
     /// `fanousFont` for the label of a toolbar button. On the Mac AppKit draws that label and centres it, without the
     /// line height but with the offset that goes with it, which put the text below the centre.
     @ViewBuilder public func fanousToolbarFont(_ role: FanousTextRole) -> some View {
         #if os(macOS)
-            fanousFieldFont(role)
+            modifier(FanousFieldFontModifier(role: role, oneLine: false))
         #else
             fanousFont(role)
         #endif
