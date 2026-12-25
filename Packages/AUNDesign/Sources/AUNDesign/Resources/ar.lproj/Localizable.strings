@@ -3219,6 +3219,7 @@
 "admin.widget.newsletter.caption" = "مشترك مؤكَّد";
 "admin.widget.jobs.idle" = "لا مهام الآن";
 "admin.widget.jobs.caption" = "تعمل الآن";
+"admin.widget.jobs.running" = "تعمل %@";
 "admin.widget.jobs.failed" = "فشلت %@";
 "admin.widget.jobs.done" = "تمّت في ٢٤ ساعة";
 "admin.widget.jobs.idle.caption" = "تمّت %@ في ٢٤ ساعة";

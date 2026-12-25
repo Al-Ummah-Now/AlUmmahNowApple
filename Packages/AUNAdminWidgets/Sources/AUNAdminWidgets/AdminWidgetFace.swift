@@ -21,7 +21,10 @@ final class AdminWidgetFace: Sendable {
         /// 0–1 of the whole, as a bar.
         var share: Double?
         var change: Double?
+        /// The sign before the name, and a red value and detail unless one of them is told not to be.
         var isAlert = false
+        var hasPlainValue = false
+        var hasPlainDetail = false
         /// Somebody's own words, of any length: they may end in "…". Any other name is always whole.
         var isTitle = false
         /// The page of the app this row opens.
@@ -43,6 +46,8 @@ final class AdminWidgetFace: Sendable {
     /// The second thing to say: what is late, the forecast, the uptime.
     let aside: String?
     let isAlert: Bool
+    /// The headline has nothing to do with the alarm: only `aside` is red.
+    let hasPlainHeadline: Bool
     let chart: Chart?
     let meter: Double?
     let stats: [Stat]
@@ -51,13 +56,15 @@ final class AdminWidgetFace: Sendable {
 
     init(
         headline: String?, caption: String, change: Double? = nil, aside: String? = nil, isAlert: Bool = false,
-        chart: Chart? = nil, meter: Double? = nil, stats: [Stat] = [], rowsTitle: String? = nil, rows: [Row] = []
+        hasPlainHeadline: Bool = false, chart: Chart? = nil, meter: Double? = nil, stats: [Stat] = [], rowsTitle: String? = nil,
+        rows: [Row] = []
     ) {
         self.headline = headline
         self.caption = caption
         self.change = change
         self.aside = aside
         self.isAlert = isAlert
+        self.hasPlainHeadline = hasPlainHeadline
         self.chart = chart
         self.meter = meter
         self.stats = stats
@@ -234,7 +241,8 @@ struct AdminWidgetFaces {
             headline: idle ? l10n("admin.widget.jobs.idle") : count(jobs.running),
             caption: idle ? l10n("admin.widget.jobs.idle.caption", count(done)) : l10n("admin.widget.jobs.caption"),
             aside: jobs.failed > 0 ? l10n("admin.widget.jobs.failed", count(jobs.failed)) : nil, isAlert: jobs.failed > 0,
-            chart: .hours(jobs.done),
+            // A red number of running jobs reads as so many failures.
+            hasPlainHeadline: true, chart: .hours(jobs.done),
             stats: [
                 stat("admin.job.queued", count(jobs.queued)), stat("admin.job.waiting", count(jobs.waiting)),
                 stat("admin.widget.jobs.done", count(done)),
@@ -244,7 +252,7 @@ struct AdminWidgetFaces {
                     id: pipeline.id, name: l10n.name("admin.pipeline", pipeline.id),
                     value: count(pipeline.running + pipeline.queued),
                     detail: pipeline.failed > 0 ? l10n("admin.widget.jobs.failed", count(pipeline.failed)) : nil,
-                    isAlert: pipeline.failed > 0)
+                    isAlert: pipeline.failed > 0, hasPlainValue: true)
             })
     }
 
@@ -346,11 +354,23 @@ struct AdminWidgetFaces {
             headline: nil, caption: l10n(preset.titleKey),
             rows: preset.kinds.compactMap { kind in
                 guard let face = try? face(kind), let headline = face.headline else { return nil }
+                if kind == .jobs, let jobs = figures.jobs.value { return row(jobs) }
                 return .init(
                     id: kind.rawValue, name: l10n(kind.titleKey), value: short(kind) ?? headline,
                     detail: kind == .health && face.isAlert ? headline : face.aside, change: face.change,
                     isAlert: face.isAlert, path: kind.path)
             })
+    }
+
+    /// One number with its word: what failed, or else what runs.
+    private func row(_ jobs: AdminJobFigures) -> AdminWidgetFace.Row {
+        let hasFailed = jobs.failed > 0
+        let isIdle = jobs.running + jobs.queued + jobs.waiting == 0
+        let running = isIdle ? l10n("admin.widget.jobs.idle") : l10n("admin.widget.jobs.running", count(jobs.running))
+        return .init(
+            id: AdminWidgetKind.jobs.rawValue, name: l10n(AdminWidgetKind.jobs.titleKey),
+            value: hasFailed ? l10n("admin.widget.jobs.failed", count(jobs.failed)) : running,
+            detail: hasFailed ? running : nil, isAlert: hasFailed, hasPlainDetail: true, path: AdminWidgetKind.jobs.path)
     }
 
     /// Cents, or the name of the part that is down, would push the line's own name out of a small widget.

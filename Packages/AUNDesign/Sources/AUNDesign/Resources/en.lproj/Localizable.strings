@@ -3219,6 +3219,7 @@
 "admin.widget.newsletter.caption" = "confirmed subscribers";
 "admin.widget.jobs.idle" = "Nothing running";
 "admin.widget.jobs.caption" = "running now";
+"admin.widget.jobs.running" = "%@ running";
 "admin.widget.jobs.failed" = "%@ failed";
 "admin.widget.jobs.done" = "Done in 24 h";
 "admin.widget.jobs.idle.caption" = "%@ done in 24 h";
