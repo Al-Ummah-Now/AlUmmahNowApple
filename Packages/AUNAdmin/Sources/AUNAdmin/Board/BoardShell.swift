@@ -78,6 +78,7 @@ private struct BoardFrame: View {
                     AutomationWindow.reviewPlacement(
                         height: AutomationWindow.height(800), rightToLeft: l10n.language == .ar)
                 }
+                .toggleStyle(FanousCheckboxStyle())
         #endif
     }
 
@@ -94,9 +95,14 @@ private struct BoardFrame: View {
                 .accessibilityIdentifier("section-\(section.rawValue)")
             }
             .scrollContentBackground(.hidden)
-            .fanousMaterial(.rail)
+            // To the end of the screen: the system's own colour showed below it on iPad.
+            .background { Color.clear.fanousMaterial(.rail).ignoresSafeArea(edges: .bottom) }
             #if os(macOS)
                 .toolbar(removing: .sidebarToggle)
+            #else
+                // The header across the whole window, as in the viewer: the clock is light over the sidebar too.
+                .contentMargins(.top, FanousScale.spacingMd, for: .scrollContent)
+                .fanousHeaderBar()
             #endif
             .navigationSplitViewColumnWidth(min: 210, ideal: 230)
         } detail: {
