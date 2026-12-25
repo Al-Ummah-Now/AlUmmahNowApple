@@ -20,6 +20,17 @@ struct TitlePatternTests {
         #expect(TitlePattern.render("{{year}}/{{month}}/{{day}}", context) == "2026/11/11")
     }
 
+    @Test func anArabicTitleHasArabicDigitsAndKeepsTheFileName() {
+        let context = TitlePattern.Context(
+            filename: "Tafsir 3.mp4", index: 2, firstEpisode: 10, channelName: "Noor 24", date: date, language: .ar,
+            timeZone: utc)
+        #expect(
+            TitlePattern.render("{{filename}} | {{channel_name}} | {{episode}} | {{n}} | {{date}} | {{hijri_year}}", context)
+                == "Tafsir 3 | Noor 24 | ١٢ | ٣ | ٢٠٢٦-١١-١١ | ١٤٤٨")
+        #expect(TitlePattern.render("{{year}}/{{month}}/{{day}}", context) == "٢٠٢٦/١١/١١")
+        #expect(!TitlePattern.render("{{hijri_date}}", context).contains { ("0"..."9").contains($0) })
+    }
+
     @Test func hijriTokensUseUmmAlQura() {
         let context = TitlePattern.Context(filename: "a.mp4", date: date, language: .en, timeZone: utc)
         #expect(TitlePattern.render("{{hijri_year}}", context) == "1448")

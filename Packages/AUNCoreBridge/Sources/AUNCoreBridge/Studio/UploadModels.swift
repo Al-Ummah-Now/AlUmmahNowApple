@@ -166,9 +166,15 @@ public enum TitlePattern {
         gregorian.timeZone = context.timeZone
         var hijri = Calendar(identifier: .islamicUmmAlQura)
         hijri.timeZone = context.timeZone
-        // Titles are text people edit and the server stores, so their tokens keep Arabic numerals 0–9 in every
-        // language (like the web rename engine); only month and weekday names follow the language.
+        // Dates and numbers have the title's own digits: ٠–٩ in Arabic (as on the website, Android and desktop),
+        // 0–9 in English. The file's and the channel's name stay as they are.
         let locale = Locale(identifier: "\(context.language.rawValue)@numbers=latn")
+        func digits(_ text: String) -> String {
+            guard context.language == .ar else { return text }
+            return String(
+                String.UnicodeScalarView(
+                    text.unicodeScalars.map { ("0"..."9").contains($0) ? Unicode.Scalar($0.value - 0x30 + 0x660) ?? $0 : $0 }))
+        }
         let parts = gregorian.dateComponents([.year, .month, .day], from: context.date)
         let hijriParts = hijri.dateComponents([.year, .month, .day], from: context.date)
         // swiftlint:disable:next display_format
@@ -183,16 +189,16 @@ public enum TitlePattern {
         }
         let values: [String: String] = [
             "filename": base,
-            "episode": String(context.firstEpisode + context.index),
-            "n": String(context.index + 1),
+            "episode": digits(String(context.firstEpisode + context.index)),
+            "n": digits(String(context.index + 1)),
             "channel_name": context.channelName,
-            "date": "\(parts.year ?? 0)-\(two(parts.month))-\(two(parts.day))",
-            "year": String(parts.year ?? 0),
-            "month": two(parts.month),
-            "day": two(parts.day),
+            "date": digits("\(parts.year ?? 0)-\(two(parts.month))-\(two(parts.day))"),
+            "year": digits(String(parts.year ?? 0)),
+            "month": digits(two(parts.month)),
+            "day": digits(two(parts.day)),
             "weekday": formatted(gregorian, "EEEE"),
-            "hijri_date": formatted(hijri, "d MMMM y"),
-            "hijri_year": String(hijriParts.year ?? 0),
+            "hijri_date": digits(formatted(hijri, "d MMMM y")),
+            "hijri_year": digits(String(hijriParts.year ?? 0)),
             "hijri_month": formatted(hijri, "MMMM"),
         ]
         var result = pattern
