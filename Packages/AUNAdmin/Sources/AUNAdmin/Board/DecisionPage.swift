@@ -145,8 +145,8 @@ private struct DecisionFacts: View {
             }
             if !failed.isEmpty, decisions.closed(item) == nil {
                 Button(l10n("admin.answer.sendAgain")) { Task { await decisions.answer(item, .sendAgain, l10n) } }
-                    .buttonStyle(FanousButtonStyle(.secondary)).disabled(decisions.action.sending != nil)
-                    .accessibilityIdentifier("answer-sendAgain")
+                    .buttonStyle(FanousButtonStyle(item.answers.contains(.reply) ? .secondary : .primary))
+                    .disabled(decisions.action.sending != nil).accessibilityIdentifier("answer-sendAgain")
             }
         }
         .padding(FanousScale.spacingLg)
@@ -255,7 +255,10 @@ private struct AnswerBar: View {
                     .accessibilityIdentifier("answers-closed")
             } else {
                 HStack(spacing: FanousScale.spacingSm) {
-                    ForEach(Array(first.enumerated()), id: \.element) { index, answer in button(answer, isFirst: index == 0) }
+                    // Closing alone is not what to do first: that is to send the email again.
+                    ForEach(Array(first.enumerated()), id: \.element) { index, answer in
+                        button(answer, isFirst: index == 0 && answer != .close)
+                    }
                     if !more.isEmpty { menu(more) }
                 }
                 .disabled(decisions.action.sending != nil)
