@@ -169,7 +169,7 @@ extension AdminDecision.Change.Value {
         case .percent(let share): DisplayFormat.percent(share, l10n.language)
         case .money(let amount, let currency): DisplayFormat.money(amount, currency: currency, l10n.language)
         case .flag(let flag): l10n(flag ? "admin.change.yes" : "admin.change.no")
-        case .date(let date): DisplayFormat.dateTime(date, l10n.language)
+        case .date(let date): Figures.dayAndTime(date, l10n.language)
         case .secret: l10n("admin.change.secret")
         }
     }

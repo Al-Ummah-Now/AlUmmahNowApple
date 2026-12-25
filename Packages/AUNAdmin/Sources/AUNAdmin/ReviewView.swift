@@ -228,7 +228,7 @@ struct ReviewScreen: View {
                     Text(AdminText.decision(entry.decision ?? entry.status ?? "", by: entry.decidedByName, l10n: l10n))
                     Spacer()
                     if let at = entry.decidedAt {
-                        Text(DisplayFormat.day(at, l10n.language))
+                        Text(Figures.day(at, l10n.language))
                     }
                 }
                 .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)

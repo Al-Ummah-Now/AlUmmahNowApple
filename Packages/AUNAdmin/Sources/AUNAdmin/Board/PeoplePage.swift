@@ -140,7 +140,7 @@ struct PersonPage: View {
             BoardCard(title: l10n("admin.facts"), icon: "info.circle") {
                 FactLine(name: l10n("admin.person.email"), value: person.email)
                 FactLine(name: l10n("admin.person.tier"), value: person.tier)
-                FactLine(name: l10n("admin.person.joined"), value: DisplayFormat.day(person.joined, l10n.language))
+                FactLine(name: l10n("admin.person.joined"), value: Figures.day(person.joined, l10n.language))
                 FactLine(name: l10n("admin.person.videos"), value: DisplayFormat.number(person.videos, l10n.language))
                 FactLine(name: l10n("admin.person.comments"), value: DisplayFormat.number(person.comments, l10n.language))
                 FactLine(
@@ -212,7 +212,7 @@ struct ChannelPage: View {
                 FactLine(name: l10n("admin.channel.subscribers"), value: DisplayFormat.number(channel.subscribers, l10n.language))
                 FactLine(name: l10n("admin.channel.views"), value: DisplayFormat.number(channel.views, l10n.language))
                 FactLine(name: l10n("admin.person.videos"), value: DisplayFormat.number(channel.videos, l10n.language))
-                FactLine(name: l10n("admin.channel.created"), value: DisplayFormat.day(channel.created, l10n.language))
+                FactLine(name: l10n("admin.channel.created"), value: Figures.day(channel.created, l10n.language))
             }
             if channel.openReports > 0 {
                 BoardCard(title: l10n("admin.channel.reports"), icon: "flag") {
