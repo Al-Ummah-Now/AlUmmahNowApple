@@ -289,7 +289,7 @@ struct RefusalLine: View {
     var body: some View {
         if let refusal = action.refusal, refusal.id == id {
             Label(l10n(refusal.key), systemImage: "exclamationmark.triangle").fanousFont(.label)
-                .foregroundStyle(Fanous.errorText).fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(Fanous.errorText)
                 .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("answer-refused")
         }
     }
