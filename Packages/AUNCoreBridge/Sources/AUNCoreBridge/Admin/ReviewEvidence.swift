@@ -53,7 +53,7 @@ extension ReviewFinding {
     /// An older check kept only this much of a passage.
     private static let excerpt = 500
     /// The player starts a little before the words or the picture, so they are heard and seen in context.
-    private static let lead = 3000
+    static let lead = 3000
 
     public enum Sureness: String, Sendable { case very, fairly, unsure, weak }
 

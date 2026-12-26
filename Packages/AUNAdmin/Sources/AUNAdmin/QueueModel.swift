@@ -2,11 +2,17 @@ import AUNCoreBridge
 import Foundation
 import Observation
 
-/// The review queue (Action needed / History): text only, kept in memory, so it still shows offline.
+/// The lists of reviews (``ReviewTab``): text only, kept in memory, so it still shows offline.
 @MainActor @Observable
 public final class QueueModel {
-    public var tab: ReviewTab = .actionNeeded {
-        didSet { if tab != oldValue { Task { await load() } } }
+    public var tab: ReviewTab {
+        didSet {
+            guard tab != oldValue else { return }
+            // Another list's rows say nothing about this one.
+            items = loaded[tab] ?? []
+            cursor = nil
+            Task { await load() }
+        }
     }
     public private(set) var items: [ReviewItem] = []
     public private(set) var isLoading = false
@@ -14,6 +20,9 @@ public final class QueueModel {
     public private(set) var lastUpdated: Date?
     public private(set) var failed = false
     public private(set) var query = ""
+    /// Where the next page starts.
+    private(set) var cursor: String?
+    private(set) var isLoadingMore = false
 
     let service: any ReviewServicing
     let senior: Bool
@@ -21,12 +30,14 @@ public final class QueueModel {
     private var loaded: [ReviewTab: [ReviewItem]] = [:]
     private var removalRevision = 0
 
-    public init(service: any ReviewServicing, senior: Bool) {
+    public init(service: any ReviewServicing, senior: Bool, tab: ReviewTab = .actionNeeded) {
+        self.tab = tab
         self.service = service
         self.senior = senior
     }
 
     /// Action needed: escalations first for seniors, then the SLA deadline, then risk. History: newest decision first.
+    /// The others come newest first from the server.
     public static func sorted(_ items: [ReviewItem], tab: ReviewTab, senior: Bool) -> [ReviewItem] {
         switch tab {
         case .actionNeeded:
@@ -40,6 +51,7 @@ public final class QueueModel {
             }
         case .history:
             return items.sorted { ($0.decidedAt ?? .distantPast) > ($1.decidedAt ?? .distantPast) }
+        case .recorded, .passed: return items
         }
     }
 
@@ -55,6 +67,7 @@ public final class QueueModel {
             LaunchClock.mark("queue loaded \(page.items.count)")
             guard tab == self.tab, query == self.query, revision == removalRevision else { return }
             items = Self.sorted(page.items, tab: tab, senior: senior)
+            cursor = page.nextCursor
             if query.isEmpty { loaded[tab] = items }
             isOffline = false
             failed = false
@@ -65,6 +78,25 @@ public final class QueueModel {
         } catch {
             AUNLog.admin.error("Queue failed: \(error)")
             failed = true
+        }
+    }
+
+    /// The next page, under the rows that are there.
+    func loadMore() async {
+        guard let cursor, !isLoadingMore else { return }
+        isLoadingMore = true
+        defer { isLoadingMore = false }
+        let (tab, query, revision) = (tab, query, removalRevision)
+        do {
+            let page = try await service.queue(tab, query: query.isEmpty ? nil : query, cursor: cursor)
+            guard tab == self.tab, query == self.query, cursor == self.cursor, revision == removalRevision else { return }
+            let known = Set(items.map(\.id))
+            items = Self.sorted(items + page.items.filter { !known.contains($0.id) }, tab: tab, senior: senior)
+            self.cursor = page.nextCursor
+        } catch CoreError.offline {
+            isOffline = true
+        } catch {
+            AUNLog.admin.error("The next page failed: \(error)")
         }
     }
 
@@ -98,6 +130,8 @@ public final class QueueModel {
 
     /// A decision moved an item; the server stays the source of truth on the next load.
     public func apply(_ item: ReviewItem) {
+        // Nothing is decided in the others.
+        guard ReviewTab.main.contains(tab) else { return }
         items.removeAll { $0.id == item.id }
         let belongs = tab == .actionNeeded ? item.isOpen : item.decidedAt != nil
         if belongs { items = Self.sorted(items + [item], tab: tab, senior: senior) }

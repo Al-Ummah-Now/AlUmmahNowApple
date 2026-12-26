@@ -7,17 +7,134 @@ import Testing
 /// What a review says about each thing the check found, on answers of the server's own code (`review-flag-answers.json`,
 /// made from admin-api's routes with invented names and videos).
 struct ReviewEvidenceTests {
-    private func detail(_ name: String) async throws -> ReviewDetail {
+    private func step(_ name: String) throws -> [String: Any] {
         let file = try #require(Bundle.module.url(forResource: "review-flag-answers", withExtension: "json"))
         let steps = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [[String: Any]])
-        let step = try #require(steps.first { $0["name"] as? String == name })
+        return try #require(steps.first { $0["name"] as? String == name })
+    }
+
+    /// Answers the one call of a step as the server did, and keeps the body it was asked with.
+    private func service(_ name: String, sent: Sent = Sent()) throws -> NativeReviewService {
+        let step = try step(name)
         let body = try JSONSerialization.data(withJSONObject: try #require(step["answer"]))
         let path = try #require(step["path"] as? String)
+        let (method, status) = (step["method"] as? String, try #require(step["status"] as? Int))
         let api = try #require(URL(string: "https://admin.api.qa.alummahnow.net"))
-        let service = NativeReviewService(
+        return NativeReviewService(
             adminAPI: api, videosAPI: api, accounts: FixtureAccountService(signedIn: [StudioAccount(id: "u1")]),
-            session: StubURLProtocol.session { $0.url?.path() == path ? (200, [:], body) : (404, [:], Data()) })
-        return try await service.detail(try #require(path.split(separator: "/").last.map(String.init)))
+            session: StubURLProtocol.session { request in
+                let asked = request.url.map { $0.path() + ($0.query().map { "?\($0)" } ?? "") }
+                guard asked == path, request.httpMethod == method else { return (404, [:], Data()) }
+                sent.keep(request)
+                return (status, [:], body)
+            })
+    }
+
+    private func detail(_ name: String) async throws -> ReviewDetail {
+        let path = try #require(try step(name)["path"] as? String)
+        return try await service(name).detail(try #require(path.split(separator: "/").last.map(String.init)))
+    }
+
+    private final class Sent: @unchecked Sendable {
+        private let lock = NSLock()
+        private var body: Data?
+
+        func keep(_ request: URLRequest) {
+            let data =
+                request.httpBody
+                ?? request.httpBodyStream.map { stream in
+                    stream.open()
+                    defer { stream.close() }
+                    var data = Data()
+                    var buffer = [UInt8](repeating: 0, count: 4096)
+                    while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 {
+                        data.append(contentsOf: buffer.prefix(count))
+                    }
+                    return data
+                }
+            lock.withLock { body = data }
+        }
+
+        var object: NSDictionary? {
+            lock.withLock { body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? NSDictionary } }
+        }
+    }
+
+    /// The bodies are those the server's own code took when the answers were made.
+    @Test func answersAreSentAsTheServerTakesThem() async throws {
+        func sends(_ name: String, _ call: (NativeReviewService) async throws -> Void) async throws {
+            let sent = Sent()
+            try await call(try service(name, sent: sent))
+            let taken = try step(name)["body"] as? NSDictionary
+            #expect(sent.object == taken, "\(name)")
+        }
+        try await sends("other") {
+            let answered = try await $0.answer("r1", ["f3"], .right, reason: nil)
+            #expect(answered == ["f3"])
+        }
+        try await sends("wrong") {
+            let answered = try await $0.answer("r1", ["f1"], .wrong, reason: "It is the charity’s own account.")
+            #expect(answered == ["f1"])
+        }
+        try await sends("allWrong") {
+            let answered = try await $0.answer("r1", nil, .wrong, reason: nil)
+            #expect(answered == ["f2", "f4"])
+        }
+        try await sends("undoAll") {
+            let answered = try await $0.answer("r1", ["f2", "f4"], nil, reason: nil)
+            #expect(answered == ["f2", "f4"])
+        }
+        try await sends("missed") {
+            let draft = MissedFlag.Draft(category: "spam", atMs: 41_000, note: " A phone number is read out. ")
+            let saved = try await $0.saveMissed("r1", draft, replacing: nil)
+            #expect(saved.playMs == 38_000 && saved.by.isMine && saved.by.name(.ar) == "يوسف حداد")
+        }
+        let missed = try #require(try step("missedChanged")["path"] as? String).split(separator: "/").last.map(String.init)
+        try await sends("missedChanged") {
+            let saved = try await $0.saveMissed("r1", .init(category: "other"), replacing: missed)
+            #expect(saved.id == missed && saved.atMs == nil && saved.note == nil)
+        }
+        try await sends("missedRemoved") { try await $0.removeMissed("r1", try #require(missed)) }
+        try await sends("clean") { try await $0.setClean("r2", true) }
+    }
+
+    @Test func whatWasAnsweredIsRead() async throws {
+        let review = try await detail("answered")
+        #expect(review.count(.right) == 1 && review.count(.wrong) == 1 && review.unanswered == 2)
+        let mine = try #require(review.findings.first { $0.id == "f1" }?.answer)
+        #expect(mine.by.isMine && mine.reason == "It is the charity’s own account." && mine.by.at != nil)
+        let other = try #require(review.findings.first { $0.id == "f3" }?.answer)
+        #expect(!other.by.isMine && other.by.name(.en) == "Huda Karim" && other.by.name(.ar) == "هدى كريم")
+        #expect(review.answers?.missed.map(\.category) == ["other"])
+        #expect(!review.mayBeClean)
+
+        let passed = try await detail("passed")
+        #expect(passed.mayBeClean)
+        let clean = try await detail("passedClean")
+        #expect(clean.answers?.clean?.isMine == true && !clean.mayBeClean && clean.item.passedByItself)
+    }
+
+    @Test func aRefusedAnswerIsAnError() async throws {
+        await #expect(throws: CoreError.notFound) {
+            _ = try await service("unknown").answer("r1", ["nope"], .right, reason: nil)
+        }
+        await #expect(throws: (any Error).self) { try await service("notPassed").setClean("r1", true) }
+        // An entry's ID becomes a step of the path.
+        await #expect(throws: CoreError.notFound) { try await service("missedRemoved").removeMissed("r1", "../x") }
+        let api = try #require(URL(string: "https://admin.api.qa.alummahnow.net"))
+        for (status, code, error) in [(403, "senior_only", ReviewError.seniorOnly), (409, "too_many", .tooMany)] {
+            let service = NativeReviewService(
+                adminAPI: api, videosAPI: api, accounts: FixtureAccountService(signedIn: [StudioAccount(id: "u1")]),
+                session: StubURLProtocol.session { _ in (status, [:], Data(#"{"code":"\#(code)"}"#.utf8)) })
+            await #expect(throws: error) { _ = try await service.detail("r1") }
+        }
+    }
+
+    @Test func theOtherListsAreRead() async throws {
+        let recorded = try await service("recordedList").queue(.recorded, query: nil, cursor: nil)
+        #expect(recorded.items.map(\.id) == ["r1"] && recorded.items.first?.isOnlyRecorded == true)
+        let passed = try await service("passedList").queue(.passed, query: nil, cursor: nil)
+        #expect(passed.items.map(\.id) == ["r2"] && passed.items.first?.passedByItself == true)
     }
 
     @Test func aReviewSaysWhatEachFlagIsAbout() async throws {
@@ -65,6 +182,7 @@ struct ReviewEvidenceTests {
         let old = try AdminHTTP.decoder.decode(ReviewFinding.self, from: Data(row.utf8))
         #expect(old.quote == nil && old.field == nil && old.isDecisive == nil && !old.isAboutTime)
         #expect(old.words == MarkedText("A passage"))
+        #expect(old.answer == nil && old.earlierAnswer == nil)
         let item = ReviewItem(id: "r", subjectID: "v")
         #expect(item.picturesChecked == nil && item.route == nil)
     }

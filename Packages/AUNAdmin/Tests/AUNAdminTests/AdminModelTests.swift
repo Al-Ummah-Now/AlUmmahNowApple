@@ -338,6 +338,105 @@ struct ReviewModelTests {
     }
 }
 
+/// Right and wrong, what was missed, and the lists of what needs nobody.
+@Suite @MainActor struct ReviewAnswerTests {
+    private let en = L10n(.en)
+
+    private func open(_ id: String, _ review: FixtureReviewService = FixtureReviewService()) async -> ReviewModel {
+        let session = AdminSessionTests().session()
+        let model = ReviewModel(
+            id: id, service: review, session: session, toasts: ToastCenter(), l10n: en, onChange: { _ in })
+        await model.open()
+        return model
+    }
+
+    private func answer(_ model: ReviewModel, _ flag: String) -> FlagAnswer? {
+        model.detail?.findings.first { $0.id == flag }?.answer
+    }
+
+    @Test func anAnswerIsGivenChangedAndTakenBack() async {
+        let model = await open("fx-recorded-2")
+        await model.answer("fx-recorded-2-f1", .right)
+        #expect(answer(model, "fx-recorded-2-f1")?.verdict == .right)
+        await model.answer("fx-recorded-2-f1", .wrong, reason: "  It is a debate.  ")
+        #expect(answer(model, "fx-recorded-2-f1")?.reason == "It is a debate.")
+        #expect(answer(model, "fx-recorded-2-f1")?.by.isMine == true)
+        await model.answer("fx-recorded-2-f1", nil)
+        #expect(answer(model, "fx-recorded-2-f1") == nil)
+        #expect(model.saving.isEmpty && model.unsaved.isEmpty)
+        #expect(model.item?.status == "shadow" && model.item?.version == 1)
+    }
+
+    @Test func anAnswerThatIsNotSavedSaysSo() async {
+        let review = FixtureReviewService()
+        let model = await open("fx-recorded-2", review)
+        await review.setOffline(true)
+        await model.answer("fx-recorded-2-f1", .right)
+        #expect(model.unsaved == ["fx-recorded-2-f1"] && answer(model, "fx-recorded-2-f1") == nil)
+        #expect(await model.saveMissed(.init(category: "spam"), replacing: nil) == false)
+        #expect(model.wholeFailure == en("admin.missed.failed"))
+        await review.setOffline(false)
+        await model.answer("fx-recorded-2-f1", .right)
+        #expect(model.unsaved.isEmpty)
+    }
+
+    /// Only what had no answer becomes wrong, and only that is taken back.
+    @Test func theRestIsWrongAndUndone() async throws {
+        let model = await open("fx-recorded")
+        await model.answer("fx-recorded-f3", .right)
+        await model.answerRestWrong()
+        #expect(model.detail?.unanswered == 0 && model.detail?.count(.right) == 1)
+        #expect(model.toasts.toast?.text == "2 marked wrong.")
+        await model.toasts.perform()
+        #expect(model.detail?.unanswered == 2)
+        #expect(answer(model, "fx-recorded-f1")?.by.isMine == false, "another person's answer stays")
+        #expect(answer(model, "fx-recorded-f3")?.verdict == .right)
+    }
+
+    @Test func whatWasMissedIsAddedChangedAndRemoved() async throws {
+        let model = await open("fx-passed")
+        #expect(model.detail?.mayBeClean == true)
+        await model.setClean(true)
+        #expect(model.detail?.answers?.clean?.isMine == true && model.detail?.mayBeClean == false)
+        #expect(await model.saveMissed(.init(category: "spam", atMs: 2000, note: "x"), replacing: nil))
+        let missed = try #require(model.detail?.answers?.missed.first)
+        #expect(missed.playMs == 0)
+        #expect(model.detail?.answers?.clean == nil, "both cannot be true")
+        #expect(await model.saveMissed(.init(category: "other"), replacing: missed.id))
+        #expect(model.detail?.answers?.missed.map(\.category) == ["other"])
+        await model.removeMissed(missed.id)
+        #expect(model.detail?.answers?.missed.isEmpty == true && model.detail?.mayBeClean == true)
+    }
+
+    @Test func theCheckIsExplainedWhereNothingWaits() {
+        func lines(_ status: String, _ route: String?) -> [String] {
+            CheckedByItself.lines(ReviewItem(id: "r", subjectID: "v", status: status, route: route), en)
+        }
+        #expect(lines("shadow", "hold").contains(en("admin.recorded.wouldHold")))
+        #expect(lines("shadow", "approve").contains(en("admin.recorded.wouldPass")))
+        #expect(lines("approved", "approve") == [en("admin.passed")])
+        #expect(lines("approved", "hold").isEmpty && lines("in_review", "hold").isEmpty)
+    }
+
+    @Test func theListsThatNeedNobodyKeepTheServersOrder() async {
+        let queue = QueueModel(service: FixtureReviewService(), senior: false, tab: .recorded)
+        await queue.load()
+        #expect(queue.items.map(\.id) == ["fx-recorded", "fx-recorded-2"])
+        queue.apply(ReviewItem(id: "fx-risk", subjectID: "v"))
+        #expect(queue.items.count == 2)
+        queue.tab = .passed
+        #expect(queue.items.isEmpty, "the other list's rows are gone at once")
+        await queue.load()
+        #expect(!queue.items.contains { !$0.passedByItself } && !queue.items.isEmpty)
+    }
+
+    @Test func thePagesOfTheListsHaveAnAddress() {
+        #expect(AdminPage(path: "reviews/shadow") == .reviews(.recorded))
+        #expect(AdminPage(path: "reviews/passed") == .reviews(.passed))
+        #expect(AdminPage(path: "reviews/history") == nil)
+    }
+}
+
 /// The lock page starts the unlock from its own task, and SwiftUI cancels that task once "checking" replaces the page.
 @Suite @MainActor struct AdminUnlockTests {
     private struct LeavesTheLockPage: DeviceUnlocking {
