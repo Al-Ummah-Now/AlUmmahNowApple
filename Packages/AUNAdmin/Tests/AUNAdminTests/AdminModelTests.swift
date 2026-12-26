@@ -281,6 +281,63 @@ struct ReviewModelTests {
     }
 }
 
+/// The words of the cards of what the check found.
+@Suite @MainActor struct FlagCardTests {
+    private let en = L10n(.en)
+    private let ar = L10n(.ar)
+
+    private func plain(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.filter { !["\u{2068}", "\u{2069}", "\u{200F}"].contains($0) }))
+    }
+
+    @Test func theTimeSaysHowCloseItIs() {
+        func time(_ kind: ReviewFinding.Moment.Kind, to: Int?, _ l10n: L10n) -> String {
+            plain(FlagCard.time(.init(kind: kind, from: 24_000, to: to, play: 21_000), l10n))
+        }
+        #expect(time(.exact, to: 29_000, en) == "0:24 to 0:29")
+        #expect(time(.about, to: nil, en) == "About 0:24")
+        #expect(time(.passage, to: 70_000, en) == "Somewhere from 0:24 to 1:10")
+        #expect(time(.exact, to: 29_000, ar) == "٠:٢٤ إلى ٠:٢٩")
+    }
+
+    @Test func theCheckIsAsSureAsItsScore() {
+        func sure(_ score: Double) -> String {
+            plain(FlagCard.sureness(ReviewFinding(id: "1", source: "frame", category: "gore", score: score), en))
+        }
+        #expect(sure(0.91) == "Very sure (91%)")
+        #expect(sure(0.6) == "Fairly sure (60%)")
+        #expect(sure(0.3) == "Not sure (30%)")
+        #expect(sure(0.1) == "Weak sign (10%)")
+    }
+
+    @Test func thePicturesAreCountedOnlyWhereTheyWere() {
+        func pictures(_ checked: Int?, _ skipped: Int?, _ l10n: L10n) -> String? {
+            FlagList.pictures(ReviewItem(id: "r", subjectID: "v", picturesChecked: checked, picturesSkipped: skipped), l10n)
+                .map(plain)
+        }
+        #expect(pictures(nil, nil, en) == nil)
+        #expect(pictures(0, 0, en) == nil)
+        #expect(pictures(1, 0, en) == "1 picture of the video was checked.")
+        #expect(pictures(62, 5, en)?.contains("Skipped: 5.") == true)
+        #expect(pictures(2, nil, ar) == "فُحصت صورتان من المرئي.")
+        #expect(pictures(7, nil, ar) == "فُحصت ٧ صور من المرئي.")
+    }
+
+    @Test func anEmptyListSaysWhy() {
+        func nothing(_ status: String, _ cause: HoldCause?) -> String {
+            FlagList.nothing(ReviewItem(id: "r", subjectID: "v", status: status, holdCause: cause))
+        }
+        #expect(nothing("shadow", nil) == "admin.flags.none")
+        #expect(nothing("checking", nil) == "admin.flags.notYet")
+        #expect(nothing("in_review", .checkFailed) == "admin.flags.unfinished")
+    }
+
+    @Test func aPassageReadsInItsOwnDirection() {
+        #expect(MarkedPassage.isRightToLeft("«١٢» أرسل المبلغ"))
+        #expect(!MarkedPassage.isRightToLeft("12: send it to أحمد"))
+    }
+}
+
 /// The lock page starts the unlock from its own task, and SwiftUI cancels that task once "checking" replaces the page.
 @Suite @MainActor struct AdminUnlockTests {
     private struct LeavesTheLockPage: DeviceUnlocking {
