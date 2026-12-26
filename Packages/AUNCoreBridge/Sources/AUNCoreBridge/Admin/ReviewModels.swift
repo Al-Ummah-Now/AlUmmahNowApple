@@ -56,10 +56,18 @@ public struct StaffProfile: Hashable, Sendable, Decodable {
     public var isSeniorReviewer: Bool { !normalizedRoles.isDisjoint(with: ["super_admin", "admin", "senior_reviewer"]) }
 }
 
-/// The queue tabs (Action needed / History).
+/// The lists of reviews: what needs a person, what was decided, and what only went through the check.
 public enum ReviewTab: String, CaseIterable, Sendable, Hashable {
     case actionNeeded = "action_needed"
     case history
+    /// The check wrote down what it found and held nothing.
+    case recorded = "shadow"
+    /// The check let it through.
+    case passed
+
+    /// What a person works through; the others are there to look at.
+    public static let main: [ReviewTab] = [.actionNeeded, .history]
+    public static let more: [ReviewTab] = [.recorded, .passed]
 }
 
 /// Why a video waits for a person (`VideoReviewHoldCause`).
@@ -212,6 +220,8 @@ public struct ReviewItem: Identifiable, Hashable, Sendable, Decodable {
     public var isOpen: Bool { status == "in_review" || status == "appealed" }
     /// The check only wrote down what it found; the video was published as usual.
     public var isOnlyRecorded: Bool { status == "shadow" }
+    /// The check let it through and nobody decided on it.
+    public var passedByItself: Bool { status == "approved" && route == "approve" && decidedAt == nil }
 }
 
 public struct ReviewPage: Sendable, Hashable {
@@ -247,9 +257,14 @@ public struct ReviewFinding: Identifiable, Hashable, Sendable, Decodable {
     public var quranRef: String?
     public var model: String?
     public var rationale: String?
+    /// What was answered about it.
+    public var answer: FlagAnswer?
+    /// What was answered about the same moment in an earlier check; it counts for nothing now.
+    public var earlierAnswer: FlagAnswer?
 
     enum CodingKeys: String, CodingKey {
-        case id, source, category, score, text, quote, field, model, rationale
+        case id, source, category, score, text, quote, field, model, rationale, answer
+        case earlierAnswer = "earlier_answer"
         case isAboutTime = "time_approx"
         case isDecisive = "decisive"
         case atMs = "at_ms"
@@ -296,6 +311,8 @@ public struct ReviewFinding: Identifiable, Hashable, Sendable, Decodable {
         quranRef = try c.decodeIfPresent(String.self, forKey: .quranRef)
         model = try c.decodeIfPresent(String.self, forKey: .model)
         rationale = try c.decodeIfPresent(String.self, forKey: .rationale)
+        answer = (try? c.decodeIfPresent(FlagAnswer.self, forKey: .answer)) ?? nil
+        earlierAnswer = (try? c.decodeIfPresent(FlagAnswer.self, forKey: .earlierAnswer)) ?? nil
     }
 }
 
@@ -451,10 +468,12 @@ public struct ReviewDetail: Hashable, Sendable {
     public var subject: ReviewSubject?
     public var frames: [ReviewFrame]
     public var stream: ReviewStream?
+    /// Nil from a server that takes no answers.
+    public var answers: ReviewAnswers?
 
     public init(
         item: ReviewItem, findings: [ReviewFinding], history: [ReviewHistoryEntry] = [], subject: ReviewSubject? = nil,
-        frames: [ReviewFrame] = [], stream: ReviewStream? = nil
+        frames: [ReviewFrame] = [], stream: ReviewStream? = nil, answers: ReviewAnswers? = nil
     ) {
         self.item = item
         self.findings = findings
@@ -462,6 +481,7 @@ public struct ReviewDetail: Hashable, Sendable {
         self.subject = subject
         self.frames = frames
         self.stream = stream
+        self.answers = answers
     }
 
     /// Flagged frames first (highest score first), then every other frame in time order.
@@ -501,6 +521,10 @@ public enum ReviewError: Error, Equatable, Sendable {
     case notStaff
     /// Staff accounts have to sign in with a passkey now (`passkey_required`).
     case passkeyRequired
+    /// Escalated, and this person is no senior reviewer (`senior_only`).
+    case seniorOnly
+    /// The review already has as many missed things as it can hold (`too_many`).
+    case tooMany
 }
 
 /// Something that happened on the device that the audit log records (AD8 capture rules).
@@ -527,65 +551,14 @@ public protocol ReviewServicing: Sendable {
     /// A part of the audio track in review, as bytes in memory.
     func audio(_ id: String, _ range: Range<Int>) async throws -> MediaPart
     func recordCapture(_ event: CaptureEvent, reviewID: String?, installID: String) async throws
-}
-
-/// Push registration for the Admin app (`PUT /api/v1/devices/:installId` with `app: "admin"`).
-public protocol PushRegistering: Sendable {
-    func register(installID: String, token: String, platform: String, locale: String, appVersion: String) async throws
-    func unregister(installID: String) async throws
-}
-
-/// What the Admin app talks to. Fixtures for UI tests; admin-api and api-videos otherwise.
-public struct AdminServices: Sendable {
-    public var accounts: any AccountServicing
-    public var review: any ReviewServicing
-    public var push: any PushRegistering
-    public var telemetry: any TelemetryServicing
-    /// The auth server's native passkey endpoints, and the issuer they live on.
-    public var passkeys: any PasskeyServicing
-    public var authIssuer: URL
-    /// The brand's public site, for links to what is decided.
-    public var site: URL
-    /// The figures of the overview, the figures page and the widgets.
-    public var figures: any AdminFigureReading
-    /// What waits for a person, and the automatic checks that fill some of it.
-    public var decisions: any AdminDecisionServicing
-    public var checks: any AdminCheckServicing
-    /// What failed, and the site's jobs.
-    public var work: any AdminWorkServicing
-    /// Users and channels.
-    public var people: any AdminPeopleServicing
-    /// What this account is emailed about.
-    public var alerts: any AdminAlertServicing
-    /// The whole app instead of the review queue alone: with fixtures and in QA builds, until it has been tried there.
-    public var isWhole: Bool
-
-    public init(
-        accounts: any AccountServicing, review: any ReviewServicing, push: any PushRegistering,
-        telemetry: any TelemetryServicing = NullTelemetryService.shared,
-        passkeys: any PasskeyServicing = NativePasskeyService(), authIssuer: URL = AppEnvironment.qaAuthIssuer,
-        site: URL = AppEnvironment.qa.webBaseURL,
-        figures: any AdminFigureReading = SampleAdminFigures(),
-        decisions: any AdminDecisionServicing = SampleAdminDecisions(), checks: any AdminCheckServicing = SampleAdminChecks(),
-        work: any AdminWorkServicing = SampleAdminWork(),
-        people: any AdminPeopleServicing = SampleAdminPeople(), alerts: any AdminAlertServicing = SampleAdminAlerts(),
-        isWhole: Bool = false
-    ) {
-        self.accounts = accounts
-        self.review = review
-        self.push = push
-        self.telemetry = telemetry
-        self.passkeys = passkeys
-        self.authIssuer = authIssuer
-        self.site = site
-        self.figures = figures
-        self.decisions = decisions
-        self.checks = checks
-        self.work = work
-        self.people = people
-        self.alerts = alerts
-        self.isWhole = isWhole
-    }
+    /// Says whether findings are right or wrong, or takes that back (nil). Without `findings`, every one that has no answer
+    /// yet. Returns those it was written for.
+    func answer(_ id: String, _ findings: [String]?, _ verdict: FlagVerdict?, reason: String?) async throws -> [String]
+    /// Something the check missed; `replacing` changes what was written before.
+    func saveMissed(_ id: String, _ draft: MissedFlag.Draft, replacing missed: String?) async throws -> MissedFlag
+    func removeMissed(_ id: String, _ missed: String) async throws
+    /// "Nothing was missed", said or taken back.
+    func setClean(_ id: String, _ clean: Bool) async throws
 }
 
 /// Review and install ids become admin-api path segments, and they arrive from deep links and push payloads: only

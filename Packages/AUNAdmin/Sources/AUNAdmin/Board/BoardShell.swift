@@ -254,6 +254,7 @@ private struct BoardRoutePage: View {
         case .checks: ChecksPage(model: model)
         case .alerts: AlertsPage(model: model)
         case .widgets: WidgetsPage()
+        case .reviews(let tab): ReviewListPage(tab: tab, model: model, session: session)
         }
     }
 }
@@ -271,6 +272,7 @@ extension AdminRoute {
         case .checks: "admin.checks.title"
         case .alerts: "admin.alerts.title"
         case .widgets: "widget.updates.title"
+        case .reviews(let tab): tab.titleKey
         }
     }
 }

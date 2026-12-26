@@ -28,6 +28,8 @@ struct ReviewScreen: View {
             case .unavailable:
                 EmptyStateView(title: l10n("admin.review.unavailable"))
                     .accessibilityIdentifier("review-unavailable")
+            case .seniorOnly:
+                EmptyStateView(title: l10n("admin.review.seniorOnly")).accessibilityIdentifier("review-senior-only")
             case .failed:
                 ErrorStateView { Task { await model.open() } }
             case .loaded:
@@ -56,8 +58,11 @@ struct ReviewScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
                     header(detail)
+                    CheckedByItself(item: detail.item)
                     media(detail).id("media")
-                    FlagList(detail: detail, model: model, play: playing(detail, on: page))
+                    FlagList(
+                        detail: detail, model: model, play: playing(detail, on: page),
+                        position: detail.stream == nil ? nil : { player.currentTime })
                     metadata(detail)
                     history(detail)
                 }

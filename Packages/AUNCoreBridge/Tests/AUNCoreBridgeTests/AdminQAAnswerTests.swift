@@ -148,7 +148,7 @@ struct AdminQAAnswerTests {
         #expect(try await server.checks.checks().map(\.kind) == AdminCheck.Kind.allCases)
         #expect(try await server.alerts.alerts(reviewsOnly: false).emails.count == AdminAlert.allCases.count)
         #expect(try await server.review.profile().permissions.isEmpty == false)
-        for tab in ReviewTab.allCases {
+        for tab in ReviewTab.main {
             #expect(try await server.review.queue(tab, query: nil, cursor: nil).items.isEmpty)
         }
     }

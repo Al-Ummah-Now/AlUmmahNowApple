@@ -9,6 +9,8 @@ struct FlagList: View {
     let model: ReviewModel
     /// Nil where nothing can be played, or not before it is shown.
     let play: ((Double) -> Void)?
+    /// The player's position now, for what the check missed.
+    let position: (() -> Double)?
     @State private var showsAll = false
 
     /// A check of a long video can find a hundred frames.
@@ -28,16 +30,21 @@ struct FlagList: View {
                 Text(pictures).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("flags-pictures")
             }
+            if detail.answers != nil { AnswersIntro(detail: detail) }
             ForEach(showsAll ? flags : Array(flags.prefix(Self.first))) { flag in
                 FlagCard(
-                    flag: flag, subject: detail.subject, held: decisive.contains(flag.id) ? held : nil, model: model,
-                    play: play)
+                    flag: flag, subject: detail.subject, held: decisive.contains(flag.id) ? held : nil,
+                    takesAnswer: detail.answers != nil,
+                    model: model, play: play)
             }
             if !showsAll, flags.count > Self.first {
                 Button(l10n("admin.flags.more", DisplayFormat.number(flags.count - Self.first, l10n.language))) {
                     showsAll = true
                 }
                 .buttonStyle(FanousButtonStyle(.secondary)).accessibilityIdentifier("flags-more")
+            }
+            if let answers = detail.answers {
+                WholeAnswers(detail: detail, answers: answers, model: model, play: play, position: position)
             }
         }
     }
@@ -67,6 +74,8 @@ struct FlagCard: View {
     let subject: ReviewSubject?
     /// What the hold rests on, in words; nil for any other flag.
     let held: String?
+    /// False on a server that takes none.
+    let takesAnswer: Bool
     let model: ReviewModel
     let play: ((Double) -> Void)?
 
@@ -90,6 +99,7 @@ struct FlagCard: View {
             } else {
                 facts
             }
+            if takesAnswer { FlagAnswerRow(flag: flag, model: model) }
         }
         .padding(FanousScale.spacingLg)
         .frame(maxWidth: .infinity, alignment: .leading)

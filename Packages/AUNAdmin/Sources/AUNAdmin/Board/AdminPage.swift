@@ -40,6 +40,8 @@ extension AdminFigure {
 enum AdminRoute: Hashable {
     case decision(String), cause(String), job(String), person(String), channel(String)
     case site, live, checks, alerts, widgets
+    /// The videos that need nobody (``ReviewTab/more``).
+    case reviews(ReviewTab)
 }
 
 /// Every page a widget, an alert or a tile can open: `<scheme>://page/<name>`.
@@ -48,6 +50,7 @@ public enum AdminPage: Equatable, Sendable {
     case decisions(AdminDecision.Kind)
     case jobs, channels, site, live, checks, alerts, widgets
     case figure(AdminFigure)
+    case reviews(ReviewTab)
     /// One item, by its kind of page and its ID (`decision/<id>`).
     case item(String, String)
 
@@ -58,6 +61,8 @@ public enum AdminPage: Equatable, Sendable {
         if parts.count > 1 {
             if first == "decisions", let kind = AdminDecision.Kind(rawValue: parts[1]) {
                 self = .decisions(kind)
+            } else if first == "reviews", let tab = ReviewTab(rawValue: parts[1]), ReviewTab.more.contains(tab) {
+                self = .reviews(tab)
             } else if first == "decision", AdminDecision.parse(parts[1]) != nil {
                 self = .item(first, parts[1])
             } else if first == "job", AdminJob.isValidID(parts[1]) {

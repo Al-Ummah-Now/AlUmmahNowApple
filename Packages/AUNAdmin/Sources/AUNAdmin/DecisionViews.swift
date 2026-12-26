@@ -10,7 +10,16 @@ struct ActionBar: View {
     let isOffline: Bool
     @Binding var isRejecting: Bool
 
+    /// Nothing waits here and nothing was decided: no bar at all.
+    private var isEmpty: Bool {
+        model.message == nil && model.item.map { !$0.isOpen && $0.decision == nil } ?? true
+    }
+
     var body: some View {
+        if !isEmpty { bar }
+    }
+
+    private var bar: some View {
         VStack(spacing: FanousScale.spacingSm) {
             if let message = model.message {
                 Text(message).fanousFont(.label).foregroundStyle(Fanous.errorText)

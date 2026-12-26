@@ -39,6 +39,7 @@ struct DecisionsPage: View {
                     Text(l10n("admin.decisions.more")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                         .padding(.vertical, FanousScale.spacingSm).accessibilityIdentifier("decisions-more")
                 }
+                if decisions.kind == .videos { looked }
             }
             .padding(FanousScale.spacingLg)
             .frame(maxWidth: 760)
@@ -46,6 +47,17 @@ struct DecisionsPage: View {
         }
         .refreshable { await decisions.load() }
         .safeAreaInset(edge: .top, spacing: 0) { filter }
+    }
+
+    /// The videos that need nobody, to answer what the check said about them.
+    private var looked: some View {
+        BoardCard(title: l10n("admin.queue.others"), icon: "checklist") {
+            ForEach(ReviewTab.more, id: \.self) { tab in
+                if tab != ReviewTab.more.first { BoardDivider() }
+                BoardRow(title: l10n(tab.titleKey)) { model.show(.reviews(tab)) }
+                    .accessibilityIdentifier("reviews-\(tab.rawValue)")
+            }
+        }
     }
 
     /// Why the list is short or empty: still loading, not readable, a check that is off, or nothing to do.

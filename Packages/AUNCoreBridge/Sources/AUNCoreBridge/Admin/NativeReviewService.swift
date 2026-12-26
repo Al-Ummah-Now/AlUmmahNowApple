@@ -98,6 +98,12 @@ public struct NativeReviewService: ReviewServicing, PushRegistering {
         let subject: ReviewSubject?
         /// The file that lists every frame, read like one of them.
         let manifestKey: String?
+        let missed: [MissedFlag]?
+        let clean: AnsweredBy?
+        /// How many were answered; only its presence is read, which says that the server takes answers.
+        let answers: Counts?
+
+        struct Counts: Decodable {}
     }
 
     public func detail(_ id: String) async throws -> ReviewDetail {
@@ -110,7 +116,8 @@ public struct NativeReviewService: ReviewServicing, PushRegistering {
         return ReviewDetail(
             item: item, findings: findings, history: (result.history ?? []).filter { $0.id != id },
             subject: result.subject, frames: ReviewDetail.frames(findings: findings, manifest: await manifest),
-            stream: await stream)
+            stream: await stream,
+            answers: result.answers.map { _ in ReviewAnswers(missed: result.missed ?? [], clean: result.clean) })
     }
 
     /// What there is to watch, found the way the web admin does. The page opens without it too, and says so.

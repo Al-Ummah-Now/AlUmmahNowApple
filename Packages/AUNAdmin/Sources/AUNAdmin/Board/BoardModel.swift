@@ -191,6 +191,10 @@ final class BoardModel {
             guard access.kinds.contains(kind) else { return }
             decisions.kind = kind
             go(.decisions)
+        case .reviews(let tab):
+            guard access.kinds.contains(.videos) else { return }
+            decisions.kind = .videos
+            go(.decisions, .reviews(tab))
         case .jobs:
             guard access.seesJobs else { return }
             showsJobs = true

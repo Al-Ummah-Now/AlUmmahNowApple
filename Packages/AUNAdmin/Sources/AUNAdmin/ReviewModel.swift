@@ -6,17 +6,23 @@ import Observation
 /// One open review: claim and renew, reveal and re-blur, decide and undo (wiki AUN-ADMIN-NATIVE, phase 1).
 @MainActor @Observable
 public final class ReviewModel {
-    public enum State: Equatable { case loading, loaded, unavailable, failed }
+    public enum State: Equatable { case loading, loaded, unavailable, seniorOnly, failed }
 
     public let id: String
     public private(set) var state: State = .loading
-    public private(set) var detail: ReviewDetail?
+    public internal(set) var detail: ReviewDetail?
     /// The item is shown unblurred after an audited "Show". Never carried to another item.
     public private(set) var revealed = false
     public private(set) var isDeciding = false
     /// A conflict or refusal to show above the buttons, already localized.
     public private(set) var message: String?
     public private(set) var claimedByOther: String?
+    /// The findings whose answer is on its way, and those whose last answer was not saved.
+    var saving: Set<String> = []
+    var unsaved: Set<String> = []
+    /// Something about the review as a whole is on its way, and why the last such thing was not saved.
+    var isSavingWhole = false
+    var wholeFailure: String?
 
     let service: any ReviewServicing
     let session: AdminSession
@@ -24,7 +30,7 @@ public final class ReviewModel {
     let l10n: L10n
     let onChange: (ReviewItem) -> Void
     private let onUnavailable: (String) -> Void
-    private let now: () -> Date
+    let now: () -> Date
     private var claimTask: Task<Void, Never>?
     private var idleTask: Task<Void, Never>?
     private var lastInteraction = Date()
@@ -65,6 +71,8 @@ public final class ReviewModel {
             detail = nil
             state = .unavailable
             onUnavailable(id)
+        } catch ReviewError.seniorOnly {
+            state = .seniorOnly
         } catch {
             AUNLog.admin.error("Review failed to load: \(error)")
             state = .failed

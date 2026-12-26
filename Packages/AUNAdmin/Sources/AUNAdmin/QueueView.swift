@@ -15,13 +15,7 @@ struct QueueColumn: View {
     var body: some View {
         List(selection: $selection) {
             Section {
-                Picker(l10n("admin.queue.tabs"), selection: $model.tab) {
-                    Text(l10n("admin.queue.actionNeeded")).tag(ReviewTab.actionNeeded)
-                    Text(l10n("admin.queue.history")).tag(ReviewTab.history)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .accessibilityIdentifier("queue-tabs")
+                QueueTabs(tab: $model.tab)
                 if model.isOffline || session.isOffline { OfflineLine(lastUpdated: model.lastUpdated) }
             }
             Section {
@@ -44,6 +38,12 @@ struct QueueColumn: View {
                                 }
                             }
                     }
+                    MoreRows(model: model)
+                }
+            } header: {
+                // The strip says only "More" for these.
+                if ReviewTab.more.contains(model.tab) {
+                    Text(l10n(model.tab.titleKey)).fanousSectionText().accessibilityIdentifier("queue-list-name")
                 }
             }
         }
@@ -80,7 +80,7 @@ struct QueueColumn: View {
             }
             .frame(maxWidth: .infinity)
         } else {
-            Text(l10n(model.query.isEmpty ? "admin.queue.empty" : "admin.queue.noMatches"))
+            Text(l10n(model.query.isEmpty ? model.tab.emptyKey : "admin.queue.noMatches"))
                 .fanousFont(.body).foregroundStyle(Fanous.textSecondary)
                 .accessibilityIdentifier("queue-empty")
         }
@@ -90,6 +90,101 @@ struct QueueColumn: View {
         Task {
             try? await session.services.review.claim(item.id)
             await model.load()
+        }
+    }
+}
+
+extension ReviewTab {
+    var titleKey: String {
+        switch self {
+        case .actionNeeded: "admin.queue.actionNeeded"
+        case .history: "admin.queue.history"
+        case .recorded: "admin.queue.recorded"
+        case .passed: "admin.queue.passed"
+        }
+    }
+
+    var emptyKey: String {
+        switch self {
+        case .actionNeeded, .history: "admin.queue.empty"
+        case .recorded: "admin.queue.recorded.empty"
+        case .passed: "admin.queue.passed.empty"
+        }
+    }
+}
+
+/// The lists in one row. Where the four do not fit, those that need nobody are behind "More".
+private struct QueueTabs: View {
+    @Environment(\.l10n) private var l10n
+    @Binding var tab: ReviewTab
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            segments(ReviewTab.main + ReviewTab.more).fixedSize()
+            HStack(spacing: FanousScale.spacingSm) {
+                segments(ReviewTab.main)
+                more
+            }
+        }
+    }
+
+    private func segments(_ tabs: [ReviewTab]) -> some View {
+        Picker(l10n("admin.queue.tabs"), selection: $tab) {
+            ForEach(tabs, id: \.self) { Text(l10n($0.titleKey)).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .accessibilityIdentifier("queue-tabs")
+    }
+
+    private var more: some View {
+        let isChosen = ReviewTab.more.contains(tab)
+        return Menu {
+            ForEach(ReviewTab.more, id: \.self) { option in
+                Button {
+                    tab = option
+                } label: {
+                    if tab == option {
+                        Label(l10n(option.titleKey), systemImage: "checkmark")
+                    } else {
+                        Text(l10n(option.titleKey))
+                    }
+                }
+                .accessibilityAddTraits(tab == option ? .isSelected : [])
+                .accessibilityIdentifier("queue-list-\(option.rawValue)")
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(l10n("admin.more"))
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true)
+            }
+            .fanousFont(.label).fontWeight(isChosen ? .semibold : .regular)
+            .foregroundStyle(isChosen ? AnyShapeStyle(Fanous.accent) : AnyShapeStyle(Fanous.textPrimary))
+            .frame(minHeight: 32).contentShape(Rectangle())
+        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+        .accessibilityValue(isChosen ? l10n(tab.titleKey) : "")
+        .accessibilityIdentifier("queue-more-lists")
+    }
+}
+
+/// The way to the next page, where the server has one.
+struct MoreRows: View {
+    @Environment(\.l10n) private var l10n
+    let model: QueueModel
+
+    var body: some View {
+        if model.cursor != nil {
+            Button {
+                Task { await model.loadMore() }
+            } label: {
+                ZStack {
+                    Text(l10n("admin.queue.more")).opacity(model.isLoadingMore ? 0 : 1)
+                    if model.isLoadingMore { ProgressView() }
+                }
+            }
+            .buttonStyle(FanousButtonStyle(.secondary)).disabled(model.isLoadingMore)
+            .frame(maxWidth: .infinity).accessibilityIdentifier("queue-load-more")
         }
     }
 }
@@ -146,6 +241,10 @@ struct QueueRow: View {
             }
             if tab == .history, let decision = item.decision {
                 Text(AdminText.decision(decision, by: item.decidedByName, l10n: l10n)).fanousFont(.caption)
+                    .foregroundStyle(Fanous.textSecondary)
+            }
+            if ReviewTab.more.contains(tab), let checked = item.checkedAt {
+                Text(l10n("admin.queue.checked", Figures.dayAndTime(checked, l10n.language))).fanousFont(.caption)
                     .foregroundStyle(Fanous.textSecondary)
             }
         }

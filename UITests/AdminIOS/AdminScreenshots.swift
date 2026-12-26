@@ -34,8 +34,8 @@ final class AdminScreenshots: XCTestCase {
         /// How far down its end is.
         var screens = 1
         /// What to tap before the picture is taken.
-        var taps: String?
-        /// What the tap opens.
+        var taps: [String] = []
+        /// What the last tap opens.
         var opens = ""
     }
 
@@ -50,6 +50,12 @@ final class AdminScreenshots: XCTestCase {
         Page(name: "08-site-no-permission", path: "site", identifier: "page-site", failure: "forbidden"),
         // The live app's queue, which has no header behind its bar: the title lies on the page (#277).
         Page(name: "09-review-queue", path: "", identifier: "queue-tabs", board: ""),
+        Page(
+            name: "09b-review-lists", path: "", identifier: "queue-tabs", board: "", taps: ["queue-more-lists"],
+            opens: "queue-list-passed"),
+        Page(
+            name: "09c-review-recorded", path: "", identifier: "queue-tabs", board: "",
+            taps: ["queue-more-lists", "queue-list-shadow"], opens: "queue-row-fx-recorded"),
     ]
     private let deciding: [Page] = [
         Page(name: "10-decisions", path: "decisions", identifier: "page-decisions"),
@@ -57,12 +63,21 @@ final class AdminScreenshots: XCTestCase {
         Page(name: "12-decision-kids", path: "decision/kids-1", identifier: "page-decision"),
         Page(
             name: "16-decision-kids-player", path: "decision/kids-1", identifier: "page-decision",
-            taps: "decision-video", opens: "decision-player"),
+            taps: ["decision-video"], opens: "decision-player"),
         Page(name: "17-decision-kids-held", path: "decision/kids-held", identifier: "page-decision"),
         Page(name: "18-review-video", path: "decision/videos-fx-risk", identifier: "approve", scrolls: true),
         Page(name: "19-review-audio", path: "decision/videos-fx-audio", identifier: "approve", scrolls: true),
         Page(name: "26-review-flags", path: "decision/videos-fx-risk", identifier: "approve", scrolls: true, screens: 2),
         Page(name: "27-decision-text", path: "decision/text-1", identifier: "page-decision"),
+        Page(
+            name: "28-review-recorded", path: "decision/videos-fx-recorded", identifier: "checked-by-itself", scrolls: true,
+            screens: 2),
+        Page(
+            name: "29-review-missed", path: "decision/videos-fx-recorded", identifier: "checked-by-itself",
+            taps: ["answers-missed"], opens: "missed-form"),
+        Page(name: "34-review-passed", path: "decision/videos-fx-passed", identifier: "checked-by-itself", scrolls: true),
+        Page(name: "35-reviews-recorded", path: "reviews/shadow", identifier: "queue-row-fx-recorded"),
+        Page(name: "36-reviews-passed", path: "reviews/passed", identifier: "queue-row-fx-passed"),
         Page(name: "13-decision-request", path: "decision/access-1", identifier: "page-decision"),
         Page(name: "14-check-off", path: "decisions/videos", identifier: "page-decisions"),
         Page(name: "15-reviewer-only", path: "decisions", identifier: "page-decisions", role: "reviewer"),
@@ -121,15 +136,17 @@ final class AdminScreenshots: XCTestCase {
                         ])
                     let opened = app.descendants(matching: .any).matching(identifier: page.identifier).firstMatch
                     XCTAssertTrue(opened.waitForExistence(timeout: 30), "\(page.name) did not open")
-                    if let button = page.taps {
-                        let button = app.descendants(matching: .any).matching(identifier: button).firstMatch
-                        XCTAssertTrue(button.waitForExistence(timeout: 10), "\(page.name) has no \(button)")
+                    for name in page.taps {
+                        let button = app.descendants(matching: .any).matching(identifier: name).firstMatch
+                        XCTAssertTrue(button.waitForExistence(timeout: 10), "\(page.name) has no \(name)")
                         #if os(macOS)
                             // A Mac app takes no notice of a tap.
                             button.click()
                         #else
                             button.tap()
                         #endif
+                    }
+                    if !page.taps.isEmpty {
                         let shown = app.descendants(matching: .any).matching(identifier: page.opens).firstMatch
                         XCTAssertTrue(shown.waitForExistence(timeout: 20), "\(page.name) did not open \(page.opens)")
                     }
