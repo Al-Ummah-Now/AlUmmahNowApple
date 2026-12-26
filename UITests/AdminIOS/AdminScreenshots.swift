@@ -72,9 +72,6 @@ final class AdminScreenshots: XCTestCase {
         Page(
             name: "28-review-recorded", path: "decision/videos-fx-recorded", identifier: "checked-by-itself", scrolls: true,
             screens: 2),
-        Page(
-            name: "29-review-missed", path: "decision/videos-fx-recorded", identifier: "checked-by-itself",
-            taps: ["answers-missed"], opens: "missed-form"),
         Page(name: "34-review-passed", path: "decision/videos-fx-passed", identifier: "checked-by-itself", scrolls: true),
         Page(name: "35-reviews-recorded", path: "reviews/shadow", identifier: "queue-row-fx-recorded"),
         Page(name: "36-reviews-passed", path: "reviews/passed", identifier: "queue-row-fx-passed"),
@@ -83,6 +80,12 @@ final class AdminScreenshots: XCTestCase {
         Page(name: "15-reviewer-only", path: "decisions", identifier: "page-decisions", role: "reviewer"),
         Page(name: "24-messages-unsent", path: "decisions/messages", identifier: "page-decisions", board: "trouble"),
         Page(name: "25-message-unsent", path: "decision/messages-1", identifier: "decision-unsent", board: "trouble"),
+    ]
+    /// On its own, for a run of only this page (the workflow's `test`: testMissed).
+    private let missed: [Page] = [
+        Page(
+            name: "29-review-missed", path: "decision/videos-fx-recorded", identifier: "checked-by-itself", scrolls: true,
+            taps: ["answers-missed"], opens: "missed-form")
     ]
     private let working: [Page] = [
         Page(name: "20-errors", path: "errors", identifier: "page-errors"),
@@ -110,6 +113,7 @@ final class AdminScreenshots: XCTestCase {
 
     @MainActor func testLooking() { shoot(looking) }
     @MainActor func testDeciding() { shoot(deciding) }
+    @MainActor func testMissed() { shoot(missed) }
     @MainActor func testWorking() { shoot(working) }
     @MainActor func testCounting() { shoot(counting) }
 
