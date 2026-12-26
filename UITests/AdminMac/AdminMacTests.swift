@@ -59,6 +59,6 @@ final class AdminMacTests: XCTestCase {
     func testArabicQueue() {
         let app = launch("ar")
         XCTAssertTrue(row(app, "fx-risk").waitForExistence(timeout: 30))
-        XCTAssertTrue(app.descendants(matching: .any)["بحاجة إلى إجراء"].firstMatch.exists)
+        XCTAssertTrue(app.descendants(matching: .any)["بانتظارك"].firstMatch.exists)
     }
 }

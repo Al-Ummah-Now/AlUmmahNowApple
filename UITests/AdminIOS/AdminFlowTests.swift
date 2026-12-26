@@ -311,7 +311,7 @@ final class AdminFlowTests: AdminUITestCase {
         let app = launch("ar")
         let item = row(app, "fx-risk")
         XCTAssertTrue(item.waitForExistence(timeout: 30))
-        XCTAssertTrue(app.buttons["بحاجة إلى إجراء"].exists)
+        XCTAssertTrue(app.buttons["بانتظارك"].exists)
         // The account menu sits on the trailing edge of the queue's bar: the left in Arabic. The queue is the whole
         // window on iPhone and the sidebar on iPad, so compare with the queue column, not the window.
         let account = app.buttons["account-menu"]
