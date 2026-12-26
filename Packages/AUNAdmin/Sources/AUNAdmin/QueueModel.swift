@@ -36,7 +36,7 @@ public final class QueueModel {
         self.senior = senior
     }
 
-    /// Action needed: escalations first for seniors, then the SLA deadline, then risk. History: newest decision first.
+    /// Needs you: escalations first for seniors, then the SLA deadline, then risk. Decided: newest decision first.
     /// The others come newest first from the server.
     public static func sorted(_ items: [ReviewItem], tab: ReviewTab, senior: Bool) -> [ReviewItem] {
         switch tab {

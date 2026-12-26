@@ -490,8 +490,8 @@
 "admin.push.open" = "فتح";
 "admin.push.claim" = "استلام";
 "admin.queue.tabs" = "قائمة المراجعة";
-"admin.queue.actionNeeded" = "بحاجة إلى إجراء";
-"admin.queue.history" = "السجل";
+"admin.queue.actionNeeded" = "بانتظارك";
+"admin.queue.history" = "صدر فيها قرار";
 "admin.queue.search" = "ابحث في العناوين والقنوات والأسباب";
 "admin.queue.empty" = "لا شيء بانتظار المراجعة.";
 "admin.queue.noMatches" = "لا عناصر تطابق بحثك.";

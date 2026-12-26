@@ -490,8 +490,8 @@
 "admin.push.open" = "Open";
 "admin.push.claim" = "Claim";
 "admin.queue.tabs" = "Queue";
-"admin.queue.actionNeeded" = "Action needed";
-"admin.queue.history" = "History";
+"admin.queue.actionNeeded" = "Needs you";
+"admin.queue.history" = "Decided";
 "admin.queue.search" = "Search titles, channels and reasons";
 "admin.queue.empty" = "Nothing waiting for review.";
 "admin.queue.noMatches" = "No items match your search.";
