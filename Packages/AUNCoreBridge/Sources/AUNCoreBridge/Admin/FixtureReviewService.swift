@@ -32,7 +32,7 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
             ReviewItem(
                 id: "fx-risk", subjectID: "v-risk", title: "Charity drive update", channelID: "c-2",
                 channelName: "Hope Relief", channelTrust: "trusted", risk: 0.41, holdCause: .risk,
-                topCategory: "charity_scam", slaDueAt: due(12)),
+                topCategory: "charity_scam", slaDueAt: due(12), picturesChecked: 62, picturesSkipped: 5),
             ReviewItem(
                 id: "fx-conflict", subjectID: "v-conflict", title: "Ramadan recipes", channelID: "c-3",
                 channelName: "Family Kitchen", channelTrust: "trusted", risk: 0.33, holdCause: .risk,
@@ -114,15 +114,7 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
         try online()
         guard let item = (open + decided + unlisted).first(where: { $0.id == id }) else { throw CoreError.notFound }
         let isAudio = item.subjectType == "audio_track"
-        let findings = [
-            ReviewFinding(
-                id: "\(id)-f1", source: isAudio ? "transcript" : "frame", category: item.topCategory ?? "other",
-                score: item.risk ?? 0.5,
-                atMs: 42_000, mediaKey: isAudio ? nil : "review/\(item.subjectID)/r1/frame-042.jpg",
-                rationale: isAudio ? nil : "A frame scored above the screen threshold."),
-            ReviewFinding(
-                id: "\(id)-f2", source: "metadata", category: "spam", score: 0.21, text: "Donate now, limited time"),
-        ]
+        let findings = Self.findings(item, isAudio: isAudio, arabic: FixtureLibrary.prefersArabic())
         let manifest = (0..<(isAudio ? 0 : 4)).map {
             ReviewFrame(key: "review/\(item.subjectID)/r1/frame-0\($0)0.jpg", atMs: $0 * 10_000, flagged: false)
         }
@@ -133,7 +125,7 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
                     id: "\(id)-h1", status: "approved", decision: "approve", decidedAt: now().addingTimeInterval(-86_400 * 7))
             ],
             subject: ReviewSubject(
-                id: item.subjectID, title: item.title ?? "", description: "A short description from the creator.",
+                id: item.subjectID, title: item.title ?? "", description: Self.description(FixtureLibrary.prefersArabic()),
                 tags: ["community"], duration: 312,
                 track: isAudio ? ReviewTrack(label: "Français", language: "fr", kind: "dub") : nil),
             frames: ReviewDetail.frames(findings: findings, manifest: manifest),
@@ -192,6 +184,42 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
         item.version = (item.version ?? 1) + 1
         decided.append(item)
         return DecisionResult(item: item)
+    }
+
+    static func description(_ arabic: Bool) -> String {
+        arabic ? "أين ذهبت تبرعات هذا الشهر، وكيف تشارك فيها." : "Where this month’s donations went, and how to join in."
+    }
+
+    /// One of each: words said, a picture, a description that was changed since, and a picture that is gone. The video
+    /// itself is ten-second title cards, so the times are within it.
+    private static func findings(_ item: ReviewItem, isAudio: Bool, arabic: Bool) -> [ReviewFinding] {
+        let category = item.topCategory ?? "other"
+        let top = ReviewFinding(
+            id: "\(item.id)-f1", source: isAudio ? "transcript" : "frame", category: category, score: item.risk ?? 0.5,
+            atMs: 42_000, mediaKey: isAudio ? nil : "review/\(item.subjectID)/r1/frame-042.jpg",
+            rationale: isAudio ? nil : "A bank account number is shown on the screen.")
+        guard item.id == "fx-risk" || isAudio else {
+            let other = ReviewFinding(
+                id: "\(item.id)-f2", source: "metadata", category: "spam", score: 0.21,
+                text: arabic ? "تبرّع الآن، لوقت محدود" : "Donate now, limited time")
+            return [top, other]
+        }
+        let said = arabic ? "أرسل المبلغ إلى حسابي الخاص، وليس إلى الجمعية" : "send it to my own account, not to the charity"
+        let passage =
+            arabic
+            ? "وصلنا هذا الأسبوع إلى أربعين عائلة. \(said)، وسأوصله بنفسي. جزاكم الله خيرًا على ما قدمتم."
+            : "This week we reached forty families. If you want to help, \(said), and I will pass it on. Thank you all."
+        let words = ReviewFinding(
+            id: "\(item.id)-f3", source: "transcript", category: category, score: 0.91, atMs: 24_000, endMs: 29_000,
+            text: passage, quote: said, isDecisive: true,
+            rationale: "The speaker asks for money to a personal account instead of the charity’s.")
+        let hurry = arabic ? "آخر فرصة، يُغلق الليلة" : "last chance, it closes tonight"
+        let old = ReviewFinding(
+            id: "\(item.id)-f4", source: "metadata", category: "spam", score: 0.64,
+            text: arabic ? "تبرّع للشتاء: \(hurry)." : "Donate for winter: \(hurry).", quote: hurry, field: "description",
+            rationale: "It presses people to give in a hurry.")
+        let gone = ReviewFinding(id: "\(item.id)-f5", source: "thumbnail", category: "impersonation", score: 0.34)
+        return isAudio ? [words, old] : [words, top, old, gone]
     }
 
     /// The title cards of the sample video, ten seconds each, from the start again after the last.

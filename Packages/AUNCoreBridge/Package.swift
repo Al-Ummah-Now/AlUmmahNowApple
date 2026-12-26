@@ -21,7 +21,7 @@ let package = Package(
             resources: [
                 .copy("Resources/app-update-versions.json"), .copy("Resources/admin-summary.json"),
                 .copy("Resources/admin-summary-moderator.json"), .copy("Resources/admin-qa-answers.json"),
-                .copy("Resources/native-admin-routes.json"),
+                .copy("Resources/native-admin-routes.json"), .copy("Resources/review-flag-answers.json"),
             ]),
     ]
 )

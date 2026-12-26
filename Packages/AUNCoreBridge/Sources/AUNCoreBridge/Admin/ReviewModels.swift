@@ -3,6 +3,14 @@ import Foundation
 // The admin-api review contract (AlUmmahNow docs/specs/VIDEO-REVIEW.md §6, `apps/admin-api/src/routers/review.router.ts`).
 // Rows come from the server in snake_case; fields the server adds later are optional here, so older servers decode.
 
+extension KeyedDecodingContainer {
+    /// A yes or no of a D1 row, which sends 0 and 1; nil when it is not there.
+    func d1Flag(_ key: Key) -> Bool? {
+        if let number = try? decodeIfPresent(Int.self, forKey: key) { return number != 0 }
+        return (try? decodeIfPresent(Bool.self, forKey: key)) ?? nil
+    }
+}
+
 /// Who is signed in to the Admin app, from admin-api `GET /api/me` (permissions per role, checked on the server).
 public struct StaffProfile: Hashable, Sendable, Decodable {
     public var userID: String
@@ -109,9 +117,19 @@ public struct ReviewItem: Identifiable, Hashable, Sendable, Decodable {
     public var undoUntil: Date?
     /// The item's version; decisions send it so a second reviewer gets a conflict, not a double decision.
     public var version: Int?
+    /// What the check made of it: `approve` when it let it through.
+    public var route: String?
+    /// Nil until the check has finished.
+    public var checkedAt: Date?
+    /// Pictures looked at, and those left out because nothing is on them; nil on checks from before they were counted.
+    public var picturesChecked: Int?
+    public var picturesSkipped: Int?
 
     enum CodingKeys: String, CodingKey {
-        case id, status, title, risk, nsfw, escalate, minor, decision, version
+        case id, status, title, risk, nsfw, escalate, minor, decision, version, route
+        case checkedAt = "checked_at"
+        case picturesChecked = "frames_checked"
+        case picturesSkipped = "frames_skipped"
         case subjectID = "subject_id"
         case subjectType = "subject_type"
         case channelID = "channel_id"
@@ -133,7 +151,8 @@ public struct ReviewItem: Identifiable, Hashable, Sendable, Decodable {
         id: String, subjectID: String, status: String = "in_review", title: String? = nil, channelID: String? = nil,
         channelName: String? = nil, channelTrust: String? = nil, risk: Double? = nil, nsfw: Bool = false,
         escalate: Bool = false, minor: Bool = false, holdCause: HoldCause? = nil, topCategory: String? = nil,
-        slaDueAt: Date? = nil, createdAt: Date? = nil, version: Int? = 1
+        slaDueAt: Date? = nil, createdAt: Date? = nil, version: Int? = 1, route: String? = nil,
+        picturesChecked: Int? = nil, picturesSkipped: Int? = nil
     ) {
         self.id = id
         self.subjectID = subjectID
@@ -151,6 +170,9 @@ public struct ReviewItem: Identifiable, Hashable, Sendable, Decodable {
         self.slaDueAt = slaDueAt
         self.createdAt = createdAt
         self.version = version
+        self.route = route
+        self.picturesChecked = picturesChecked
+        self.picturesSkipped = picturesSkipped
     }
 
     public init(from decoder: any Decoder) throws {
@@ -164,10 +186,9 @@ public struct ReviewItem: Identifiable, Hashable, Sendable, Decodable {
         channelName = try c.decodeIfPresent(String.self, forKey: .channelName)
         channelTrust = try c.decodeIfPresent(String.self, forKey: .channelTrust)
         risk = try c.decodeIfPresent(Double.self, forKey: .risk)
-        // D1 returns booleans as 0/1.
-        nsfw = Self.flag(c, .nsfw)
-        escalate = Self.flag(c, .escalate)
-        minor = Self.flag(c, .minor)
+        nsfw = c.d1Flag(.nsfw) ?? false
+        escalate = c.d1Flag(.escalate) ?? false
+        minor = c.d1Flag(.minor) ?? false
         holdCause = try c.decodeIfPresent(String.self, forKey: .holdCause).flatMap(HoldCause.init(rawValue:))
         topCategory = try c.decodeIfPresent(String.self, forKey: .topCategory)
         slaDueAt = try c.decodeIfPresent(Date.self, forKey: .slaDueAt)
@@ -180,16 +201,17 @@ public struct ReviewItem: Identifiable, Hashable, Sendable, Decodable {
         decidedByName = try c.decodeIfPresent(String.self, forKey: .decidedByName)
         undoUntil = try c.decodeIfPresent(Date.self, forKey: .undoUntil)
         version = try c.decodeIfPresent(Int.self, forKey: .version)
-    }
-
-    private static func flag(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> Bool {
-        if let number = try? c.decodeIfPresent(Int.self, forKey: key) { return number != 0 }
-        return (try? c.decodeIfPresent(Bool.self, forKey: key)) ?? false
+        route = try c.decodeIfPresent(String.self, forKey: .route)
+        checkedAt = try c.decodeIfPresent(Date.self, forKey: .checkedAt)
+        picturesChecked = try c.decodeIfPresent(Int.self, forKey: .picturesChecked)
+        picturesSkipped = try c.decodeIfPresent(Int.self, forKey: .picturesSkipped)
     }
 
     /// Blurred until a per-item, audited "Show" (NSFW or minor present).
     public var isSensitive: Bool { nsfw || minor || holdCause == .nsfw }
     public var isOpen: Bool { status == "in_review" || status == "appealed" }
+    /// The check only wrote down what it found; the video was published as usual.
+    public var isOnlyRecorded: Bool { status == "shadow" }
 }
 
 public struct ReviewPage: Sendable, Hashable {
@@ -210,15 +232,26 @@ public struct ReviewFinding: Identifiable, Hashable, Sendable, Decodable {
     public var score: Double
     public var atMs: Int?
     public var endMs: Int?
-    /// A frame or thumbnail of the review, read through `GET /api/review/:id/media?key=` (never a stored URL).
+    /// The time is near the words, not exactly theirs.
+    public var isAboutTime = false
+    /// The picture that was checked: a file of the review, or the address of a published one (``picture``).
     public var mediaKey: String?
+    /// The whole passage that was checked.
     public var text: String?
+    /// The words of it the finding is about.
+    public var quote: String?
+    /// `title`, `description` or `tags`: where in the video's own text they are.
+    public var field: String?
+    /// It held the review, or would have; nil on checks from before this was kept.
+    public var isDecisive: Bool?
     public var quranRef: String?
     public var model: String?
     public var rationale: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, source, category, score, text, model, rationale
+        case id, source, category, score, text, quote, field, model, rationale
+        case isAboutTime = "time_approx"
+        case isDecisive = "decisive"
         case atMs = "at_ms"
         case endMs = "end_ms"
         case mediaKey = "media_key"
@@ -226,17 +259,43 @@ public struct ReviewFinding: Identifiable, Hashable, Sendable, Decodable {
     }
 
     public init(
-        id: String, source: String, category: String, score: Double, atMs: Int? = nil, mediaKey: String? = nil,
-        text: String? = nil, rationale: String? = nil
+        id: String, source: String, category: String, score: Double, atMs: Int? = nil, endMs: Int? = nil,
+        isAboutTime: Bool = false, mediaKey: String? = nil, text: String? = nil, quote: String? = nil,
+        field: String? = nil, isDecisive: Bool? = nil, quranRef: String? = nil, rationale: String? = nil
     ) {
         self.id = id
         self.source = source
         self.category = category
         self.score = score
         self.atMs = atMs
+        self.endMs = endMs
+        self.isAboutTime = isAboutTime
         self.mediaKey = mediaKey
         self.text = text
+        self.quote = quote
+        self.field = field
+        self.isDecisive = isDecisive
+        self.quranRef = quranRef
         self.rationale = rationale
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        source = try c.decode(String.self, forKey: .source)
+        category = try c.decode(String.self, forKey: .category)
+        score = try c.decode(Double.self, forKey: .score)
+        atMs = try c.decodeIfPresent(Int.self, forKey: .atMs)
+        endMs = try c.decodeIfPresent(Int.self, forKey: .endMs)
+        isAboutTime = c.d1Flag(.isAboutTime) ?? false
+        mediaKey = try c.decodeIfPresent(String.self, forKey: .mediaKey)
+        text = try c.decodeIfPresent(String.self, forKey: .text)
+        quote = try c.decodeIfPresent(String.self, forKey: .quote)
+        field = try c.decodeIfPresent(String.self, forKey: .field)
+        isDecisive = c.d1Flag(.isDecisive)
+        quranRef = try c.decodeIfPresent(String.self, forKey: .quranRef)
+        model = try c.decodeIfPresent(String.self, forKey: .model)
+        rationale = try c.decodeIfPresent(String.self, forKey: .rationale)
     }
 }
 
@@ -407,12 +466,13 @@ public struct ReviewDetail: Hashable, Sendable {
 
     /// Flagged frames first (highest score first), then every other frame in time order.
     public static func frames(findings: [ReviewFinding], manifest: [ReviewFrame]) -> [ReviewFrame] {
-        let flagged = findings.filter { $0.mediaKey != nil && ($0.source == "frame" || $0.source == "thumbnail") }
-            .sorted { $0.score > $1.score }
         var seen = Set<String>()
         var out: [ReviewFrame] = []
-        for finding in flagged {
-            guard let key = finding.mediaKey, seen.insert(key).inserted else { continue }
+        for finding in findings.sorted(by: { $0.score > $1.score }) {
+            guard finding.source == "frame" || finding.source == "thumbnail", let key = finding.mediaKey,
+                // A published picture is no file of the review: only its finding shows it.
+                !key.hasPrefix("https:"), seen.insert(key).inserted
+            else { continue }
             out.append(ReviewFrame(key: key, atMs: finding.atMs ?? 0, flagged: true, category: finding.category))
         }
         for frame in manifest.sorted(by: { $0.atMs < $1.atMs }) where seen.insert(frame.key).inserted {

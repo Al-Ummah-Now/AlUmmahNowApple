@@ -5,6 +5,11 @@ extension AdminSampleBoard.Words {
         lines.enumerated().map { AdminDecision.Evidence(id: $0, text: $1.0, by: $1.1, seconds: $1.2) }
     }
 
+    /// What was written, with the words the check marked and its sentence, which it writes in English only.
+    private func marked(_ text: String, _ quote: String, said: String) -> [AdminDecision.Evidence] {
+        [AdminDecision.Evidence(id: 0, text: text, quote: quote, said: said)]
+    }
+
     private var categories: [AdminDecision.Choice] {
         [
             ("quran", "Quran", "القرآن الكريم"), ("food", "Food", "الطعام"), ("family", "Family", "الأسرة"),
@@ -84,14 +89,17 @@ extension AdminSampleBoard.Words {
                 kind: .text, ref: "1", title: say("People like you should not speak here", "أمثالك لا يحق لهم الكلام هنا"),
                 what: "video_comment", by: say("Visitor 48", "زائر ٤٨"), place: say("Debate night", "ليلة مناظرة"),
                 reasons: ["text.harassment"],
-                evidence: said((say("People like you should not speak here.", "أمثالك لا يحق لهم الكلام هنا."), nil, nil)),
+                evidence: marked(
+                    say("People like you should not speak here.", "أمثالك لا يحق لهم الكلام هنا."),
+                    say("People like you", "أمثالك"), said: "It shuts a person out of the talk because of who they are."),
                 since: ago(9 * 60), score: 0.81, answers: [.hide, .leaveUp], sitePath: "video/demo-4"),
             AdminDecision(
                 kind: .text, ref: "2", title: say("Donate to this account now", "تبرّع لهذا الحساب الآن"), what: "live_chat",
                 by: say("Fast Giving", "عطاء سريع"), place: say("Friday from Istanbul", "الجمعة من إسطنبول"),
                 reasons: ["text.charity_scam"],
-                evidence: said(
-                    (say("Donate to this account now, it closes tonight.", "تبرّع لهذا الحساب الآن، يُغلق الليلة."), nil, nil)),
+                evidence: marked(
+                    say("Donate to this account now, it closes tonight.", "تبرّع لهذا الحساب الآن، يُغلق الليلة."),
+                    say("this account now", "لهذا الحساب الآن"), said: "It asks for money to an unknown account in a hurry."),
                 since: ago(50), score: 0.88, answers: [.keepHidden, .putBack], seen: "hidden", sitePath: "live/demo-5"),
         ]
     }

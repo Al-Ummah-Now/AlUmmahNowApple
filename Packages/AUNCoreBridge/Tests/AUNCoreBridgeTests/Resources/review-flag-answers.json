@@ -1,0 +1,995 @@
+[
+ {
+  "name": "open",
+  "method": "GET",
+  "path": "/api/review/r1",
+  "status": 200,
+  "answer": {
+   "success": true,
+   "result": {
+    "review": {
+     "id": "r1",
+     "subject_type": "video",
+     "subject_id": "v1",
+     "channel_id": "c1",
+     "owner_id": "u1",
+     "status": "shadow",
+     "mode": "shadow",
+     "timing": "pre",
+     "trigger": "upload",
+     "route": "hold",
+     "risk": 0.72,
+     "nsfw": 0,
+     "escalate": 0,
+     "hold_cause": "risk",
+     "top_category": "charity_scam",
+     "findings_count": 4,
+     "partial": 0,
+     "models": null,
+     "prompt_version": "p1",
+     "cost_usd": 0,
+     "created_at": "2026-12-01T00:00:00Z",
+     "checked_at": "2026-12-01T00:05:00Z",
+     "sla_due_at": null,
+     "assigned_to": null,
+     "decided_at": null,
+     "decided_by": null,
+     "decision": null,
+     "reason_code": null,
+     "note": null,
+     "undo_until": null,
+     "appeal_of": null,
+     "appeal_message": null,
+     "media_purge_after": null,
+     "updated_at": "x",
+     "version": 1,
+     "claim_expires_at": null,
+     "frames_checked": 62,
+     "frames_skipped": 5,
+     "sample": 0,
+     "assigned_to_me": false,
+     "title": "Charity drive update",
+     "title_en": "Charity drive update",
+     "title_ar": "أخبار حملة التبرعات",
+     "channel_name": "Hope Relief",
+     "channel_name_en": "Hope Relief",
+     "channel_name_ar": "أمل للإغاثة",
+     "assigned_to_name": null,
+     "assigned_to_name_en": null,
+     "assigned_to_name_ar": null,
+     "decided_by_name": null,
+     "decided_by_name_en": null,
+     "decided_by_name_ar": null
+    },
+    "findings": [
+     {
+      "id": "f1",
+      "source": "transcript",
+      "category": "charity_scam",
+      "score": 0.9,
+      "first_score": null,
+      "at_ms": 24000,
+      "end_ms": 29000,
+      "time_approx": 0,
+      "media_key": null,
+      "content_hash": null,
+      "quote": "send it to my own account",
+      "field": null,
+      "text": "This week we reached forty families. If you want to help, send it to my own account, and I will pass it on.",
+      "quran_ref": null,
+      "model": "m",
+      "rationale": "The speaker asks for money to a personal account.",
+      "decisive": 1,
+      "answer": null,
+      "earlier_answer": null
+     },
+     {
+      "id": "f2",
+      "source": "metadata",
+      "category": "spam",
+      "score": 0.64,
+      "first_score": null,
+      "at_ms": null,
+      "end_ms": null,
+      "time_approx": 0,
+      "media_key": null,
+      "content_hash": null,
+      "quote": "last chance, it closes tonight",
+      "field": "description",
+      "text": "Donate for winter: last chance, it closes tonight.",
+      "quran_ref": null,
+      "model": "m",
+      "rationale": null,
+      "decisive": 0,
+      "answer": null,
+      "earlier_answer": null
+     },
+     {
+      "id": "f3",
+      "source": "frame",
+      "category": "disturbing",
+      "score": 0.4,
+      "first_score": null,
+      "at_ms": 5000,
+      "end_ms": null,
+      "time_approx": 0,
+      "media_key": "review/v1/a/f3.jpg",
+      "content_hash": null,
+      "quote": null,
+      "field": null,
+      "text": null,
+      "quran_ref": null,
+      "model": "m",
+      "rationale": null,
+      "decisive": 0,
+      "answer": null,
+      "earlier_answer": null
+     },
+     {
+      "id": "f4",
+      "source": "transcript",
+      "category": "hate",
+      "score": 0.33,
+      "first_score": null,
+      "at_ms": 60000,
+      "end_ms": 120000,
+      "time_approx": 1,
+      "media_key": null,
+      "content_hash": null,
+      "quote": null,
+      "field": null,
+      "text": "An older passage without its words.",
+      "quran_ref": null,
+      "model": "m",
+      "rationale": null,
+      "decisive": null,
+      "answer": null,
+      "earlier_answer": null
+     }
+    ],
+    "missed": [],
+    "clean": null,
+    "answers": {
+     "right": 0,
+     "wrong": 0,
+     "open": 4
+    },
+    "history": [
+     {
+      "id": "r1",
+      "status": "shadow",
+      "mode": "shadow",
+      "route": "hold",
+      "decision": null,
+      "reason_code": null,
+      "note": null,
+      "checked_at": "2026-12-01T00:05:00Z",
+      "decided_at": null,
+      "decided_by": null,
+      "created_at": "2026-12-01T00:00:00Z",
+      "appeal_of": null,
+      "decided_by_name": null,
+      "decided_by_name_en": null,
+      "decided_by_name_ar": null
+     }
+    ],
+    "subject": {
+     "id": "v1",
+     "title": "Charity drive update",
+     "description": "Where the donations of this month went.",
+     "tags": [
+      "charity",
+      "winter"
+     ],
+     "channelId": "c1",
+     "ownerId": "u1",
+     "duration": 252,
+     "currentStatus": "in_review"
+    },
+    "manifestKey": "review/v1/a/manifest.json"
+   }
+  }
+ },
+ {
+  "name": "other",
+  "method": "PUT",
+  "path": "/api/review/r1/answers",
+  "body": {
+   "findings": [
+    "f3"
+   ],
+   "answer": "right"
+  },
+  "status": 200,
+  "answer": {
+   "success": true,
+   "result": {
+    "findings": [
+     {
+      "id": "f3",
+      "answer": "right"
+     }
+    ],
+    "answers": {
+     "right": 1,
+     "wrong": 0,
+     "open": 3
+    }
+   }
+  }
+ },
+ {
+  "name": "wrong",
+  "method": "PUT",
+  "path": "/api/review/r1/answers",
+  "body": {
+   "findings": [
+    "f1"
+   ],
+   "answer": "wrong",
+   "reason": "It is the charity’s own account."
+  },
+  "status": 200,
+  "answer": {
+   "success": true,
+   "result": {
+    "findings": [
+     {
+      "id": "f1",
+      "answer": "wrong"
+     }
+    ],
+    "answers": {
+     "right": 1,
+     "wrong": 1,
+     "open": 2
+    }
+   }
+  }
+ },
+ {
+  "name": "allWrong",
+  "method": "PUT",
+  "path": "/api/review/r1/answers",
+  "body": {
+   "findings": "all",
+   "answer": "wrong"
+  },
+  "status": 200,
+  "answer": {
+   "success": true,
+   "result": {
+    "findings": [
+     {
+      "id": "f2",
+      "answer": "wrong"
+     },
+     {
+      "id": "f4",
+      "answer": "wrong"
+     }
+    ],
+    "answers": {
+     "right": 1,
+     "wrong": 3,
+     "open": 0
+    }
+   }
+  }
+ },
+ {
+  "name": "undoAll",
+  "method": "PUT",
+  "path": "/api/review/r1/answers",
+  "body": {
+   "findings": [
+    "f2",
+    "f4"
+   ],
+   "answer": null
+  },
+  "status": 200,
+  "answer": {
+   "success": true,
+   "result": {
+    "findings": [
+     {
+      "id": "f2",
+      "answer": null
+     },
+     {
+      "id": "f4",
+      "answer": null
+     }
+    ],
+    "answers": {
+     "right": 1,
+     "wrong": 1,
+     "open": 2
+    }
+   }
+  }
+ },
+ {
+  "name": "missed",
+  "method": "POST",
+  "path": "/api/review/r1/missed",
+  "body": {
+   "category": "spam",
+   "atMs": 41000,
+   "note": "A phone number is read out."
+  },
+  "status": 200,
+  "answer": {
+   "success": true,
+   "result": {
+    "id": "0b776c43-2e9e-4f1d-a7f0-2434ce733a3b",
+    "category": "spam",
+    "at_ms": 41000,
+    "note": "A phone number is read out.",
+    "answered_at": "2026-12-26T09:34:08.120Z",
+    "answered_by_me": true,
+    "answered_by_name": "Yusuf Haddad",
+    "answered_by_name_en": "Yusuf Haddad",
+    "answered_by_name_ar": "يوسف حداد"
+   }
+  }
+ },
+ {
+  "name": "missedChanged",
+  "method": "PUT",
+  "path": "/api/review/r1/missed/0b776c43-2e9e-4f1d-a7f0-2434ce733a3b",
+  "body": {
+   "category": "other",
+   "atMs": null
+  },
+  "status": 200,
+  "answer": {
+   "success": true,
+   "result": {
+    "id": "0b776c43-2e9e-4f1d-a7f0-2434ce733a3b",
+    "category": "other",
+    "at_ms": null,
+    "note": null,
+    "answered_at": "2026-12-26T09:34:08.123Z",
+    "answered_by_me": true,
+    "answered_by_name": "Yusuf Haddad",
+    "answered_by_name_en": "Yusuf Haddad",
+    "answered_by_name_ar": "يوسف حداد"
+   }
+  }
+ },
+ {
+  "name": "answered",
+  "method": "GET",
+  "path": "/api/review/r1",
+  "status": 200,
+  "answer": {
+   "success": true,
+   "result": {
+    "review": {
+     "id": "r1",
+     "subject_type": "video",
+     "subject_id": "v1",
+     "channel_id": "c1",
+     "owner_id": "u1",
+     "status": "shadow",
+     "mode": "shadow",
+     "timing": "pre",
+     "trigger": "upload",
+     "route": "hold",
+     "risk": 0.72,
+     "nsfw": 0,
+     "escalate": 0,
+     "hold_cause": "risk",
+     "top_category": "charity_scam",
+     "findings_count": 4,
+     "partial": 0,
+     "models": null,
+     "prompt_version": "p1",
+     "cost_usd": 0,
+     "created_at": "2026-12-01T00:00:00Z",
+     "checked_at": "2026-12-01T00:05:00Z",
+     "sla_due_at": null,
+     "assigned_to": null,
+     "decided_at": null,
+     "decided_by": null,
+     "decision": null,
+     "reason_code": null,
+     "note": null,
+     "undo_until": null,
+     "appeal_of": null,
+     "appeal_message": null,
+     "media_purge_after": null,
+     "updated_at": "x",
+     "version": 1,
+     "claim_expires_at": null,
+     "frames_checked": 62,
+     "frames_skipped": 5,
+     "sample": 0,
+     "assigned_to_me": false,
+     "title": "Charity drive update",
+     "title_en": "Charity drive update",
+     "title_ar": "أخبار حملة التبرعات",
+     "channel_name": "Hope Relief",
+     "channel_name_en": "Hope Relief",
+     "channel_name_ar": "أمل للإغاثة",
+     "assigned_to_name": null,
+     "assigned_to_name_en": null,
+     "assigned_to_name_ar": null,
+     "decided_by_name": null,
+     "decided_by_name_en": null,
+     "decided_by_name_ar": null
+    },
+    "findings": [
+     {
+      "id": "f1",
+      "source": "transcript",
+      "category": "charity_scam",
+      "score": 0.9,
+      "first_score": null,
+      "at_ms": 24000,
+      "end_ms": 29000,
+      "time_approx": 0,
+      "media_key": null,
+      "content_hash": null,
+      "quote": "send it to my own account",
+      "field": null,
+      "text": "This week we reached forty families. If you want to help, send it to my own account, and I will pass it on.",
+      "quran_ref": null,
+      "model": "m",
+      "rationale": "The speaker asks for money to a personal account.",
+      "decisive": 1,
+      "answer": {
+       "answer": "wrong",
+       "reason": "It is the charity’s own account.",
+       "answered_at": "2026-12-26T09:34:08.115Z",
+       "answered_by_me": true,
+       "answered_by_name": "Yusuf Haddad",
+       "answered_by_name_en": "Yusuf Haddad",
+       "answered_by_name_ar": "يوسف حداد"
+      },
+      "earlier_answer": null
+     },
+     {
+      "id": "f2",
+      "source": "metadata",
+      "category": "spam",
+      "score": 0.64,
+      "first_score": null,
+      "at_ms": null,
+      "end_ms": null,
+      "time_approx": 0,
+      "media_key": null,
+      "content_hash": null,
+      "quote": "last chance, it closes tonight",
+      "field": "description",
+      "text": "Donate for winter: last chance, it closes tonight.",
+      "quran_ref": null,
+      "model": "m",
+      "rationale": null,
+      "decisive": 0,
+      "answer": null,
+      "earlier_answer": null
+     },
+     {
+      "id": "f3",
+      "source": "frame",
+      "category": "disturbing",
+      "score": 0.4,
+      "first_score": null,
+      "at_ms": 5000,
+      "end_ms": null,
+      "time_approx": 0,
+      "media_key": "review/v1/a/f3.jpg",
+      "content_hash": null,
+      "quote": null,
+      "field": null,
+      "text": null,
+      "quran_ref": null,
+      "model": "m",
+      "rationale": null,
+      "decisive": 0,
+      "answer": {
+       "answer": "right",
+       "reason": null,
+       "answered_at": "2026-12-26T09:34:08.112Z",
+       "answered_by_me": false,
+       "answered_by_name": "Huda Karim",
+       "answered_by_name_en": "Huda Karim",
+       "answered_by_name_ar": "هدى كريم"
+      },
+      "earlier_answer": null
+     },
+     {
+      "id": "f4",
+      "source": "transcript",
+      "category": "hate",
+      "score": 0.33,
+      "first_score": null,
+      "at_ms": 60000,
+      "end_ms": 120000,
+      "time_approx": 1,
+      "media_key": null,
+      "content_hash": null,
+      "quote": null,
+      "field": null,
+      "text": "An older passage without its words.",
+      "quran_ref": null,
+      "model": "m",
+      "rationale": null,
+      "decisive": null,
+      "answer": null,
+      "earlier_answer": null
+     }
+    ],
+    "missed": [
+     {
+      "id": "0b776c43-2e9e-4f1d-a7f0-2434ce733a3b",
+      "category": "other",
+      "at_ms": null,
+      "note": null,
+      "answered_at": "2026-12-26T09:34:08.123Z",
+      "answered_by_me": true,
+      "answered_by_name": "Yusuf Haddad",
+      "answered_by_name_en": "Yusuf Haddad",
+      "answered_by_name_ar": "يوسف حداد"
+     }
+    ],
+    "clean": null,
+    "answers": {
+     "right": 1,
+     "wrong": 1,
+     "open": 2
+    },
+    "history": [
+     {
+      "id": "r1",
+      "status": "shadow",
+      "mode": "shadow",
+      "route": "hold",
+      "decision": null,
+      "reason_code": null,
+      "note": null,
+      "checked_at": "2026-12-01T00:05:00Z",
+      "decided_at": null,
+      "decided_by": null,
+      "created_at": "2026-12-01T00:00:00Z",
+      "appeal_of": null,
+      "decided_by_name": null,
+      "decided_by_name_en": null,
+      "decided_by_name_ar": null
+     }
+    ],
+    "subject": {
+     "id": "v1",
+     "title": "Charity drive update",
+     "description": "Where the donations of this month went.",
+     "tags": [
+      "charity",
+      "winter"
+     ],
+     "channelId": "c1",
+     "ownerId": "u1",
+     "duration": 252,
+     "currentStatus": "in_review"
+    },
+    "manifestKey": "review/v1/a/manifest.json"
+   }
+  }
+ },
+ {
+  "name": "missedRemoved",
+  "method": "DELETE",
+  "path": "/api/review/r1/missed/0b776c43-2e9e-4f1d-a7f0-2434ce733a3b",
+  "status": 200,
+  "answer": {
+   "success": true,
+   "result": {
+    "removed": true
+   }
+  }
+ },
+ {
+  "name": "unknown",
+  "method": "PUT",
+  "path": "/api/review/r1/answers",
+  "body": {
+   "findings": [
+    "nope"
+   ],
+   "answer": "right"
+  },
+  "status": 404,
+  "answer": {
+   "success": false,
+   "code": "not_found",
+   "error": "Not a finding of this review"
+  }
+ },
+ {
+  "name": "passed",
+  "method": "GET",
+  "path": "/api/review/r2",
+  "status": 200,
+  "answer": {
+   "success": true,
+   "result": {
+    "review": {
+     "id": "r2",
+     "subject_type": "video",
+     "subject_id": "v2",
+     "channel_id": "c1",
+     "owner_id": "u1",
+     "status": "approved",
+     "mode": "enforce",
+     "timing": "pre",
+     "trigger": "upload",
+     "route": "approve",
+     "risk": 0.02,
+     "nsfw": 0,
+     "escalate": 0,
+     "hold_cause": null,
+     "top_category": null,
+     "findings_count": 0,
+     "partial": 0,
+     "models": null,
+     "prompt_version": "p1",
+     "cost_usd": 0,
+     "created_at": "2026-12-01T00:00:00Z",
+     "checked_at": "2026-12-01T00:05:00Z",
+     "sla_due_at": null,
+     "assigned_to": null,
+     "decided_at": null,
+     "decided_by": null,
+     "decision": null,
+     "reason_code": null,
+     "note": null,
+     "undo_until": null,
+     "appeal_of": null,
+     "appeal_message": null,
+     "media_purge_after": null,
+     "updated_at": "x",
+     "version": 1,
+     "claim_expires_at": null,
+     "frames_checked": 62,
+     "frames_skipped": 0,
+     "sample": 0,
+     "assigned_to_me": false,
+     "title": "Charity drive update",
+     "title_en": "Charity drive update",
+     "title_ar": "أخبار حملة التبرعات",
+     "channel_name": "Hope Relief",
+     "channel_name_en": "Hope Relief",
+     "channel_name_ar": "أمل للإغاثة",
+     "assigned_to_name": null,
+     "assigned_to_name_en": null,
+     "assigned_to_name_ar": null,
+     "decided_by_name": null,
+     "decided_by_name_en": null,
+     "decided_by_name_ar": null
+    },
+    "findings": [],
+    "missed": [],
+    "clean": null,
+    "answers": {
+     "right": 0,
+     "wrong": 0,
+     "open": 0
+    },
+    "history": [
+     {
+      "id": "r2",
+      "status": "approved",
+      "mode": "enforce",
+      "route": "approve",
+      "decision": null,
+      "reason_code": null,
+      "note": null,
+      "checked_at": "2026-12-01T00:05:00Z",
+      "decided_at": null,
+      "decided_by": null,
+      "created_at": "2026-12-01T00:00:00Z",
+      "appeal_of": null,
+      "decided_by_name": null,
+      "decided_by_name_en": null,
+      "decided_by_name_ar": null
+     }
+    ],
+    "subject": {
+     "id": "v2",
+     "title": "Charity drive update",
+     "description": "Where the donations of this month went.",
+     "tags": [
+      "charity",
+      "winter"
+     ],
+     "channelId": "c1",
+     "ownerId": "u1",
+     "duration": 252,
+     "currentStatus": "in_review"
+    },
+    "manifestKey": "review/v1/a/manifest.json"
+   }
+  }
+ },
+ {
+  "name": "clean",
+  "method": "PUT",
+  "path": "/api/review/r2/clean",
+  "body": {
+   "clean": true
+  },
+  "status": 200,
+  "answer": {
+   "success": true,
+   "result": {
+    "clean": true
+   }
+  }
+ },
+ {
+  "name": "passedClean",
+  "method": "GET",
+  "path": "/api/review/r2",
+  "status": 200,
+  "answer": {
+   "success": true,
+   "result": {
+    "review": {
+     "id": "r2",
+     "subject_type": "video",
+     "subject_id": "v2",
+     "channel_id": "c1",
+     "owner_id": "u1",
+     "status": "approved",
+     "mode": "enforce",
+     "timing": "pre",
+     "trigger": "upload",
+     "route": "approve",
+     "risk": 0.02,
+     "nsfw": 0,
+     "escalate": 0,
+     "hold_cause": null,
+     "top_category": null,
+     "findings_count": 0,
+     "partial": 0,
+     "models": null,
+     "prompt_version": "p1",
+     "cost_usd": 0,
+     "created_at": "2026-12-01T00:00:00Z",
+     "checked_at": "2026-12-01T00:05:00Z",
+     "sla_due_at": null,
+     "assigned_to": null,
+     "decided_at": null,
+     "decided_by": null,
+     "decision": null,
+     "reason_code": null,
+     "note": null,
+     "undo_until": null,
+     "appeal_of": null,
+     "appeal_message": null,
+     "media_purge_after": null,
+     "updated_at": "x",
+     "version": 1,
+     "claim_expires_at": null,
+     "frames_checked": 62,
+     "frames_skipped": 0,
+     "sample": 0,
+     "assigned_to_me": false,
+     "title": "Charity drive update",
+     "title_en": "Charity drive update",
+     "title_ar": "أخبار حملة التبرعات",
+     "channel_name": "Hope Relief",
+     "channel_name_en": "Hope Relief",
+     "channel_name_ar": "أمل للإغاثة",
+     "assigned_to_name": null,
+     "assigned_to_name_en": null,
+     "assigned_to_name_ar": null,
+     "decided_by_name": null,
+     "decided_by_name_en": null,
+     "decided_by_name_ar": null
+    },
+    "findings": [],
+    "missed": [],
+    "clean": {
+     "answered_at": "2026-12-26T09:34:08.127Z",
+     "answered_by_me": true,
+     "answered_by_name": "Yusuf Haddad",
+     "answered_by_name_en": "Yusuf Haddad",
+     "answered_by_name_ar": "يوسف حداد"
+    },
+    "answers": {
+     "right": 0,
+     "wrong": 0,
+     "open": 0
+    },
+    "history": [
+     {
+      "id": "r2",
+      "status": "approved",
+      "mode": "enforce",
+      "route": "approve",
+      "decision": null,
+      "reason_code": null,
+      "note": null,
+      "checked_at": "2026-12-01T00:05:00Z",
+      "decided_at": null,
+      "decided_by": null,
+      "created_at": "2026-12-01T00:00:00Z",
+      "appeal_of": null,
+      "decided_by_name": null,
+      "decided_by_name_en": null,
+      "decided_by_name_ar": null
+     }
+    ],
+    "subject": {
+     "id": "v2",
+     "title": "Charity drive update",
+     "description": "Where the donations of this month went.",
+     "tags": [
+      "charity",
+      "winter"
+     ],
+     "channelId": "c1",
+     "ownerId": "u1",
+     "duration": 252,
+     "currentStatus": "in_review"
+    },
+    "manifestKey": "review/v1/a/manifest.json"
+   }
+  }
+ },
+ {
+  "name": "notPassed",
+  "method": "PUT",
+  "path": "/api/review/r1/clean",
+  "body": {
+   "clean": true
+  },
+  "status": 409,
+  "answer": {
+   "success": false,
+   "code": "not_passed",
+   "error": "Only for a video the check let through"
+  }
+ },
+ {
+  "name": "recordedList",
+  "method": "GET",
+  "path": "/api/review/queue?tab=shadow&limit=50",
+  "status": 200,
+  "answer": {
+   "success": true,
+   "result": {
+    "items": [
+     {
+      "id": "r1",
+      "subject_type": "video",
+      "subject_id": "v1",
+      "channel_id": "c1",
+      "owner_id": "u1",
+      "status": "shadow",
+      "mode": "shadow",
+      "timing": "pre",
+      "trigger": "upload",
+      "route": "hold",
+      "risk": 0.72,
+      "nsfw": 0,
+      "escalate": 0,
+      "hold_cause": "risk",
+      "top_category": "charity_scam",
+      "findings_count": 4,
+      "partial": 0,
+      "models": null,
+      "prompt_version": "p1",
+      "cost_usd": 0,
+      "created_at": "2026-12-01T00:00:00Z",
+      "checked_at": "2026-12-01T00:05:00Z",
+      "sla_due_at": null,
+      "assigned_to": null,
+      "decided_at": null,
+      "decided_by": null,
+      "decision": null,
+      "reason_code": null,
+      "note": null,
+      "undo_until": null,
+      "appeal_of": null,
+      "appeal_message": null,
+      "media_purge_after": null,
+      "updated_at": "x",
+      "version": 1,
+      "claim_expires_at": null,
+      "frames_checked": 62,
+      "frames_skipped": 5,
+      "sample": 0,
+      "assigned_to_me": false,
+      "title": "Charity drive update",
+      "title_en": "Charity drive update",
+      "title_ar": "أخبار حملة التبرعات",
+      "channel_name": "Hope Relief",
+      "channel_name_en": "Hope Relief",
+      "channel_name_ar": "أمل للإغاثة",
+      "assigned_to_name": null,
+      "assigned_to_name_en": null,
+      "assigned_to_name_ar": null,
+      "decided_by_name": null,
+      "decided_by_name_en": null,
+      "decided_by_name_ar": null
+     }
+    ],
+    "nextCursor": null,
+    "sort": "newest"
+   }
+  }
+ },
+ {
+  "name": "passedList",
+  "method": "GET",
+  "path": "/api/review/queue?tab=passed&limit=50",
+  "status": 200,
+  "answer": {
+   "success": true,
+   "result": {
+    "items": [
+     {
+      "id": "r2",
+      "subject_type": "video",
+      "subject_id": "v2",
+      "channel_id": "c1",
+      "owner_id": "u1",
+      "status": "approved",
+      "mode": "enforce",
+      "timing": "pre",
+      "trigger": "upload",
+      "route": "approve",
+      "risk": 0.02,
+      "nsfw": 0,
+      "escalate": 0,
+      "hold_cause": null,
+      "top_category": null,
+      "findings_count": 0,
+      "partial": 0,
+      "models": null,
+      "prompt_version": "p1",
+      "cost_usd": 0,
+      "created_at": "2026-12-01T00:00:00Z",
+      "checked_at": "2026-12-01T00:05:00Z",
+      "sla_due_at": null,
+      "assigned_to": null,
+      "decided_at": null,
+      "decided_by": null,
+      "decision": null,
+      "reason_code": null,
+      "note": null,
+      "undo_until": null,
+      "appeal_of": null,
+      "appeal_message": null,
+      "media_purge_after": null,
+      "updated_at": "x",
+      "version": 1,
+      "claim_expires_at": null,
+      "frames_checked": 62,
+      "frames_skipped": 0,
+      "sample": 0,
+      "assigned_to_me": false,
+      "title": "Charity drive update",
+      "title_en": "Charity drive update",
+      "title_ar": "أخبار حملة التبرعات",
+      "channel_name": "Hope Relief",
+      "channel_name_en": "Hope Relief",
+      "channel_name_ar": "أمل للإغاثة",
+      "assigned_to_name": null,
+      "assigned_to_name_en": null,
+      "assigned_to_name_ar": null,
+      "decided_by_name": null,
+      "decided_by_name_en": null,
+      "decided_by_name_ar": null
+     }
+    ],
+    "nextCursor": null,
+    "sort": "newest"
+   }
+  }
+ }
+]
