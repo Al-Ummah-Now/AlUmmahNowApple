@@ -165,12 +165,19 @@ import SwiftUI
 #elseif os(macOS)
     public struct PlayerSurface: View {
         let controller: PlayerController
+        let scrollsPage: Bool
 
-        public init(controller: PlayerController) { self.controller = controller }
+        /// `scrollsPage`: scrolling over the player moves the page it is on. AVKit alone winds the video with it, and a page
+        /// that is mostly player then does not scroll.
+        public init(controller: PlayerController, scrollsPage: Bool = false) {
+            self.controller = controller
+            self.scrollsPage = scrollsPage
+        }
 
         public var body: some View {
             ZStack {
-                PlayerViewBridge(player: controller.player, isPrivate: controller.isPrivateMedia)
+                PlayerViewBridge(
+                    player: controller.player, isPrivate: controller.isPrivateMedia, scrollsPage: scrollsPage)
                 SubtitleOverlay(controller: controller)
             }
         }
@@ -179,6 +186,7 @@ import SwiftUI
     private struct PlayerViewBridge: NSViewRepresentable {
         let player: AVPlayer
         let isPrivate: Bool
+        let scrollsPage: Bool
 
         func makeNSView(context: Context) -> AVPlayerView {
             let view = AVPlayerView()
@@ -188,9 +196,31 @@ import SwiftUI
             // Private media never offers the share menu (save, AirDrop, Messages).
             if isPrivate { view.showsSharingServiceButton = false }
             view.speeds = []
+            if scrollsPage { PageScroller.cover(view) }
             return view
         }
 
         func updateNSView(_ view: AVPlayerView, context: Context) {}
+    }
+
+    /// Lies over a player and takes only scrolling, which it hands on to the page. Clicks go to the player.
+    final class PageScroller: NSView {
+        /// The event the pointer's target is looked up for.
+        var event: () -> NSEvent? = { NSApp.currentEvent }
+
+        static func cover(_ player: AVPlayerView) {
+            let scroller = PageScroller(frame: player.bounds)
+            scroller.autoresizingMask = [.width, .height]
+            player.addSubview(scroller, positioned: .above, relativeTo: nil)
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            event()?.type == .scrollWheel ? super.hitTest(point) : nil
+        }
+
+        override func scrollWheel(with event: NSEvent) {
+            // The next responder is the player, which would wind the video.
+            superview?.superview?.scrollWheel(with: event)
+        }
     }
 #endif

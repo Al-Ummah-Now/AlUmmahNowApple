@@ -52,6 +52,19 @@ final class DecisionVideo {
 }
 
 /// The picture, blurred, until somebody opens the video; then the player in its place.
+/// The player on a page that scrolls. On the Mac the page moves also with the pointer on the video.
+struct AdminPlayer: View {
+    let controller: PlayerController
+
+    var body: some View {
+        #if os(macOS)
+            PlayerSurface(controller: controller, scrollsPage: true)
+        #else
+            PlayerSurface(controller: controller)
+        #endif
+    }
+}
+
 struct DecisionVideoView: View {
     @Environment(\.l10n) private var l10n
     let video: DecisionVideo
@@ -62,7 +75,7 @@ struct DecisionVideoView: View {
 
     var body: some View {
         if video.state == .open, !hasFailed {
-            PlayerSurface(controller: video.player).aspectRatio(16 / 9, contentMode: .fit)
+            AdminPlayer(controller: video.player).aspectRatio(16 / 9, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 18))
                 .accessibilityElement(children: .contain).accessibilityIdentifier("decision-player")
         } else {

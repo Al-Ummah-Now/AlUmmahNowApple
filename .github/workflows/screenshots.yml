@@ -60,7 +60,7 @@ jobs:
             if $app == "viewer-ios" and $review == "true" then
               ["iphone", "ipad"][] as $device | ["en", "ar"][] as $language |
               {app: $app, device: $device, language: $language, name: "\($app) (\($device), \($language))"}
-            elif $app == "admin-iphone" or $app == "admin-ipad" then
+            elif $app | startswith("admin-") then
               ["en", "ar"][] as $language | {app: $app, language: $language, name: "\($app) (\($language))"}
             else
               {app: $app, name: $app}
