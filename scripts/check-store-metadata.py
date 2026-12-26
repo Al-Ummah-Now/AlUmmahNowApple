@@ -7,6 +7,7 @@ refuse near-identical apps, so each brand's listing has its own text and never n
 - every app in store/apple/apps.json has en-US and ar-SA listings with the same files, none empty;
 - App Store limits: name and subtitle 30 characters, keywords 100 bytes, promotional text 170, description and
   release notes 4000; URLs are https and in the listing's language;
+- creative assets (<app>/creative), where an app has them: both pictures in both languages, Apple's size, no transparency;
 - the copy tone (wiki guides/copy-tone.md): no lessons/lectures/courses/library or hype words, in either language;
 - no "for kids" / "for children" in either language: Apple reserves them for the Kids category (guideline 2.3.8);
 - store/apple/app-privacy.json: every answer cites source files that exist in the repo;
@@ -21,6 +22,7 @@ import plistlib
 import re
 import sys
 
+import asc_creative_assets
 import brands
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -271,6 +273,7 @@ def main() -> int:
     apps = json.loads((STORE / "apps.json").read_text())["apps"]
     for app in apps:
         check_listing(app["dir"], errors)
+        errors.extend(asc_creative_assets.pictures(app["dir"])[1])
     check_privacy(errors)
     check_age_rating(errors)
     check_privacy_manifests(errors)
