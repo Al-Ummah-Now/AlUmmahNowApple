@@ -120,8 +120,8 @@ private struct QueueTabs: View {
 
     var body: some View {
         #if os(macOS)
-            // Never in a ViewThatFits here: with VoiceOver or another reader on, macOS reads the row while its tabs
-            // change, that asks which choice fits, and that waits for the tabs. The app then stood still for good.
+            // Never in a ViewThatFits here: when another list is chosen, macOS asks this row what it contains, that asks
+            // which choice fits, and that waits for the tabs. The app then stood still for good.
             withMore
         #else
             ViewThatFits(in: .horizontal) {
