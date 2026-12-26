@@ -131,7 +131,7 @@ struct ReviewScreen: View {
     private func picture(_ detail: ReviewDetail) -> some View {
         ZStack {
             if detail.stream != nil {
-                AdminPlayer(controller: player)
+                PlayerSurface(controller: player)
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .blur(radius: model.isBlurred ? 40 : 0, opaque: true)
                     .allowsHitTesting(!model.isBlurred)

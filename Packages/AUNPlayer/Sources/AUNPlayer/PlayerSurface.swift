@@ -165,19 +165,12 @@ import SwiftUI
 #elseif os(macOS)
     public struct PlayerSurface: View {
         let controller: PlayerController
-        let scrollsPage: Bool
 
-        /// `scrollsPage`: scrolling over the player moves the page it is on. AVKit alone winds the video with it, and a page
-        /// that is mostly player then does not scroll.
-        public init(controller: PlayerController, scrollsPage: Bool = false) {
-            self.controller = controller
-            self.scrollsPage = scrollsPage
-        }
+        public init(controller: PlayerController) { self.controller = controller }
 
         public var body: some View {
             ZStack {
-                PlayerViewBridge(
-                    player: controller.player, isPrivate: controller.isPrivateMedia, scrollsPage: scrollsPage)
+                PlayerViewBridge(player: controller.player, isPrivate: controller.isPrivateMedia)
                 SubtitleOverlay(controller: controller)
             }
         }
@@ -186,7 +179,6 @@ import SwiftUI
     private struct PlayerViewBridge: NSViewRepresentable {
         let player: AVPlayer
         let isPrivate: Bool
-        let scrollsPage: Bool
 
         func makeNSView(context: Context) -> AVPlayerView {
             let view = AVPlayerView()
@@ -196,14 +188,16 @@ import SwiftUI
             // Private media never offers the share menu (save, AirDrop, Messages).
             if isPrivate { view.showsSharingServiceButton = false }
             view.speeds = []
-            if scrollsPage { PageScroller.cover(view) }
+            PageScroller.cover(view)
             return view
         }
 
         func updateNSView(_ view: AVPlayerView, context: Context) {}
     }
 
-    /// Lies over a player and takes only scrolling, which it hands on to the page. Clicks go to the player.
+    /// Lies over a player on a page that scrolls and takes only scrolling, which it hands on to the page: AVKit alone winds
+    /// the video with it, and a page that is mostly player then does not scroll. Clicks go to the player, and so does
+    /// scrolling where no page scrolls around it.
     final class PageScroller: NSView {
         /// The event the pointer's target is looked up for.
         var event: () -> NSEvent? = { NSApp.currentEvent }
@@ -215,7 +209,7 @@ import SwiftUI
         }
 
         override func hitTest(_ point: NSPoint) -> NSView? {
-            event()?.type == .scrollWheel ? super.hitTest(point) : nil
+            enclosingScrollView != nil && event()?.type == .scrollWheel ? super.hitTest(point) : nil
         }
 
         override func scrollWheel(with event: NSEvent) {
