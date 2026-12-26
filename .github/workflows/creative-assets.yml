@@ -1,0 +1,31 @@
+name: App Store creative assets
+# Puts store/apple/<app>/creative (product page header and search results picture, en and ar) on the version being
+# prepared in App Store Connect (scripts/asc_creative_assets.py; docs/RELEASING.md, "Creative assets"). A dry run unless
+# dry_run is unticked. Never submits for review, and changes nothing while Apple holds the version. From main only.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: App
+        type: choice
+        options: [viewer-ios, studio-ios]
+        required: true
+      dry_run:
+        description: Read and compare only, change nothing
+        type: boolean
+        default: true
+permissions: {contents: read}
+concurrency: {group: creative-assets, cancel-in-progress: false}
+jobs:
+  creative-assets:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 scripts/asc_creative_assets.py "$APP" ${{ !inputs.dry_run && '--upload' || '' }}
+        env:
+          APP: ${{ inputs.app }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}

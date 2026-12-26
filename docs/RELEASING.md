@@ -211,6 +211,7 @@ store/apple/<app>/metadata/{en-US,ar-SA}/
   promotional_text.txt  ≤ 170       keywords.txt          ≤ 100 bytes (UTF-8, comma-separated)
   description.txt       ≤ 4000      release_notes.txt     ≤ 4000 (generic; "What's new" above)
   privacy_url.txt  support_url.txt  marketing_url.txt     https, in the listing's language
+store/apple/<app>/creative/{en-US,ar-SA}/       header.png, search.png (viewer-ios, studio-ios; "Creative assets" below)
 store/apple/app-privacy.{md,json}              App Privacy answers drawn from the code, with sources
 store/apple/age-rating.{md,json}               Age rating answers per record, with sources
 store/apple/studio-review-notes.md             What App Review needs to try Studio
@@ -234,6 +235,30 @@ make screenshots APP=viewer-ios
 iPhone 6.9" 1320×2868 (dark + light), iPad 13" 2064×2752, Apple TV 3840×2160, Mac 2880×1800 (the window, scaled and
 centred). Status bar 9:41, full battery. Actions → **Store screenshots** → Run workflow gives them as artifacts; the
 `listings` job regenerates them before each upload.
+
+## Creative assets
+
+Optional pictures the App Store shows on iOS and iPadOS 27 or later: `header.png` (3840 × 1646) at the top of the product
+page and `search.png` (3840 × 2560) in search results, one of each per language, PNG without transparency
+([Apple's specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications)).
+Keep the words and what matters in the picture inside Apple's safe area, the middle 1646 × 661 of the header and 2168 × 1030 of the
+search picture: devices crop the rest. CI job `store` checks names, sizes, transparency and that both languages have both.
+
+Releases do not touch them. Actions → **App Store creative assets** → Run workflow, once per app
+(`scripts/asc_creative_assets.py`):
+
+1. With **dry_run** ticked (the default) it only reads, and lists on the run's summary page what a real run would do.
+2. Unticked, for each picture that is not there yet: it uploads it to the app's asset library, waits until Apple has
+   processed it and places it on the version being prepared, in that language. A second run changes nothing.
+
+It asks the same question as the listing job ("When Apple holds the version" above): while a version waits for review or
+is in review it changes nothing and ends green with a notice. Run it again after the review. It never submits for review,
+makes a version or removes a picture from the library; a picture it replaces only leaves the version. If a run breaks off,
+run it again: it goes on from what is there.
+
+Apple reviews the pictures with the app version they are on. An app that was never released can only send them together
+with its first version, so place them before that version is submitted, or with the next one. For a later version, do a dry
+run first: it says whether the pictures came along.
 
 ## Universal links
 

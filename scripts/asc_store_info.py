@@ -127,7 +127,8 @@ def call(method, path, jwt, body=None):
                                  headers={"Authorization": f"Bearer {jwt}", "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=30) as response:
-            return json.load(response)
+            answer = response.read()
+        return json.loads(answer) if answer else {}  # a DELETE answers 204 with nothing
     except urllib.error.HTTPError as error:
         try:
             errors = json.load(error).get("errors", [])
