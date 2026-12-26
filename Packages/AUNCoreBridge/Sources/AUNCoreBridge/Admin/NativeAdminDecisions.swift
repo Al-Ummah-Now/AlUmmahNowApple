@@ -276,6 +276,10 @@ extension NativeAdminDecisions {
         let state: String?
         let canHide: Bool?
         let createdAt: String?
+        /// The words the flag is about, the check's sentence, and the text the flag was made on.
+        let quote: String?
+        let rationale: String?
+        let checkedText: String?
     }
 
     struct TextPage: Decodable, Sendable {
@@ -306,11 +310,25 @@ extension NativeAdminDecisions {
             kind: .text, ref: item.id, title: item.subjectLabel ?? words ?? "", what: item.surface,
             by: item.author?.name ?? "", place: item.place?.name ?? item.channel?.name,
             reasons: item.category.map { ["text.\($0)"] } ?? [],
-            evidence: words.map { [AdminDecision.Evidence(id: 0, text: $0)] } ?? [],
+            evidence: evidence(item, now: words),
             since: AdminHTTP.date(item.createdAt), score: item.score,
             answers: !isWhole
                 ? [] : hidden && canHide ? [.keepHidden, .putBack] : canHide ? [.hide, .leaveUp] : [.agree, .leaveUp],
             seen: hidden ? "hidden" : "visible", sitePath: textPath(item))
+    }
+
+    /// What was written, with the words the check marked: in the text it read when that was changed since.
+    static func evidence(_ item: TextItem, now: String?) -> [AdminDecision.Evidence] {
+        let isEarlier = MarkedText.wasChanged(item.checkedText, now: now)
+        let texts = isEarlier ? [item.checkedText] : [now, item.checkedText]
+        let holding = texts.compactMap { $0 }.first { MarkedText($0, marking: item.quote) != nil }
+        guard let text = holding ?? texts.compactMap({ $0 }).first ?? item.quote else { return [] }
+        var lines = [
+            AdminDecision.Evidence(id: 0, text: text, quote: item.quote, isEarlier: isEarlier, said: item.rationale)
+        ]
+        // The text as it is now, which is what an answer hides or leaves up.
+        if isEarlier, let now { lines.append(AdminDecision.Evidence(id: 1, text: now, isNow: true)) }
+        return lines
     }
 
     /// A post has its own page; a comment and a message are seen where they were written.

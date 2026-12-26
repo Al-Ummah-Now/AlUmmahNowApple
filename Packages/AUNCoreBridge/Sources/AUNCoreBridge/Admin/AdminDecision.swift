@@ -29,6 +29,14 @@ public final class AdminDecision: Sendable, Identifiable {
         public var seconds: Double?
         /// The text in the reader's language, made by the site.
         public var isTranslation = false
+        /// The words of it that the check marked.
+        public var quote: String?
+        /// It was found in this text, and the one there now is another.
+        public var isEarlier = false
+        /// The text there now, beside an earlier one.
+        public var isNow = false
+        /// The check's own sentence about it.
+        public var said: String?
         /// What it shows, a code like ``AdminDecision/reasons``: for a moment in the video that nothing was said at.
         public var reason: String?
     }
