@@ -21,6 +21,7 @@
                 } detail: {
                     Color.clear
                 }
+                .fanousTheme(.fallback, dark: true)
             }
         }
 
@@ -59,6 +60,8 @@
             #expect(control.accessibilityIdentifier() == "queue-tabs")
             #expect(control.accessibilityLabel()?.isEmpty == false)
             #expect(control.selectedSegment == 0)
+            #expect(control.selectedSegmentBezelColor == NSColor(Color(FanousTheme(.fallback, dark: true).colors.link)))
+            let width = control.frame.width
 
             control.selectedSegment = 1
             #expect(control.sendAction(control.action, to: control.target))
@@ -66,6 +69,7 @@
             model.tab = .recorded
             try await settle(view)
             #expect(control.selectedSegment == -1, "a list behind More is none of these")
+            #expect(control.frame.width == width, "the tabs change size with the list")
             model.tab = .actionNeeded
             try await settle(view)
             #expect(control.selectedSegment == 0)

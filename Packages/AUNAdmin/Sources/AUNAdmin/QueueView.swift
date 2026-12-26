@@ -195,8 +195,6 @@ private struct QueueTabs: View {
         @MainActor
         final class Coordinator: NSObject {
             var choose: (Int) -> Void = { _ in }
-            var shown: Int?
-            var hasChanged = false
 
             @objc func changed(_ sender: NSSegmentedControl) { choose(sender.selectedSegment) }
         }
@@ -207,8 +205,7 @@ private struct QueueTabs: View {
             let control = NSSegmentedControl(
                 labels: titles, trackingMode: .selectOne, target: context.coordinator,
                 action: #selector(Coordinator.changed))
-            control.segmentDistribution = .fillEqually
-            for segment in titles.indices { control.setAlignment(.center, forSegment: segment) }
+            control.segmentDistribution = .fit
             control.setAccessibilityLabel(name)
             control.setAccessibilityIdentifier("queue-tabs")
             return control
@@ -220,14 +217,15 @@ private struct QueueTabs: View {
             }
             // None where the chosen list is behind "More".
             let chosen = tabs.firstIndex(of: tab) ?? -1
-            if let shown = context.coordinator.shown, shown != chosen { context.coordinator.hasChanged = true }
-            context.coordinator.shown = chosen
             if control.selectedSegment != chosen { control.selectedSegment = chosen }
+            // The app's tint reaches only SwiftUI's own controls.
+            let tint = NSColor(Color(context.environment.fanous.colors.link))
+            if control.selectedSegmentBezelColor != tint { control.selectedSegmentBezelColor = tint }
         }
 
-        /// As wide as SwiftUI's picker: tight around its words at first, equal parts once another list was chosen.
+        /// As wide as its words, whichever list is chosen.
         func sizeThatFits(_ proposal: ProposedViewSize, nsView control: NSSegmentedControl, context: Context) -> CGSize? {
-            context.coordinator.hasChanged ? control.intrinsicContentSize : control.fittingSize
+            control.intrinsicContentSize
         }
     }
 #endif
