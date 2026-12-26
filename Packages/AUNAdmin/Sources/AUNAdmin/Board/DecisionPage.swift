@@ -160,9 +160,21 @@ private struct DecisionFacts: View {
             DividedRows(items: item.evidence) { line in
                 VStack(alignment: .leading, spacing: 4) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(line.text.isEmpty ? line.reason.map { l10n.reason("admin.why", $0) } ?? "" : line.text)
-                            .fanousFont(.body).foregroundStyle(Fanous.textPrimary).textSelection(.enabled)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if line.isEarlier { EarlierText() }
+                        if line.isNow {
+                            Text(l10n("admin.flag.textNow")).fanousFont(.caption).foregroundStyle(Fanous.textMuted)
+                        }
+                        if let quote = line.quote, !quote.isEmpty {
+                            // Words that are not in the text we have are shown by themselves, before it.
+                            if let words = MarkedText(line.text, marking: quote) {
+                                MarkedPassage(words: words, isQuoted: false)
+                            } else {
+                                MarkedPassage(words: MarkedText(only: quote), isQuoted: false)
+                                if line.text != quote { words(line) }
+                            }
+                        } else {
+                            words(line)
+                        }
                         let time = item.videoID == nil ? line.seconds : nil
                         let source = [
                             line.by, time.map { l10n("admin.evidence.at", DisplayFormat.duration($0, l10n.language)) },
@@ -173,11 +185,18 @@ private struct DecisionFacts: View {
                         }
                     }
                     .accessibilityElement(children: .combine)
+                    if let said = line.said, !said.isEmpty { CheckSaid(sentence: said) }
                     if item.videoID != nil, let seconds = line.seconds { PlayFrom(seconds: seconds) { play($0) } }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    private func words(_ line: AdminDecision.Evidence) -> some View {
+        Text(line.text.isEmpty ? line.reason.map { l10n.reason("admin.why", $0) } ?? "" : line.text)
+            .fanousFont(.body).foregroundStyle(Fanous.textPrimary).textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var changes: some View {

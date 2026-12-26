@@ -52,22 +52,34 @@ struct ReviewScreen: View {
     }
 
     private func content(_ detail: ReviewDetail) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
-                header(detail)
-                media(detail)
-                findings(detail)
-                metadata(detail)
-                history(detail)
+        ScrollViewReader { page in
+            ScrollView {
+                VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
+                    header(detail)
+                    media(detail).id("media")
+                    FlagList(detail: detail, model: model, play: playing(detail, on: page))
+                    metadata(detail)
+                    history(detail)
+                }
+                .padding(FanousScale.spacingLg)
+                .frame(maxWidth: 900, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .clickCheckRow()
             }
-            .padding(FanousScale.spacingLg)
-            .frame(maxWidth: 900, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .clickCheckRow()
         }
         .simultaneousGesture(TapGesture().onEnded { model.interacted() })
         .safeAreaInset(edge: .bottom) {
             ActionBar(model: model, isOffline: isOffline, isRejecting: $isRejecting)
+        }
+    }
+
+    /// Plays from a time and brings the player into view; nil while there is nothing to play or it is still covered.
+    private func playing(_ detail: ReviewDetail, on page: ScrollViewProxy) -> ((Double) -> Void)? {
+        guard let stream = detail.stream, stream.isAudio || !model.isBlurred else { return nil }
+        return { seconds in
+            player.seek(to: seconds)
+            player.play()
+            withAnimation { page.scrollTo("media", anchor: .top) }
         }
     }
 
@@ -158,7 +170,7 @@ struct ReviewScreen: View {
 
     private func frameView(_ frame: ReviewFrame) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            PrivateImage(reviewID: model.id, key: frame.key, blurred: model.isBlurred, service: model.service)
+            PrivateImage(reviewID: model.id, picture: .stored(frame.key), blurred: model.isBlurred, service: model.service)
                 .frame(width: 160)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .overlay {
@@ -175,43 +187,6 @@ struct ReviewScreen: View {
         let time = AdminText.timecode(frame.atMs, l10n)
         guard frame.flagged else { return time }
         return l10n("admin.review.flaggedFrame", time, AdminText.category(frame.category ?? "other", l10n))
-    }
-
-    private func findings(_ detail: ReviewDetail) -> some View {
-        Section {
-            ForEach(detail.findings) { finding in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(
-                        DisplayFormat.meta(
-                            [AdminText.category(finding.category, l10n), AdminText.percent(finding.score, l10n)], l10n.language)
-                    )
-                    .fanousFont(.label).foregroundStyle(Fanous.textPrimary)
-                    Text(sourceLine(finding)).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                    if let at = finding.atMs, let stream = detail.stream, stream.isAudio || !model.isBlurred {
-                        PlayFrom(seconds: Double(at) / 1000) { seconds in
-                            player.seek(to: seconds)
-                            player.play()
-                        }
-                    }
-                    if let text = finding.text {
-                        Text(text).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
-                            .blur(radius: model.isBlurred && finding.source == "transcript" ? 6 : 0)
-                    }
-                    if let rationale = finding.rationale {
-                        Text(rationale).fanousFont(.caption).foregroundStyle(Fanous.textMuted)
-                    }
-                }
-                .accessibilityElement(children: .contain)
-            }
-        } header: {
-            sectionTitle("admin.review.reasons")
-        }
-    }
-
-    private func sourceLine(_ finding: ReviewFinding) -> String {
-        let source = AdminText.optional("admin.source.\(finding.source)", l10n) ?? finding.source
-        guard let at = finding.atMs else { return source }
-        return DisplayFormat.meta([source, AdminText.timecode(at, l10n)], l10n.language)
     }
 
     @ViewBuilder private func metadata(_ detail: ReviewDetail) -> some View {

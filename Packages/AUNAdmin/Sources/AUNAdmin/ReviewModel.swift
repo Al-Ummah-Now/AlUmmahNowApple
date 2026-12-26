@@ -50,7 +50,7 @@ public final class ReviewModel {
     }
 
     public var item: ReviewItem? { detail?.item }
-    public var isSensitive: Bool { item?.isSensitive ?? false }
+    public var isSensitive: Bool { detail?.isSensitive ?? false }
     /// Blurred: sensitive and not revealed.
     public var isBlurred: Bool { isSensitive && !revealed }
 
