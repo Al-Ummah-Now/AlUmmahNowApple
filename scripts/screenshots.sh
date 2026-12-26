@@ -108,6 +108,10 @@ shoot() { # app scheme destination device themes [udid]
     fi
     xcodebuild build-for-testing "${COMMON[@]}" -scheme "$scheme" -destination "$destination" "${signing[@]}"
   fi
+  # A simulator that is slow to close the app ends one of the Admin app's parts early: only that part runs again.
+  if [[ "$app" == admin-* ]]; then
+    test_command+=(-retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES)
+  fi
   # One pass per language. On a simulator the system itself switches language (and Eastern Arabic digits), so its own
   # chrome matches the app: the status bar's app name comes from the app's InfoPlist.strings and the clock uses Arabic digits.
   local only=("-only-testing:${scheme}UITests/StoreScreenshots${AUN_SCREENSHOT_TEST:-}")

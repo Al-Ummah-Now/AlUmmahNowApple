@@ -140,7 +140,8 @@ final class AdminScreenshots: XCTestCase {
                         let button = app.descendants(matching: .any).matching(identifier: name).firstMatch
                         XCTAssertTrue(button.waitForExistence(timeout: 10), "\(page.name) has no \(name)")
                         #if os(macOS)
-                            // A Mac app takes no notice of a tap.
+                            // A Mac app takes no notice of a tap, and a click does not bring its button into view.
+                            for _ in 0..<12 where !button.isHittable { scrollDown(app) }
                             button.click()
                         #else
                             button.tap()
@@ -149,6 +150,9 @@ final class AdminScreenshots: XCTestCase {
                     if !page.taps.isEmpty {
                         let shown = app.descendants(matching: .any).matching(identifier: page.opens).firstMatch
                         XCTAssertTrue(shown.waitForExistence(timeout: 20), "\(page.name) did not open \(page.opens)")
+                        #if os(macOS)
+                            if shown.frame.maxY > app.windows.firstMatch.frame.maxY { scrollDown(app) }
+                        #endif
                     }
                     settle()
                     keep(app, "\(page.name)-\(theme)-\(language)")
