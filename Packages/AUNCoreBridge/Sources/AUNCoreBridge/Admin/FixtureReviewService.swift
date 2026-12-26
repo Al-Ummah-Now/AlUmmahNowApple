@@ -104,13 +104,13 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
         var rows = [
             ReviewItem(
                 id: "fx-passed", subjectID: "v-passed", status: "approved",
-                title: arabic ? "خبز البيت خطوة بخطوة" : "Bread at home, step by step", channelID: "c-3",
-                channelName: arabic ? "مطبخ العائلة" : "Family Kitchen", channelTrust: "trusted", risk: 0.02, route: "approve",
+                title: arabic ? "تذكيرات رمضان" : "Ramadan reminders", channelID: "c-6",
+                channelName: arabic ? "تذكيرات يومية" : "Daily Reminders", channelTrust: "trusted", risk: 0.02, route: "approve",
                 picturesChecked: 48),
             ReviewItem(
                 id: "fx-passed-2", subjectID: "v-passed-2", status: "approved",
-                title: arabic ? "جولة في السوق القديم" : "A walk through the old market", channelID: "c-1",
-                channelName: arabic ? "جولات المدينة" : "Old City Walks", channelTrust: "new", risk: 0.05, route: "approve",
+                title: arabic ? "الصبر عند الشدائد" : "Patience in hardship", channelID: "c-7",
+                channelName: arabic ? "كلمات طيبة" : "Kind Words", channelTrust: "new", risk: 0.05, route: "approve",
                 picturesChecked: 31, picturesSkipped: 2),
         ]
         for index in rows.indices { rows[index].checkedAt = checked.addingTimeInterval(Double(index) * -5400) }
@@ -191,7 +191,7 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
                     id: "\(id)-h1", status: "approved", decision: "approve", decidedAt: now().addingTimeInterval(-86_400 * 7))
             ],
             subject: ReviewSubject(
-                id: item.subjectID, title: item.title ?? "", description: Self.description(FixtureLibrary.prefersArabic()),
+                id: item.subjectID, title: item.title ?? "", description: Self.description(item, FixtureLibrary.prefersArabic()),
                 tags: ["community"], duration: 312,
                 track: isAudio ? ReviewTrack(label: "Français", language: "fr", kind: "dub") : nil),
             frames: ReviewDetail.frames(findings: findings, manifest: manifest),
@@ -291,8 +291,9 @@ public actor FixtureReviewService: ReviewServicing, PushRegistering {
         return DecisionResult(item: item)
     }
 
-    static func description(_ arabic: Bool) -> String {
-        arabic ? "أين ذهبت تبرعات هذا الشهر، وكيف تشارك فيها." : "Where this month’s donations went, and how to join in."
+    static func description(_ item: ReviewItem, _ arabic: Bool) -> String {
+        if item.route == "approve" { return arabic ? "كلمات قصيرة لكل يوم." : "A few short words for every day." }
+        return arabic ? "أين ذهبت تبرعات هذا الشهر، وكيف تشارك فيها." : "Where this month’s donations went, and how to join in."
     }
 
     /// One of each: words said, a picture, a description that was changed since, and a picture that is gone. The video
