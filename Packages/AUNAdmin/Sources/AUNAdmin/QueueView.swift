@@ -120,8 +120,7 @@ private struct QueueTabs: View {
 
     var body: some View {
         #if os(macOS)
-            // Never in a ViewThatFits here: when another list is chosen, macOS asks this row what it contains, that asks
-            // which choice fits, and that waits for the tabs. The app then stood still for good.
+            // One layout: in a ViewThatFits the app stood still for good when another list was chosen.
             withMore
         #else
             ViewThatFits(in: .horizontal) {
@@ -139,12 +138,18 @@ private struct QueueTabs: View {
     }
 
     private func segments(_ tabs: [ReviewTab]) -> some View {
-        Picker(l10n("admin.queue.tabs"), selection: $tab) {
-            ForEach(tabs, id: \.self) { Text(l10n($0.titleKey)).tag($0) }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .accessibilityIdentifier("queue-tabs")
+        #if os(macOS)
+            // Made anew in another language: its accessibility is never set while the row updates.
+            QueueSegments(name: l10n("admin.queue.tabs"), titles: tabs.map { l10n($0.titleKey) }, tabs: tabs, tab: $tab)
+                .id(l10n.language)
+        #else
+            Picker(l10n("admin.queue.tabs"), selection: $tab) {
+                ForEach(tabs, id: \.self) { Text(l10n($0.titleKey)).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .accessibilityIdentifier("queue-tabs")
+        #endif
     }
 
     private var more: some View {
@@ -177,6 +182,55 @@ private struct QueueTabs: View {
         .accessibilityIdentifier("queue-more-lists")
     }
 }
+
+#if os(macOS)
+    /// The tabs as the system draws them. SwiftUI's own segmented picker sets its accessibility on every update; in a
+    /// list row that asks the row what it contains while the row is updating, and the app could hang there.
+    private struct QueueSegments: NSViewRepresentable {
+        let name: String
+        let titles: [String]
+        let tabs: [ReviewTab]
+        @Binding var tab: ReviewTab
+
+        @MainActor
+        final class Coordinator: NSObject {
+            var choose: (Int) -> Void = { _ in }
+            var shown: Int?
+            var hasChanged = false
+
+            @objc func changed(_ sender: NSSegmentedControl) { choose(sender.selectedSegment) }
+        }
+
+        func makeCoordinator() -> Coordinator { Coordinator() }
+
+        func makeNSView(context: Context) -> NSSegmentedControl {
+            let control = NSSegmentedControl(
+                labels: titles, trackingMode: .selectOne, target: context.coordinator,
+                action: #selector(Coordinator.changed))
+            control.segmentDistribution = .fillEqually
+            for segment in titles.indices { control.setAlignment(.center, forSegment: segment) }
+            control.setAccessibilityLabel(name)
+            control.setAccessibilityIdentifier("queue-tabs")
+            return control
+        }
+
+        func updateNSView(_ control: NSSegmentedControl, context: Context) {
+            context.coordinator.choose = { index in
+                if tabs.indices.contains(index) { tab = tabs[index] }
+            }
+            // None where the chosen list is behind "More".
+            let chosen = tabs.firstIndex(of: tab) ?? -1
+            if let shown = context.coordinator.shown, shown != chosen { context.coordinator.hasChanged = true }
+            context.coordinator.shown = chosen
+            if control.selectedSegment != chosen { control.selectedSegment = chosen }
+        }
+
+        /// As wide as SwiftUI's picker: tight around its words at first, equal parts once another list was chosen.
+        func sizeThatFits(_ proposal: ProposedViewSize, nsView control: NSSegmentedControl, context: Context) -> CGSize? {
+            context.coordinator.hasChanged ? control.intrinsicContentSize : control.fittingSize
+        }
+    }
+#endif
 
 /// The way to the next page, where the server has one.
 struct MoreRows: View {

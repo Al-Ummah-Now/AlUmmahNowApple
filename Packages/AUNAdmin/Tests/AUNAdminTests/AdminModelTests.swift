@@ -249,7 +249,8 @@ struct ReviewModelTests {
     @Test func openingClaimsTheItem() async throws {
         let (model, _, review, _) = make("fx-risk")
         await model.open()
-        try await Task.sleep(for: .milliseconds(200))
+        // The claim goes out beside the opening, when the main thread is free.
+        for _ in 0..<100 where await !review.claims.contains("fx-risk") { try await Task.sleep(for: .milliseconds(20)) }
         #expect(await review.claims.contains("fx-risk"))
         model.close()
     }
