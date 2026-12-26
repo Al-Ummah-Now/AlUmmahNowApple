@@ -73,7 +73,9 @@ struct UploadView: View {
     private var uploadRefusal: Refusal? { session.accountState }
 
     var body: some View {
-        if session.channel == nil {
+        if UserDefaults.standard.bool(forKey: "ZZControl") {
+            ZZControl()
+        } else if session.channel == nil {
             FirstChannelView(session: session)
         } else {
             upload
@@ -87,6 +89,7 @@ struct UploadView: View {
         return GeometryReader { proxy in
             let gate = session.creatorTerms.gate
             let twoColumns = gate == nil && proxy.size.width >= 900 && setForAllShown
+            let _ = NSLog("ZZ columns \(twoColumns ? 2 : 1) width \(Int(proxy.size.width))")
             HStack(alignment: .top, spacing: 0) {
                 // The gate opens in the same form, from its top: another scroll view would lose the header's light
                 // status bar.
@@ -448,6 +451,8 @@ private struct SetForAllSection: View {
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("upload-visibility")
+            .onAppear { NSLog("ZZ form shown") }
+            .onChange(of: composer.settings.visibility) { _, now in NSLog("ZZ changed \(now.rawValue)") }
             LabeledField(
                 label: l10n("studio.upload.tags"), text: $composer.tagsText, prompt: l10n("studio.upload.tagsHint"),
                 identifier: "upload-tags")
@@ -522,5 +527,32 @@ private struct SetForAllSection: View {
         } footer: {
             if composer.scheduleEnabled { Text(l10n("studio.upload.scheduleHelp")).fanousSectionText() }
         }
+    }
+}
+
+/// The row that hung in Admin, to show that the count finds a warning in this app too.
+private struct ZZControl: View {
+    @State private var tab = 0
+    var body: some View {
+        List {
+            ViewThatFits(in: .horizontal) {
+                HStack { tabs(4).fixedSize() }
+                HStack { tabs(2); Menu("More") { Button("Third") { tab = 2 } }.fixedSize() }
+            }
+            ForEach(0..<20, id: \.self) { Text("Row \($0) of \(tab)") }
+        }
+        .listStyle(.sidebar).frame(width: 320)
+        .onAppear { NSLog("ZZ form shown") }
+        .task {
+            for next in [1, 0, 2, 0, 1, 0] {
+                try? await Task.sleep(for: .milliseconds(500))
+                tab = next
+                NSLog("ZZ changed \(next)")
+            }
+        }
+    }
+    private func tabs(_ count: Int) -> some View {
+        Picker("Tabs", selection: $tab) { ForEach(0..<count, id: \.self) { Text("List number \($0)").tag($0) } }
+            .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("zz-tabs")
     }
 }

@@ -1,0 +1,38 @@
+name: Launches of the upload form
+on:
+  push: {branches: [ci/mac-upload-launches]}
+permissions: {contents: read}
+jobs:
+  launches:
+    name: ${{ matrix.mode }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: {mode: [none, reader, control]}
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo xcode-select -s /Applications/Xcode_27.1.app
+      - run: |
+          defaults write com.apple.CrashReporter DialogType -string none
+          swiftc -O ci-reader.swift -o "$RUNNER_TEMP/reader"
+      - run: bash scripts/install-xcodegen.sh
+        env: {XCODEGEN_VERSION: 2.45.3}
+      - run: scripts/generate.sh
+      - env: {TEST_RUNNER_ZZ_MODE: "${{ matrix.mode }}"}
+        run: |
+          if [[ "${{ matrix.mode }}" == reader ]]; then bash ci-read.sh & reading=$!; trap 'kill $reading' EXIT; fi
+          xcodebuild test -workspace AlUmmahNow.xcworkspace -derivedDataPath build/DerivedData -configuration Debug \
+            -skipPackagePluginValidation -skipMacroValidation -scheme StudioMac -destination platform=macOS \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= AUN_ENTITLEMENTS_VARIANT=.debug \
+            -only-testing:StudioMacUITests/ZZUploadTests -resultBundlePath repeat.xcresult
+      - if: always()
+        run: |
+          xcrun xcresulttool export diagnostics --path repeat.xcresult --output-path diag >/dev/null || true
+          find diag -type f | head -20
+          python3 ci-count.py diag ${{ matrix.mode }}
+          for f in "$RUNNER_TEMP"/read/*; do [ -f "$f" ] && echo "RESULT read $(head -1 "$f") saw form: $(grep -c '^upload-visibility$' "$f")"; done; true
+          xcrun xcresulttool export attachments --path repeat.xcresult --output-path shots >/dev/null || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "shots-${{ matrix.mode }}", path: "shots", if-no-files-found: ignore}

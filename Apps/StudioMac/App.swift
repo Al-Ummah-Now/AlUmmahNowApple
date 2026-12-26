@@ -109,7 +109,7 @@ struct StudioMacApp: App {
             }
         }
         // Fits a 1280x800 screen (and CI's), so the bulk bar at the bottom of Content is on screen in a fresh window.
-        .defaultSize(width: 1100, height: AutomationWindow.height(680))
+        .defaultSize(width: UserDefaults.standard.bool(forKey: "ZZWide") ? 1500 : 1100, height: AutomationWindow.height(680))
     }
 }
 
