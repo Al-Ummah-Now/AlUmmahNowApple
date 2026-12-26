@@ -119,12 +119,22 @@ private struct QueueTabs: View {
     @Binding var tab: ReviewTab
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            segments(ReviewTab.main + ReviewTab.more).fixedSize()
-            HStack(spacing: FanousScale.spacingSm) {
-                segments(ReviewTab.main)
-                more
+        #if os(macOS)
+            // Never in a ViewThatFits here: with VoiceOver or another reader on, macOS reads the row while its tabs
+            // change, that asks which choice fits, and that waits for the tabs. The app then stood still for good.
+            withMore
+        #else
+            ViewThatFits(in: .horizontal) {
+                segments(ReviewTab.main + ReviewTab.more).fixedSize()
+                withMore
             }
+        #endif
+    }
+
+    private var withMore: some View {
+        HStack(spacing: FanousScale.spacingSm) {
+            segments(ReviewTab.main)
+            more
         }
     }
 
