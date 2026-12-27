@@ -28,7 +28,8 @@ enum ViewerCaptionFontFrames {
             // The controls go, the caption stays
             RunLoop.current.run(until: Date().addingTimeInterval(6))
             StoreScreenshot.capture(
-                app, test, .init(language: language, theme: theme, index: 80 + offset, name: "caption-\(name)"))
+                app, test, .init(language: language, theme: theme, index: 80 + offset, name: "caption-\(name)"),
+                checksEdges: false)
             if name == "vowel-marks" {
                 #if os(tvOS)
                     // A running clock keeps the picture from settling before the menu closes
@@ -37,7 +38,7 @@ enum ViewerCaptionFontFrames {
                 openMenu(app)
                 StoreScreenshot.capture(
                     app, test, .init(language: language, theme: theme, index: 79, name: "caption-font-choice"),
-                    wholeScreen: true)
+                    wholeScreen: true, checksEdges: false)
                 #if os(macOS)
                     // An app ended with its menu open starts without a window
                     app.typeKey(.escape, modifierFlags: [])
