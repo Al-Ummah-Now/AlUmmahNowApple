@@ -22,7 +22,8 @@ struct SectionPostCard: View {
                 Label(l10n("viewer.comments.pinned"), systemImage: "pin").liveFont(.caption)
                     .foregroundStyle(Fanous.textSecondary)
             }
-            Text(DisplayFormat.meta([date, comments], l10n.language)).liveFont(.caption).foregroundStyle(Fanous.textSecondary)
+            Text(DisplayFormat.meta([post.date(l10n), comments], l10n.language)).liveFont(.caption)
+                .foregroundStyle(Fanous.textSecondary)
         }
         .padding(FanousScale.spacingLg)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -32,10 +33,15 @@ struct SectionPostCard: View {
         #endif
     }
 
-    private var date: String? { post.createdAt?.value.map { DisplayFormat.published($0, to: Date(), l10n.language) } }
     private var comments: String? {
         guard let count = post.comments, count > 0 else { return nil }
         return DisplayFormat.comments(count, l10n)
+    }
+}
+
+extension ViewerSectionPost {
+    fileprivate func date(_ l10n: L10n) -> String? {
+        createdAt?.value.map { DisplayFormat.published($0, to: Date(), l10n.language) }
     }
 }
 
@@ -47,6 +53,12 @@ struct ChannelPostPage: View {
     let openVideo: (String) -> Void
     #if os(iOS) || os(macOS)
         @Environment(ViewerActions.self) private var actions: ViewerActions?
+    #endif
+
+    #if os(tvOS)
+        private static let width: CGFloat = 1400
+    #else
+        private static let width: CGFloat = 760
     #endif
 
     var body: some View {
@@ -62,17 +74,19 @@ struct ChannelPostPage: View {
                     // Apple TV reads: the whole text and the picture, and the post's video.
                     VStack(alignment: .leading, spacing: 32) {
                         if let picture = post.picture { ThumbnailImage(url: picture).frame(maxWidth: 900) }
-                        Text(post.text).fanousFont(.tvBody).foregroundStyle(Fanous.textPrimary)
-                            .frame(maxWidth: 1200, alignment: .leading)
-                            .focusable()
+                        Text(post.text).fanousFont(.tvBody).foregroundStyle(Fanous.textPrimary).focusable()
+                        if let date = post.date(l10n) {
+                            Text(date).fanousFont(.tvBody).foregroundStyle(Fanous.textSecondary)
+                        }
                         if let video = post.videoId {
                             Button(l10n("viewer.post.watchVideo")) { openVideo(video) }
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 #endif
             }
             .padding()
-            .frame(maxWidth: 760)
+            .frame(maxWidth: Self.width)
             .frame(maxWidth: .infinity)
         }
         .fanousPage()
