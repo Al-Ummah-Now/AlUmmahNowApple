@@ -54,6 +54,10 @@
 "player.speed.normal" = "عادية";
 "player.subtitles" = "الترجمة";
 "player.subtitles.off" = "إيقاف";
+"player.captionFont" = "الخط";
+"player.captionFont.usual" = "الخط المعتاد";
+"player.captionFont.vowelMarks" = "بالتشكيل";
+"player.captionFont.vowelMarks.note" = "للترجمة العربية. تُضاف الحركات تلقائيًا وقد يقع فيها خطأ.";
 "player.skipForward" = "تقديم %@ ثوانٍ";
 "player.skipBack" = "رجوع %@ ثوانٍ";
 "player.error" = "تعذّر تشغيل هذا المرئي الآن. تحقق من اتصالك وحاول مجددًا.";
