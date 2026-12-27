@@ -14,7 +14,7 @@ struct QAReadCheckTests {
     private static let qa = AppEnvironment.qa
     private static let videosProbe = "QA"
     /// The seed's video with chapters, subtitles and comments.
-    private static let lesson = "QA Video 1"
+    private static let lesson = "Introduction to Tafsir"
 
     private let creator = Account.named("AUN_QA_CREATOR_TOKEN")
     private let viewer = Account.named("AUN_QA_VIEWER_TOKEN")
@@ -138,7 +138,7 @@ struct QAReadCheckTests {
             let found = await list("NativeStudioService.content") {
                 try await studio.content(channelID: channel.id, query: ContentQuery(text: Self.lesson), cursor: nil).items
             }
-            lesson = found?.first { $0.title.hasPrefix(Self.lesson) }.map { (channel.id, $0.id) }
+            lesson = found?.first { $0.title.contains(Self.lesson) }.map { (channel.id, $0.id) }
         }
         if lesson == nil { await reads.mistake("no channel of the seeded creator has the video \(Self.lesson)") }
         if let channel = channels.first(where: { $0.id == lesson?.channel }) ?? channels.first {
