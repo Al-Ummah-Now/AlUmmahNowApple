@@ -8,6 +8,7 @@
     /// Report and Block.
     struct ChannelPostsView: View {
         @Environment(\.l10n) private var l10n
+        @Environment(\.openViewerDestination) private var openDestination
         @State private var model: ChannelPageModel
         @State private var reporting: ReportSubject?
         @State private var blockingAuthor: CommunityPost?
@@ -20,17 +21,21 @@
         /// Another number reads the posts again (pull to refresh).
         private let refresh: Int
         private let isOnePost: Bool
+        /// One post's page has its comments under it, and its Comments button goes there.
+        private let showComments: () -> Void
         private let actions: ViewerActions
         private let openVideo: (String) -> Void
 
         init(
             channelID: String, actions: ViewerActions, refresh: Int = 0, postID: String? = nil,
+            showComments: @escaping () -> Void = {},
             openVideo: @escaping (String) -> Void
         ) {
             self.refresh = refresh
             self.actions = actions
             self.openVideo = openVideo
             isOnePost = postID != nil
+            self.showComments = showComments
             _model = State(
                 initialValue: ChannelPageModel(channelID: channelID, actions: actions, tab: .posts, postID: postID))
         }
@@ -121,7 +126,9 @@
                     Button(l10n("viewer.post.new")) { compose(nil) }.buttonStyle(FanousButtonStyle(.secondary))
                 }
                 let shown = model.posts.filter { !blockStore.isPersonBlocked(id: $0.userID) }
-                if shown.isEmpty || actions.isHidden(.community) {
+                if isOnePost, shown.isEmpty || actions.isHidden(.community) {
+                    PostNotFoundView()
+                } else if shown.isEmpty || actions.isHidden(.community) {
                     EmptyStateView(title: l10n("viewer.channel.noPosts")).accessibilityIdentifier("channel-posts-empty")
                 } else {
                     LazyVStack(spacing: FanousScale.spacingLg) {
@@ -133,7 +140,7 @@
                                 isVoting: model.voting == post.id,
                                 like: { Task { await model.toggleLike(post) } },
                                 vote: { options in Task { await model.vote(post, options: options) } },
-                                comment: { commenting = post },
+                                comment: { if isOnePost { showComments() } else { commenting = post } },
                                 report: {
                                     Task {
                                         guard await actions.ensureSignedIn() else { return }
@@ -141,7 +148,13 @@
                                     }
                                 },
                                 block: { blockingAuthor = post },
-                                openVideo: openVideo)
+                                openVideo: openVideo,
+                                openChannel: isOnePost ? openDestination.map { open in { open(.channel(post.channelID)) } } : nil
+                            )
+                            if isOnePost {
+                                PostCommentsBlock(post: post, actions: actions) { model.commentsChanged(post, count: $0) }
+                                    .id(ChannelPostPage.comments)
+                            }
                         }
                         if model.postsHasMore {
                             Button(l10n("viewer.comments.more")) { Task { await model.loadMorePosts() } }
@@ -170,20 +183,20 @@
         let report: () -> Void
         let block: () -> Void
         let openVideo: (String) -> Void
+        /// Its channel, from a page that is not the channel's.
+        var openChannel: (() -> Void)?
 
         private var name: String { post.displayChannelName(l10n.language) }
 
         var body: some View {
             VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
                 HStack(spacing: FanousScale.spacingSm) {
-                    AvatarView(name: name, url: ownPhoto ?? post.channelAvatar, size: 32, ring: false).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(name).fanousFont(.caption).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary)
-                            .lineLimit(1)
-                        if let date = post.createdAt {
-                            Text(DisplayFormat.published(date, to: Date(), l10n.language)).fanousFont(.caption)
-                                .foregroundStyle(Fanous.textSecondary)
-                        }
+                    if let openChannel {
+                        Button(action: openChannel) { author.frame(minHeight: 44).contentShape(Rectangle()) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("post-channel-\(post.id)")
+                    } else {
+                        author
                     }
                     Spacer(minLength: 0)
                     if post.pinned {
@@ -246,6 +259,20 @@
             .fanousMaterial(.card) { .rounded($0.lg) }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("post-\(post.id)")
+        }
+
+        private var author: some View {
+            HStack(spacing: FanousScale.spacingSm) {
+                AvatarView(name: name, url: ownPhoto ?? post.channelAvatar, size: 32, ring: false).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(name).fanousFont(.caption).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary)
+                        .lineLimit(1)
+                    if let date = post.createdAt {
+                        Text(DisplayFormat.published(date, to: Date(), l10n.language)).fanousFont(.caption)
+                            .foregroundStyle(Fanous.textSecondary)
+                    }
+                }
+            }
         }
 
         private var menu: some View {

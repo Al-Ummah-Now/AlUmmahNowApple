@@ -45,11 +45,12 @@ extension ViewerSectionPost {
     }
 }
 
-/// One community post on a page of its own.
+/// One community post on a page of its own, with its comments. `post` is what the page it was opened from shows of it.
 struct ChannelPostPage: View {
     @Environment(\.l10n) private var l10n
-    let post: ViewerSectionPost
+    let postID: String
     let channelID: String
+    var post: ViewerSectionPost?
     let openVideo: (String) -> Void
     #if os(iOS) || os(macOS)
         @Environment(ViewerActions.self) private var actions: ViewerActions?
@@ -62,16 +63,33 @@ struct ChannelPostPage: View {
     #endif
 
     var body: some View {
-        ScrollView {
-            Group {
-                #if os(iOS) || os(macOS)
-                    if let actions {
-                        ChannelPostsView(channelID: channelID, actions: actions, postID: post.id, openVideo: openVideo)
-                    } else {
-                        SectionPostCard(post: post)
-                    }
-                #else
-                    // Apple TV reads: the whole text and the picture, and the post's video.
+        ScrollViewReader { proxy in
+            ScrollView { content { withAnimation { proxy.scrollTo(Self.comments, anchor: .top) } } }
+        }
+        .fanousPage()
+        .navigationTitle(l10n("viewer.post.title"))
+        #if os(iOS) || os(macOS)
+            .fanousHeaderBar()
+            .overlay(alignment: .bottom) { if let actions { ViewerActionToast(actions: actions) } }
+        #endif
+        .accessibilityIdentifier("post-page")
+    }
+
+    static let comments = "post-page-comments"
+
+    private func content(showComments: @escaping () -> Void) -> some View {
+        Group {
+            #if os(iOS) || os(macOS)
+                if let actions {
+                    ChannelPostsView(
+                        channelID: channelID, actions: actions, postID: postID, showComments: showComments,
+                        openVideo: openVideo)
+                } else if let post {
+                    SectionPostCard(post: post)
+                }
+            #else
+                // Apple TV reads: the whole text and the picture, and the post's video.
+                if let post {
                     VStack(alignment: .leading, spacing: 32) {
                         if let picture = post.picture { ThumbnailImage(url: picture).frame(maxWidth: 900) }
                         Text(post.text).fanousFont(.tvBody).foregroundStyle(Fanous.textPrimary).focusable()
@@ -83,17 +101,11 @@ struct ChannelPostPage: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                #endif
-            }
-            .padding()
-            .frame(maxWidth: Self.width)
-            .frame(maxWidth: .infinity)
+                }
+            #endif
         }
-        .fanousPage()
-        .navigationTitle(l10n("viewer.post.title"))
-        #if os(iOS) || os(macOS)
-            .fanousHeaderBar()
-        #endif
-        .accessibilityIdentifier("post-page")
+        .padding()
+        .frame(maxWidth: Self.width)
+        .frame(maxWidth: .infinity)
     }
 }

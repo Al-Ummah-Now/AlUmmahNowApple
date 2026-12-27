@@ -30,6 +30,7 @@ public enum ViewerBootstrap {
                 duplicateLibraryEnabled: !featuresOff.contains("duplicates"),
                 additionalViewerPlaylist: defaults.bool(forKey: "AUNFixtureAdditionalPlaylist"), auth: auth)
             if let auth { bridge.auth = auth }
+            if defaults.bool(forKey: "AUNFixtureNotifications") { bridge.notifications = FixtureNotificationsService.viewer() }
             return bridge
         }
         var bridge = CoreBridge.temporaryNative(environment: .fromInfoDictionary(info), auth: auth ?? GuestAuthSession())
@@ -48,23 +49,30 @@ public enum ViewerDestination: Hashable, Codable, Sendable {
     case library
     /// A channel's page: its videos and community posts.
     case channel(String)
+    /// The same page on its Posts tab.
+    case channelPosts(String)
+    /// One community post with its comments.
+    case post(String)
 
     /// Opened at launch, for UI automation.
     public static func launch(_ defaults: UserDefaults = .standard) -> ViewerDestination? {
         if let id = defaults.string(forKey: "AUNOpenLive") { return .live(id) }
         if let id = defaults.string(forKey: "AUNOpenChannel") { return .channel(id) }
+        if let id = defaults.string(forKey: "AUNOpenPost") { return .post(id) }
         return defaults.string(forKey: "AUNOpenVideo").map { .video($0) }
     }
 }
 
 /// Universal links the viewer opens (videos host, `/{en,ar}/video/…`, `/shorts/…`, `/live/…`; AppLink). Videos and Shorts
-/// open their watch page, live streams and premieres theirs, and a channel's short link (`/c/<id>`) its page; playlists,
-/// posts and channel handles have no screen in this app yet, so the app opens on Home.
+/// open their watch page, live streams and premieres theirs, a channel's short link (`/c/<id>`) its page, and a post's
+/// link (`/post/<id>`, `/p/<id>`) the post; playlists and channel handles have no screen in this app yet, so the app opens
+/// on Home.
 public enum ViewerLinks {
     public static func destination(for url: URL) -> ViewerDestination? {
         guard let link = AppLink.parse(url) else { return nil }
         if case .live(let id) = link { return .live(id) }
         if case .channelID(let id) = link { return .channel(id) }
+        if case .post(let id) = link { return .post(id) }
         if let id = link.videoID { return .video(id) }
         AUNLog.network.info("Universal link without a viewer screen, opening Home")
         return nil

@@ -1859,6 +1859,8 @@
 "viewer.live.waiting" = "%@ بالانتظار";
 "viewer.post.alreadyVoted" = "سبق أن صوّتّ في هذا الاستطلاع.";
 "viewer.post.title" = "منشور";
+"viewer.post.notFound" = "لم نعثر على هذا المنشور";
+"viewer.post.notFound.message" = "ربما حُذف، أو أنه ليس متاحًا للجميع.";
 "viewer.post.vote" = "تصويت";
 "viewer.post.watchVideo" = "مشاهدة المرئي";
 "viewer.post.yourVote" = "صوتك";

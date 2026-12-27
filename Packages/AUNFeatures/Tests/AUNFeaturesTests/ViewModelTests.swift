@@ -116,10 +116,12 @@ private struct LiveCatalog: CatalogServicing {
 #endif
 
 struct ViewerLinksTests {
-    @Test func videosAndShortsOpenTheWatchPageOtherLinksOpenHome() {
+    @Test func videosLiveAndPostsOpenTheirPageOtherLinksOpenHome() {
         #expect(ViewerLinks.destination(for: URL(string: "https://videos.alummahnow.net/ar/video/v1")!) == .video("v1"))
         #expect(ViewerLinks.destination(for: URL(string: "https://videos.qa.alummahnow.net/shorts/s1")!) == .video("s1"))
         #expect(ViewerLinks.destination(for: URL(string: "https://videos.alummahnow.net/en/live/l1")!) == .live("l1"))
+        #expect(ViewerLinks.destination(for: URL(string: "https://videos.alummahnow.net/en/post/p1")!) == .post("p1"))
+        #expect(ViewerLinks.destination(for: URL(string: "https://alummahnow.link/p/p1?lang=ar")!) == .post("p1"))
         #expect(ViewerLinks.destination(for: URL(string: "https://videos.alummahnow.net/en/@main")!) == nil)
         #expect(ViewerLinks.destination(for: URL(string: "https://videos.alummahnow.net/en/studio/c1")!) == nil)
         #expect(ViewerLinks.destination(for: URL(string: "https://example.com/en/video/v1")!) == nil)
