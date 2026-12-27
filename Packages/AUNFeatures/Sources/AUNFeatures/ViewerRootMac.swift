@@ -89,11 +89,12 @@
             .environment(\.viewerSubscriptionSession, .init(session) { showingAccount = true })
             .environment(actions)
             .environment(\.openViewerDestination, OpenViewerDestination { open($0) })
+            .environment(\.channelLive, core.live)
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)
             }
             .sheet(isPresented: $showingAccount) {
-                ViewerAccountSheet(session: session) {
+                ViewerAccountSheet(session: session, openChannel: { open(.channel($0)) }) {
                     if session.isSignedIn { ViewerAccountLinks(core: core).id(session.generation) }
                 }
             }
@@ -241,6 +242,7 @@
             .environment(
                 \.openViewerDestination, OpenViewerDestination { openWindow(id: ViewerRootView.watchWindowID, value: $0) }
             )
+            .environment(\.channelLive, core.live)
             .frame(minWidth: 860, minHeight: 480)
             // The window title in the app's language («الأمة الآن»), not the system's bundle name.
             .navigationTitle(l10n("app.name"))

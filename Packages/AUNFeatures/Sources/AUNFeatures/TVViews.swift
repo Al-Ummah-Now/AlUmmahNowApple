@@ -51,6 +51,8 @@
                 }
             }
             .environment(\.viewerSubscriptionSession, session)
+            .environment(\.openViewerDestination, OpenViewerDestination { path.append($0) })
+            .environment(\.channelLive, core.live)
             .task { await core.telemetry.flush() }
             .task {
                 session = ViewerSubscriptionSession(viewerID: try? await core.auth.currentUserID())

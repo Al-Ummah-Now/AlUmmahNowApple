@@ -64,11 +64,12 @@
             .environment(\.viewerSubscriptionSession, .init(session) { showingAccount = true })
             .environment(actions)
             .environment(\.openViewerDestination, OpenViewerDestination { path.append($0) })
+            .environment(\.channelLive, core.live)
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)
             }
             .sheet(isPresented: $showingAccount) {
-                ViewerAccountSheet(session: session) {
+                ViewerAccountSheet(session: session, openChannel: { path.append(ViewerDestination.channel($0)) }) {
                     if session.isSignedIn { ViewerAccountLinks(core: core).id(session.generation) }
                 }
             }

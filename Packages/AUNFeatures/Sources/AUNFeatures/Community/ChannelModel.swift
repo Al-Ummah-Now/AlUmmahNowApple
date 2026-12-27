@@ -22,8 +22,11 @@ public final class ChannelPageModel {
     /// The post whose poll vote is on its way.
     public private(set) var voting: String?
     @ObservationIgnored let actions: ViewerActions
+    /// Only this post, on a page of its own.
+    @ObservationIgnored private let postID: String?
 
-    public init(channelID: String, actions: ViewerActions, tab: Tab = .videos) {
+    public init(channelID: String, actions: ViewerActions, tab: Tab = .videos, postID: String? = nil) {
+        self.postID = postID
         self.channelID = channelID
         self.actions = actions
         self.tab = tab
@@ -62,7 +65,12 @@ public final class ChannelPageModel {
     public func loadPosts() async {
         if posts.isEmpty { postsPhase = .loading }
         do {
-            let page = try await actions.community.posts(channelID: channelID, page: 1)
+            let page =
+                if let postID {
+                    ViewerPage(items: [try await actions.community.post(channelID: channelID, id: postID)])
+                } else {
+                    try await actions.community.posts(channelID: channelID, page: 1)
+                }
             posts = page.items
             postsPage = 1
             postsHasMore = page.next != nil

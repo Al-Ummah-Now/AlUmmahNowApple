@@ -142,6 +142,7 @@ public protocol CommunityServicing: Sendable {
     /// A channel's videos, newest first (`GET /api/channels/:id/videos`).
     func channelVideos(channelID: String, cursor: String?) async throws -> ViewerPage<Video>
     func posts(channelID: String, page: Int) async throws -> ViewerPage<CommunityPost>
+    func post(channelID: String, id: String) async throws -> CommunityPost
     func createPost(channelID: String, content: String) async throws
     func editPost(_ post: CommunityPost, content: String) async throws
     func deletePost(_ post: CommunityPost) async throws
@@ -191,6 +192,12 @@ public struct NativeCommunityService: CommunityServicing {
             query: [URLQueryItem(name: "page", value: String(page)), URLQueryItem(name: "limit", value: "20")])
         let posts = body.value.posts.compactMap(\.value)
         return ViewerPage(items: posts, next: body.value.pagination?.hasNext == true ? String(page + 1) : nil)
+    }
+
+    public func post(channelID: String, id: String) async throws -> CommunityPost {
+        guard SafeInput.isSafePathSegment(channelID), SafeInput.isSafePathSegment(id) else { throw CoreError.notFound }
+        let body: Wrapped<CommunityPost> = try await http.get("/api/community/channels/\(channelID)/posts/\(id)")
+        return body.value
     }
 
     private struct PostContent: Encodable {
@@ -397,6 +404,13 @@ public actor FixtureCommunityService: CommunityServicing {
 
     public func deletePost(_ post: CommunityPost) {
         storedPosts[post.channelID] = channelPosts(post.channelID).filter { $0.id != post.id }
+    }
+
+    public func post(channelID: String, id: String) throws -> CommunityPost {
+        guard let post = posts(channelID: channelID, page: 1).items.first(where: { $0.id == id }) else {
+            throw CoreError.notFound
+        }
+        return post
     }
 
     private var liked: [String: Bool] = [:]

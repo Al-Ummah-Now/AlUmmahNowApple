@@ -1,0 +1,85 @@
+import AUNCoreBridge
+import AUNDesign
+import SwiftUI
+
+/// A community post in a section of a channel's Home: its picture, the start of its text, and its counts.
+struct SectionPostCard: View {
+    @Environment(\.l10n) private var l10n
+    let post: ViewerSectionPost
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+            if let picture = post.picture { ThumbnailImage(url: picture) }
+            if !post.text.isEmpty {
+                Text(post.text).liveFont(.body).foregroundStyle(Fanous.textPrimary).lineLimit(4)
+                    .multilineTextAlignment(.leading)
+            }
+            if post.videoId != nil {
+                Label(l10n("viewer.post.watchVideo"), systemImage: "play.rectangle").liveFont(.caption)
+                    .foregroundStyle(Fanous.textSecondary)
+            }
+            if post.pinned == true {
+                Label(l10n("viewer.comments.pinned"), systemImage: "pin").liveFont(.caption)
+                    .foregroundStyle(Fanous.textSecondary)
+            }
+            Text(DisplayFormat.meta([date, comments], l10n.language)).liveFont(.caption).foregroundStyle(Fanous.textSecondary)
+        }
+        .padding(FanousScale.spacingLg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        #if !os(tvOS)
+            .fanousMaterial(.card) { .rounded($0.lg) }
+        #endif
+    }
+
+    private var date: String? { post.createdAt?.value.map { DisplayFormat.published($0, to: Date(), l10n.language) } }
+    private var comments: String? {
+        guard let count = post.comments, count > 0 else { return nil }
+        return DisplayFormat.comments(count, l10n)
+    }
+}
+
+/// One community post on a page of its own.
+struct ChannelPostPage: View {
+    @Environment(\.l10n) private var l10n
+    let post: ViewerSectionPost
+    let channelID: String
+    let openVideo: (String) -> Void
+    #if os(iOS) || os(macOS)
+        @Environment(ViewerActions.self) private var actions: ViewerActions?
+    #endif
+
+    var body: some View {
+        ScrollView {
+            Group {
+                #if os(iOS) || os(macOS)
+                    if let actions {
+                        ChannelPostsView(channelID: channelID, actions: actions, postID: post.id, openVideo: openVideo)
+                    } else {
+                        SectionPostCard(post: post)
+                    }
+                #else
+                    // Apple TV reads: the whole text and the picture, and the post's video.
+                    VStack(alignment: .leading, spacing: 32) {
+                        if let picture = post.picture { ThumbnailImage(url: picture).frame(maxWidth: 900) }
+                        Text(post.text).fanousFont(.tvBody).foregroundStyle(Fanous.textPrimary)
+                            .frame(maxWidth: 1200, alignment: .leading)
+                            .focusable()
+                        if let video = post.videoId {
+                            Button(l10n("viewer.post.watchVideo")) { openVideo(video) }
+                        }
+                    }
+                #endif
+            }
+            .padding()
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
+        }
+        .fanousPage()
+        .navigationTitle(l10n("viewer.post.title"))
+        #if os(iOS) || os(macOS)
+            .fanousHeaderBar()
+        #endif
+        .accessibilityIdentifier("post-page")
+    }
+}

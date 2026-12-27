@@ -5,6 +5,10 @@ import SwiftUI
 struct ViewerCollectionView: View {
     @Environment(\.l10n) private var l10n
     @Environment(ViewerActions.self) private var actions: ViewerActions?
+    @Environment(\.channelLive) private var liveService
+    @Environment(\.openViewerDestination) private var openDestination
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var live: ChannelLiveModel?
     @State private var sections: [ViewerChannelSection] = []
     @State private var homeShelves: [ViewerChannelShelf: [ViewerCollectionEntry]] = [:]
     @State private var playlistDetails: ViewerPlaylistDetails?
@@ -14,6 +18,7 @@ struct ViewerCollectionView: View {
     @State private var loading = true
     @State private var attempt = 0
     @State private var shelfAttempt = 0
+    @State private var refreshes = 0
     @State private var shelfEntries: [ViewerCollectionEntry] = []
     @State private var shelfCursor: String?
     @State private var shelfLoading = true
@@ -55,11 +60,19 @@ struct ViewerCollectionView: View {
                             ViewerChannelSubscribeButton(id: id, profile: profile, service: service, showsCount: true)
                         }
                     }
+                    liveNow
                     channelTabs
                 }
-                if tab == "posts" {
+                if tab == "live", let live {
+                    ChannelLiveTab(
+                        onAir: shown(live.onAir), upcoming: shown(live.upcoming), past: shown(live.past),
+                        isLoadingMore: live.isLoadingMore,
+                        loadMore: live.hasMorePast ? { Task { await live.loadMorePast() } } : nil, open: openLive)
+                } else if tab == "posts" {
                     #if os(iOS) || os(macOS)
-                        if let actions { ChannelPostsView(channelID: id, actions: actions, openVideo: openVideo) }
+                        if let actions {
+                            ChannelPostsView(channelID: id, actions: actions, refresh: refreshes, openVideo: openVideo)
+                        }
                     #endif
                 } else if tab == "about", let profile {
                     let description =
@@ -146,8 +159,8 @@ struct ViewerCollectionView: View {
                                 #endif
                             nested(content.playlists ?? content.playlist.map { [$0] } ?? [], playlist: true)
                             nested(content.channels ?? [], playlist: false)
-                            ForEach(content.posts ?? []) { Text($0.label(l10n.language)) }
-                            ForEach(content.streams ?? []) { Text($0.label(l10n.language)) }
+                            LiveStreamGrid(streams: shown(content.streams ?? []), open: openLive)
+                            postCards(content.posts ?? [])
                         }
                     }
                 }
@@ -159,31 +172,130 @@ struct ViewerCollectionView: View {
         #if os(iOS) || os(macOS)
             .fanousHeaderBar()
         #endif
-        .task(id: attempt) {
-            loading = true
-            failed = false
-            do {
-                if playlist {
-                    playlistDetails = try await service.viewerPlaylist(id: id)
-                } else {
-                    async let channel = service.channelProfile(id: id)
-                    async let layout = try? service.channelSections(id: id)
-                    profile = try await channel
-                    sections = await (layout ?? []).filter { $0.isEmpty != true && $0.populatedContent != nil }
-                    if sections.isEmpty { try await loadChannelHomeShelves() }
-                }
-            } catch { if !Task.isCancelled { failed = true } }
-            loading = false
+        .refreshable { await refresh() }
+        .task(id: attempt) { await loadPage() }
+        // Ends when the page is covered or the app goes to the background, and reads again on the way back.
+        .task(id: scenePhase == .background) {
+            guard !playlist, scenePhase != .background, let liveService else { return }
+            let model = live ?? ChannelLiveModel(channelID: id, live: liveService)
+            live = model
+            await model.follow()
+        }
+        .task(id: live?.onAir.map(\.id)) {
+            if let live, live.hasReadOnAir { await liveChanged(live.onAir.map(\.id)) }
+        }
+        .onChange(of: hasLiveTab) { _, has in
+            if !has, tab == "live" { selectTab("home") }
         }
         .task(id: ShelfRequest(tab: tab, attempt: shelfAttempt)) {
             if let shelf = ViewerChannelShelf(rawValue: tab) { await loadShelf(shelf) }
         }
     }
 
+    private func loadPage() async {
+        // A page that is there stays while it is read again, and when that fails.
+        let isThere = playlist ? playlistDetails != nil : profile != nil && !failed
+        loading = !isThere
+        failed = false
+        do {
+            if playlist {
+                playlistDetails = try await service.viewerPlaylist(id: id)
+            } else {
+                async let channel = service.channelProfile(id: id)
+                async let layout = try? service.channelSections(id: id)
+                profile = try await channel
+                sections = await (layout ?? []).filter { $0.isEmpty != true && $0.populatedContent != nil }
+                if sections.isEmpty { try await loadChannelHomeShelves() }
+            }
+        } catch { if !Task.isCancelled { failed = !isThere } }
+        loading = false
+    }
+
+    /// Pull to refresh: the page, what is live, and the open tab.
+    private func refresh() async {
+        async let page: Void = loadPage()
+        async let streams: Void? = live?.load()
+        if tab == "posts" { refreshes += 1 }
+        if let shelf = ViewerChannelShelf(rawValue: tab) {
+            shelfCursor = nil
+            await loadShelf(shelf, replacing: true)
+        }
+        _ = await (page, streams)
+    }
+
+    private func shown(_ streams: [LiveStream]) -> [LiveStream] { ViewerBlockStore.shared.filterLiveStreams(streams) }
+
+    private var hasLiveTab: Bool {
+        guard let live else { return false }
+        return !shown(live.onAir + live.upcoming + live.past).isEmpty
+    }
+
+    /// The streams on air that the creator's own sections show on the open tab: the page shows each once.
+    private var liveInSections: Set<String> {
+        guard tab == "home" else { return [] }
+        return Set(sections.flatMap { $0.populatedContent?.streams ?? [] }.filter { $0.status == .live }.map(\.id))
+    }
+
+    /// What is on air changed: the sections that list live streams are read again.
+    private func liveChanged(_ ids: [String]) async {
+        let listed = sections.filter { $0.type == "live_streams" }.flatMap { $0.populatedContent?.streams ?? [] }
+        guard !listed.isEmpty, Set(listed.filter { $0.status == .live }.map(\.id)) != Set(ids) else { return }
+        await loadPage()
+    }
+
+    @ViewBuilder private func postCards(_ posts: [ViewerSectionPost]) -> some View {
+        if !posts.isEmpty {
+            #if os(iOS) || os(macOS)
+                let isOff = actions?.isHidden(.community) == true
+            #else
+                let isOff = false
+            #endif
+            if !isOff {
+                ViewerPosterGrid {
+                    ForEach(posts) { post in
+                        NavigationLink {
+                            ChannelPostPage(post: post, channelID: post.channelId ?? id, openVideo: openVideo)
+                        } label: {
+                            SectionPostCard(post: post)
+                        }
+                        #if os(tvOS)
+                            .buttonStyle(.card)
+                        #else
+                            .buttonStyle(.plain)
+                        #endif
+                        .accessibilityIdentifier("section-post-\(post.id)")
+                    }
+                }
+            }
+        }
+    }
+
+    private func openLive(_ stream: LiveStream) { openDestination?(.live(stream.id)) }
+
+    /// The channel is live: above the tabs, on each of them but Live, which begins with the same stream.
+    @ViewBuilder private var liveNow: some View {
+        if let live {
+            if tab != "live" {
+                ForEach(shown(live.onAir).filter { !liveInSections.contains($0.id) }) { stream in
+                    ChannelLiveCard(stream: stream) { openLive(stream) }
+                }
+            }
+            if live.hasFailed {
+                HStack(spacing: 12) {
+                    Text(l10n("viewer.channel.live.error")).foregroundStyle(Fanous.textSecondary)
+                    Button(l10n("common.retry")) { Task { await live.load() } }
+                        .accessibilityIdentifier("channel-live-retry")
+                }
+                .accessibilityElement(children: .contain)
+            }
+        }
+    }
+
     /// The channel's tabs, without a shelf the channel is known to have nothing on. Posts, the channel's community
     /// posts, are there where the app has the viewer's actions and the server has community posts on.
     private var channelTabKeys: [String] {
-        var keys = ["home", "videos", "shorts", "playlists"].filter { key in
+        var keys = ["home", "live", "videos", "shorts", "playlists"].filter { key in
+            if key == "live" { return hasLiveTab }
             guard let shelf = ViewerChannelShelf(rawValue: key), let entries = homeShelves[shelf] else { return true }
             return !entries.isEmpty
         }
@@ -279,6 +391,10 @@ struct ViewerCollectionView: View {
         }
     #endif
 
+}
+
+/// The page's shelves and sections.
+extension ViewerCollectionView {
     private func loadChannelHomeShelves() async throws {
         let service = service
         let id = id
@@ -320,13 +436,14 @@ struct ViewerCollectionView: View {
         }
     }
 
-    @MainActor private func loadShelf(_ shelf: ViewerChannelShelf) async {
+    @MainActor private func loadShelf(_ shelf: ViewerChannelShelf, replacing: Bool = false) async {
         let cursor = shelfCursor
         shelfLoading = true
         shelfFailed = false
         do {
             let page = try await service.channelPage(id: id, shelf: shelf, cursor: cursor)
             try Task.checkCancellation()
+            if replacing { shelfEntries = [] }
             var ids = Set(shelfEntries.map(\.id))
             shelfEntries.append(contentsOf: page.data.filter { ids.insert($0.id).inserted })
             shelfCursor = page.cursor == cursor ? nil : page.cursor
@@ -353,7 +470,7 @@ struct ViewerCollectionView: View {
         case "channel_spotlight", "featured_videos", "recent_uploads", "popular_uploads", "shorts", "live_streams",
             "liked_videos", "single_playlist", "multiple_playlists", "created_playlists", "featured_channels",
             "subscribed_channels", "community_posts":
-            return l10n("viewer.channelSection." + section.type)
+            return l10n("viewer.channelSection." + section.titleKey)
         default: return title
         }
     }

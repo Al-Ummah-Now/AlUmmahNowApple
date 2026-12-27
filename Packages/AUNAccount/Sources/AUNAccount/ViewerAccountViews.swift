@@ -66,13 +66,18 @@
         @Environment(\.dismiss) private var dismiss
         let session: ViewerSession
         let extra: Extra
+        /// Opens a channel's page in the app, once the sheet has closed.
+        let openChannel: ((String) -> Void)?
         @State private var leaving = false
         @State private var deleting: StudioAccount?
         /// The "Act as" list stays folded under the "Acting as" row until it is opened.
         @State private var choosing = false
 
-        public init(session: ViewerSession, @ViewBuilder extra: () -> Extra) {
+        public init(
+            session: ViewerSession, openChannel: ((String) -> Void)? = nil, @ViewBuilder extra: () -> Extra
+        ) {
             self.session = session
+            self.openChannel = openChannel
             self.extra = extra()
         }
 
@@ -124,6 +129,13 @@
                         if let record = session.openDeletion(of: account.id), !session.isDeletingAccount {
                             card { pendingDeletion(record, account) }
                         }
+                        ForEach(channelGroups, id: \.title) { group in
+                            card {
+                                Text(l10n(group.title)).fanousFont(.caption).fontWeight(.semibold)
+                                    .foregroundStyle(Fanous.textSecondary).accessibilityAddTraits(.isHeader)
+                                ForEach(group.channels) { channelRow($0) }
+                            }
+                        }
                         card { extra }
                         card { accountActions(account) }.buttonStyle(.plain)
                     }
@@ -145,6 +157,14 @@
                             Section { pendingDeletion(record, account) }
                                 .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
                         }
+                    }
+                    ForEach(channelGroups, id: \.title) { group in
+                        Section {
+                            ForEach(group.channels) { channelRow($0) }
+                        } header: {
+                            Text(l10n(group.title)).foregroundStyle(Fanous.textSecondary)
+                        }
+                        .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
                     }
                     extra
                     if let account = session.account {
@@ -190,6 +210,38 @@
             }
             .disabled(session.isSigningIn || session.isDeletingAccount)
             .accessibilityIdentifier("account-delete")
+        }
+
+        private var channelGroups: [ViewerChannelGroup] {
+            openChannel == nil ? [] : ViewerChannelGroup.groups(session.channels)
+        }
+
+        /// Opens the channel's page. "Acting as" above is the one place that chooses the identity.
+        private func channelRow(_ channel: StudioChannel) -> some View {
+            let name = channel.displayName(l10n.language)
+            let role = channel.role == .owner ? nil : l10n("studio.team.role.\(channel.role.rawValue)")
+            return Button {
+                dismiss()
+                openChannel?(channel.id)
+            } label: {
+                HStack(spacing: FanousScale.spacingMd) {
+                    AvatarView(name: name, url: channel.avatarURL)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(name).fanousFont(.body).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary).lineLimit(1)
+                        if let role { Text(role).fanousFont(.caption).foregroundStyle(Fanous.textSecondary) }
+                    }
+                    Spacer(minLength: FanousScale.spacingSm)
+                    Image(systemName: "chevron.forward").font(.footnote.weight(.semibold))
+                        .foregroundStyle(Fanous.textSecondary).accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(DisplayFormat.meta([name, role], l10n.language))
+            .accessibilityHint(l10n("viewer.channel.open"))
+            .accessibilityIdentifier("your-channel-\(channel.id)")
         }
 
         /// The "Acting as" row, and the "Act as" list under it while it is open.

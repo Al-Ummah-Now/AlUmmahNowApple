@@ -4,19 +4,6 @@
     import AUNDesign
     import SwiftUI
 
-    /// Opens another screen of the app (a channel from the watch page, a video from a post). Each shell sets one.
-    public struct OpenViewerDestination {
-        private let handler: (ViewerDestination) -> Void
-
-        public init(_ handler: @escaping (ViewerDestination) -> Void) { self.handler = handler }
-
-        public func callAsFunction(_ destination: ViewerDestination) { handler(destination) }
-    }
-
-    extension EnvironmentValues {
-        @Entry public var openViewerDestination: OpenViewerDestination?
-    }
-
     /// A channel's community posts, the Posts tab of its page: each with its likes, poll, comments and the menu with
     /// Report and Block.
     struct ChannelPostsView: View {
@@ -30,20 +17,29 @@
         @State private var deletingPost: CommunityPost?
         @State private var draft = ""
         @State private var sending = false
+        /// Another number reads the posts again (pull to refresh).
+        private let refresh: Int
+        private let isOnePost: Bool
         private let actions: ViewerActions
         private let openVideo: (String) -> Void
 
-        init(channelID: String, actions: ViewerActions, openVideo: @escaping (String) -> Void) {
+        init(
+            channelID: String, actions: ViewerActions, refresh: Int = 0, postID: String? = nil,
+            openVideo: @escaping (String) -> Void
+        ) {
+            self.refresh = refresh
             self.actions = actions
             self.openVideo = openVideo
-            _model = State(initialValue: ChannelPageModel(channelID: channelID, actions: actions, tab: .posts))
+            isOnePost = postID != nil
+            _model = State(
+                initialValue: ChannelPageModel(channelID: channelID, actions: actions, tab: .posts, postID: postID))
         }
 
         private var blockStore: ViewerBlockStore { .shared }
 
         var body: some View {
             posts
-                .task(id: actions.identityKey) { await model.loadPosts() }
+                .task(id: [actions.identityKey ?? "", "\(refresh)"]) { await model.loadPosts() }
                 .sheet(isPresented: $composing) {
                     VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
                         Text(l10n(editedPost == nil ? "viewer.post.new" : "viewer.comments.edit")).fanousFont(.title)
@@ -121,7 +117,7 @@
             case .loading: ThemeLoader().frame(maxWidth: .infinity, minHeight: 200)
             case .failed: ErrorStateView { Task { await model.loadPosts() } }
             case .loaded:
-                if actions.canManagePosts(in: model.channelID) && !actions.isHidden(.community) {
+                if !isOnePost && actions.canManagePosts(in: model.channelID) && !actions.isHidden(.community) {
                     Button(l10n("viewer.post.new")) { compose(nil) }.buttonStyle(FanousButtonStyle(.secondary))
                 }
                 let shown = model.posts.filter { !blockStore.isPersonBlocked(id: $0.userID) }
