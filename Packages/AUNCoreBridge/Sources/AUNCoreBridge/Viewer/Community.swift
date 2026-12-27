@@ -171,7 +171,7 @@ public struct NativeCommunityService: CommunityServicing {
 
     public func channelVideos(channelID: String, cursor: String?) async throws -> ViewerPage<Video> {
         guard SafeInput.isSafePathSegment(channelID) else { throw CoreError.notFound }
-        var query = [URLQueryItem(name: "sort", value: "newest"), URLQueryItem(name: "limit", value: "24")]
+        var query = [URLQueryItem(name: "sort", value: "latest"), URLQueryItem(name: "limit", value: "24")]
         if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
         let body: VideosBody = try await http.get("/api/channels/\(channelID)/videos", query: query)
         return ViewerPage(

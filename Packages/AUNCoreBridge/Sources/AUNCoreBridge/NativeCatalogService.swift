@@ -24,10 +24,12 @@ public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHom
     }
 
     private struct DataEnvelope<T: Decodable>: Decodable { let data: T }
+    private struct VideosBody: Decodable { let data: [Video] }
     private struct TracksBody: Decodable { let tracks: [SubtitleTrack] }
     private struct ChaptersEnvelope: Decodable {
         struct Inner: Decodable { let chapters: [Chapter] }
-        let chapters: Inner
+        /// Nil when the video has no chapters.
+        let chapters: Inner?
     }
 
     private func get(_ path: String, query: [URLQueryItem] = []) async throws -> Data {
@@ -223,7 +225,7 @@ public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHom
 
     public func rankedHome(language: AppLanguage, limit: Int) async throws -> [HomeRail] {
         struct Page: Decodable {
-            struct Row: Decodable {
+            struct Row: ServerRow {
                 struct Info: Decodable { let label: String }
                 let key: String
                 let info: Info
@@ -264,7 +266,7 @@ public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHom
                     let data = try? await get(
                         "/api/videos/sections/\(kind.rawValue)", query: [URLQueryItem(name: "limit", value: String(limit))])
                     guard let data else { return (kind, nil) }
-                    return (kind, try? decode(DataEnvelope<[Video]>.self, from: data).data)
+                    return (kind, try? decode(VideosBody.self, from: data).data)
                 }
             }
             var results: [HomeRailKind: [Video]?] = [:]
@@ -317,7 +319,7 @@ public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHom
     public func chapters(videoID: String) async throws -> [Chapter] {
         guard SafeInput.isSafePathSegment(videoID) else { throw CoreError.notFound }
         let data = try await get("/api/videos/\(videoID)/chapters")
-        return try decode(ChaptersEnvelope.self, from: data).chapters.chapters
+        return try decode(ChaptersEnvelope.self, from: data).chapters?.chapters ?? []
     }
 
     public func subtitleText(url: URL) async throws -> String {
