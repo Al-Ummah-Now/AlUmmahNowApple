@@ -204,6 +204,23 @@ final class LiveQAManageTests: StudioLiveQATestCase {
         return false
     }
 
+    /// The bell's inbox lists the creator's real notifications: the seeded creator always has some, from uploads.
+    /// (Runs before `testManage…`, which signs out at its end.)
+    @MainActor
+    func testInboxListsRealNotifications() throws {
+        let app = try launchSignedIn()
+        let bell = app.buttons["notifications-bell"].firstMatch
+        XCTAssertTrue(bell.waitForExistence(timeout: 60))
+        bell.tap()
+        let row = app.buttons.matching(
+            NSPredicate(format: "identifier IN %@", ["notifications-mark-read", "notifications-mark-unread"])
+        ).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 30), "The inbox listed no notification.")
+        noLoadError(app)
+        keep("inbox-live-en")
+        app.buttons["notifications-done"].firstMatch.tap()
+    }
+
     @MainActor
     func testManageTestUploadsAndAnalytics() throws {
         let app = try launchSignedIn()

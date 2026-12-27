@@ -245,12 +245,7 @@
                             Task {
                                 if let badge = try? await service.markAllRead() {
                                     onBadgeUpdate(badge)
-                                    let now = Date.now
-                                    items = items.map {
-                                        var copy = $0
-                                        copy.readAt = copy.readAt ?? now
-                                        return copy
-                                    }
+                                    for index in items.indices { items[index].isRead = true }
                                 }
                             }
                         }
@@ -401,13 +396,7 @@
                     onBadgeUpdate(cleared)
                     if !readIDs.isEmpty {
                         let readSet = Set(readIDs)
-                        let now = Date.now
-                        items = items.map {
-                            guard readSet.contains($0.id) else { return $0 }
-                            var copy = $0
-                            copy.readAt = copy.readAt ?? now
-                            return copy
-                        }
+                        for index in items.indices where readSet.contains(items[index].id) { items[index].isRead = true }
                     }
                 }
             } catch {
@@ -485,12 +474,7 @@
         fileprivate func setRead(_ read: Bool, _ id: String) async {
             guard let badge = try? await service.setRead(read, ids: [id]) else { return }
             onBadgeUpdate(badge)
-            items = items.map {
-                guard $0.id == id else { return $0 }
-                var copy = $0
-                copy.readAt = read ? (copy.readAt ?? .now) : nil
-                return copy
-            }
+            for index in items.indices where items[index].id == id { items[index].isRead = read }
         }
 
         /// Half-hour options plus any stored off-grid minute (web's `buildQuietMinuteOptions(extra)`), sorted.

@@ -78,6 +78,29 @@ struct NotificationsAndEventsTests {
         #expect(saved.prayerWindows.count == 1)
     }
 
+    /// The rows exactly as api-videos sends them (`toNotificationItem`): ISO times, `isRead`, numbers in `params`.
+    @Test func notificationListReadsTheServersRows() async throws {
+        let page =
+            #"{"success":true,"result":{"items":["#
+            + #"{"id":"n1","category":"uploads","notificationType":"upload","notificationKey":"uploadReady","#
+            + #""params":{"videoTitle":"Tafsir","count":3},"actionUrl":"/studio/video/v1/edit","entityId":"v1","#
+            + #""isRead":false,"createdAt":"2026-12-27T06:30:00.250Z"},"#
+            + #"{"id":"n2","category":"account","notificationType":"system","notificationKey":"tierRequestApproved","#
+            + #""params":{},"actionUrl":null,"entityId":null,"isRead":true,"createdAt":"2026-12-26T06:30:00Z"}],"#
+            + #""nextCursor":"1798266600000:n2","unreadCount":1,"unseenCount":1,"menuOpen":"seen"}}"#
+        let session = StubURLProtocol.session { _ in (200, [:], Data(page.utf8)) }
+        let svc = NativeNotificationsService(baseURL: base, auth: StaticAuth(), session: session)
+        let (items, badge) = try await svc.list(limit: 20)
+        #expect(items.map(\.id) == ["n1", "n2"])
+        #expect(items.map(\.isRead) == [false, true])
+        #expect(items[0].title == "Tafsir")
+        #expect(items[0].params["count"] == "3")
+        #expect(abs(items[0].createdAt.timeIntervalSince1970 - 1_798_353_000.25) < 0.01)
+        #expect(items[1].createdAt.timeIntervalSince1970 == 1_798_266_600)
+        #expect(items[1].actionUrl == nil)
+        #expect(badge.unreadCount == 1)
+    }
+
     @Test func notificationsServiceSetsOneRowReadOrUnread() async throws {
         let paths = PathLog()
         let session = StubURLProtocol.session { request in
