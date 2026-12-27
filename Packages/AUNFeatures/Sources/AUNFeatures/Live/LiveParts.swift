@@ -36,6 +36,8 @@ struct LiveTags: View {
     let kind: LiveKind
     let event: LiveEventType?
     var isLive = false
+    /// What the tag of a stream on air says: "Live", or "Live now" where no heading says so.
+    var nowLabel = "live.now"
 
     var body: some View {
         // One row, or one under the other when large text makes them wider than the card
@@ -47,7 +49,7 @@ struct LiveTags: View {
 
     @ViewBuilder private var tags: some View {
         Group {
-            if isLive { LiveTag(text: l10n("live.now"), isLive: true).accessibilityIdentifier("live-tag-now") }
+            if isLive { LiveTag(text: l10n(nowLabel), isLive: true).accessibilityIdentifier("live-tag-now") }
             if kind == .premiere { LiveTag(text: l10n("live.premiere")).accessibilityIdentifier("live-tag-premiere") }
             if let event { LiveTag(text: l10n("live.event.\(event.rawValue)")).accessibilityIdentifier("live-tag-event") }
         }
