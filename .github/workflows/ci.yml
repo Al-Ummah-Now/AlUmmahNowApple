@@ -317,9 +317,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        job: [studio-ios-flows, studio-ios-remaining, studio-mac, studio-widgets]
+        job: [studio-ios-flows, studio-ios-screens, studio-ios-remaining, studio-mac, studio-widgets]
         include:
           - job: studio-ios-flows
+            scheme: StudioIOS
+          - job: studio-ios-screens
             scheme: StudioIOS
           - job: studio-ios-remaining
             scheme: StudioIOS
