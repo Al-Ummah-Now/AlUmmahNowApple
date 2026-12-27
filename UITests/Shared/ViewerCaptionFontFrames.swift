@@ -5,8 +5,8 @@ import XCTest
 @MainActor
 enum ViewerCaptionFontFrames {
     private static let line = "السلام عليكم ورحمة الله، وأهلا بكم في هذا اللقاء."
-    private static let verse = "قال الله تعالى: ﴿قُلْ هُوَ ٱللَّهُ أَحَدٌ﴾ (الإخلاص ١)\nالمصدر: مؤسسة القرآن"
-    private static let rows = "نتأمل اليوم معنى الصبر عند الشدة،\nوكيف نشكر الله في كل حال."
+    private static let verse = "قال الله تعالى: ﴿قُلْ هُوَ ٱللَّهُ أَحَدٌ﴾ (الإخلاص ١)\\nالمصدر: مؤسسة القرآن"
+    private static let rows = "نتأمل اليوم معنى الصبر عند الشدة،\\nوكيف نشكر الله في كل حال."
 
     static func record(_ test: XCTestCase, language: String, theme: String) {
         let shots: [(String, String, Bool, Bool)] = [
@@ -28,6 +28,10 @@ enum ViewerCaptionFontFrames {
             StoreScreenshot.capture(
                 app, test, .init(language: language, theme: theme, index: 80 + offset, name: "caption-\(name)"))
             if name == "vowel-marks" {
+                #if os(tvOS)
+                    // A running clock keeps the picture from settling before the menu closes
+                    XCUIRemote.shared.press(.playPause)
+                #endif
                 openMenu(app)
                 StoreScreenshot.capture(
                     app, test, .init(language: language, theme: theme, index: 79, name: "caption-font-choice"),
