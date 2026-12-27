@@ -73,6 +73,8 @@ struct QAReadCheckTests {
             takeUnreadable(name)
         }
 
+        func mistake(_ words: String) { failures.append(words) }
+
         func leaveOut(_ name: String) { notes.append("\(name): nothing on QA to ask it about") }
 
         private func takeUnreadable(_ name: String) {
@@ -130,9 +132,18 @@ struct QAReadCheckTests {
         #expect(Self.qa.apiBaseURL.host()?.contains(".qa.") == true && Self.qa.adminAPIBaseURL.host()?.contains(".qa.") == true)
         let studio = NativeStudioService(baseURL: Self.qa.apiBaseURL, accounts: creator, session: session)
         let channels = await list("NativeStudioService.channels", seeded: true) { try await studio.channels() } ?? []
-        // The seed's main channel has the videos with chapters and subtitles.
-        if let channel = channels.first(where: \.isMain) ?? channels.first {
-            let video = await studioReads(studio, channel: channel.id)
+        // One of the seed's channels has the video with chapters and subtitles.
+        var lesson: (channel: String, video: String)?
+        for channel in channels where lesson == nil {
+            let found = await list("NativeStudioService.content") {
+                try await studio.content(channelID: channel.id, query: ContentQuery(text: Self.lesson), cursor: nil).items
+            }
+            lesson = found?.first { $0.title.hasPrefix(Self.lesson) }.map { (channel.id, $0.id) }
+        }
+        if lesson == nil { await reads.mistake("no channel of the seeded creator has the video \(Self.lesson)") }
+        if let channel = channels.first(where: { $0.id == lesson?.channel }) ?? channels.first {
+            let video = lesson?.video
+            await studioReads(studio, channel: channel.id, video: video)
             await catalogReads(channel: channel.id, video: video)
             await viewerReads(channel: channel.id, video: video)
         }
@@ -153,14 +164,10 @@ struct QAReadCheckTests {
 
     // MARK: Studio
 
-    private func studioReads(_ studio: NativeStudioService, channel: String) async -> String? {
+    private func studioReads(_ studio: NativeStudioService, channel: String, video: String?) async {
         await list("NativeStudioService.content", seeded: true) {
             try await studio.content(channelID: channel, query: ContentQuery(allStatuses: true), cursor: nil).items
         }
-        let found = await list("NativeStudioService.content", seeded: true) {
-            try await studio.content(channelID: channel, query: ContentQuery(text: Self.lesson), cursor: nil).items
-        }
-        let ready = found?.first { $0.title.hasPrefix(Self.lesson) }?.id
         await read("NativeStudioService.contentCounts") { try await studio.contentCounts(channelID: channel) }
         await read("NativeStudioService.contentSummary") { try await studio.contentSummary(channelID: channel, accountID: nil) }
         await list("NativeStudioService.deletedVideos") { try await studio.deletedVideos(channelID: channel, cursor: nil).items }
@@ -172,9 +179,7 @@ struct QAReadCheckTests {
         }
         await studioNumberReads(studio, channel: channel)
         await studioTeamReads(studio, channel: channel)
-        guard let ready else { return nil }
-        await studioVideoReads(studio, channel: channel, video: ready)
-        return ready
+        if let video { await studioVideoReads(studio, channel: channel, video: video) }
     }
 
     private func studioNumberReads(_ studio: NativeStudioService, channel: String) async {
