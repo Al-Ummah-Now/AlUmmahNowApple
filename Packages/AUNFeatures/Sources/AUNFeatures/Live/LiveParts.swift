@@ -59,6 +59,8 @@ struct LiveCardContent: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let stream: LiveStream
+    /// Off on the channel's own page.
+    var showsChannel = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -72,7 +74,7 @@ struct LiveCardContent: View {
                     #endif
                     .multilineTextAlignment(.leading)
                 if hasTags { LiveTags(kind: stream.kind, event: stream.eventType, isLive: stream.status == .live) }
-                Text(DisplayFormat.meta([stream.channelName, when], l10n.language))
+                Text(DisplayFormat.meta([showsChannel ? stream.channelName : nil, when], l10n.language))
                     .liveFont(.caption)
                     .foregroundStyle(Fanous.part(\.cardVideoMeta))
                     #if !os(tvOS)
@@ -87,7 +89,10 @@ struct LiveCardContent: View {
     private var hasTags: Bool { stream.status == .live || stream.kind == .premiere || stream.eventType != nil }
 
     private var when: String? {
-        if stream.status == .live { return stream.viewers.map { l10n("live.watching", DisplayFormat.number($0, l10n.language)) } }
+        if stream.status == .live { return stream.watching(l10n) }
+        if stream.status == .ended {
+            return (stream.endedAt ?? stream.startedAt).map { DisplayFormat.dateTime($0, l10n.language) }
+        }
         return stream.scheduledStart.map { DisplayFormat.dateTime($0, l10n.language) }
     }
 }

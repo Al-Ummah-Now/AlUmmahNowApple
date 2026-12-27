@@ -43,19 +43,76 @@ public struct ViewerChannelSection: Identifiable, Decodable, Sendable {
     public let type: String
     public let populatedContent: Content?
     public let isEmpty: Bool?
+    /// Shorts: `popular` or `latest`.
+    public var sort: String?
+    /// Live streams: `past`, or on air and coming.
+    public var liveFilter: String?
+
+    /// The key of its default title ("Popular Shorts" and "Past live streams" are sections of their own).
+    public var titleKey: String {
+        switch (type, sort, liveFilter) {
+        case ("shorts", "popular", _): "shorts_popular"
+        case ("live_streams", _, "past"): "live_streams_past"
+        default: type
+        }
+    }
 
     public struct Content: Decodable, Sendable {
         public let videos: [ViewerCollectionEntry]?
         public let playlists: [ViewerCollectionEntry]?
         public let playlist: ViewerCollectionEntry?
         public let channels: [ViewerCollectionEntry]?
-        public let posts: [ViewerCollectionEntry]?
-        public let streams: [ViewerCollectionEntry]?
+        public let posts: [ViewerSectionPost]?
+        public let streams: [LiveStream]?
         public let spotlight: Spotlight?
         public struct Spotlight: Decodable, Sendable {
             public let trailer: ViewerCollectionEntry?
             public let returning: ViewerCollectionEntry?
         }
+    }
+}
+
+extension ViewerChannelSection.Content {
+    private enum CodingKeys: String, CodingKey { case videos, playlists, playlist, channels, posts, streams, spotlight }
+
+    /// A post or stream that cannot be read is left out; the rest of the page still shows.
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(
+            videos: try c.decodeIfPresent([ViewerCollectionEntry].self, forKey: .videos),
+            playlists: try c.decodeIfPresent([ViewerCollectionEntry].self, forKey: .playlists),
+            playlist: try c.decodeIfPresent(ViewerCollectionEntry.self, forKey: .playlist),
+            channels: try c.decodeIfPresent([ViewerCollectionEntry].self, forKey: .channels),
+            posts: (try? c.decodeIfPresent([Lenient<ViewerSectionPost>].self, forKey: .posts))?.compactMap(\.value),
+            streams: (try? c.decodeIfPresent([Lenient<LiveStream>].self, forKey: .streams))?.compactMap(\.value),
+            spotlight: try c.decodeIfPresent(Spotlight.self, forKey: .spotlight))
+    }
+}
+
+/// A community post as a channel's Home shows it: the start of its text, one image, and its counts.
+public struct ViewerSectionPost: Identifiable, Hashable, Decodable, Sendable {
+    public struct Image: Hashable, Decodable, Sendable { public let url: String? }
+    public struct Poll: Hashable, Decodable, Sendable { public let question: String? }
+
+    public let id: String
+    public var channelId: String?
+    public var content: String?
+    public var image: Image?
+    public var gifUrl: String?
+    public var videoId: String?
+    public var poll: Poll?
+    public var likes: Int?
+    public var comments: Int?
+    public var pinned: Bool?
+    public var createdAt: ServerDate?
+
+    public var picture: URL? {
+        [image?.url, gifUrl].compactMap { $0 }.first { !$0.isEmpty }.flatMap { URL(string: $0) }
+    }
+    /// Its text, else what its poll asks.
+    public var text: String {
+        let words = PostCommentText.plain(content ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return words.isEmpty ? poll?.question ?? "" : words
     }
 }
 
@@ -200,6 +257,33 @@ extension FixtureCatalogService: ViewerCollectionsServing {
                     videos: nil, playlists: [fixturePlaylistCard], playlist: nil, channels: nil,
                     posts: nil, streams: nil, spotlight: nil), isEmpty: false),
 
+        ] + fixtureLiveAndPostSections
+    }
+
+    /// `-AUNFixtureHomeSections YES`: the creator's live and community sections too.
+    private var fixtureLiveAndPostSections: [ViewerChannelSection] {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: "AUNFixtureHomeSections") else { return [] }
+        let language = AppLanguage.current(defaults: defaults)
+        let live = FixtureLiveService(language: language)
+        func section(
+            _ id: String, _ type: String, streams: [LiveStream]? = nil, posts: [ViewerSectionPost]? = nil, filter: String? = nil
+        ) -> ViewerChannelSection {
+            .init(
+                id: id, title: nil, type: type,
+                populatedContent: .init(
+                    videos: nil, playlists: nil, playlist: nil, channels: nil, posts: posts, streams: streams, spotlight: nil),
+                isEmpty: false, liveFilter: filter)
+        }
+        let posts = FixtureCommunityService.samplePosts(channelID: "fixture-channel", language: language).map {
+            ViewerSectionPost(
+                id: $0.id, channelId: $0.channelID, content: $0.content, likes: $0.likes, comments: $0.comments,
+                pinned: $0.pinned, createdAt: ServerDate($0.createdAt))
+        }
+        return [
+            section("live", "live_streams", streams: live.channelStreams(.live) + live.channelStreams(.scheduled)),
+            section("past", "live_streams", streams: live.channelStreams(.ended), filter: "past"),
+            section("posts", "community_posts", posts: posts),
         ]
     }
 }

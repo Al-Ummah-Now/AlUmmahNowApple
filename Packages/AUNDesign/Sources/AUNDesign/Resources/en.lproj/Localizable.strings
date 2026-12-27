@@ -730,6 +730,7 @@
 "live.now" = "Live";
 "live.onAir" = "On air";
 "live.coming" = "Upcoming";
+"live.past" = "Past live streams";
 "live.empty" = "Nothing is live right now.";
 "live.watching" = "Watching now: %@";
 "live.premiere" = "Premiere";
@@ -1669,6 +1670,8 @@
 "viewer.channelSection.popular_uploads" = "Popular videos";
 "viewer.channelSection.shorts" = "Shorts";
 "viewer.channelSection.live_streams" = "Live and upcoming";
+"viewer.channelSection.shorts_popular" = "Popular Shorts";
+"viewer.channelSection.live_streams_past" = "Past live streams";
 "viewer.channelSection.liked_videos" = "Liked videos";
 "viewer.channelSection.single_playlist" = "Single playlist";
 "viewer.channelSection.multiple_playlists" = "Featured playlists";
@@ -1681,7 +1684,12 @@
 
 "duplicates.entryPosition" = "Position %@";
 "duplicates.entryAdded" = "Added %@";
+"viewer.account.yourChannels" = "Your channels";
+"viewer.account.managedChannels" = "Channels you manage";
 "viewer.channel.tab.home" = "Home";
+"viewer.channel.tab.live" = "Live";
+"viewer.channel.live.error" = "We couldn’t load this channel’s live streams.";
+"viewer.channel.live.open" = "Opens the live stream";
 "viewer.channel.tab.videos" = "Videos";
 "viewer.channel.tab.shorts" = "Shorts";
 "viewer.channel.tab.playlists" = "Playlists";
@@ -1850,6 +1858,7 @@
 "viewer.live.reminderSet" = "Reminder set";
 "viewer.live.waiting" = "%@ waiting";
 "viewer.post.alreadyVoted" = "You already voted in this poll.";
+"viewer.post.title" = "Post";
 "viewer.post.vote" = "Vote";
 "viewer.post.watchVideo" = "Watch the video";
 "viewer.post.yourVote" = "Your vote";

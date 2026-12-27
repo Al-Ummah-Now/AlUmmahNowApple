@@ -20,6 +20,24 @@ final class LiveFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testAChannelsPageShowsWhatIsLiveAndOpensIt() {
+        let app = launch(
+            "en", ["-AUNFixtureLive", "YES", "-AUNOpenChannel", "fixture-channel", "-AUNFixtureChannelLive", "live"])
+        let now = app.descendants(matching: .any)["channel-live-now"].firstMatch
+        XCTAssertTrue(now.waitForExistence(timeout: 30), app.debugDescription)
+        now.tap()
+        XCTAssertTrue(app.staticTexts["live-title"].waitForExistence(timeout: 20), app.debugDescription)
+    }
+
+    @MainActor
+    func testAChannelWithNothingLiveHasNoLiveTab() {
+        let app = launch("en", ["-AUNOpenChannel", "fixture-channel"])
+        XCTAssertTrue(app.buttons["viewer-channel-tab-home"].waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertFalse(app.descendants(matching: .any)["channel-live-now"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["viewer-channel-tab-live"].exists)
+    }
+
+    @MainActor
     func testOpensALiveStreamFromHomeWithItsChat() {
         let app = launch("en")
         let card = app.buttons["live-card-\(FixtureIDs.live)"]

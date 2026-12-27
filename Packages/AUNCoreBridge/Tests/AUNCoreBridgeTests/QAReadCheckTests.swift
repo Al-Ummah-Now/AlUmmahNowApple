@@ -350,6 +350,7 @@ struct QAReadCheckTests {
             try await community.posts(channelID: channel, page: 1).items
         }
         guard let post = posts?.first else { return }
+        await read("NativeCommunityService.post") { try await community.post(channelID: channel, id: post.id) }
         let comments = community.comments(of: post)
         let written = await list("NativePostCommentsService.comments") {
             try await comments.comments(sort: .top, cursor: nil).comments
@@ -358,44 +359,6 @@ struct QAReadCheckTests {
             await list("NativePostCommentsService.replies") { try await comments.replies(to: comment.id, cursor: nil).items }
         } else {
             await reads.leaveOut("NativePostCommentsService.replies")
-        }
-    }
-
-    // MARK: Live
-
-    private func liveReads(channel: String?) async {
-        let api = Self.qa.apiBaseURL
-        let auth = AccountAuthSession(accounts: viewer)
-        let live = NativeLiveService(baseURL: api, session: session, auth: auth)
-        await read("NativeLiveService.features") { await live.features() }
-        var streams: [LiveStream] = []
-        for status in [LiveStatus.scheduled, .live, .ended] {
-            streams += await list("NativeLiveService.streams") { try await live.streams(status, event: nil) } ?? []
-        }
-        if let stream = streams.first {
-            let chat = NativeLiveChatService(baseURL: api, auth: auth, session: session)
-            await read("NativeLiveService.stream") { try await live.stream(id: stream.id) }
-            await read("NativeLiveService.state") { try await live.state(id: stream.id) }
-            await read("NativeLiveService.chat") { try await live.chat(id: stream.id) }
-            await read("NativeLiveService.chatReplay") { try await live.chatReplay(id: stream.id, fromMs: 0, toMs: 60_000) }
-            await read("NativeLiveChatService.viewerState") { try await chat.viewerState(streamID: stream.id) }
-        } else {
-            for name in ["stream", "state", "chat", "chatReplay"] { await reads.leaveOut("NativeLiveService.\(name)") }
-            await reads.leaveOut("NativeLiveChatService.viewerState")
-        }
-        guard let channel else { return }
-        let studio = NativeStudioService(baseURL: api, accounts: creator, session: session)
-        let own = await list("NativeStudioService.liveStreams") { try await studio.liveStreams(channelID: channel) }
-        guard let stream = own?.first else {
-            for name in ["liveState", "liveChat"] { await reads.leaveOut("NativeStudioService.\(name)") }
-            await reads.leaveOut("NativeLiveChatService.held")
-            return
-        }
-        await read("NativeStudioService.liveState") { try await studio.liveState(streamID: stream.id, channelID: channel) }
-        await read("NativeStudioService.liveChat") { try await studio.liveChat(streamID: stream.id, channelID: channel) }
-        await list("NativeLiveChatService.held") {
-            try await NativeLiveChatService(baseURL: api, auth: AccountAuthSession(accounts: creator), session: session)
-                .held(streamID: stream.id)
         }
     }
 
@@ -453,6 +416,51 @@ struct QAReadCheckTests {
         let alerts = NativeAdminAlerts(adminAPI: api, accounts: admin, session: session)
         for reviewsOnly in [true, false] {
             await read("NativeAdminAlerts.alerts") { try await alerts.alerts(reviewsOnly: reviewsOnly) }
+        }
+    }
+}
+
+extension QAReadCheckTests {
+    // MARK: Live
+
+    private func liveReads(channel: String?) async {
+        let api = Self.qa.apiBaseURL
+        let auth = AccountAuthSession(accounts: viewer)
+        let live = NativeLiveService(baseURL: api, session: session, auth: auth)
+        await read("NativeLiveService.features") { await live.features() }
+        var streams: [LiveStream] = []
+        for status in [LiveStatus.scheduled, .live, .ended] {
+            streams += await list("NativeLiveService.streams") { try await live.streams(status, event: nil) } ?? []
+        }
+        if let stream = streams.first {
+            let chat = NativeLiveChatService(baseURL: api, auth: auth, session: session)
+            await read("NativeLiveService.stream") { try await live.stream(id: stream.id) }
+            await read("NativeLiveService.state") { try await live.state(id: stream.id) }
+            await read("NativeLiveService.chat") { try await live.chat(id: stream.id) }
+            await read("NativeLiveService.chatReplay") { try await live.chatReplay(id: stream.id, fromMs: 0, toMs: 60_000) }
+            await read("NativeLiveChatService.viewerState") { try await chat.viewerState(streamID: stream.id) }
+        } else {
+            for name in ["stream", "state", "chat", "chatReplay"] { await reads.leaveOut("NativeLiveService.\(name)") }
+            await reads.leaveOut("NativeLiveChatService.viewerState")
+        }
+        guard let channel else { return }
+        for status in [LiveStatus.live, .scheduled, .ended] {
+            await list("NativeLiveService.channelStreams") {
+                try await live.channelStreams(channelID: channel, status: status, cursor: nil).streams
+            }
+        }
+        let studio = NativeStudioService(baseURL: api, accounts: creator, session: session)
+        let own = await list("NativeStudioService.liveStreams") { try await studio.liveStreams(channelID: channel) }
+        guard let stream = own?.first else {
+            for name in ["liveState", "liveChat"] { await reads.leaveOut("NativeStudioService.\(name)") }
+            await reads.leaveOut("NativeLiveChatService.held")
+            return
+        }
+        await read("NativeStudioService.liveState") { try await studio.liveState(streamID: stream.id, channelID: channel) }
+        await read("NativeStudioService.liveChat") { try await studio.liveChat(streamID: stream.id, channelID: channel) }
+        await list("NativeLiveChatService.held") {
+            try await NativeLiveChatService(baseURL: api, auth: AccountAuthSession(accounts: creator), session: session)
+                .held(streamID: stream.id)
         }
     }
 }

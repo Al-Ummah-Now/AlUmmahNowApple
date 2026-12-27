@@ -110,6 +110,18 @@ actor StubLive: LiveServicing {
         if status == .live, let heldEvent, event == heldEvent { await withCheckedContinuation { held = $0 } }
         return lists[status] ?? []
     }
+    /// A channel's streams: `pages` when set for the status, else `lists` in one page.
+    private(set) var channelReads: [LiveStatus] = []
+    private var pages: [LiveStatus: [ChannelStreamsPage]] = [:]
+    private var channelFails: [LiveStatus: any Error] = [:]
+    func set(pages: [ChannelStreamsPage], of status: LiveStatus) { self.pages[status] = pages }
+    func fail(_ status: LiveStatus, with error: (any Error)?) { channelFails[status] = error }
+    func channelStreams(channelID: String, status: LiveStatus, cursor: String?) async throws -> ChannelStreamsPage {
+        channelReads.append(status)
+        if let error = channelFails[status] { throw error }
+        guard let pages = pages[status] else { return ChannelStreamsPage(streams: lists[status] ?? []) }
+        return pages[cursor.flatMap(Int.init) ?? 0]
+    }
     func stream(id: String) async throws -> LiveStream {
         LiveStream(id: id, title: "T", status: current.status, channelID: streamChannelID, channelName: streamChannelName)
     }

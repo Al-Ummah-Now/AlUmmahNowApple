@@ -32,17 +32,21 @@ public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHom
         let chapters: Inner?
     }
 
-    private func get(_ path: String, query: [URLQueryItem] = []) async throws -> Data {
+    /// `asViewer`: as the signed-in viewer, for what a private channel shows its own team only.
+    private func get(_ path: String, query: [URLQueryItem] = [], asViewer: Bool = false) async throws -> Data {
         guard let url = SafeInput.resolveSameOrigin(base: baseURL, path: path, query: query) else {
             throw CoreError.notFound
         }
-        return try await fetch(url)
+        return try await fetch(url, bearerToken: asViewer ? try? await auth.accessToken() : nil)
     }
 
-    private func fetch(_ url: URL) async throws -> Data {
+    private func fetch(_ url: URL, bearerToken: String? = nil) async throws -> Data {
         guard SafeInput.isSafeNetworkURL(url) else { throw CoreError.forbidden }
         var request = URLRequest(url: url)
         request.setAUNClient()
+        if let bearerToken, !bearerToken.isEmpty {
+            request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
+        }
         let (data, response) = try await session.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
@@ -171,7 +175,8 @@ public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHom
         guard SafeInput.isSafePathSegment(id) else { throw CoreError.notFound }
         var query = [URLQueryItem(name: "limit", value: "24")]
         if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
-        return try await decode(ViewerChannelPage.self, from: get("/api/channels/\(id)/\(shelf.rawValue)", query: query))
+        return try await decode(
+            ViewerChannelPage.self, from: get("/api/channels/\(id)/\(shelf.rawValue)", query: query, asViewer: true))
     }
 
     public func ownsChannel(profile: ViewerChannelProfile) async throws -> Bool {
@@ -206,7 +211,7 @@ public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHom
 
     public func channelProfile(id: String) async throws -> ViewerChannelProfile {
         guard SafeInput.isSafePathSegment(id) else { throw CoreError.notFound }
-        return try await decode(ViewerChannelProfile.self, from: get("/api/channels/\(id)"))
+        return try await decode(ViewerChannelProfile.self, from: get("/api/channels/\(id)", asViewer: true))
     }
 
     public func viewerPlaylist(id: String) async throws -> ViewerPlaylistDetails {
@@ -221,7 +226,7 @@ public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHom
             let result: Result
         }
         guard SafeInput.isSafePathSegment(id) else { throw CoreError.notFound }
-        return try await decode(Page.self, from: get("/api/channels/\(id)/sections/populated")).result.sections
+        return try await decode(Page.self, from: get("/api/channels/\(id)/sections/populated", asViewer: true)).result.sections
     }
 
     public func rankedHome(language: AppLanguage, limit: Int) async throws -> [HomeRail] {

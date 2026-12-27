@@ -28,21 +28,26 @@ public struct LiveStream: Identifiable, Hashable, Sendable, Decodable {
     public var thumbnailURL: URL?
     public var scheduledStart: Date?
     public var startedAt: Date?
+    public var endedAt: Date?
     public var viewers: Int?
+    /// It is over and can be watched: its recording is there, or a premiere's video.
+    public var hasRecording: Bool
 
     enum CodingKeys: String, CodingKey {
-        case id, title, description, status, kind, eventType, channelName
+        case id, title, description, status, kind, eventType, channelName, vodUrl, premiereVideoId
         case channelID = "channelId"
         case thumbnailURL = "thumbnailUrl"
         case scheduledStart = "scheduledStartTime"
         case startedAt = "actualStartTime"
+        case endedAt = "actualEndTime"
         case viewers = "currentViewers"
     }
 
     public init(
         id: String, title: String, description: String? = nil, status: LiveStatus, kind: LiveKind = .live,
         eventType: LiveEventType? = nil, channelID: String? = nil, channelName: String? = nil, thumbnailURL: URL? = nil,
-        scheduledStart: Date? = nil, startedAt: Date? = nil, viewers: Int? = nil
+        scheduledStart: Date? = nil, startedAt: Date? = nil, endedAt: Date? = nil, viewers: Int? = nil,
+        hasRecording: Bool = false
     ) {
         self.id = id
         self.title = title
@@ -55,7 +60,9 @@ public struct LiveStream: Identifiable, Hashable, Sendable, Decodable {
         self.thumbnailURL = thumbnailURL
         self.scheduledStart = scheduledStart
         self.startedAt = startedAt
+        self.endedAt = endedAt
         self.viewers = viewers
+        self.hasRecording = hasRecording
     }
 
     public init(from decoder: any Decoder) throws {
@@ -69,9 +76,24 @@ public struct LiveStream: Identifiable, Hashable, Sendable, Decodable {
         channelID = try? c.decodeIfPresent(String.self, forKey: .channelID)
         channelName = try? c.decodeIfPresent(String.self, forKey: .channelName)
         thumbnailURL = try? c.decodeIfPresent(URL.self, forKey: .thumbnailURL)
-        scheduledStart = try? c.decodeIfPresent(Date.self, forKey: .scheduledStart)
-        startedAt = try? c.decodeIfPresent(Date.self, forKey: .startedAt)
+        scheduledStart = (try? c.decodeIfPresent(ServerDate.self, forKey: .scheduledStart))?.value
+        startedAt = (try? c.decodeIfPresent(ServerDate.self, forKey: .startedAt))?.value
+        endedAt = (try? c.decodeIfPresent(ServerDate.self, forKey: .endedAt))?.value
         viewers = try? c.decodeIfPresent(Int.self, forKey: .viewers)
+        let recording = try? c.decodeIfPresent(String.self, forKey: kind == .premiere ? .premiereVideoId : .vodUrl)
+        hasRecording = status == .ended && recording?.isEmpty == false
+    }
+}
+
+/// One page of a channel's streams of one status.
+public struct ChannelStreamsPage: Hashable, Sendable {
+    public var streams: [LiveStream]
+    /// nil on the last page.
+    public var next: String?
+
+    public init(streams: [LiveStream], next: String? = nil) {
+        self.streams = streams
+        self.next = next
     }
 }
 
@@ -282,6 +304,8 @@ public protocol LiveServicing: Sendable {
     /// What viewers are offered (`GET /api/me/features`); everything off when it cannot be read.
     func features() async -> UserFeatures
     func streams(_ status: LiveStatus, event: LiveEventType?) async throws -> [LiveStream]
+    /// One channel's streams (`GET /api/live-streams?channelId=…&status=…`); its private ones for its own team only.
+    func channelStreams(channelID: String, status: LiveStatus, cursor: String?) async throws -> ChannelStreamsPage
     func stream(id: String) async throws -> LiveStream
     func state(id: String) async throws -> TimedLiveState
     /// The newest messages.
@@ -327,19 +351,28 @@ public struct NativeLiveService: LiveServicing {
     private struct StreamBody: Decodable { let stream: LiveStream }
     private struct Viewers: Decodable { let viewers: Int? }
     /// One stream this app cannot read (a newer status) never takes the list with it.
-    private struct ListBody: Decodable { let data: [Lenient<LiveStream>] }
+    private struct ListBody: Decodable {
+        let data: [Lenient<LiveStream>]
+        let cursor: String?
+    }
 
     private func path(_ id: String, _ tail: String = "") throws -> String {
         guard SafeInput.isSafePathSegment(id) else { throw CoreError.notFound }
         return "/api/live-streams/\(id)\(tail)"
     }
 
-    private func get<T: Decodable>(_ type: T.Type, _ path: String, query: [URLQueryItem] = []) async throws -> T {
+    /// `asViewer`: as the signed-in viewer, so a channel's team sees its own private streams.
+    private func get<T: Decodable>(
+        _ type: T.Type, _ path: String, query: [URLQueryItem] = [], asViewer: Bool = false
+    ) async throws -> T {
         guard let url = SafeInput.resolveSameOrigin(base: baseURL, path: path, query: query) else {
             throw CoreError.notFound
         }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.setAUNClient()
+        if asViewer, let token = try? await auth.accessToken(), !token.isEmpty {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
         let (data, response) = try await session.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
@@ -368,24 +401,36 @@ public struct NativeLiveService: LiveServicing {
         return try await get(Envelope<ListBody>.self, "/api/live-streams", query: query).result.data.compactMap(\.value)
     }
 
+    public func channelStreams(channelID: String, status: LiveStatus, cursor: String?) async throws -> ChannelStreamsPage {
+        var query = [
+            URLQueryItem(name: "channelId", value: channelID), URLQueryItem(name: "status", value: status.rawValue),
+            URLQueryItem(name: "limit", value: String(Self.listLimit)),
+        ]
+        if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
+        let body = try await get(Envelope<ListBody>.self, "/api/live-streams", query: query, asViewer: true).result
+        let next = body.cursor.flatMap { $0.isEmpty || $0 == cursor ? nil : $0 }
+        return ChannelStreamsPage(streams: body.data.compactMap(\.value), next: next)
+    }
+
     public func stream(id: String) async throws -> LiveStream {
-        try await get(Envelope<StreamBody>.self, try path(id)).result.stream
+        try await get(Envelope<StreamBody>.self, try path(id), asViewer: true).result.stream
     }
 
     public func state(id: String) async throws -> TimedLiveState {
         let sentAt = now()
-        let state = try await get(Envelope<LiveState>.self, try path(id, "/state")).result
+        let state = try await get(Envelope<LiveState>.self, try path(id, "/state"), asViewer: true).result
         return TimedLiveState(state: state, sentAt: sentAt, receivedAt: now())
     }
 
     public func chat(id: String) async throws -> LiveChatPage {
-        try await get(Envelope<LiveChatPage>.self, try path(id, "/chat")).result
+        try await get(Envelope<LiveChatPage>.self, try path(id, "/chat"), asViewer: true).result
     }
 
     public func chatReplay(id: String, fromMs: Int, toMs: Int) async throws -> LiveChatPage {
         try await get(
             Envelope<LiveChatPage>.self, try path(id, "/chat"),
-            query: [URLQueryItem(name: "fromMs", value: String(fromMs)), URLQueryItem(name: "toMs", value: String(toMs))]
+            query: [URLQueryItem(name: "fromMs", value: String(fromMs)), URLQueryItem(name: "toMs", value: String(toMs))],
+            asViewer: true
         ).result
     }
 

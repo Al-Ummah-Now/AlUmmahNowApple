@@ -59,6 +59,40 @@ public struct FixtureLiveService: LiveServicing {
         isOff ? [] : all.filter { $0.status == status && (event == nil || $0.eventType == event) }
     }
 
+    /// The fixture channel's page: `-AUNFixtureChannelLive live` puts it on air, `upcoming` leaves what is coming and past,
+    /// and without it the channel has no live streams.
+    public func channelStreams(channelID: String, status: LiveStatus, cursor: String?) async throws -> ChannelStreamsPage {
+        let mode = UserDefaults.standard.string(forKey: "AUNFixtureChannelLive")
+        guard channelID == "fixture-channel", cursor == nil, let mode, status != .live || mode == "live" else {
+            return ChannelStreamsPage(streams: [])
+        }
+        return ChannelStreamsPage(streams: channelStreams(status))
+    }
+
+    func channelStreams(_ status: LiveStatus) -> [LiveStream] {
+        if status == .ended {
+            return [
+                LiveStream(
+                    id: Self.recordingID, title: text("Questions after Maghrib, last week", "أسئلة بعد المغرب، الأسبوع الماضي"),
+                    status: .ended, channelID: "fixture-channel", thumbnailURL: picture(3),
+                    startedAt: now.addingTimeInterval(-7 * 86_400), endedAt: now.addingTimeInterval(-7 * 86_400 + 3600),
+                    hasRecording: true)
+            ]
+        }
+        return all.filter { $0.status == status && $0.channelID == Self.liveChannelID }.enumerated().map { index, stream in
+            var stream = stream
+            stream.channelID = "fixture-channel"
+            stream.channelName = FixtureLibrary.channelName.value(for: language, fallback: "")
+            stream.thumbnailURL = picture(status == .live ? 0 : index + 1)
+            return stream
+        }
+    }
+
+    private func picture(_ index: Int) -> URL? {
+        let pictures = FixtureCatalogService.videos.compactMap(\.thumbnailURL)
+        return pictures.isEmpty ? nil : pictures[index % pictures.count]
+    }
+
     public func stream(id: String) async throws -> LiveStream {
         if id == Self.recordingID {
             return LiveStream(
