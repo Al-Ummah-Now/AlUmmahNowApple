@@ -28,12 +28,12 @@ public struct NotificationEntry: Identifiable, Equatable, Sendable {
     public var title: String
     public var params: [String: String]
     public var actionUrl: String?
-    public var readAt: Date?
+    public var isRead: Bool
     public var createdAt: Date
 
     public init(
         id: String, category: String, notificationType: String, notificationKey: String, title: String,
-        params: [String: String] = [:], actionUrl: String? = nil, readAt: Date? = nil, createdAt: Date
+        params: [String: String] = [:], actionUrl: String? = nil, isRead: Bool = false, createdAt: Date
     ) {
         self.id = id
         self.category = category
@@ -42,11 +42,9 @@ public struct NotificationEntry: Identifiable, Equatable, Sendable {
         self.title = title
         self.params = params
         self.actionUrl = actionUrl
-        self.readAt = readAt
+        self.isRead = isRead
         self.createdAt = createdAt
     }
-
-    public var isRead: Bool { readAt != nil }
 }
 
 /// Local-day prayer quiet interval (`0..1439` minutes from midnight; zero GPS coordinates leave the device).
@@ -332,8 +330,9 @@ public struct NativeNotificationsService: NotificationsServicing {
         var notificationKey: String
         var params: [String: ParamValue]?
         var actionUrl: String?
-        var readAt: Double?
-        var createdAt: Double
+        var isRead: Bool
+        /// ISO 8601, as `NotificationItem` in shared-types.
+        var createdAt: String
     }
 
     private struct ListResult: Decodable {
@@ -361,15 +360,15 @@ public struct NativeNotificationsService: NotificationsServicing {
         let unread = env.result.unreadCount ?? 0
         let badge = NotificationBadge(
             unreadCount: unread, unseenCount: env.result.unseenCount ?? unread, menuOpen: env.result.menuOpen ?? .seen)
-        let entries = env.result.items.map { item in
+        let entries = try env.result.items.map { item in
+            guard let createdAt = NativeAttestationService.date(item.createdAt) else { throw CoreError.decoding }
             let stringParams = (item.params ?? [:]).mapValues(\.stringValue)
             let title = stringParams["videoTitle"] ?? stringParams["streamTitle"] ?? stringParams["channelName"] ?? ""
             return NotificationEntry(
                 id: item.id, category: item.category, notificationType: item.notificationType,
                 notificationKey: item.notificationKey, title: title, params: stringParams,
                 actionUrl: item.actionUrl,
-                readAt: item.readAt.map { Date(timeIntervalSince1970: $0 / 1000) },
-                createdAt: Date(timeIntervalSince1970: item.createdAt / 1000))
+                isRead: item.isRead, createdAt: createdAt)
         }
         return (entries, badge)
     }
@@ -513,7 +512,7 @@ public actor FixtureNotificationsService: NotificationsServicing {
                     "channelName": AppBrand.current.name.en, "channelName_ar": AppBrand.current.name.ar,
                     "streamTitle": "Friday khutbah: patience", "streamTitle_ar": "خطبة الجمعة: الصبر",
                 ],
-                actionUrl: "/live/fixture-live", readAt: now, createdAt: now.addingTimeInterval(-7200)),
+                actionUrl: "/live/fixture-live", isRead: true, createdAt: now.addingTimeInterval(-7200)),
         ]
         items = empty ? [] : all
         unseen = initiallySeen ? 0 : items.filter { !$0.isRead }.count
@@ -534,13 +533,13 @@ public actor FixtureNotificationsService: NotificationsServicing {
 
     public func markAllRead() async throws -> NotificationBadge {
         unseen = 0
-        for index in items.indices { items[index].readAt = items[index].readAt ?? .now }
+        for index in items.indices { items[index].isRead = true }
         return try await badge()
     }
 
     public func setRead(_ read: Bool, ids: [String]) async throws -> NotificationBadge {
         for index in items.indices where ids.contains(items[index].id) {
-            items[index].readAt = read ? (items[index].readAt ?? .now) : nil
+            items[index].isRead = read
         }
         return try await badge()
     }
