@@ -55,7 +55,7 @@ struct ChannelLiveCard: View {
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 6) {
-            LiveTags(kind: stream.kind, event: stream.eventType, isLive: true)
+            LiveTags(kind: stream.kind, event: stream.eventType, isLive: true, nowLabel: "live.onAir")
             Text(stream.title)
                 .liveFont(.title, tvRole: .tvHero).fontWeight(.semibold)
                 .foregroundStyle(Fanous.part(\.cardVideoTitle))

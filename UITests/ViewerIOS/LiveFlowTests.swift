@@ -25,6 +25,7 @@ final class LiveFlowTests: XCTestCase {
             "en", ["-AUNFixtureLive", "YES", "-AUNOpenChannel", "fixture-channel", "-AUNFixtureChannelLive", "live"])
         let now = app.descendants(matching: .any)["channel-live-now"].firstMatch
         XCTAssertTrue(now.waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(now.label.contains("Live now"), now.label)
         now.tap()
         XCTAssertTrue(app.staticTexts["live-title"].waitForExistence(timeout: 20), app.debugDescription)
     }
