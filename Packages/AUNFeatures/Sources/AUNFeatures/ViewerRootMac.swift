@@ -119,6 +119,8 @@
                 await core.telemetry.flush()
                 if session.phase == .loading { await session.start() }
             }
+            // A page to open at launch (`-AUNOpenChannel <id>`), for UI automation.
+            .task { if let destination = ViewerDestination.launch() { open(destination) } }
             // Again after every sign-in and sign-out.
             .task(id: session.generation) {
                 if !session.isSignedIn, selection == "library" { selection = "home" }
