@@ -44,6 +44,10 @@ struct ViewerCollectionView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
+                #if os(tvOS)
+                    // The page shows the channel's or playlist's name itself, once it is there.
+                    if profile == nil, playlistDetails == nil, !title.isEmpty { TVPageTitle(title) }
+                #endif
                 if let profile {
                     if let cover = profile.coverUrl {
                         #if os(tvOS)
@@ -180,7 +184,7 @@ struct ViewerCollectionView: View {
             .padding()
         }
         .fanousPage()
-        .navigationTitle(title.isEmpty ? channelName : title)
+        .barTitle(title.isEmpty ? channelName : title)
         #if os(iOS) || os(macOS)
             .fanousHeaderBar()
         #endif

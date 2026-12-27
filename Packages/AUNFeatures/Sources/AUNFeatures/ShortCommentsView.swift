@@ -18,6 +18,10 @@ struct ShortCommentsView: View {
     var body: some View {
         NavigationStack {
             List {
+                #if os(tvOS)
+                    TVPageTitle(l10n("viewer.short.comments"))
+                    Button(l10n("common.done")) { dismiss() }
+                #endif
                 ForEach(comments) { comment in
                     HStack(alignment: .top, spacing: 12) {
                         ThumbnailImage(url: comment.author.avatarUrl, corners: 0, aspectRatio: 1)
@@ -35,6 +39,10 @@ struct ShortCommentsView: View {
                         }
                     }
                     .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
+                    #if os(tvOS)
+                        // The remote scrolls by moving the focus: without it, comments below the screen could not be read.
+                        .focusable()
+                    #endif
                 }
                 Group {
                     if loading {
@@ -56,7 +64,7 @@ struct ShortCommentsView: View {
             #endif
             .tint(Fanous.link)
             .fanousPage()
-            .navigationTitle(l10n("viewer.short.comments"))
+            .barTitle(l10n("viewer.short.comments"))
             // A sheet's large title never shows on the dark header; inline, the header draws it.
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
@@ -64,11 +72,13 @@ struct ShortCommentsView: View {
             #if os(iOS) || os(macOS)
                 .fanousHeaderBar(title: l10n("viewer.short.comments"))
             #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(l10n("common.done")) { dismiss() }
+            #if !os(tvOS)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(l10n("common.done")) { dismiss() }
+                    }
                 }
-            }
+            #endif
         }
         #if os(macOS)
             .frame(minWidth: 460, minHeight: 360)
