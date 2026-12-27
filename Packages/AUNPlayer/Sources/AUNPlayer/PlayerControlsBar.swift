@@ -95,10 +95,28 @@ func speedLabel(_ speed: Float, _ l10n: L10n) -> String {
                             get: { controller.selectedSubtitleID == track.id },
                             set: { _ in controller.selectSubtitle(id: track.id) }))
                 }
+                if controller.hasArabicSubtitles { captionFontSection }
             } label: {
                 Image(systemName: "captions.bubble").accessibilityLabel(l10n("player.subtitles"))
             }
             .accessibilityIdentifier("subtitles-menu")
+        }
+
+        private var captionFontSection: some View {
+            Section(l10n("player.captionFont")) {
+                Toggle(
+                    l10n("player.captionFont.usual"),
+                    isOn: Binding(
+                        get: { !CaptionFont.shared.addsVowelMarks }, set: { _ in CaptionFont.shared.addsVowelMarks = false }))
+                Toggle(
+                    isOn: Binding(
+                        get: { CaptionFont.shared.addsVowelMarks }, set: { _ in CaptionFont.shared.addsVowelMarks = true })
+                ) {
+                    // A menu shows the second text as a line under the first
+                    Text(l10n("player.captionFont.vowelMarks"))
+                    Text(l10n("player.captionFont.vowelMarks.note"))
+                }
+            }
         }
     }
 
@@ -297,7 +315,7 @@ func speedLabel(_ speed: Float, _ l10n: L10n) -> String {
                             action(track.label, on: controller.selectedSubtitleID == track.id) {
                                 controller.selectSubtitle(id: track.id)
                             }
-                        }),
+                        } + (controller.hasArabicSubtitles ? [captionFont(l10n)] : [])),
             ]
             if let onReport {
                 let report = UIAction(
@@ -312,8 +330,23 @@ func speedLabel(_ speed: Float, _ l10n: L10n) -> String {
             return menus
         }
 
-        private static func action(_ title: String, on: Bool, handler: @escaping @MainActor () -> Void) -> UIAction {
-            UIAction(title: title, state: on ? .on : .off) { _ in
+        private static func captionFont(_ l10n: L10n) -> UIMenu {
+            let font = CaptionFont.shared
+            return UIMenu(
+                title: l10n("player.captionFont"), options: .displayInline,
+                children: [
+                    action(l10n("player.captionFont.usual"), on: !font.addsVowelMarks) { font.addsVowelMarks = false },
+                    action(
+                        l10n("player.captionFont.vowelMarks"), note: l10n("player.captionFont.vowelMarks.note"),
+                        on: font.addsVowelMarks
+                    ) { font.addsVowelMarks = true },
+                ])
+        }
+
+        private static func action(_ title: String, note: String? = nil, on: Bool, handler: @escaping @MainActor () -> Void)
+            -> UIAction
+        {
+            UIAction(title: title, subtitle: note, state: on ? .on : .off) { _ in
                 MainActor.assumeIsolated { handler() }
             }
         }

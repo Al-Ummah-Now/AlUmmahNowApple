@@ -76,6 +76,31 @@ final class ViewerFlowTests: XCTestCase {
         XCTAssertFalse(credit.exists)
     }
 
+    /// The font with vowel marks is offered under the tracks, off until picked, with its note.
+    @MainActor
+    func testSubtitleFontIsAChoiceUnderTheTracks() {
+        let app = launch("ar")
+        card(app).tap()
+        let menu = app.buttons["subtitles-menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 20))
+        menu.tap()
+        let marks = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "بالتشكيل")).firstMatch
+        XCTAssertTrue(marks.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertFalse(marks.isSelected)
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "تُضاف الحركات تلقائيًا"))
+                .firstMatch.exists, app.debugDescription)
+        marks.tap()
+        menu.tap()
+        app.buttons["العربية"].tap()
+        let cue = app.staticTexts["subtitle-cue"]
+        XCTAssertTrue(cue.waitForExistence(timeout: 5))
+        XCTAssertEqual(cue.label, "السلام عليكم ورحمة الله وبركاته.", "the text itself has no added marks")
+        // The choice is kept on the device: put the usual font back for the other tests.
+        menu.tap()
+        app.buttons["الخط المعتاد"].tap()
+    }
+
     @MainActor
     func testQualityMenuListsRenditionsAndSkipControlsMirror() {
         let app = launch("ar")

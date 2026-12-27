@@ -54,6 +54,10 @@
 "player.speed.normal" = "Normal";
 "player.subtitles" = "Subtitles";
 "player.subtitles.off" = "Off";
+"player.captionFont" = "Font";
+"player.captionFont.usual" = "Usual font";
+"player.captionFont.vowelMarks" = "With vowel marks (tashkeel)";
+"player.captionFont.vowelMarks.note" = "For Arabic subtitles. The marks are added automatically and can have mistakes.";
 "player.skipForward" = "Forward %@ seconds";
 "player.skipBack" = "Back %@ seconds";
 "player.error" = "This video can’t play right now. Check your connection and try again.";

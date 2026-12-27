@@ -5,6 +5,9 @@ public struct SubtitleCue: Hashable, Sendable {
     public var start: Double
     public var end: Double
     public var text: String
+    /// The parts of the text without its credit that the font with vowel marks may draw: Arabic words that are not Quran
+    /// text. Set for Arabic tracks (`WebVTT.markVowelRuns`).
+    var vowelMarkRuns: [Range<Int>] = []
 
     var quranCaption: QuranCaptionCredit { QuranCaptionCredit.splitQuranCredit(text) }
 
@@ -29,6 +32,19 @@ public enum WebVTT {
             if !text.isEmpty { cues.append(SubtitleCue(start: start, end: end, text: text)) }
         }
         return cues.sorted { $0.start < $1.start }
+    }
+
+    /// The cues with the parts the font with vowel marks may draw, for an Arabic track. The whole track at once: a verse
+    /// can run over several cues.
+    static func markVowelRuns(_ cues: [SubtitleCue], language: String) -> [SubtitleCue] {
+        guard CaptionVowelMarks.isArabic(language: language) else { return cues }
+        let captions = cues.map(\.quranCaption)
+        let runs = CaptionVowelMarks.runs(in: captions.map { .init(text: $0.text, credited: $0.credited) })
+        return zip(cues, runs).map { cue, runs in
+            var cue = cue
+            cue.vowelMarkRuns = runs
+            return cue
+        }
     }
 
     static func timestamp(_ raw: String) -> Double? {

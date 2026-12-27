@@ -80,6 +80,10 @@ public final class PlayerController {
     @ObservationIgnored public var onItemEnded: (@MainActor () -> Void)?
 
     public var qualityOptions: [PlayerQuality] { PlayerQuality.options(from: item?.resolutions ?? []) }
+    /// The choice of a font with vowel marks is offered with Arabic subtitles only.
+    var hasArabicSubtitles: Bool {
+        item?.subtitles.contains { CaptionVowelMarks.isArabic(language: $0.language) } ?? false
+    }
     public var currentChapter: Chapter? { item?.chapters.last { $0.startTime <= currentTime } }
 
     private let subtitleLoader: @Sendable (URL) async throws -> String
@@ -258,7 +262,7 @@ public final class PlayerController {
             do {
                 let text = try await loader(track.url)
                 guard !Task.isCancelled, let self, self.selectedSubtitleID == id else { return }
-                self.cueTimeline = CueTimeline(WebVTT.parse(text))
+                self.cueTimeline = CueTimeline(WebVTT.markVowelRuns(WebVTT.parse(text), language: track.language))
                 self.currentCue = self.cueTimeline.cue(at: self.currentTime)
             } catch {
                 AUNLog.player.error("Subtitle load failed: \(error)")

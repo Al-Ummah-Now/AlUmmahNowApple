@@ -1,5 +1,6 @@
 import AUNCoreBridge
 import AUNDesign
+import CoreText
 import SwiftUI
 
 /// Draws the current cue above the transport controls.
@@ -14,16 +15,26 @@ public struct SubtitleOverlay: View {
     #if !os(tvOS)
         @ScaledMetric(relativeTo: .callout) private var creditSize = 12
     #endif
+    /// `.callout` in points, for the font with vowel marks.
+    #if os(tvOS)
+        @ScaledMetric(relativeTo: .callout) private var textSize = 31
+    #elseif os(macOS)
+        @ScaledMetric(relativeTo: .callout) private var textSize = 12
+    #else
+        @ScaledMetric(relativeTo: .callout) private var textSize = 16
+    #endif
+    private let captionFont = CaptionFont.shared
 
     public init(controller: PlayerController) { self.controller = controller }
 
     public var body: some View {
         VStack {
             Spacer(minLength: 0)
-            if let caption = controller.currentCue?.quranCaption {
+            if let cue = controller.currentCue {
+                let caption = cue.quranCaption
                 VStack(alignment: .trailing, spacing: 2) {
                     if !caption.text.isEmpty {
-                        Text(caption.text)
+                        Text(cue.styled(caption.text, vowelMarks: vowelMarksFont))
                             .font(.callout.weight(.semibold))
                             .multilineTextAlignment(.center)
                             .foregroundStyle(.white)
@@ -52,6 +63,10 @@ public struct SubtitleOverlay: View {
         .padding(.horizontal)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .coordinateSpace(name: "subtitle-overlay")
+    }
+
+    private var vowelMarksFont: CTFont? {
+        captionFont.addsVowelMarks ? captionFont.face?.font(size: textSize) : nil
     }
 
     private var cueScrim: some View {
