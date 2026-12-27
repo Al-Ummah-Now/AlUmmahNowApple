@@ -340,9 +340,9 @@ case "${1:-}" in
     esac
     batch=$(uuidgen)
     export TEST_RUNNER_AUN_QA_UPLOAD_BATCH="${AUN_QA_UPLOAD_BATCH:-${batch:0:8}}"
-    # Each Studio test has 7 minutes. The viewer stage is one test with 10: on a cold CI simulator the first pass
-    # through the system sign-in sheet took over 3 minutes (runs 49910735178, 50513737261), which left no time for
-    # the one retry LiveQATestCase makes. A stage that writes nothing for 12 minutes is stuck outside a test (the
+    # Each test has 7 minutes, the two sign-in stages 10: on a cold CI simulator the first pass through the system
+    # sign-in sheet took over 3 minutes (viewer: runs 49910735178, 50513737261; Studio ran out at the password field:
+    # run 52116138520), which left no time for the one retry LiveQATestCase makes. A stage that writes nothing for 12 minutes is stuck outside a test (the
     # runner or the app never launched), where XCTest's allowance does not reach: stop it and say so, instead of
     # waiting for the step limit.
     STALL_LIMIT="${AUN_STALL_LIMIT:-720}"
@@ -352,7 +352,7 @@ case "${1:-}" in
       if [[ "$tests" == LiveQAViewerSignInTests ]]; then scheme=ViewerIOS; fi
       echo "Live QA stage: $tests"
       allowance=420
-      if [[ "$tests" == LiveQAViewerSignInTests ]]; then allowance=600; fi
+      if [[ "$tests" == LiveQA*SignInTests ]]; then allowance=600; fi
       export TEST_RUNNER_AUN_QA_ALLOWANCE=$allowance
       # Each stage is its own xcodebuild session, and the last stage left its app running in the foreground. The next
       # stage's first launch() then had to terminate an instance its own session never started, and on 2026-12-19
