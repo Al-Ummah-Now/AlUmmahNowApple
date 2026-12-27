@@ -7,6 +7,10 @@ struct TVPage {
         case id(String)
         case idPrefix(String)
         case label(en: String, ar: String)
+        /// The start of a label: a row also says its value or its count.
+        case labelPrefix(en: String, ar: String)
+        /// A button that says the same as the page's title.
+        case button(en: String, ar: String)
     }
 
     let index: Int
@@ -60,10 +64,15 @@ struct TVPage {
         ]
     }
 
+    /// Moves the remote onto what the step names, and leaves it there.
+    func reach(_ step: Step, in app: XCUIApplication, language: String) -> Bool {
+        focus(element(step, in: app, language: language), in: app)
+    }
+
     /// Opens the page. False when the remote could not reach it.
     func open(_ app: XCUIApplication, language: String) -> Bool {
         for step in steps {
-            guard focus(element(step, in: app, language: language), in: app) else { return false }
+            guard reach(step, in: app, language: language) else { return false }
             XCUIRemote.shared.press(.select)
             Self.pause(3)
         }
@@ -77,6 +86,12 @@ struct TVPage {
             case .id(let id): NSPredicate(format: "identifier == %@", id)
             case .idPrefix(let prefix): NSPredicate(format: "identifier BEGINSWITH %@", prefix)
             case .label(let english, let arabic): NSPredicate(format: "label == %@", language == "ar" ? arabic : english)
+            case .labelPrefix(let english, let arabic):
+                NSPredicate(format: "label BEGINSWITH %@", language == "ar" ? arabic : english)
+            case .button(let english, let arabic):
+                NSPredicate(
+                    format: "label == %@ AND elementType == %d", language == "ar" ? arabic : english,
+                    XCUIElement.ElementType.button.rawValue)
             }
         // A search field may hold the same words as the card it found.
         return app.descendants(matching: .any).matching(match)
