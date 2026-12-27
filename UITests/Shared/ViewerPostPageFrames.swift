@@ -8,7 +8,18 @@ enum ViewerPostPageFrames {
             .init(language: language, theme: theme, index: index, name: name)
         }
 
-        let app = launch(language, theme, ["-AUNFixtureNotifications", "YES"])
+        let list = ["-AUNFixtureNotifications", "YES"]
+        #if os(macOS)
+            // The page behind the list does not scroll, so the window ends between its rows.
+            let app = StoreScreenshot.launch(
+                language, theme,
+                extra: list + [
+                    "-AUNFixtureSignedIn", "YES", "-AUNWatchWindowHeight", "800",
+                    "-AUNWindowHeight", "\(Int(StoreScreenshot.viewerTrendingHeight))",
+                ])
+        #else
+            let app = launch(language, theme, list)
+        #endif
         ViewerNavigationFrames.open(app.buttons["notifications-bell"].firstMatch, in: app)
         let row = app.descendants(matching: .any)["notification-fixture-newPost"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), app.debugDescription)
