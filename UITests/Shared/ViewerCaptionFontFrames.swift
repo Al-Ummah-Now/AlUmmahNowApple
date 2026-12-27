@@ -28,6 +28,10 @@ enum ViewerCaptionFontFrames {
                 StoreScreenshot.capture(
                     app, test, .init(language: language, theme: theme, index: 79, name: "caption-font-choice"),
                     wholeScreen: true)
+                #if os(macOS)
+                    // An app ended with its menu open starts without a window
+                    app.typeKey(.escape, modifierFlags: [])
+                #endif
             }
             app.terminate()
         }
@@ -43,6 +47,7 @@ enum ViewerCaptionFontFrames {
             return StoreScreenshot.launch(language, theme, extra: ["-AUNOpenVideo", FixtureIDs.firstVideo] + extra)
         #else
             let app = StoreScreenshot.launch(language, theme, extra: extra)
+            if !app.windows.firstMatch.waitForExistence(timeout: 10) { app.typeKey("n", modifierFlags: .command) }
             ViewerNavigationFrames.open(app.buttons[language == "ar" ? "شاهد الآن" : "Watch now"].firstMatch, in: app)
             return app
         #endif
