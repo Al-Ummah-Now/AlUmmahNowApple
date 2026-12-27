@@ -210,17 +210,18 @@ struct ViewerSearchView: View {
                         filterPicker("duration", ["short", "medium", "long"], selection: $filters.duration)
                     }
                     filterPicker("language", ["en", "ar"], selection: $filters.language)
-                    Picker(l10n("viewer.filter.category"), selection: $filters.category) {
-                        Text(l10n("viewer.search.all")).tag(nil as String?)
-                        ForEach(categories, id: \.value) { category in
-                            Text(category.label.value(for: l10n.language, fallback: category.value)).tag(Optional(category.value))
-                        }
-                    }
+                    choice(
+                        "category",
+                        categories.map { ($0.label.value(for: l10n.language, fallback: $0.value), Optional($0.value)) },
+                        selection: $filters.category)
                     filterPicker("sort", ["relevance", "date", "popular"], selection: $filters.sort)
                     Toggle(l10n("viewer.filter.verified"), isOn: $filters.verified)
                     Button(l10n("viewer.filter.clear")) { filters = Self.noFilters }
                     Button(l10n("viewer.filter.apply")) { showingFilters = false }
                 }
+                #if os(tvOS)
+                    .buttonStyle(TVRowButtonStyle(fullWidth: true, raised: true))
+                #endif
                 .fanousRows()
             }
             .fanousListPage()
@@ -238,12 +239,23 @@ struct ViewerSearchView: View {
     }
 
     private func filterPicker(_ field: String, _ options: [String], selection: Binding<String?>) -> some View {
-        Picker(l10n("viewer.filter." + field), selection: selection) {
-            if field != "sort" { Text(l10n("viewer.search.all")).tag(nil as String?) }
-            ForEach(options, id: \.self) { option in
-                Text(l10n("viewer.filter." + field + "." + option)).tag(option == "relevance" ? nil : Optional(option))
+        choice(
+            field,
+            options.map { (l10n("viewer.filter." + field + "." + $0), $0 == "relevance" ? nil : Optional($0)) },
+            selection: selection)
+    }
+
+    /// One filter. All of them but the order start with All.
+    private func choice(_ field: String, _ options: [(title: String, value: String?)], selection: Binding<String?>) -> some View {
+        let all: [(title: String, value: String?)] = field == "sort" ? [] : [(l10n("viewer.search.all"), nil)]
+        let title = l10n("viewer.filter." + field)
+        #if os(tvOS)
+            return TVPickerRow(title, selection: selection, options: (all + options).map { .init($0.title, $0.value) })
+        #else
+            return Picker(title, selection: selection) {
+                ForEach(all + options, id: \.value) { Text($0.title).tag($0.value) }
             }
-        }
+        #endif
     }
 
     private static let noFilters = ViewerSearchQuery(text: "")

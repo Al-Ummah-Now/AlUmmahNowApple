@@ -112,8 +112,13 @@ struct ViewerMoreView: View {
                     .foregroundStyle(Fanous.textMuted)
                     .accessibilityHidden(true)
             }
+            #if os(tvOS)
+                TVRowChevron()
+            #endif
         }
-        .padding(.vertical, 5)
+        #if !os(tvOS)
+            .padding(.vertical, 5)
+        #endif
         .contentShape(Rectangle())
     }
 

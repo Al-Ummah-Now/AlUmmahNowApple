@@ -11,6 +11,15 @@ struct ViewerPlaylistPlayer: View {
     let queue: [String]
     let catalog: any CatalogServicing
 
+    /// On Apple TV the button with the focus grows, and its ring stands around it: room for both beside the number.
+    private static var rowSpacing: Double {
+        #if os(tvOS)
+            FanousScale.spacingXxxl
+        #else
+            FanousScale.spacingMd
+        #endif
+    }
+
     var body: some View {
         if queue.indices.contains(index) {
             VStack(spacing: FanousScale.spacingMd) {
@@ -18,14 +27,14 @@ struct ViewerPlaylistPlayer: View {
                     .id(index)
                 // One line where it fits, which leaves a phone on its side the most room for the video.
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: FanousScale.spacingMd) {
+                    HStack(spacing: Self.rowSpacing) {
                         previous
                         position
                         next
                     }
                     VStack(spacing: FanousScale.spacingMd) {
                         position
-                        HStack(spacing: FanousScale.spacingMd) {
+                        HStack(spacing: Self.rowSpacing) {
                             previous
                             next
                         }

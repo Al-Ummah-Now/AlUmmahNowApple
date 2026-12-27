@@ -93,12 +93,13 @@ struct ChannelPostPage: View {
                     VStack(alignment: .leading, spacing: 32) {
                         TVPageTitle(l10n("viewer.post.title"))
                         if let picture = post.picture { ThumbnailImage(url: picture).frame(maxWidth: 900) }
-                        Text(post.text).fanousFont(.tvBody).foregroundStyle(Fanous.textPrimary).focusable()
+                        Text(post.text).fanousFont(.tvBody).foregroundStyle(Fanous.textPrimary).tvReadingText()
                         if let date = post.date(l10n) {
                             Text(date).fanousFont(.tvBody).foregroundStyle(Fanous.textSecondary)
                         }
                         if let video = post.videoId {
                             Button(l10n("viewer.post.watchVideo")) { openVideo(video) }
+                                .buttonStyle(FanousButtonStyle(.secondary, textRole: .tvBody))
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
