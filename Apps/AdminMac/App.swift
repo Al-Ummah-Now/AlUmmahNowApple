@@ -13,7 +13,16 @@ final class AdminMacDelegate: NSObject, NSApplicationDelegate, UNUserNotificatio
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated { WindowCaptureGuard.install() }
-        if !AdminBootstrap.usesFixtures() { UNUserNotificationCenter.current().delegate = self }
+        if AdminBootstrap.usesFixtures() {
+            MainActor.assumeIsolated {
+                MacWindow.onceClosedForAutomation { path in
+                    let review = path.split(separator: "/").last.map(String.init) ?? ""
+                    Task { await Self.push?.handle(actionIdentifier: "", userInfo: ["reviewId": review]) }
+                }
+            }
+        } else {
+            UNUserNotificationCenter.current().delegate = self
+        }
     }
 
     func application(_ application: NSApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) {
@@ -34,7 +43,10 @@ final class AdminMacDelegate: NSObject, NSApplicationDelegate, UNUserNotificatio
     ) async {
         nonisolated(unsafe) let info = response.notification.request.content.userInfo
         let action = response.actionIdentifier
-        await Task { @MainActor in await Self.push?.handle(actionIdentifier: action, userInfo: info) }.value
+        await Task { @MainActor in
+            await Self.push?.handle(actionIdentifier: action, userInfo: info)
+            if action != UNNotificationDismissActionIdentifier { MacWindow.bringBack() }
+        }.value
     }
 
     nonisolated func userNotificationCenter(

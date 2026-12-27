@@ -221,6 +221,7 @@ struct QAReadCheckTests {
     }
 
     private func studioVideoReads(_ studio: NativeStudioService, channel: String, video: String) async {
+        await read("NativeStudioService.video") { try await studio.video(video, accountID: nil) }
         await read("NativeStudioService.videoStats") { try await studio.videoStats(videoID: video, period: period) }
         await read("NativeStudioService.retention") { try await studio.retention(videoID: video, period: period) }
         await list("NativeStudioService.captionJobs") { try await studio.captionJobs(videoID: video, channelID: channel) }

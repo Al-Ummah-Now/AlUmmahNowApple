@@ -33,10 +33,7 @@ final class ViewerAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-            let item = ViewerOpenedNotification.Item(userInfo: response.notification.request.content.userInfo)
-        else { return }
-        await MainActor.run { ViewerOpenedNotification.shared.open(item) }
+        await OpenedNotification.tapped(response)
     }
 
     nonisolated func userNotificationCenter(

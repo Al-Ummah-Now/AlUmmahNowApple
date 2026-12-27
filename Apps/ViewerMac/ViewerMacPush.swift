@@ -60,7 +60,7 @@ final class ViewerMacDelegate: NSObject, NSApplicationDelegate, UNUserNotificati
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if UserDefaults.standard.bool(forKey: "AUNUseFixtures") {
-            openOnceClosedForAutomation()
+            MacWindow.onceClosedForAutomation { OpenedNotification.shared.open(.init(action: $0)) }
         } else {
             UNUserNotificationCenter.current().delegate = self
         }
@@ -83,38 +83,12 @@ final class ViewerMacDelegate: NSObject, NSApplicationDelegate, UNUserNotificati
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {
-        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
-            let item = ViewerOpenedNotification.Item(userInfo: response.notification.request.content.userInfo)
-        else { return }
-        await MainActor.run { Self.open(item) }
+        await OpenedNotification.tapped(response)
     }
 
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         [.banner, .sound, .list]
-    }
-
-    @MainActor
-    private static func open(_ item: ViewerOpenedNotification.Item) {
-        ViewerOpenedNotification.shared.open(item)
-        // The app runs on with its windows closed. Opening it again, as a click on its Dock icon does, brings the main
-        // window back, and the notification waits for that.
-        guard !NSApp.windows.contains(where: { $0.canBecomeMain && ($0.isVisible || $0.isMiniaturized) }) else { return }
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: .init()) { _, error in
-            if let error { AUNLog.network.error("The viewer's window did not open: \(error)") }
-        }
-    }
-
-    /// `-AUNOpenNotificationOnceClosed <path>` stands in for a tap while no window is open, for UI automation.
-    private func openOnceClosedForAutomation() {
-        guard let action = UserDefaults.standard.string(forKey: "AUNOpenNotificationOnceClosed") else { return }
-        Task { @MainActor in
-            for await _ in NotificationCenter.default.notifications(named: NSWindow.willCloseNotification).map({ _ in () }) {
-                try? await Task.sleep(for: .seconds(1))
-                Self.open(.init(action: action))
-                return
-            }
-        }
     }
 }

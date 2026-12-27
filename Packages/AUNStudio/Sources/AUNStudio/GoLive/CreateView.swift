@@ -9,6 +9,8 @@
 
         @Environment(\.l10n) private var l10n
         @Environment(\.liveCapture) private var liveCapture
+        @Environment(\.openURL) private var openURL
+        @Environment(StudioWindowState.self) private var window
         @Environment(\.horizontalSizeClass) private var width
         let session: StudioSession
         let activeUploads: Int
@@ -66,6 +68,7 @@
                     .studioNavigationBar(large: width != .regular)
             }
             .task(id: session.channel?.id) { await load() }
+            .task(id: window.linkSerial) { openLinked() }
             .refreshable { await load() }
             .confirmationDialog(chosen?.title ?? "", isPresented: isChoosing, titleVisibility: .visible, presenting: chosen) {
                 stream in
@@ -83,6 +86,12 @@
         private func load() async {
             guard session.showsLive, let channel = session.channel?.id else { return }
             await streams.load(session.services.liveStudio, channelID: channel)
+        }
+
+        /// The stream a notification is about, unless one is on air.
+        private func openLinked() {
+            guard let linked = window.takeStream(for: session.channel?.id) else { return }
+            if live?.isOnAir == true { openURL(linked.page) } else { open(linked.stream) }
         }
 
         private func open(_ stream: StudioLiveStream) {

@@ -71,6 +71,7 @@ public struct StudioRootView: View {
             guard case .studio(let link) = AppLink.parse(url) else { return }
             Task { await window.open(link, in: session) }
         }
+        .opensSystemNotifications(session: session, window: window)
         .updatesStudioWidgets(session)
     }
 }
@@ -138,7 +139,6 @@ struct ChannelGate<Content: View>: View {
         @Environment(\.fanous) private var theme
         @Environment(\.horizontalSizeClass) private var horizontalSizeClass
         let session: StudioSession
-        @State private var showingAccounts = false
         @State private var tab: Tab = .home
         @State private var history = StudioNavigationHistory<Tab>(.home)
 
@@ -151,7 +151,7 @@ struct ChannelGate<Content: View>: View {
         var body: some View {
             tabs
                 .safeAreaInset(edge: .top, spacing: 0) { AccountStateBanner(session: session) }
-                .sheet(isPresented: $showingAccounts) { AccountsView(session: session) }
+                .sheet(isPresented: window.accountsBinding) { AccountsView(session: session) }
                 .task(id: window.linkSerial) {
                     guard let section = window.linkedSection else { return }
                     if section == .permissions {
@@ -265,7 +265,8 @@ struct ChannelGate<Content: View>: View {
                     .toolbarTitleDisplayMode(pad ? .inline : .inlineLarge)
                     .toolbar {
                         StudioToolbar(
-                            title: title, session: session, showingAccounts: $showingAccounts, navigation: navigationActions)
+                            title: title, session: session, showingAccounts: window.accountsBinding,
+                            navigation: navigationActions)
                     }
                     .studioNavigationBar(large: !pad)
                     .fanousBottomEdge(corner: pad ? 12 : 0)
@@ -371,7 +372,6 @@ struct ChannelGate<Content: View>: View {
         let session: StudioSession
         @State private var section: StudioSection? = StudioSection.initial()
         @State private var history = StudioNavigationHistory<StudioSection>(StudioSection.initial())
-        @State private var showingAccounts = false
         @State private var confirmsLiveEnd = false
         @State private var encodes = EncodeQueue(
             outputDirectory: URL.moviesDirectory.appending(path: "\(AppBrand.current.name.en) Studio"))
@@ -382,7 +382,7 @@ struct ChannelGate<Content: View>: View {
                 // stack, not a list inset: the inset drew a scroll-edge divider under the card in one language only, and
                 // put the card against the title bar. Here it has the same gap above as at its sides, in every language.
                 VStack(spacing: 0) {
-                    IdentityMenu(session: session, showingAccounts: $showingAccounts, style: .sidebar)
+                    IdentityMenu(session: session, showingAccounts: window.accountsBinding, style: .sidebar)
                         .padding([.horizontal, .top], FanousScale.spacingSm)
                         .padding(.bottom, FanousScale.spacingSm)
                     List(sections) { item in
@@ -442,7 +442,7 @@ struct ChannelGate<Content: View>: View {
                     .toolbar {
                         FanousSidebarToggle()
                         StudioToolbar(
-                            title: l10n((section ?? .home).titleKey), session: session, showingAccounts: $showingAccounts,
+                            title: l10n((section ?? .home).titleKey), session: session, showingAccounts: window.accountsBinding,
                             navigation: navigationActions)
                     }
                     .modifier(HidesWindowTitle())
@@ -461,7 +461,7 @@ struct ChannelGate<Content: View>: View {
             // (AutomationWindow), which a higher minimum would stretch.
             .frame(minWidth: 960, minHeight: 520)
             .guardsLiveStream(of: session, confirmsEnd: $confirmsLiveEnd) { navigate(to: .live) }
-            .sheet(isPresented: $showingAccounts) { AccountsView(session: session) }
+            .sheet(isPresented: window.accountsBinding) { AccountsView(session: session) }
             .task(id: window.linkSerial) {
                 guard let linked = window.linkedSection else { return }
                 let target = Self.section(for: linked)

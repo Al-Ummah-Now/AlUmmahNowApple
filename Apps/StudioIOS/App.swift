@@ -38,6 +38,13 @@ final class StudioAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         StudioBootstrap.liveTransfer.handleBackgroundEvents { completion() }
     }
 
+    /// A tap on a notification opens what it is about (StudioRootView).
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
+    ) async {
+        await OpenedNotification.tapped(response)
+    }
+
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {

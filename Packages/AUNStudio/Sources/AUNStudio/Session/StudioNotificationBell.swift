@@ -11,8 +11,8 @@
         let session: StudioSession
         @State private var badge = NotificationBadge()
         @State private var showingInbox = false
-        /// A team page to open once the inbox is closed: one sheet cannot open over another that is closing.
-        @State private var afterInbox: TeamLink?
+        /// What to open once the inbox is closed: one sheet cannot open over another that is closing.
+        @State private var afterInbox: OpenedNotification.Item?
 
         var body: some View {
             NotificationBellButton(unseenCount: badge.unseenCount) { showingInbox = true }
@@ -22,10 +22,13 @@
                     else { return }
                     badge = counts
                 }
+                .onChange(of: window.readBadge) { _, counts in if let counts { badge = counts } }
+                .onChange(of: showingInbox) { _, isOpen in window.inboxOpen = isOpen }
+                .onChange(of: window.inboxOpen) { _, isOpen in if !isOpen { showingInbox = false } }
                 .sheet(isPresented: $showingInbox, onDismiss: openAfterInbox) {
                     NotificationsSheetView(
                         service: session.services.notifications, quietHoursEnabled: session.shows(.quietHours),
-                        onOpenItem: openItem
+                        onOpenItem: { afterInbox = $0 }
                     ) { badge = $0 }
                     #if os(macOS)
                         .frame(minWidth: 640, minHeight: 600)
@@ -35,25 +38,9 @@
         }
 
         private func openAfterInbox() {
-            guard let link = afterInbox else { return }
+            guard let item = afterInbox else { return }
             afterInbox = nil
-            Task { await window.open(link, in: session) }
-        }
-
-        private func openItem(_ target: String) {
-            let base = session.services.environment.webBaseURL
-            guard let url = URL(string: target, relativeTo: base)?.absoluteURL, url.scheme == "https" else { return }
-            if let link = TeamLink(url, host: base.host()) {
-                afterInbox = link
-            } else if case .studio(let link) = AppLink.parse(url), url.host() == base.host() {
-                if link.section == .permissions, let id = link.channelID {
-                    afterInbox = .team(channelID: id)
-                    return
-                }
-                Task { await window.open(link, in: session) }
-            } else {
-                openURL(url)
-            }
+            Task { await window.open(item, in: session, language: l10n.language) { openURL($0) } }
         }
     }
 #endif

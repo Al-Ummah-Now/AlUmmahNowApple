@@ -28,25 +28,6 @@ enum TeamSheet: Identifiable, Equatable {
     }
 }
 
-/// A team address in a notification (`/settings/channel/<id>/team`, `/settings/channel-invites`), which the web answers
-/// on its own settings pages.
-enum TeamLink: Equatable {
-    case team(channelID: String)
-    case invitations
-
-    init?(_ url: URL, host: String?) {
-        guard url.scheme == "https", let host, url.host() == host else { return nil }
-        var parts = url.pathComponents.filter { $0 != "/" }
-        if let first = parts.first, AppLanguage(rawValue: first) != nil { parts.removeFirst() }
-        switch parts.count {
-        case 2 where parts == ["settings", "channel-invites"]: self = .invitations
-        case 4 where parts[0] == "settings" && parts[1] == "channel" && parts[3] == "team":
-            self = .team(channelID: parts[2])
-        default: return nil
-        }
-    }
-}
-
 extension View {
     func teamSheets(session: StudioSession) -> some View { modifier(TeamSheets(session: session)) }
 }

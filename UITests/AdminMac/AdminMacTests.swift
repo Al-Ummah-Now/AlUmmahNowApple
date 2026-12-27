@@ -61,4 +61,16 @@ final class AdminMacTests: XCTestCase {
         XCTAssertTrue(row(app, "fx-risk").waitForExistence(timeout: 30))
         XCTAssertTrue(app.descendants(matching: .any)["بانتظارك"].firstMatch.exists)
     }
+
+    /// An alert tapped while the window is closed brings it back, on the review.
+    @MainActor
+    func testAnAlertOpensItsReviewWithTheWindowClosed() {
+        for language in ["en", "ar"] {
+            let app = launch(language, extra: ["-AUNOpenNotificationOnceClosed", "/moderation/review/fx-risk"])
+            XCTAssertTrue(row(app, "fx-risk").waitForExistence(timeout: 30), app.debugDescription)
+            app.typeKey("w", modifierFlags: .command)
+            XCTAssertTrue(app.buttons["approve"].waitForExistence(timeout: 30), app.debugDescription)
+            app.terminate()
+        }
+    }
 }
