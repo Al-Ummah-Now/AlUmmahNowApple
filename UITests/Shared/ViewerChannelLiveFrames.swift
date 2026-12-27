@@ -35,6 +35,8 @@ enum ViewerChannelLiveFrames {
         let sections = launch(
             language, theme,
             channel + ["-AUNFixtureChannelLive", "live", "-AUNFixtureHomeSections", "YES"])
+        XCTAssertTrue(
+            any(sections, "viewer-channel-tab-home").waitForExistence(timeout: 30), sections.debugDescription)
         let card = any(sections, "live-card-\(FixtureIDs.live)")
         reveal(card, in: sections)
         XCTAssertFalse(any(sections, "channel-live-now").exists, sections.debugDescription)
@@ -111,9 +113,6 @@ enum ViewerChannelLiveFrames {
     }
 
     private static func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        #if !os(tvOS)
-            XCTAssertTrue(any(app, "viewer-channel-tab-home").waitForExistence(timeout: 30), app.debugDescription)
-        #endif
         for _ in 0..<14 {
             if element.waitForExistence(timeout: 2), element.isHittable, isWhole(element, in: app) { return }
             #if os(tvOS)

@@ -181,7 +181,9 @@ jobs:
           pattern: store-screenshots-viewer-ios-*
           merge-multiple: true
           path: build/screenshots/viewer-ios
+      # One test (inputs.test) records only its own frames.
       - name: Verify the four device and language sets
+        if: inputs.test == ''
         run: |
           python3 - <<'PYTHON'
           from pathlib import Path
