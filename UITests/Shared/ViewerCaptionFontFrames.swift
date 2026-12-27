@@ -35,7 +35,11 @@ enum ViewerCaptionFontFrames {
 
     private static func open(_ language: String, _ theme: String, caption: String, marks: Bool) -> XCUIApplication {
         let extra = ["-AUNFixtureArabicCaption", caption, "-AUNCaptionVowelMarks", marks ? "YES" : "NO"]
-        #if os(iOS)
+        #if os(tvOS)
+            let app = StoreScreenshot.launch(language, theme, extra: extra)
+            ViewerNavigationFrames.open(app.buttons["hero"], in: app)
+            return app
+        #elseif os(iOS)
             return StoreScreenshot.launch(language, theme, extra: ["-AUNOpenVideo", FixtureIDs.firstVideo] + extra)
         #else
             let app = StoreScreenshot.launch(language, theme, extra: extra)
@@ -85,7 +89,9 @@ enum ViewerCaptionFontFrames {
     }
 
     private static func expectCue(_ app: XCUIApplication) {
-        let cue = app.staticTexts["subtitle-cue"].firstMatch
+        // On the Mac the player's own identifier covers the ones inside it
+        let named = NSPredicate(format: "identifier IN {'subtitle-cue', 'player'}")
+        let cue = app.staticTexts.matching(named).firstMatch
         XCTAssertTrue(cue.waitForExistence(timeout: 20), app.debugDescription)
     }
 
