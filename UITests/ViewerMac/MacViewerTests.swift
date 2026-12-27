@@ -62,6 +62,29 @@ final class MacViewerTests: XCTestCase {
             app.descendants(matching: .any)["post-post-2"].firstMatch.waitForExistence(timeout: 30), app.debugDescription)
     }
 
+    /// A tap on a system notification: with the window open, and with every window closed.
+    @MainActor
+    func testASystemNotificationOpensItsPost() {
+        for (language, argument) in [
+            ("en", "-AUNOpenNotification"), ("ar", "-AUNOpenNotification"), ("en", "-AUNOpenNotificationOnceClosed"),
+        ] {
+            let app = XCUIApplication()
+            app.launchArguments = [
+                "-AUNUseFixtures", "YES", "-AUNLanguage", language, "-ApplePersistenceIgnoreState", "YES",
+                "-AUNFixtureSignedIn", "YES", argument, "/post/post-2",
+            ]
+            app.launch()
+            if argument.hasSuffix("OnceClosed") {
+                XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 30), app.debugDescription)
+                app.typeKey("w", modifierFlags: .command)
+            }
+            XCTAssertTrue(
+                app.descendants(matching: .any)["post-post-2"].firstMatch.waitForExistence(timeout: 30),
+                "\(language) \(argument): \(app.debugDescription)")
+            app.terminate()
+        }
+    }
+
     @MainActor
     func testVideoOpensInItsOwnWindow() {
         let app = launch("en")

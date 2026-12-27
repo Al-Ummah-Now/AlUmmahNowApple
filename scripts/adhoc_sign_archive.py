@@ -3,9 +3,13 @@
 
     python3 scripts/adhoc_sign_archive.py <archive> <xcodebuild args...>
     python3 scripts/adhoc_sign_archive.py --without-app-groups <archive> <xcodebuild args...>
+    python3 scripts/adhoc_sign_archive.py --without-push <archive> <xcodebuild args...>
     python3 scripts/adhoc_sign_archive.py --check <archive> <exported .app>
 
 --without-app-groups signs everything without its App Group: Studio without its widgets (scripts/release.sh).
+
+--without-push signs everything without Push Notifications: the Mac viewer while Apple has not turned them on for its
+app ID (scripts/release-export.sh).
 
 --check (the release dry run) fails unless every bundle of the exported app kept the entitlement keys of its archived
 counterpart and is signed with a distribution identity, not a development one.
@@ -38,6 +42,9 @@ VARIABLE = re.compile(r"\$[({]([A-Za-z_][A-Za-z0-9_]*)(?::[^)}]*)?[)}]")
 APP_CLIP = "com.apple.product-type.application.on-demand-install-capable"
 ON_DEMAND = "com.apple.developer.on-demand-install-capable"
 APP_GROUPS = "com.apple.security.application-groups"
+# What each option leaves out. Push Notifications has one name on the Mac and one everywhere else.
+WITHOUT = {"--without-app-groups": (APP_GROUPS,),
+           "--without-push": ("com.apple.developer.aps-environment", "aps-environment")}
 CODE_SUFFIXES = (".app", ".appex", ".framework", ".xpc", ".dylib")
 
 
@@ -166,9 +173,9 @@ def check(archive, exported):
 def main(argv):
     if argv[:1] == ["--check"] and len(argv) == 3:
         return check(argv[1], argv[2])
-    without_groups = argv[:1] == ["--without-app-groups"]
-    if without_groups:
-        argv = argv[1:]
+    left_out = ()
+    if argv[:1] and argv[0] in WITHOUT:
+        left_out, argv = WITHOUT[argv[0]], argv[1:]
     if len(argv) < 2:
         print(__doc__, file=sys.stderr)
         return 2
@@ -194,8 +201,8 @@ def main(argv):
         if entitlements:
             with open(entitlements, "rb") as f:
                 expanded = processed_entitlements(plistlib.load(f), settings)
-            if without_groups:
-                expanded.pop(APP_GROUPS, None)
+            for key in left_out:
+                expanded.pop(key, None)
             out = os.path.join(work, name + ".plist")
             with open(out, "wb") as f:
                 plistlib.dump(expanded, f)

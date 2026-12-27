@@ -123,6 +123,14 @@ import Foundation
         public static func hex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined() }
         // swiftlint:enable display_format
 
+        #if os(macOS)
+            /// Whether this build was signed with Push Notifications. Without it macOS gives no token.
+            public static var isSignedForPush: Bool {
+                guard let task = SecTaskCreateFromSelf(nil) else { return false }
+                return SecTaskCopyValueForEntitlement(task, "com.apple.developer.aps-environment" as CFString, nil) != nil
+            }
+        #endif
+
         public func requestAuthorization() async -> Bool {
             guard let center else { return false }
             do {

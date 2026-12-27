@@ -233,6 +233,22 @@ case "${1:-}" in
   mac)
     xcodebuild test "${COMMON[@]}" -scheme ViewerMac -destination "platform=macOS" "${ADHOC[@]}"
     check_names
+    # Archives the app as a release does up to the export, with Push Notifications, then without, as a release does when
+    # Apple has not turned them on for its app ID (settle_push in scripts/release-export.sh).
+    ARCHIVE="$DERIVED/ViewerMac-push.xcarchive"
+    APP="$ARCHIVE/Products/Applications/ViewerMac.app"
+    rm -rf "$ARCHIVE" "$ARCHIVE.entitlements"
+    RELEASE=("${COMMON[@]/#Debug/Release}" -scheme ViewerMac -destination "generic/platform=macOS"
+             DEVELOPMENT_TEAM=ABCDE12345 MARKETING_VERSION=1.2.3 CURRENT_PROJECT_VERSION=1020300)
+    xcodebuild archive "${RELEASE[@]}" -archivePath "$ARCHIVE" "${UNSIGNED[@]}" -quiet
+    python3 scripts/adhoc_sign_archive.py "$ARCHIVE" "${RELEASE[@]}"
+    codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q aps-environment
+    python3 scripts/adhoc_sign_archive.py --without-push "$ARCHIVE" "${RELEASE[@]}"
+    codesign --verify --deep --strict "$APP"
+    if codesign -d --entitlements - --xml "$APP" 2>/dev/null | grep -q aps-environment; then
+      echo "ViewerMac kept Push Notifications"; exit 1
+    fi
+    rm -rf "$ARCHIVE"
     ;;
   brand)
     # Compiles one brand's Viewer and Studio apps as a release build does (QA configuration, unsigned) and checks that

@@ -124,6 +124,8 @@
             }
             // A page to open at launch (`-AUNOpenChannel <id>`), for UI automation.
             .task { if let destination = ViewerDestination.launch() { open(destination) } }
+            .task { ViewerOpenedNotification.shared.openForAutomation() }
+            .opensSystemNotifications(core: core, open: open) { badge = $0 }
             // Again after every sign-in and sign-out.
             .task(id: session.generation) {
                 if !session.isSignedIn, selection == "library" { selection = "home" }
@@ -189,13 +191,8 @@
         }
 
         private func openNotification(_ action: String) {
-            switch ViewerNotificationTarget(
-                action: action, site: core.environment.webBaseURL, language: l10n.language)
-            {
-            case .screen(let destination): open(destination)
-            case .page(let url): openURL(url)
-            case nil: AUNLog.network.error("A notification without a page")
-            }
+            ViewerNotificationTarget.open(
+                action, site: core.environment.webBaseURL, language: l10n.language, screen: open, page: { openURL($0) })
         }
 
         private func openLibrary(_ route: LibraryRoute?) {
@@ -255,6 +252,8 @@
                 \.openViewerDestination, OpenViewerDestination { openWindow(id: ViewerRootView.watchWindowID, value: $0) }
             )
             .environment(\.channelLive, core.live)
+            // It can be the only open window.
+            .opensSystemNotifications(core: core) { openWindow(id: ViewerRootView.watchWindowID, value: $0) }
             .frame(minWidth: 860, minHeight: 480)
             // The window title in the app's language («الأمة الآن»), not the system's bundle name.
             .navigationTitle(l10n("app.name"))

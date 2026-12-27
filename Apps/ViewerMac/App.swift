@@ -7,10 +7,12 @@ import SwiftUI
 
 @main
 struct ViewerMacApp: App {
+    @NSApplicationDelegateAdaptor(ViewerMacDelegate.self) private var delegate
     @State private var settings = AppSettings()
     @State private var siteTheme = SiteThemeStore.live()
     private let core: CoreBridge
     private let session: ViewerSession
+    private let push: ViewerMacPush
 
     init() {
         // The window chrome in the app's language: in Arabic the traffic lights, title and toolbar mirror, and the
@@ -29,8 +31,15 @@ struct ViewerMacApp: App {
                 authenticator: fixtures ? FixtureWebAuthenticator() as any WebAuthenticating : SystemWebAuthenticator())
         }
         self.session = session
-        core = CoreViewerDuplicateBootstrap.install(
+        let core = CoreViewerDuplicateBootstrap.install(
             in: ViewerBootstrap.makeCore(telemetry: telemetry, auth: session.auth), fixtures: fixtures)
+        self.core = core
+        push = MainActor.assumeIsolated {
+            let push = ViewerMacPush(core: core, language: AppSettings().language, fixtures: fixtures)
+            ViewerMacDelegate.push = push
+            session.onBeforeSignOut = { await push.signingOut(bearerToken: $0) }
+            return push
+        }
     }
 
     var body: some Scene {
@@ -41,6 +50,8 @@ struct ViewerMacApp: App {
                 }
                 .fanousRoot(settings, siteTheme: siteTheme)
                 .environment(settings)
+                .task(id: session.generation) { await push.sync() }
+                .onChange(of: settings.language) { _, language in Task { await push.use(language) } }
         }
         // Fits a 1280x800 screen, so the first rail is on screen in a fresh window.
         .defaultSize(width: AutomationWindow.width(1100), height: AutomationWindow.height(700))
