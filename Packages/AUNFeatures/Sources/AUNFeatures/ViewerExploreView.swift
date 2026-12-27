@@ -191,6 +191,9 @@ struct ExploreVideosView: View {
 
     var body: some View {
         List {
+            #if os(tvOS)
+                TVPageTitle(title)
+            #endif
             if !items.isEmpty {
                 Section {
                     ViewerPosterGrid {
@@ -217,7 +220,7 @@ struct ExploreVideosView: View {
             .fanousRows()
         }
         .fanousListPage()
-        .navigationTitle(title)
+        .barTitle(title)
         .task(id: revision) {
             loading = true
             failed = false

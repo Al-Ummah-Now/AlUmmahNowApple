@@ -73,6 +73,7 @@ struct ChannelPostPage: View {
                 #else
                     // Apple TV reads: the whole text and the picture, and the post's video.
                     VStack(alignment: .leading, spacing: 32) {
+                        TVPageTitle(l10n("viewer.post.title"))
                         if let picture = post.picture { ThumbnailImage(url: picture).frame(maxWidth: 900) }
                         Text(post.text).fanousFont(.tvBody).foregroundStyle(Fanous.textPrimary).focusable()
                         if let date = post.date(l10n) {
@@ -90,7 +91,7 @@ struct ChannelPostPage: View {
             .frame(maxWidth: .infinity)
         }
         .fanousPage()
-        .navigationTitle(l10n("viewer.post.title"))
+        .barTitle(l10n("viewer.post.title"))
         #if os(iOS) || os(macOS)
             .fanousHeaderBar()
         #endif

@@ -34,18 +34,8 @@ private struct SheetCloseButton: ViewModifier {
                 sheetBar(content)
             }
         #elseif os(tvOS)
-            // On the page, not in the navigation bar: the bar draws its own button there whatever the style, white text
-            // on a pale pill in light mode. The theme's secondary button reads in both modes and draws its focus ring.
-            content.safeAreaInset(edge: .top, spacing: 0) {
-                HStack {
-                    Button(title, action: close)
-                        .buttonStyle(FanousButtonStyle(.secondary, size: .tenFoot))
-                        .accessibilityIdentifier(id)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, FanousScale.spacingLg)
-                .padding(.vertical, FanousScale.spacingSm)
-            }
+            // The page has its own Close under its title (`DuplicatesView`): one held here stayed over what scrolled.
+            content
         #else
             content.toolbar {
                 ToolbarItem(placement: .cancellationAction) {

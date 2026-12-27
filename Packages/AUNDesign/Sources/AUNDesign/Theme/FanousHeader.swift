@@ -199,7 +199,8 @@ private struct FanousHeaderBar: ViewModifier {
                 .background(DarkTitlebar(text: NSColor(Color(theme.parts.navText))).frame(width: 0, height: 0))
                 .safeAreaInset(edge: .top, spacing: 0) { FanousHeaderEdge() }
         #else
-            content.safeAreaInset(edge: .top, spacing: 0) { FanousHeaderEdge() }
+            // Apple TV has no header: the page's own title scrolls (`TVPageTitle`), and an edge would stay over it.
+            content
         #endif
     }
 }
