@@ -27,6 +27,9 @@ everything unsigned until these exist, and each one unlocks its step on the next
 `net.alummahnow.viewer`, `net.alummahnow.viewer.tv`, `net.alummahnow.viewer.mac`, `net.alummahnow.studio`,
 `net.alummahnow.studio.mac`, plus the same IDs with `.qa`.
 
+Push Notifications has to be on for the viewer (iPhone and Mac) and Studio (iPhone and Mac), with and without `.qa`. Until
+it is on for `net.alummahnow.viewer.mac`, the Mac viewer ships without notifications (`docs/RELEASING.md`).
+
 Admin (staff only, TestFlight internal): `net.alummahnow.admin`, `net.alummahnow.admin.mac` and the `.qa` ids, each
 with Push Notifications and Time Sensitive Notifications, App Store Connect records and an APNs `.p8` key. Full list:
 `docs/RELEASING.md`, "Releasing Al Ummah Now Admin".
