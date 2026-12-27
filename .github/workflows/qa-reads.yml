@@ -1,0 +1,33 @@
+name: QA read check
+# Every read of the viewer, Studio and Admin apps, asked of the QA sites through the apps' own services as the seeded
+# accounts (QAReadCheckTests.swift). No simulator. It runs on main and by hand (ci.yml), and before a release publishes
+# anything (release.yml, admin-release.yml); never on a pull request. Reads only. The log is public: the script takes
+# the tokens out, and the check prints names of calls and fields, never an answer.
+on:
+  workflow_call:
+    secrets:
+      QA_SEED_PASSWORD: {required: true}
+  workflow_dispatch:
+permissions: {contents: read}
+env:
+  XCODE_VERSION: "27.1"
+jobs:
+  reads:
+    name: every read against QA
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Xcode ${{ env.XCODE_VERSION }}
+        run: sudo xcode-select -s "/Applications/Xcode_$XCODE_VERSION.app" && xcodebuild -version && xcrun swift --version
+      # Built before anything signs in: the build runs without a secret and the tokens stay fresh.
+      - run: swift build --package-path Packages/AUNCoreBridge --build-tests
+      - name: Read everything from QA
+        env:
+          QA_SEED_PASSWORD: ${{ secrets.QA_SEED_PASSWORD }}
+        run: |
+          set -o pipefail
+          python3 scripts/qa_read_check.py swift test --skip-build --package-path Packages/AUNCoreBridge \
+            --filter QAReadCheckTests | tee "$RUNNER_TEMP/qa-reads.log"
+          # Skipped tests end green: the check must have said how many reads it made.
+          grep -q "^QA read check: " "$RUNNER_TEMP/qa-reads.log" || { echo "::error::The read check did not run"; exit 1; }

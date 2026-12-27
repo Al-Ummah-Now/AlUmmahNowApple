@@ -13,7 +13,13 @@ struct AdminSummary: Decodable {
             let box = try decoder.container(keyedBy: Keys.self)
             asOf = try? box.decodeIfPresent(Date.self, forKey: .asOf)
             switch try box.decode(String.self, forKey: .state) {
-            case "ok": part = (try? Value(from: decoder)).map(AdminPart.ok) ?? .unavailable
+            case "ok":
+                do {
+                    part = .ok(try Value(from: decoder))
+                } catch {
+                    UnreadableAnswers.note(Value.self, error)
+                    part = .unavailable
+                }
             case "forbidden": part = .forbidden
             default: part = .unavailable
             }

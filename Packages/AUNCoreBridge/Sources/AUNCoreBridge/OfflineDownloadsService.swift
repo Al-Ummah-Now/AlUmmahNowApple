@@ -238,6 +238,7 @@ public struct NativeOfflineDownloadsService: OfflineDownloadsServicing {
         do {
             return try JSONDecoder().decode(type, from: data)
         } catch {
+            UnreadableAnswers.note(type, error)
             throw CoreError.decoding
         }
     }

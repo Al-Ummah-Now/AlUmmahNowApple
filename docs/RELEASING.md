@@ -26,6 +26,7 @@ hides another's result, and a job that cannot sign or upload fails with an `::er
 | Job | Does | Needs (else unsigned / skipped, with a notice) |
 |---|---|---|
 | `verify` | version from the tag; table of App Store Connect app records, missing ones marked (`scripts/asc_app_records.py`, read-only) | the API key secrets for the table |
+| `qa-reads` | every read of the viewer, Studio and Admin apps against QA, through the apps' own services; a mistake stops the builds, the listings and the release (`qa-reads.yml`; Admin releases too) | `QA_SEED_PASSWORD` |
 | `build` StudioIOS, ViewerIOS (Release, QA) | archive, distribution signing at export (below), upload to App Store Connect → TestFlight (iPhone + iPad) | `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` + the app record |
 | `build` ViewerTV (Release, QA) | the same for Apple TV → TestFlight (tvOS) | the four secrets above + the app record |
 | `build` ViewerMac, StudioMac (Release, QA) | Mac App Store build → App Store Connect → TestFlight for Mac | the four secrets above + the app record |

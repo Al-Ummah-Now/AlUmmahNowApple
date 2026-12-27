@@ -122,6 +122,11 @@ struct AdminHTTP: Sendable {
     }
 
     static func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
-        do { return try decoder.decode(Envelope<T>.self, from: data).result } catch { throw CoreError.decoding }
+        do {
+            return try decoder.decode(Envelope<T>.self, from: data).result
+        } catch {
+            UnreadableAnswers.note(type, error)
+            throw CoreError.decoding
+        }
     }
 }

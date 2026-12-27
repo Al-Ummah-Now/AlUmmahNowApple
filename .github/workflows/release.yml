@@ -103,8 +103,18 @@ jobs:
           path: store/apple/*/metadata/*/release_notes.txt
           if-no-files-found: error
 
-  build:
+  # Nothing is uploaded or published until every read of the apps works against QA (qa-reads.yml).
+  qa-reads:
     needs: verify
+    if: needs.verify.outputs.release == 'true'
+    uses: ./.github/workflows/qa-reads.yml
+    secrets:
+      QA_SEED_PASSWORD: ${{ secrets.QA_SEED_PASSWORD }}
+
+  build:
+    needs: [verify, qa-reads]
+    # A run by hand uploads nothing, so it goes without the check.
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.qa-reads.result == 'success' || needs.verify.outputs.release != 'true') }}
     name: ${{ matrix.scheme }} ${{ matrix.config }}
     runs-on: xcode-27
     timeout-minutes: 90
@@ -150,7 +160,7 @@ jobs:
 
   # The GitHub release: what's new in each app, no downloads (every app comes from the App Store or TestFlight).
   publish:
-    needs: [verify, notes]
+    needs: [verify, notes, qa-reads]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions: {contents: write}
@@ -173,8 +183,8 @@ jobs:
   # TestFlight's What to Test on the builds this run uploaded. Apart from the builds, so a failure here is red but never
   # loses or repeats an upload; re-running it is safe.
   what-to-test:
-    needs: [verify, notes, build]
-    if: ${{ !cancelled() && needs.notes.result == 'success' }}
+    needs: [verify, notes, qa-reads, build]
+    if: ${{ !cancelled() && needs.notes.result == 'success' && needs.qa-reads.result == 'success' }}
     name: TestFlight What to Test
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -191,7 +201,7 @@ jobs:
   # The listing's App Information half: categories and age rating answers from store/apple/age-rating.json for every
   # record that exists (scripts/asc_store_info.py), read back and printed. Same as the Category and age rating workflow.
   listings-info:
-    needs: verify
+    needs: [verify, qa-reads]
     if: needs.verify.outputs.release == 'true'
     name: listing category and age rating
     runs-on: ubuntu-latest
@@ -204,9 +214,9 @@ jobs:
   # version being released. Never submits for review. App Privacy answers are entered by hand (store/apple/app-privacy.md); categories and age
   # rating are set by listings-info.
   listings:
-    needs: [verify, notes, build]
+    needs: [verify, notes, qa-reads, build]
     # Texts and screenshots only, no binary: they do not wait for every build to pass.
-    if: ${{ !cancelled() && needs.notes.result == 'success' && needs.verify.outputs.listings != '{"include":[]}' }}
+    if: ${{ !cancelled() && needs.notes.result == 'success' && needs.qa-reads.result == 'success' && needs.verify.outputs.listings != '{"include":[]}' }}
     name: listing ${{ matrix.dir }}
     runs-on: xcode-27
     timeout-minutes: 120

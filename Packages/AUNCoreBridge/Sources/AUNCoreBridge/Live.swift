@@ -327,13 +327,7 @@ public struct NativeLiveService: LiveServicing {
     private struct StreamBody: Decodable { let stream: LiveStream }
     private struct Viewers: Decodable { let viewers: Int? }
     /// One stream this app cannot read (a newer status) never takes the list with it.
-    private struct ListBody: Decodable {
-        struct Lenient: Decodable {
-            let stream: LiveStream?
-            init(from decoder: any Decoder) throws { stream = try? LiveStream(from: decoder) }
-        }
-        let data: [Lenient]
-    }
+    private struct ListBody: Decodable { let data: [Lenient<LiveStream>] }
 
     private func path(_ id: String, _ tail: String = "") throws -> String {
         guard SafeInput.isSafePathSegment(id) else { throw CoreError.notFound }
@@ -357,6 +351,7 @@ public struct NativeLiveService: LiveServicing {
             return try decoder.decode(type, from: data)
         } catch {
             AUNLog.network.error("Decoding \(String(describing: type), privacy: .public) failed: \(error)")
+            UnreadableAnswers.note(type, error)
             throw CoreError.decoding
         }
     }
@@ -370,7 +365,7 @@ public struct NativeLiveService: LiveServicing {
             URLQueryItem(name: "status", value: status.rawValue), URLQueryItem(name: "limit", value: String(Self.listLimit)),
         ]
         if let event { query.append(URLQueryItem(name: "eventType", value: event.rawValue)) }
-        return try await get(Envelope<ListBody>.self, "/api/live-streams", query: query).result.data.compactMap(\.stream)
+        return try await get(Envelope<ListBody>.self, "/api/live-streams", query: query).result.data.compactMap(\.value)
     }
 
     public func stream(id: String) async throws -> LiveStream {

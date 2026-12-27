@@ -119,9 +119,10 @@ struct Kept<Row: Decodable & Sendable>: Decodable, Sendable {
         var list = try decoder.unkeyedContainer()
         var rows: [Row] = []
         while !list.isAtEnd {
-            if let row = try? list.decode(Row.self) {
-                rows.append(row)
-            } else {
+            do {
+                rows.append(try list.decode(Row.self))
+            } catch {
+                UnreadableAnswers.note(Row.self, error)
                 _ = try list.decode(Skipped.self)
                 AUNLog.admin.error("A row of a queue could not be read")
             }
