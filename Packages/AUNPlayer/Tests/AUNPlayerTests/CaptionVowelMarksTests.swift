@@ -87,6 +87,17 @@ private func drawn(_ text: String, _ runs: [Range<Int>]) -> String {
         #expect(marked == ["قال الله تعالى:"])
     }
 
+    /// SwiftUI cuts what is drawn above a line's own height, and «الله» has the highest marks.
+    @Test func theHighestMarksFitTheLine() throws {
+        let font = try #require(CaptionFace.load()).font(size: 100)
+        for text in ["قال الله تعالى", "بالله", "الحمد لله رب العالمين", "أولئك في الأرض"] {
+            let line = CTLineCreateWithAttributedString(
+                NSAttributedString(string: text, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font]))
+            let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+            #expect(ink.maxY <= CTFontGetAscent(font) && -ink.minY <= CTFontGetDescent(font), "\(text): \(ink)")
+        }
+    }
+
     /// Long lines, as a slow Apple TV would draw them: the first word is the slow one and is drawn while loading.
     @Test func longLinesAreQuick() throws {
         let clock = ContinuousClock()
