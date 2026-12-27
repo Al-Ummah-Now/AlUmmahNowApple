@@ -18,10 +18,12 @@ enum ViewerCaptionFontFrames {
             choose(arabic ? "العربية" : "English", in: app)
             expectCue(app)
             #if !os(tvOS)
-                // Before it plays, the poster covers the caption
+                // The poster covers the caption until the video plays, and the video may start by itself
                 let poster = app.buttons.matching(NSPredicate(format: "identifier IN {'player', 'player-poster'}")).firstMatch
-                ViewerNavigationFrames.open(poster, in: app)
-                XCTAssertTrue(poster.waitForNonExistence(timeout: 20), app.debugDescription)
+                if !poster.waitForNonExistence(timeout: 8) {
+                    ViewerNavigationFrames.open(poster, in: app)
+                    XCTAssertTrue(poster.waitForNonExistence(timeout: 20), app.debugDescription)
+                }
             #endif
             // The controls go, the caption stays
             RunLoop.current.run(until: Date().addingTimeInterval(6))
