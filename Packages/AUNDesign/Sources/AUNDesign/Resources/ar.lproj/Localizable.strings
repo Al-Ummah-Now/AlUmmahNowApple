@@ -57,7 +57,7 @@
 "player.captionFont" = "الخط";
 "player.captionFont.usual" = "الخط المعتاد";
 "player.captionFont.vowelMarks" = "بالتشكيل";
-"player.captionFont.vowelMarks.note" = "للترجمة العربية. تُضاف الحركات تلقائيًا وقد يقع فيها خطأ.";
+"player.captionFont.vowelMarks.note" = "للعربية. الحركات تلقائية وقد يقع فيها خطأ.";
 "player.captionFont.vowelMarks.note.tv" = "تلقائي، وقد يقع فيه خطأ";
 "player.skipForward" = "تقديم %@ ثوانٍ";
 "player.skipBack" = "رجوع %@ ثوانٍ";

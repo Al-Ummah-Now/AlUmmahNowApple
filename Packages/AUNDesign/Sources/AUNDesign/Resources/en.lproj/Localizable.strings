@@ -57,7 +57,7 @@
 "player.captionFont" = "Font";
 "player.captionFont.usual" = "Usual font";
 "player.captionFont.vowelMarks" = "With vowel marks (tashkeel)";
-"player.captionFont.vowelMarks.note" = "For Arabic subtitles. The marks are added automatically and can have mistakes.";
+"player.captionFont.vowelMarks.note" = "For Arabic. Marks are automatic and can have mistakes.";
 "player.captionFont.vowelMarks.note.tv" = "Automatic, can have mistakes";
 "player.skipForward" = "Forward %@ seconds";
 "player.skipBack" = "Back %@ seconds";
