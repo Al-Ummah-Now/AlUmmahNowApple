@@ -73,6 +73,15 @@ final class StoreScreenshots: XCTestCase {
         }
     }
 
+    /// Dark only: the titles do not depend on the theme.
+    @MainActor
+    func testPageTitleFrames() throws {
+        try XCTSkipUnless(StoreScreenshot.reviewShots)
+        for language in StoreScreenshot.languages {
+            for page in TVPage.all(language) { page.record(self, language: language, theme: "dark") }
+        }
+    }
+
     @MainActor
     func testStoreScreenshots() {
         for language in StoreScreenshot.languages {
