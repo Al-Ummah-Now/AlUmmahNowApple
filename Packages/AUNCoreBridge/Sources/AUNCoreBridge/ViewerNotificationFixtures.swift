@@ -5,14 +5,17 @@ extension FixtureNotificationsService {
     public static func viewer() -> FixtureNotificationsService {
         let name = AppBrand.current.name
         let channel = ["channelName": name.en, "channelName_ar": name.ar]
-        let post = channel.merging(["postExcerpt": "Thank you for watching and sharing."]) { old, _ in old }
+        // The server sends these as they were written, in one language.
+        let arabic = FixtureLibrary.prefersArabic()
+        let excerpt = arabic ? "شكرًا لكم على المشاهدة والمشاركة" : "Thank you for watching and sharing."
+        let post = channel.merging(["postExcerpt": excerpt]) { old, _ in old }
         let video = channel.merging(["videoTitle": "Introduction to Tafsir", "videoTitle_ar": "مقدمة في التفسير"]) { old, _ in
             old
         }
         let sent: [(key: String, category: String, params: [String: String], url: String)] = [
             ("newPost", "posts", post, "/post/post-2"),
             ("newVideo", "new_videos", video, "/video/fixture-1"),
-            ("commentReply", "replies", ["actorName": "Maryam"], "/post/post-1"),
+            ("commentReply", "replies", ["actorName": arabic ? "مريم" : "Maryam"], "/post/post-1"),
             ("newSubscriber", "subscribers", channel, "/channels/fixture-channel"),
         ]
         return FixtureNotificationsService(
