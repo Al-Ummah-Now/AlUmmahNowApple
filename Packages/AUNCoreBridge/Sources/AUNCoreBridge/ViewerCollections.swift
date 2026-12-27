@@ -238,7 +238,7 @@ extension FixtureCatalogService: ViewerCollectionsServing {
 
     public func channelSections(id: String) async throws -> [ViewerChannelSection] {
         guard id == "fixture-channel" else { throw CoreError.notFound }
-        return [
+        return fixtureLiveAndPostSections + [
             .init(
                 id: "uploads", title: nil, type: "recent_uploads",
                 populatedContent:
@@ -256,11 +256,10 @@ extension FixtureCatalogService: ViewerCollectionsServing {
                 populatedContent: .init(
                     videos: nil, playlists: [fixturePlaylistCard], playlist: nil, channels: nil,
                     posts: nil, streams: nil, spotlight: nil), isEmpty: false),
-
-        ] + fixtureLiveAndPostSections
+        ]
     }
 
-    /// `-AUNFixtureHomeSections YES`: the creator's live and community sections too.
+    /// `-AUNFixtureHomeSections YES`: the creator's live and community sections first.
     private var fixtureLiveAndPostSections: [ViewerChannelSection] {
         let defaults = UserDefaults.standard
         guard defaults.bool(forKey: "AUNFixtureHomeSections") else { return [] }

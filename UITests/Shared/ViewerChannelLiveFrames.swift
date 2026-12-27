@@ -46,6 +46,8 @@ enum ViewerChannelLiveFrames {
         ).firstMatch
         reveal(post, in: sections)
         capture(sections, test, shot(85, "channel-home-posts"))
+        // Clearing the frame's edges may have moved the card.
+        reveal(post, in: sections)
         open(post, in: sections)
         XCTAssertTrue(any(sections, "post-page").waitForExistence(timeout: 20), sections.debugDescription)
         StoreScreenshot.capture(sections, test, shot(86, "channel-post"))
