@@ -143,6 +143,8 @@ public protocol CommunityServicing: Sendable {
     func channelVideos(channelID: String, cursor: String?) async throws -> ViewerPage<Video>
     func posts(channelID: String, page: Int) async throws -> ViewerPage<CommunityPost>
     func post(channelID: String, id: String) async throws -> CommunityPost
+    /// The channel of a post this viewer may open, from the post's id alone (`GET /api/community/posts/:id`).
+    func channelID(ofPost id: String) async throws -> String
     func createPost(channelID: String, content: String) async throws
     func editPost(_ post: CommunityPost, content: String) async throws
     func deletePost(_ post: CommunityPost) async throws
@@ -198,6 +200,14 @@ public struct NativeCommunityService: CommunityServicing {
         guard SafeInput.isSafePathSegment(channelID), SafeInput.isSafePathSegment(id) else { throw CoreError.notFound }
         let body: Wrapped<CommunityPost> = try await http.get("/api/community/channels/\(channelID)/posts/\(id)")
         return body.value
+    }
+
+    private struct Located: Decodable { var channelId: String }
+
+    public func channelID(ofPost id: String) async throws -> String {
+        guard SafeInput.isSafePathSegment(id) else { throw CoreError.notFound }
+        let body: Located = try await http.get("/api/community/posts/\(id)")
+        return body.channelId
     }
 
     private struct PostContent: Encodable {
@@ -411,6 +421,12 @@ public actor FixtureCommunityService: CommunityServicing {
             throw CoreError.notFound
         }
         return post
+    }
+
+    /// Every sample post is on the fixture channel.
+    public func channelID(ofPost id: String) throws -> String {
+        let channel = storedPosts.first { $0.value.contains { $0.id == id } }?.key ?? "fixture-channel"
+        return try post(channelID: channel, id: id).channelID
     }
 
     private var liked: [String: Bool] = [:]

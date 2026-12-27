@@ -9,6 +9,7 @@
     public struct ViewerRootView: View {
         @Environment(\.l10n) private var l10n
         @Environment(\.openWindow) private var openWindow
+        @Environment(\.openURL) private var openURL
         @Environment(\.scenePhase) private var scenePhase
         @State private var selection: String? = ViewerBootstrap.reviewDestination
         /// Something is on air or coming: the Live section is there.
@@ -99,7 +100,9 @@
                 }
             }
             .sheet(isPresented: $showNotifications) {
-                NotificationsSheetView(service: core.notifications, quietHoursEnabled: features.isOn(.quietHours)) {
+                NotificationsSheetView(
+                    service: core.notifications, quietHoursEnabled: features.isOn(.quietHours), onOpenItem: openNotification
+                ) {
                     badge = $0
                 }
                 .frame(minWidth: 520, minHeight: 480)
@@ -181,7 +184,17 @@
             switch destination {
             case .liveList: selection = "live"
             case .library: openLibrary(nil)
-            case .video, .live, .channel: openWindow(id: Self.watchWindowID, value: destination)
+            case .video, .live, .channel, .channelPosts, .post: openWindow(id: Self.watchWindowID, value: destination)
+            }
+        }
+
+        private func openNotification(_ action: String) {
+            switch ViewerNotificationTarget(
+                action: action, site: core.environment.webBaseURL, language: l10n.language)
+            {
+            case .screen(let destination): open(destination)
+            case .page(let url): openURL(url)
+            case nil: AUNLog.network.error("A notification without a page")
             }
         }
 
@@ -223,12 +236,9 @@
                             openVideo: { openWindow(id: ViewerRootView.watchWindowID, value: ViewerDestination.video($0)) })
                     }
                 case .live(let id): LiveWatchView(streamID: id, core: core)
-                case .channel(let id):
-                    NavigationStack {
-                        ViewerChannelScreen(id: id, core: core) {
-                            openWindow(id: ViewerRootView.watchWindowID, value: ViewerDestination.video($0))
-                        }
-                    }
+                case .channel(let id): channel(id, posts: false)
+                case .channelPosts(let id): channel(id, posts: true)
+                case .post(let id): NavigationStack { ViewerPostScreen(id: id, actions: actions, openVideo: openVideo) }
                 case .liveList, .library: EmptyView()
                 }
             }
@@ -249,6 +259,14 @@
             // The window title in the app's language («الأمة الآن»), not the system's bundle name.
             .navigationTitle(l10n("app.name"))
             .fanousHeaderBar()
+        }
+
+        private func channel(_ id: String, posts: Bool) -> some View {
+            NavigationStack { ViewerChannelScreen(id: id, posts: posts, core: core, openVideo: openVideo) }
+        }
+
+        private func openVideo(_ id: String) {
+            openWindow(id: ViewerRootView.watchWindowID, value: ViewerDestination.video(id))
         }
     }
 

@@ -504,7 +504,7 @@ public actor FixtureNotificationsService: NotificationsServicing {
     private var items: [NotificationEntry]
 
     /// `empty` starts with no notifications (`-AUNFixtureNoNotifications YES` in Studio), for the empty inbox.
-    public init(initiallySeen: Bool = false, empty: Bool = false) {
+    public init(initiallySeen: Bool = false, empty: Bool = false, items: [NotificationEntry]? = nil) {
         // Relative to now, so frames read "5 min ago" as a person would see them, whenever they are recorded.
         let now = Date.now
         let all = [
@@ -525,8 +525,8 @@ public actor FixtureNotificationsService: NotificationsServicing {
                 ],
                 actionUrl: "/live/fixture-live", isRead: true, createdAt: now.addingTimeInterval(-7200)),
         ]
-        items = empty ? [] : all
-        unseen = initiallySeen ? 0 : items.filter { !$0.isRead }.count
+        self.items = items ?? (empty ? [] : all)
+        unseen = initiallySeen ? 0 : self.items.filter { !$0.isRead }.count
     }
 
     public func badge() async throws -> NotificationBadge {

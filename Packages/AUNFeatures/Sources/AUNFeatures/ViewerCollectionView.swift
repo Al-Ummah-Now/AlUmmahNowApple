@@ -29,6 +29,18 @@ struct ViewerCollectionView: View {
     let service: any ViewerCollectionsServing
     let openVideo: (String) -> Void
 
+    init(
+        id: String, title: String, playlist: Bool, tab: String = "home", service: any ViewerCollectionsServing,
+        openVideo: @escaping (String) -> Void
+    ) {
+        self.id = id
+        self.title = title
+        self.playlist = playlist
+        self.service = service
+        self.openVideo = openVideo
+        _tab = State(initialValue: tab)
+    }
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
@@ -254,7 +266,8 @@ struct ViewerCollectionView: View {
                 ViewerPosterGrid {
                     ForEach(posts) { post in
                         NavigationLink {
-                            ChannelPostPage(post: post, channelID: post.channelId ?? id, openVideo: openVideo)
+                            ChannelPostPage(
+                                postID: post.id, channelID: post.channelId ?? id, post: post, openVideo: openVideo)
                         } label: {
                             SectionPostCard(post: post)
                         }
@@ -515,12 +528,15 @@ extension ViewerCollectionView {
 /// A channel's page opened by id: from the watch page's channel row, a post, or a channel link.
 struct ViewerChannelScreen: View {
     let id: String
+    /// Opens on the Posts tab.
+    var posts = false
     let core: CoreBridge
     let openVideo: (String) -> Void
 
     var body: some View {
         if let service = core.catalog as? any ViewerCollectionsServing {
-            ViewerCollectionView(id: id, title: "", playlist: false, service: service, openVideo: openVideo)
+            ViewerCollectionView(
+                id: id, title: "", playlist: false, tab: posts ? "posts" : "home", service: service, openVideo: openVideo)
         }
     }
 }

@@ -192,12 +192,13 @@ jobs:
               for device in ("iphone", "ipad"):
                   for appearance in ("light", "dark"):
                       frames = list((root / language).glob(f"{device}-*-{appearance}.png"))
-                      # A live channel's page and Your channels (8); browsing, the watch channel row,
+                      # The notification list, a post's page and one not found (3); a live channel's page and Your
+                      # channels (8); browsing, the watch channel row,
                       # own content and live chat (26); sign-in, account, comments,
                       # chat and the channel's posts (5); the Upcoming events and Short comments sheets (2);
                       # cards, playlist rows, the search that finds nothing and the language setting (5).
-                      if len(frames) != 46:
-                          raise SystemExit(f"{device} {language} {appearance}: expected 46 frames, found {len(frames)}")
+                      if len(frames) != 49:
+                          raise SystemExit(f"{device} {language} {appearance}: expected 49 frames, found {len(frames)}")
           PYTHON
       - uses: actions/upload-artifact@v4
         with:

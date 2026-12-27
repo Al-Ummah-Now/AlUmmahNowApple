@@ -8,6 +8,7 @@
     public struct ViewerRootView: View {
         @Environment(\.l10n) private var l10n
         @Environment(\.scenePhase) private var scenePhase
+        @Environment(\.openURL) private var openURL
         /// A path of any screen: the app's destinations and the library's own pages (`LibraryRoute`).
         @State private var path = NavigationPath()
         @State private var showingBlocked = false
@@ -77,7 +78,8 @@
             .sheet(isPresented: $showNotifications) {
                 NotificationsSheetView(
                     service: core.notifications,
-                    quietHoursEnabled: features.isOn(.quietHours)
+                    quietHoursEnabled: features.isOn(.quietHours),
+                    onOpenItem: { open(notification: $0) { path.append($0) } }
                 ) { badge = $0 }
             }
             .sheet(isPresented: $showEvents) {
@@ -124,7 +126,31 @@
                 if !signedIn, section == "more" { path = NavigationPath() }
             }
             .onOpenURL { url in
-                if let destination = ViewerLinks.destination(for: url) { path = NavigationPath([destination]) }
+                if let destination = ViewerLinks.destination(for: url) { show(destination) }
+            }
+            .task { ViewerOpenedNotification.shared.openForAutomation() }
+            // A tap on a system notification, also the one that started the app.
+            .onChange(of: ViewerOpenedNotification.shared.item, initial: true) {
+                guard let item = ViewerOpenedNotification.shared.take() else { return }
+                open(notification: item.action) { show($0) }
+                guard let id = item.id else { return }
+                Task { if let counts = try? await core.notifications.setRead(true, ids: [id]) { badge = counts } }
+            }
+        }
+
+        /// From outside the app: over whatever is open.
+        private func show(_ destination: ViewerDestination) {
+            (showNotifications, showEvents, showingAccount, showingBlocked) = (false, false, false, false)
+            path = NavigationPath([destination])
+        }
+
+        private func open(notification action: String, screen: (ViewerDestination) -> Void) {
+            switch ViewerNotificationTarget(
+                action: action, site: core.environment.webBaseURL, language: l10n.language)
+            {
+            case .screen(let destination): screen(destination)
+            case .page(let url): openURL(url)
+            case nil: AUNLog.network.error("A notification without a page")
             }
         }
 
@@ -231,6 +257,9 @@
             case .liveList: LiveListView(live: core.live) { path.append(ViewerDestination.live($0.id)) }
             case .library: ViewerLibraryView(actions: actions) { path.append(ViewerDestination.video($0)) }
             case .channel(let id): ViewerChannelScreen(id: id, core: core) { path.append(ViewerDestination.video($0)) }
+            case .channelPosts(let id):
+                ViewerChannelScreen(id: id, posts: true, core: core) { path.append(ViewerDestination.video($0)) }
+            case .post(let id): ViewerPostScreen(id: id, actions: actions) { path.append(ViewerDestination.video($0)) }
             }
         }
     }

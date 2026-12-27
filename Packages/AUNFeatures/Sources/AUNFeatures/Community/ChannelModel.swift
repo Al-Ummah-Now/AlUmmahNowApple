@@ -79,6 +79,10 @@ public final class ChannelPageModel {
             posts = []
             postsPhase = .loaded
             await actions.failed(CoreError.featureOff, .community)
+        } catch CoreError.notFound where postID != nil {
+            // Its one post was deleted, or is not for this viewer any more.
+            posts = []
+            postsPhase = .loaded
         } catch {
             postsPhase = posts.isEmpty ? .failed : .loaded
         }
