@@ -480,6 +480,11 @@ public struct FixtureStudioService: StudioServicing {
 
     public static let olderContentServer = "contentAttention"
 
+    public func video(_ id: String, accountID: String?) async throws -> StudioVideo {
+        guard let video = await store.videos.first(where: { $0.id == id }) else { throw CoreError.notFound }
+        return video
+    }
+
     public func updateVideo(_ id: String, _ edit: VideoEdit, channelID: String) async throws {
         try refuseWrites()
         _ = await store.apply([id]) { video in

@@ -124,7 +124,7 @@
             }
             // A page to open at launch (`-AUNOpenChannel <id>`), for UI automation.
             .task { if let destination = ViewerDestination.launch() { open(destination) } }
-            .task { ViewerOpenedNotification.shared.openForAutomation() }
+            .task { OpenedNotification.shared.openForAutomation() }
             .opensSystemNotifications(core: core, open: open) { badge = $0 }
             // Again after every sign-in and sign-out.
             .task(id: session.generation) {
@@ -190,9 +190,10 @@
             }
         }
 
-        private func openNotification(_ action: String) {
+        private func openNotification(_ item: OpenedNotification.Item) {
             ViewerNotificationTarget.open(
-                action, site: core.environment.webBaseURL, language: l10n.language, screen: open, page: { openURL($0) })
+                item.action, site: core.environment.webBaseURL, language: l10n.language, screen: open,
+                page: { openURL($0) })
         }
 
         private func openLibrary(_ route: LibraryRoute?) {

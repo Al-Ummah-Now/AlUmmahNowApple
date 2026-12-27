@@ -79,7 +79,7 @@
                 NotificationsSheetView(
                     service: core.notifications,
                     quietHoursEnabled: features.isOn(.quietHours),
-                    onOpenItem: { open(notification: $0) { path.append($0) } }
+                    onOpenItem: { open(notification: $0.action) { path.append($0) } }
                 ) { badge = $0 }
             }
             .sheet(isPresented: $showEvents) {
@@ -128,10 +128,10 @@
             .onOpenURL { url in
                 if let destination = ViewerLinks.destination(for: url) { show(destination) }
             }
-            .task { ViewerOpenedNotification.shared.openForAutomation() }
+            .task { OpenedNotification.shared.openForAutomation() }
             // A tap on a system notification, also the one that started the app.
-            .onChange(of: ViewerOpenedNotification.shared.item, initial: true) {
-                guard let item = ViewerOpenedNotification.shared.take() else { return }
+            .onChange(of: OpenedNotification.shared.item, initial: true) {
+                guard let item = OpenedNotification.shared.take() else { return }
                 open(notification: item.action) { show($0) }
                 guard let id = item.id else { return }
                 Task { if let counts = try? await core.notifications.setRead(true, ids: [id]) { badge = counts } }

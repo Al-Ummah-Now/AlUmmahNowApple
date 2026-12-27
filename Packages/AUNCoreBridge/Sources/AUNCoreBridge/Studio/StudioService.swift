@@ -41,6 +41,8 @@ public protocol StudioServicing: Sendable {
     func contentCounts(channelID: String, accountID: String?) async throws -> ContentCounts
     /// Counts per status plus Needs attention and duplicates, where the server has them.
     func contentSummary(channelID: String, accountID: String?) async throws -> ContentSummary
+    /// One video as its editor shows it, whichever of the account's channels it is in.
+    func video(_ id: String, accountID: String?) async throws -> StudioVideo
     func updateVideo(_ id: String, _ edit: VideoEdit, channelID: String) async throws
     func updateVideo(_ id: String, _ edit: VideoEdit, channelID: String, accountID: String?) async throws
     /// Processes a failed video again from its stored original (needs `video.upload`).
@@ -99,6 +101,8 @@ public protocol StudioServicing: Sendable {
 
 extension StudioServicing {
     public func createChannel(name: String, accountID: String) async throws -> StudioChannel { throw CoreError.featureOff }
+
+    public func video(_ id: String, accountID: String?) async throws -> StudioVideo { throw CoreError.notFound }
 
     /// Services that cannot tell allow everything; the server still refuses with a code.
     public func creatorAccess() async throws -> CreatorAccess { CreatorAccess(termsAccepted: true) }
@@ -356,6 +360,15 @@ public struct NativeStudioService: StudioServicing {
             accountID: accountID, as: ResultEnvelope<Page<StudioVideo>>.self
         ).result
         return ContentPage(items: page.items, cursor: Self.nextCursor(page.cursor))
+    }
+
+    public func video(_ id: String, accountID: String?) async throws -> StudioVideo {
+        var video = try await client.send(
+            .get, "/api/videos/\(try Self.checkedSegment(id))", query: [URLQueryItem(name: "for", value: "edit")],
+            accountID: accountID, as: StudioVideo.self)
+        // This route says why processing failed, and not that it was the upload, as the list does.
+        if video.failureKind == nil, video.failureReason != nil { video.failureKind = "upload" }
+        return video
     }
 
     private struct Counts: Decodable { let counts: [String: Int] }

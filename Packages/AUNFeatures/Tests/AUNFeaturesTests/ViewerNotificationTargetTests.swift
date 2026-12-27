@@ -50,12 +50,12 @@ struct ViewerNotificationTargetTests {
             "url":"/post/p1"}
             """#
         let info = try #require(try JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any])
-        let item = try #require(ViewerOpenedNotification.Item(userInfo: info))
-        #expect(item == .init(action: "/post/p1", id: "n1"))
-        #expect(ViewerOpenedNotification.Item(userInfo: ["aps": ["content-available": 1]]) == nil)
+        let item = try #require(OpenedNotification.Item(userInfo: info))
+        #expect(item == .init(action: "/post/p1", id: "n1", key: "newPost"))
+        #expect(OpenedNotification.Item(userInfo: ["aps": ["content-available": 1]]) == nil)
 
         // Kept until the window is there, and opened once.
-        let opened = ViewerOpenedNotification()
+        let opened = OpenedNotification()
         opened.open(item)
         #expect(opened.take() == item)
         #expect(opened.take() == nil)

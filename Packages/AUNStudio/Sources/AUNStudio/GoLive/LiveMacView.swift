@@ -7,6 +7,8 @@
     struct LiveMacView: View {
         @Environment(\.l10n) private var l10n
         @Environment(\.liveCapture) private var liveCapture
+        @Environment(\.openURL) private var openURL
+        @Environment(StudioWindowState.self) private var window
         let session: StudioSession
         let channelID: String
         @Binding var confirmsEnd: Bool
@@ -37,8 +39,11 @@
                 }
             }
             .fanousPage()
-            .task {
-                if session.live == nil || (session.live?.channelID != channelID && session.live?.isOnAir != true) {
+            .task(id: window.linkSerial) {
+                if let linked = window.takeStream(for: channelID) {
+                    // The stream a notification is about, unless one is on air.
+                    if session.live?.isOnAir == true { openURL(linked.page) } else { await open(linked.stream) }
+                } else if session.live == nil || (session.live?.channelID != channelID && session.live?.isOnAir != true) {
                     await renew()
                 }
                 await load()

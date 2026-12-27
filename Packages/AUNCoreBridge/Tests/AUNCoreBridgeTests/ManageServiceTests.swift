@@ -70,6 +70,25 @@ struct ManageServiceTests {
         #expect(video.dateCreated != nil)
     }
 
+    /// The editor's own view, which says why processing failed but not that it was the upload.
+    @Test func oneVideoIsReadAsItsEditorShowsIt() async throws {
+        let body = """
+            {"id":"v1","title":"T","channelId":"c2","studioStatus":"failed",
+            "processingFailure":{"reason":"half_written","recovery":"upload_again"}}
+            """
+        let video = try await service { request in
+            #expect(request.httpMethod == "GET")
+            #expect(request.url?.path() == "/api/videos/v1")
+            #expect(query(request) == ["for": "edit"])
+            return (200, [:], Data(body.utf8))
+        }.video("v1", accountID: FixtureAccountService.creator.id)
+        #expect(video.channelID == "c2")
+        #expect(video.needsUploadAgain)
+        await #expect(throws: CoreError.notFound) {
+            try await service { _ in (404, [:], Data("{}".utf8)) }.video("v1", accountID: nil)
+        }
+    }
+
     @Test func bulkRoutesSendTheChannelHeaderLikeTheWebAndReadPerVideoResults() async throws {
         let reply =
             #"{"success":true,"results":[{"videoId":"a","success":true},{"videoId":"b","success":false,"error":"Forbidden"}],"summary":{"total":2,"succeeded":1,"failed":1}}"#

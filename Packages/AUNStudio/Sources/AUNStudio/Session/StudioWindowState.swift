@@ -1,5 +1,6 @@
 import AUNCoreBridge
 import Observation
+import SwiftUI
 
 /// What a Studio window was asked to open.
 @MainActor @Observable
@@ -14,6 +15,14 @@ final class StudioWindowState {
     var linkSerial = 0
     /// The team page, the invitations or the leave dialog open over Studio.
     var teamSheet: TeamSheet?
+    /// The bell's list and the accounts, open over Studio. A bell whose list is open closes it when this turns false.
+    var inboxOpen = false
+    var accountsShown = false
+    var accountsBinding: Binding<Bool> { Binding(get: { self.accountsShown }, set: { self.accountsShown = $0 }) }
+    /// The count after a system notification was read, for the bells.
+    var readBadge: NotificationBadge?
+    /// The live stream a notification asked for, until the Live page opened it.
+    var linkedStream: LinkedStream?
 
     struct LinkedContent {
         let channelID: String
@@ -42,18 +51,11 @@ final class StudioWindowState {
             if !opened || !session.showsPermissions { link.section = .home }
         }
         linkedContent = content
+        if link.section != .live { linkedStream = nil }
         linkedSection = link.section
         linkedAnalytics = link.section == .analytics && (link.period != nil || link.videoID != nil) ? link : nil
         linkSerial += 1
         await session.openChannel(for: link)
-    }
-
-    /// The team page a notification named, or the person's invitations.
-    func open(_ link: TeamLink, in session: StudioSession) async {
-        switch link {
-        case .invitations: teamSheet = .invitations
-        case .team(let id): await open(StudioLink(channelID: id, section: .permissions), in: session)
-        }
     }
 
     /// The link's period and video for the page of `channelID`, once.

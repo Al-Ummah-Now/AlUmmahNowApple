@@ -12,7 +12,13 @@ final class StudioMacDelegate: NSObject, NSApplicationDelegate, UNUserNotificati
     @MainActor static var language: AppLanguage = .ar
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        if !StudioBootstrap.usesFixtures() { UNUserNotificationCenter.current().delegate = self }
+        MainActor.assumeIsolated {
+            if StudioBootstrap.usesFixtures() {
+                MacWindow.onceClosedForAutomation { OpenedNotification.shared.open(.init(action: $0)) }
+            } else {
+                UNUserNotificationCenter.current().delegate = self
+            }
+        }
     }
 
     /// A stream on air asks before the app goes; Quit works again once it is over.
@@ -26,6 +32,13 @@ final class StudioMacDelegate: NSObject, NSApplicationDelegate, UNUserNotificati
 
     func application(_ application: NSApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) {
         AUNLog.studio.error("Studio Mac APNs registration failed: \(error)")
+    }
+
+    /// A tap on a notification opens what it is about (StudioRootView).
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
+    ) async {
+        await OpenedNotification.tapped(response)
     }
 
     nonisolated func userNotificationCenter(

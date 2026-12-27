@@ -309,14 +309,6 @@ struct TeamTextTests {
         #expect(via(.init(clientId: "x", clientName: "Helper", agentName: "Claude", agentReported: false)) == "via Helper")
         #expect(via(.init(clientId: "x")) == "via x")
     }
-
-    @Test func teamAddresses() {
-        func link(_ text: String) -> TeamLink? { TeamLink(URL(string: text)!, host: "videos.example") }
-        #expect(link("https://videos.example/settings/channel/c1/team") == .team(channelID: "c1"))
-        #expect(link("https://videos.example/ar/settings/channel-invites") == .invitations)
-        #expect(link("https://other.example/settings/channel-invites") == nil)
-        #expect(link("https://videos.example/channels/c1") == nil)
-    }
 }
 
 @MainActor
@@ -408,21 +400,5 @@ struct TeamSessionTests {
             #expect(model.message(for: nil) == nil)
             #expect(model.count == 2)
         }
-    }
-
-    @Test func notificationsOpenTheTeamOfTheirChannel() async throws {
-        let session = await start().session
-        let window = StudioWindowState()
-        await session.select(try #require(session.channels.first { $0.role == .editor }))
-        await window.open(TeamLink.team(channelID: "fixture-channel"), in: session)
-        #expect(session.channel?.id == "fixture-channel")
-        #expect(window.linkedSection == .permissions)
-        // No longer a member, or a role that has no team page.
-        await window.open(TeamLink.team(channelID: "gone"), in: session)
-        #expect(window.linkedSection == .home)
-        await window.open(TeamLink.team(channelID: "fixture-channel-3"), in: session)
-        #expect(window.linkedSection == .home)
-        await window.open(TeamLink.invitations, in: session)
-        #expect(window.teamSheet == .invitations)
     }
 }

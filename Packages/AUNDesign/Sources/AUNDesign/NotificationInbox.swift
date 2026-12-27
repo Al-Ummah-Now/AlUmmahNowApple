@@ -48,7 +48,7 @@
         let service: any NotificationsServicing
         let quietHoursEnabled: Bool
         let localPrayerWindows: [PrayerQuietWindow]
-        let onOpenItem: ((String) -> Void)?
+        let onOpenItem: ((OpenedNotification.Item) -> Void)?
         let onBadgeUpdate: (NotificationBadge) -> Void
 
         @State private var items: [NotificationEntry] = []
@@ -61,7 +61,7 @@
             service: any NotificationsServicing,
             quietHoursEnabled: Bool = false,
             localPrayerWindows: [PrayerQuietWindow] = [],
-            onOpenItem: ((String) -> Void)? = nil,
+            onOpenItem: ((OpenedNotification.Item) -> Void)? = nil,
             onBadgeUpdate: @escaping (NotificationBadge) -> Void
         ) {
             self.onOpenItem = onOpenItem
@@ -289,7 +289,7 @@
                                     // Opening an unread notification reads it, as on the web.
                                     if !item.isRead { Task { await setRead(true, item.id) } }
                                     dismiss()
-                                    onOpenItem(target)
+                                    onOpenItem(.init(action: target, id: item.id, key: item.notificationKey))
                                 } label: {
                                     row(item)
                                 }
