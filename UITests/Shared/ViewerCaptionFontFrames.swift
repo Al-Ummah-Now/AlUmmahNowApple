@@ -102,8 +102,10 @@ enum ViewerCaptionFontFrames {
             for _ in 0..<16 where !element.hasFocus {
                 let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
                 let (from, to) = (focused.exists ? focused.frame : .zero, element.frame)
-                if !focused.exists || abs(from.midY - to.midY) > to.height / 2 {
-                    XCUIRemote.shared.press(from.midY > to.midY || !focused.exists ? .up : .down)
+                // With the timeline focused the whole player counts as focused; the buttons are above it
+                let isPlayer = !focused.exists || from.height > app.frame.height / 2
+                if isPlayer || abs(from.midY - to.midY) > to.height / 2 {
+                    XCUIRemote.shared.press(isPlayer || from.midY > to.midY ? .up : .down)
                 } else {
                     XCUIRemote.shared.press(from.midX > to.midX ? .left : .right)
                 }
