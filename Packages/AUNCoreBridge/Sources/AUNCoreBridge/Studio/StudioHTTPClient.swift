@@ -96,6 +96,7 @@ struct StudioHTTPClient: Sendable {
             return try Self.decoder.decode(type, from: data)
         } catch {
             AUNLog.network.error("Decoding \(path, privacy: .public) failed: \(error)")
+            UnreadableAnswers.note(type, error)
             throw CoreError.decoding
         }
     }

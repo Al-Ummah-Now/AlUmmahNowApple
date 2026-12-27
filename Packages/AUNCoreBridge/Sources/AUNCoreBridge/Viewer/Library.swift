@@ -373,5 +373,12 @@ public struct NativeLibraryService: LibraryServicing {
 struct Lenient<T: Decodable>: Decodable {
     let value: T?
 
-    init(from decoder: any Decoder) throws { value = try? T(from: decoder) }
+    init(from decoder: any Decoder) throws {
+        do {
+            value = try T(from: decoder)
+        } catch {
+            UnreadableAnswers.note(T.self, error)
+            value = nil
+        }
+    }
 }

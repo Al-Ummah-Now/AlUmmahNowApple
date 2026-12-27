@@ -57,6 +57,7 @@ public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHom
             return try decoder.decode(type, from: data)
         } catch {
             AUNLog.network.error("Decoding \(String(describing: type), privacy: .public) failed: \(error)")
+            UnreadableAnswers.note(type, error)
             throw CoreError.decoding
         }
     }

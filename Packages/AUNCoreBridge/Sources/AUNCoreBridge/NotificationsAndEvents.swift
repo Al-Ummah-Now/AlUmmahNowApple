@@ -233,6 +233,7 @@ struct APITransport: Sendable {
         do {
             return try JSONDecoder().decode(T.self, from: data)
         } catch {
+            UnreadableAnswers.note(T.self, error)
             throw CoreError.decoding
         }
     }

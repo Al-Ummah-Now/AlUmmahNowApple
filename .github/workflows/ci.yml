@@ -12,7 +12,8 @@ on:
         description: >-
           Record review frames instead of the full run: a StudioIOS UI test class (for example StudioVideoFiltersTests),
           or ViewerIOS/<class> for the viewer, on the CI iPad and iPhone, dark and light. The viewer actions: on iPhone
-          and Mac (true), Mac only (ViewerMacReviewFrames) or iPhone only (ViewerIOSReviewFrames).
+          and Mac (true), Mac only (ViewerMacReviewFrames) or iPhone only (ViewerIOSReviewFrames). qa-reads runs only the
+          read check against QA (qa-reads.yml).
         type: string
         default: ""
 concurrency:
@@ -338,7 +339,7 @@ jobs:
       fail-fast: false
       matrix:
         platform: ${{ fromJSON(startsWith(inputs.review_frames, 'Viewer') && '["ipad","iphone","mac"]' || '["all"]') }}
-    if: ${{ inputs.review_frames }}
+    if: ${{ inputs.review_frames && inputs.review_frames != 'qa-reads' }}
     runs-on: xcode-27
     timeout-minutes: 90
     steps:
@@ -378,6 +379,13 @@ jobs:
             build/frames/*.xcresult
             build/frames/viewer/*.png
           retention-days: 14
+
+  # Every read of the apps' services against QA, without a simulator. On main and by hand, never on a pull request.
+  qa-reads:
+    if: github.event_name != 'pull_request' && !inputs.record_diagnostics && (!inputs.review_frames || inputs.review_frames == 'qa-reads')
+    uses: ./.github/workflows/qa-reads.yml
+    secrets:
+      QA_SEED_PASSWORD: ${{ secrets.QA_SEED_PASSWORD }}
 
   # Real sign-in through auth.qa with the seeded QA creator. Runs on main and by hand, never on fork PRs.
   live-qa:

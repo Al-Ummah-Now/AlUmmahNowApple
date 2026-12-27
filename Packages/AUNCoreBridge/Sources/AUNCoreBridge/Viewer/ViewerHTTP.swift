@@ -63,6 +63,7 @@ struct ViewerHTTP: Sendable {
             return try decoder.decode(T.self, from: data)
         } catch {
             AUNLog.network.error("Viewer API answer did not decode: \(String(describing: error), privacy: .public)")
+            UnreadableAnswers.note(T.self, error)
             throw CoreError.decoding
         }
     }
@@ -160,6 +161,7 @@ struct Wrapped<T: Decodable>: Decodable {
                     value = try keyed.decode(T.self, forKey: key)
                     return
                 } catch {
+                    UnreadableAnswers.note(T.self, error)
                     throw CoreError.decoding
                 }
             }

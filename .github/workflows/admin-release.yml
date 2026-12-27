@@ -46,8 +46,18 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           if [[ -z "${ASC_KEY_P8:-}" ]]; then echo "::notice::No Apple secrets: unsigned build only, nothing uploaded."; fi
 
-  build:
+  # Nothing is uploaded or published until every read of the apps works against QA (qa-reads.yml).
+  qa-reads:
     needs: verify
+    if: needs.verify.outputs.upload == 'true'
+    uses: ./.github/workflows/qa-reads.yml
+    secrets:
+      QA_SEED_PASSWORD: ${{ secrets.QA_SEED_PASSWORD }}
+
+  build:
+    needs: [verify, qa-reads]
+    # A run by hand uploads nothing, so it goes without the check.
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.qa-reads.result == 'success' || needs.verify.outputs.upload != 'true') }}
     name: ${{ matrix.platform }} ${{ matrix.config }}
     runs-on: xcode-27
     timeout-minutes: 90

@@ -84,6 +84,8 @@ scripts/test-release-version.sh && for f in scripts/*.sh; do bash -n "$f"; done
 
 `make screenshots` (or `make screenshots APP=viewer-ios`) records every app's App Store screenshots from the real screens on fixture data, in en-US and ar-SA. UI tests run with `-AUNUseFixtures YES` and never touch a server. A live QA pass (`scripts/ci.sh live-qa`, real sign-in, upload and manage against the QA environment) runs only on `main` and by hand, with its results kept private.
 
+`QAReadCheckTests` asks QA every read the apps' services make and fails when an answer cannot be read or a seeded list is empty. It runs on `main`, before every release, and by hand (`gh workflow run ci.yml --ref <branch> -f review_frames=qa-reads`). A new read must be added to it, or to `NOT_CHECKED` in `scripts/qa_reads.py` with the reason; `scripts/test_qa_reads.py` fails a pull request that forgets.
+
 Snapshot references come from CI's toolchain; record new ones under the same Xcode version (see `docs/PLAN.md`).
 
 ## Layout

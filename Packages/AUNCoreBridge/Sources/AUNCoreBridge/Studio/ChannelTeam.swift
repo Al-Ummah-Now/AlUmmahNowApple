@@ -306,8 +306,9 @@ extension NativeStudioService: ChannelTeamServicing {
         // A bare array, or one under `data`.
         let found =
             (try? StudioHTTPClient.decoder.decode([Suggestion].self, from: data))
-            ?? (try? StudioHTTPClient.decoder.decode(DataEnvelope<[Suggestion]>.self, from: data))?.data ?? []
-        return found.compactMap { item in
+            ?? (try? StudioHTTPClient.decoder.decode(DataEnvelope<[Suggestion]>.self, from: data))?.data
+        if found == nil { UnreadableAnswers.note([Suggestion].self, CoreError.decoding) }
+        return (found ?? []).compactMap { item in
             guard let handle = item.handle, !handle.isEmpty else { return nil }
             return TeamPerson(
                 id: item.id ?? handle, name: item.text ?? handle, handle: handle,
