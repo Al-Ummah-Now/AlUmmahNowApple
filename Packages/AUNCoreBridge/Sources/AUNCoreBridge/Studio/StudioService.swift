@@ -336,7 +336,7 @@ public struct NativeStudioService: StudioServicing {
 
     // MARK: Content
 
-    struct Page<T: Decodable>: Decodable {
+    struct Page<T: ServerRow>: Decodable {
         let items: [T]
         let cursor: String?
     }

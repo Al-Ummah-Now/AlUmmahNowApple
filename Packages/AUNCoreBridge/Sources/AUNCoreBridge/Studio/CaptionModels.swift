@@ -153,7 +153,12 @@ public struct CaptionCue: Identifiable, Hashable, Sendable, Codable {
     public var id: String
     public var startMs: Int
     public var endMs: Int
-    public var segments: [CaptionSegment]
+    public var segments: [CaptionSegment] {
+        didSet { if segments != oldValue { translationNeedsReview = nil } }
+    }
+    /// A machine translation nobody has corrected yet. Sent back when saving, or the server would count every line of
+    /// the draft as reviewed; changing the words is the review.
+    public private(set) var translationNeedsReview: Bool?
 
     public init(id: String, startMs: Int, endMs: Int, segments: [CaptionSegment]) {
         self.id = id

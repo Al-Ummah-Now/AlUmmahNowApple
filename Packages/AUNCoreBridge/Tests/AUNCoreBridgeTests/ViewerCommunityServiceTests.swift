@@ -177,7 +177,7 @@ struct ViewerCommunityServiceTests {
         let videos = try await service.channelVideos(channelID: "ch1", cursor: nil)
         #expect(
             log.lines == [
-                "GET /api/community/channels/ch1/posts?page=1&limit=20", "GET /api/channels/ch1/videos?sort=newest&limit=24",
+                "GET /api/community/channels/ch1/posts?page=1&limit=20", "GET /api/channels/ch1/videos?sort=latest&limit=24",
             ])
         #expect(posts.next == "2")
         let post = try #require(posts.items.first)

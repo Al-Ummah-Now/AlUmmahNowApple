@@ -323,7 +323,19 @@ public struct NativeNotificationsService: NotificationsServicing {
         }
     }
 
-    private struct RawItem: Decodable {
+    /// ISO 8601, as `NotificationItem` in shared-types.
+    private struct ISOTime: Decodable {
+        let date: Date
+
+        init(from decoder: any Decoder) throws {
+            guard let date = NativeAttestationService.date(try decoder.singleValueContainer().decode(String.self)) else {
+                throw CoreError.decoding
+            }
+            self.date = date
+        }
+    }
+
+    private struct RawItem: ServerRow {
         var id: String
         var category: String
         var notificationType: String
@@ -331,8 +343,7 @@ public struct NativeNotificationsService: NotificationsServicing {
         var params: [String: ParamValue]?
         var actionUrl: String?
         var isRead: Bool
-        /// ISO 8601, as `NotificationItem` in shared-types.
-        var createdAt: String
+        var createdAt: ISOTime
     }
 
     private struct ListResult: Decodable {
@@ -360,15 +371,14 @@ public struct NativeNotificationsService: NotificationsServicing {
         let unread = env.result.unreadCount ?? 0
         let badge = NotificationBadge(
             unreadCount: unread, unseenCount: env.result.unseenCount ?? unread, menuOpen: env.result.menuOpen ?? .seen)
-        let entries = try env.result.items.map { item in
-            guard let createdAt = NativeAttestationService.date(item.createdAt) else { throw CoreError.decoding }
+        let entries = env.result.items.map { item in
             let stringParams = (item.params ?? [:]).mapValues(\.stringValue)
             let title = stringParams["videoTitle"] ?? stringParams["streamTitle"] ?? stringParams["channelName"] ?? ""
             return NotificationEntry(
                 id: item.id, category: item.category, notificationType: item.notificationType,
                 notificationKey: item.notificationKey, title: title, params: stringParams,
                 actionUrl: item.actionUrl,
-                isRead: item.isRead, createdAt: createdAt)
+                isRead: item.isRead, createdAt: item.createdAt.date)
         }
         return (entries, badge)
     }
