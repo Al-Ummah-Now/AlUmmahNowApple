@@ -67,10 +67,10 @@ struct ViewerChannelSubscribeButton: View {
         .onChange(of: status?.subscriberCount) { _, count in
             if let count { onCount?(count) }
         }
-        .alert(l10n("viewer.channel.subscriptionError"), isPresented: $failed) {
+        .fanousAlert(l10n("viewer.channel.subscriptionError"), isPresented: $failed) {
             Button(l10n("common.cancel"), role: .cancel) {}
         }
-        .alert(l10n("viewer.channel.subscriptionSignIn"), isPresented: $signInRequired) {
+        .fanousAlert(l10n("viewer.channel.subscriptionSignIn"), isPresented: $signInRequired) {
             Button(l10n("common.cancel"), role: .cancel) {}
         }
     }

@@ -219,6 +219,21 @@ import Testing
         }
     }
 
+    /// Apple TV: the words of the row the remote is on, and the ring that shows which it is.
+    @Test(arguments: everyTheme)
+    func theFocusedRowOfAListCanBeRead(_ theme: FanousTheme) {
+        let focused = TVRowColors.focusedGround(theme)
+        #expect(focused.alpha == 1, "\(theme.id) dark=\(theme.isDark)")
+        for text in TVRowColors.texts(theme) {
+            let ratio = text.contrast(with: focused)
+            #expect(ratio >= 4.5, "\(theme.id) dark=\(theme.isDark): \(ratio)")
+        }
+        for ground in [theme.colors.background, focused] {
+            let ratio = TVRowColors.ring(theme).over(ground).contrast(with: ground)
+            #expect(ratio >= 3, "\(theme.id) dark=\(theme.isDark) ring: \(ratio)")
+        }
+    }
+
     @Test func fallbackIsFawanees() {
         #expect(FanousThemeID.fallback == .fawanees)
         #expect(FanousThemeID(siteValue: nil) == .fawanees)

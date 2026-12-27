@@ -76,7 +76,7 @@ public struct DuplicatesView: View {
                 .navigationTitle(label("compare"))
                 .fanousHeaderBar()
         }
-        .alert(
+        .fanousAlert(
             label("bulk"),
             isPresented: Binding(
                 get: { model.preview != nil },
@@ -94,7 +94,7 @@ public struct DuplicatesView: View {
                 Text("\(label("groups"))\n\(number(preview.groupCount))\n\(label("videos"))\n\(number(preview.videoCount))")
             }
         }
-        .alert(label("removeEntries"), isPresented: $confirmingRemoval) {
+        .fanousAlert(label("removeEntries"), isPresented: $confirmingRemoval) {
             Button(label("removeEntries"), role: .destructive) { Task { await model.removeEntries() } }
             Button(label("cancel"), role: .cancel) {}
         } message: {

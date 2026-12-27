@@ -15,6 +15,14 @@ struct ShortCommentsView: View {
     let id: String
     let service: any ViewerShortEngagementServing
 
+    private var rowGround: some View {
+        #if os(tvOS)
+            Color.clear
+        #else
+            Rectangle().fill(Fanous.surfaceRaised)
+        #endif
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -38,11 +46,8 @@ struct ShortCommentsView: View {
                                 .foregroundStyle(Fanous.textPrimary)
                         }
                     }
-                    .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
-                    #if os(tvOS)
-                        // The remote scrolls by moving the focus: without it, comments below the screen could not be read.
-                        .focusable()
-                    #endif
+                    .tvReadingRow()
+                    .listRowBackground(rowGround)
                 }
                 Group {
                     if loading {
@@ -56,14 +61,15 @@ struct ShortCommentsView: View {
                             .foregroundStyle(Fanous.textSecondary)
                     }
                 }
-                .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
+                .listRowBackground(rowGround)
             }
             // The theme's page and raised rows, as the blocked list, not the system's grey grouped list.
-            #if !os(tvOS)
-                .scrollContentBackground(.hidden)
-            #endif
             .tint(Fanous.link)
-            .fanousPage()
+            #if os(tvOS)
+                // The focus of a row keeps clear of the sheet's edges.
+                .padding(.horizontal, FanousScale.spacingLg)
+            #endif
+            .fanousListPage()
             .barTitle(l10n("viewer.short.comments"))
             // A sheet's large title never shows on the dark header; inline, the header draws it.
             #if os(iOS)

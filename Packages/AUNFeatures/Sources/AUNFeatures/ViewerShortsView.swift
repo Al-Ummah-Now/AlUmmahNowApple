@@ -314,7 +314,7 @@ private struct ShortLikeButton: View {
         }
         .disabled(!ready || busy)
         .accessibilityAddTraits(liked ? .isSelected : [])
-        .alert(
+        .fanousAlert(
             error.map { l10n($0) } ?? "",
             isPresented: Binding(
                 get: { error != nil }, set: { if !$0 { error = nil } })
