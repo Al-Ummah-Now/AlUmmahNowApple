@@ -115,7 +115,7 @@ enum ViewerChannelLiveFrames {
             XCTAssertTrue(any(app, "viewer-channel-tab-home").waitForExistence(timeout: 30), app.debugDescription)
         #endif
         for _ in 0..<14 {
-            if element.waitForExistence(timeout: 2), element.isHittable { return }
+            if element.waitForExistence(timeout: 2), element.isHittable, isWhole(element, in: app) { return }
             #if os(tvOS)
                 XCUIRemote.shared.press(.down)
             #elseif os(macOS)
@@ -126,5 +126,14 @@ enum ViewerChannelLiveFrames {
             #endif
         }
         XCTAssertTrue(element.exists, app.debugDescription)
+    }
+
+    /// Clear of the bottom of the screen: a card whose top edge shows is hittable, but its middle takes no tap yet.
+    private static func isWhole(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        #if os(tvOS)
+            true
+        #else
+            element.frame.maxY <= app.windows.firstMatch.frame.maxY - 60
+        #endif
     }
 }

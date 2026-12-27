@@ -11,7 +11,8 @@ struct ViewerPosterGrid<Content: View>: View {
         #else
             let minimum: CGFloat = 220
         #endif
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: minimum), spacing: 16)], alignment: .leading, spacing: 20) {
+        let column = GridItem(.adaptive(minimum: minimum), spacing: 16, alignment: .top)
+        LazyVGrid(columns: [column], alignment: .leading, spacing: 20) {
             content()
         }
         .padding(.vertical, 8)
