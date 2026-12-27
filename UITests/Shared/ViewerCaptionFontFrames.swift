@@ -17,10 +17,14 @@ enum ViewerCaptionFontFrames {
             let app = open(language, theme, caption: text, marks: marks)
             choose(arabic ? "العربية" : "English", in: app)
             expectCue(app)
-            #if os(tvOS)
-                // The controls go, the caption stays
-                RunLoop.current.run(until: Date().addingTimeInterval(6))
+            #if !os(tvOS)
+                // Before it plays, the poster covers the caption
+                let poster = app.buttons.matching(NSPredicate(format: "identifier IN {'player', 'player-poster'}")).firstMatch
+                ViewerNavigationFrames.open(poster, in: app)
+                XCTAssertTrue(poster.waitForNonExistence(timeout: 20), app.debugDescription)
             #endif
+            // The controls go, the caption stays
+            RunLoop.current.run(until: Date().addingTimeInterval(6))
             StoreScreenshot.capture(
                 app, test, .init(language: language, theme: theme, index: 80 + offset, name: "caption-\(name)"))
             if name == "vowel-marks" {
