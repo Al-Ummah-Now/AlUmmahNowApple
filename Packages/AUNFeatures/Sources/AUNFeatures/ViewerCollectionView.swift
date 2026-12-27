@@ -475,10 +475,13 @@ extension ViewerCollectionView {
         }
     }
 
-    private func videoButtons(_ entries: [ViewerCollectionEntry]) -> some View {
-        ViewerPosterGrid {
-            ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
-                ViewerPosterButton(video: entry.video) { openVideo(entry.id) }
+    @ViewBuilder private func videoButtons(_ entries: [ViewerCollectionEntry]) -> some View {
+        // An empty grid would still leave its space between a section's title and its cards.
+        if !entries.isEmpty {
+            ViewerPosterGrid {
+                ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
+                    ViewerPosterButton(video: entry.video) { openVideo(entry.id) }
+                }
             }
         }
     }
