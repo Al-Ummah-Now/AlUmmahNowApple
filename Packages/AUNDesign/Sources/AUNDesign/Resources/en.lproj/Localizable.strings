@@ -728,7 +728,7 @@
 "live.title" = "Live";
 "live.seeAll" = "See all";
 "live.now" = "Live";
-"live.onAir" = "On air";
+"live.onAir" = "Live now";
 "live.coming" = "Upcoming";
 "live.past" = "Past live streams";
 "live.empty" = "Nothing is live right now.";
