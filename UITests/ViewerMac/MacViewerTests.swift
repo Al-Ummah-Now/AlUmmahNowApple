@@ -43,6 +43,25 @@ final class MacViewerTests: XCTestCase {
         XCTAssertLessThan(settings.frame.midX, app.windows.firstMatch.frame.midX)
     }
 
+    /// A notification in the list opens the post it is about, in its own window.
+    @MainActor
+    func testANotificationOpensItsPost() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AUNUseFixtures", "YES", "-AUNLanguage", "en", "-ApplePersistenceIgnoreState", "YES", "-AUNFixtureSignedIn", "YES",
+            "-AUNFixtureNotifications", "YES",
+        ]
+        app.launch()
+        let bell = app.buttons["notifications-bell"].firstMatch
+        XCTAssertTrue(bell.waitForExistence(timeout: 30), app.debugDescription)
+        bell.click()
+        let row = app.descendants(matching: .any)["notification-fixture-newPost"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), app.debugDescription)
+        row.click()
+        XCTAssertTrue(
+            app.descendants(matching: .any)["post-post-2"].firstMatch.waitForExistence(timeout: 30), app.debugDescription)
+    }
+
     @MainActor
     func testVideoOpensInItsOwnWindow() {
         let app = launch("en")

@@ -292,7 +292,9 @@
                                     onOpenItem(target)
                                 } label: {
                                     row(item)
-                                }.buttonStyle(.plain)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("notification-\(item.id)")
                             } else {
                                 row(item)
                             }

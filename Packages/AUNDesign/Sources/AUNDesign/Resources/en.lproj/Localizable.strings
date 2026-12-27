@@ -1859,6 +1859,8 @@
 "viewer.live.waiting" = "%@ waiting";
 "viewer.post.alreadyVoted" = "You already voted in this poll.";
 "viewer.post.title" = "Post";
+"viewer.post.notFound" = "Post not found";
+"viewer.post.notFound.message" = "It may have been deleted, or it isn’t for everyone.";
 "viewer.post.vote" = "Vote";
 "viewer.post.watchVideo" = "Watch the video";
 "viewer.post.yourVote" = "Your vote";

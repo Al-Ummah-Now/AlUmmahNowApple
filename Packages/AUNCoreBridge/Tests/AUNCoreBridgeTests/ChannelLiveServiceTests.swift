@@ -80,6 +80,23 @@ struct ChannelLiveServiceTests {
         #expect(posts[0].picture == nil && posts[0].comments == 3 && posts[0].pinned == true)
     }
 
+    /// `GET /api/community/posts/:id` answers at the top level, without a wrapper, and with this 404 for any post the
+    /// viewer may not open.
+    @Test func aPostsChannelIsFoundAsTheViewer() async throws {
+        let log = Log()
+        let session = StubURLProtocol.session { request in
+            log.add(request)
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer tok_viewer")
+            return request.url?.lastPathComponent == "p1"
+                ? (200, [:], Data(#"{"id":"p1","channelId":"c1"}"#.utf8)) : (404, [:], Data(#"{"error":"Post not found"}"#.utf8))
+        }
+        let service = NativeCommunityService(baseURL: base, auth: SignedIn(), session: session)
+        #expect(try await service.channelID(ofPost: "p1") == "c1")
+        await #expect(throws: CoreError.notFound) { try await service.channelID(ofPost: "p2") }
+        await #expect(throws: CoreError.notFound) { try await service.channelID(ofPost: "a/b") }
+        #expect(log.lines == ["GET /api/community/posts/p1", "GET /api/community/posts/p2"])
+    }
+
     @Test func onePostIsReadFromItsChannel() async throws {
         let log = Log()
         let session = StubURLProtocol.session { request in

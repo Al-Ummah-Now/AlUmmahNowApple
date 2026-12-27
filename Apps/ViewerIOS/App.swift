@@ -29,6 +29,16 @@ final class ViewerAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         AUNLog.network.error("Viewer APNs registration failed: \(error)")
     }
 
+    /// A tap on a notification opens what it is about (ViewerRootView).
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
+    ) async {
+        guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
+            let item = ViewerOpenedNotification.Item(userInfo: response.notification.request.content.userInfo)
+        else { return }
+        await MainActor.run { ViewerOpenedNotification.shared.open(item) }
+    }
+
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
