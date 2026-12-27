@@ -34,7 +34,11 @@ public struct FixtureCatalogService: CatalogServicing {
         if UserDefaults.standard.bool(forKey: "AUNFixtureUnwatched") {
             for index in videos.indices where index % 2 == 1 { videos[index].views = 0 }
         }
-        return videos
+        return FixtureLongPages.repeated(videos) { video, round in
+            var video = video
+            video.id += "-\(round)"
+            return video
+        }
     }
 
     /// The same videos with title cards in Arabic or English.

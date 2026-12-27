@@ -26,9 +26,12 @@ struct TVPage {
         ["-AUNReviewDestination", "search", "-AUNReviewQuery", query]
     }
 
+    /// More than fits on the screen, so that a page scrolls.
+    static let longPages = ["-AUNFixtureLongPages", "YES"]
+
     static func all(_ language: String) -> [TVPage] {
         let arabic = language == "ar"
-        let playlist = Step.label(en: "Selected videos", ar: "مرئيات مختارة")
+        let playlist = Step.id("search-playlist-fixture-playlist")
         let shorts = Step.label(en: "Shorts", ar: "المقاطع القصيرة")
         return [
             .init(index: 60, name: "channel", arguments: sections, downs: 2),
@@ -41,14 +44,14 @@ struct TVPage {
             .init(index: 64, name: "subscriptions", arguments: more, steps: [.id("viewer-subscriptions")]),
             .init(
                 index: 65, name: "help", arguments: more, steps: [.label(en: "About and help", ar: "حول المنصة والمساعدة")]),
-            .init(index: 66, name: "manage-playlists", arguments: more, steps: [.id("viewer-manage-playlists")]),
+            .init(index: 66, name: "manage-playlists", arguments: more, steps: [.id("viewer-manage-playlists")], downs: 11),
             .init(
                 index: 67, name: "duplicates", arguments: more,
                 steps: [.id("viewer-manage-playlists"), .id("duplicates-watch-later")]),
             .init(
                 index: 68, name: "filters", arguments: search(arabic ? "الكهف" : "Kahf"),
                 steps: [.label(en: "Filters", ar: "المرشحات")], downs: 8),
-            .init(index: 69, name: "short-comments", arguments: more, steps: [shorts, .id("viewer-short-comments")]),
+            .init(index: 69, name: "short-comments", arguments: more, steps: [shorts, .id("viewer-short-comments")], downs: 8),
             .init(index: 70, name: "post", arguments: sections, steps: [.idPrefix("section-post-")]),
             .init(index: 71, name: "shorts", arguments: more, steps: [shorts]),
             .init(
@@ -116,7 +119,7 @@ struct TVPage {
 
     /// Review frames: the page as it opens, scrolled down, and back at its top.
     func record(_ test: XCTestCase, language: String, theme: String) {
-        let app = StoreScreenshot.launch(language, theme, extra: arguments)
+        let app = StoreScreenshot.launch(language, theme, extra: arguments + Self.longPages)
         func capture(_ part: String) {
             StoreScreenshot.capture(
                 app, test, .init(language: language, theme: theme, index: index, name: "title-\(name)-\(part)"))
