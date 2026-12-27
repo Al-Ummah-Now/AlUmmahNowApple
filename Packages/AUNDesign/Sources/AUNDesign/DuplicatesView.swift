@@ -35,6 +35,13 @@ public struct DuplicatesView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
+                #if os(tvOS)
+                    TVPageTitle(title)
+                    // The theme's button, not the navigation bar's: that one is white on a pale pill in light mode.
+                    Button(label("close")) { dismiss() }
+                        .buttonStyle(FanousButtonStyle(.secondary, size: .tenFoot))
+                        .accessibilityIdentifier("duplicates.close")
+                #endif
                 if model.collection == nil { filters }
                 jobStatus
                 if let error = model.errorCode { errorView(error) }
@@ -49,7 +56,7 @@ public struct DuplicatesView: View {
             .frame(maxWidth: .infinity)
         }
         .fanousPage()
-        .navigationTitle(title)
+        .barTitle(title)
         .fanousHeaderBar()
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

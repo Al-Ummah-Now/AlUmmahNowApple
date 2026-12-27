@@ -67,12 +67,17 @@ struct ViewerMoreView: View {
                 Section {
                     destinations(settingsLinks)
                     NavigationLink {
-                        List { Section { destinations(informationLinks) }.fanousRows() }
-                            .fanousListPage()
-                            .navigationTitle(l10n("viewer.more.help"))
-                            #if os(iOS) || os(macOS)
-                                .fanousHeaderBar()
+                        List {
+                            #if os(tvOS)
+                                TVPageTitle(l10n("viewer.more.help"))
                             #endif
+                            Section { destinations(informationLinks) }.fanousRows()
+                        }
+                        .fanousListPage()
+                        .barTitle(l10n("viewer.more.help"))
+                        #if os(iOS) || os(macOS)
+                            .fanousHeaderBar()
+                        #endif
                     } label: {
                         row("viewer.more.help", icon: "questionmark.circle")
                     }
@@ -204,6 +209,9 @@ private struct ViewerCalendarList: View {
 
     var body: some View {
         ScrollView {
+            #if os(tvOS)
+                TVPageTitle(l10n("events.title")).padding(.horizontal)
+            #endif
             if let events {
                 ViewerPosterGrid {
                     ForEach(events) { event in
@@ -228,7 +236,7 @@ private struct ViewerCalendarList: View {
             }
         }
         .fanousPage()
-        .navigationTitle(l10n("events.title"))
+        .barTitle(l10n("events.title"))
         #if os(iOS) || os(macOS)
             .fanousHeaderBar()
         #endif
@@ -320,8 +328,14 @@ private struct SubscriptionFeedView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            channelRail
+            #if !os(tvOS)
+                channelRail
+            #endif
             ScrollView {
+                #if os(tvOS)
+                    TVPageTitle(l10n("viewer.more.subscriptions")).padding(.horizontal, feedInset)
+                    channelRail
+                #endif
                 ViewerPosterGrid {
                     ForEach(videos) { video in
                         ViewerPosterButton(video: video.card) { open(video.id) }
@@ -340,7 +354,7 @@ private struct SubscriptionFeedView: View {
             }
         }
         .fanousPage()
-        .navigationTitle(l10n("viewer.more.subscriptions"))
+        .barTitle(l10n("viewer.more.subscriptions"))
         #if os(iOS) || os(macOS)
             .fanousHeaderBar()
         #endif

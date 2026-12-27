@@ -201,6 +201,9 @@ struct ViewerSearchView: View {
     private var filterForm: some View {
         NavigationStack {
             Form {
+                #if os(tvOS)
+                    TVPageTitle(l10n("viewer.filter.title"))
+                #endif
                 Group {
                     filterPicker("date", ["hour", "today", "week", "month", "year"], selection: $filters.date)
                     if ["all", "video", "short"].contains(kind) {
@@ -221,7 +224,7 @@ struct ViewerSearchView: View {
                 .fanousRows()
             }
             .fanousListPage()
-            .navigationTitle(l10n("viewer.filter.title"))
+            .barTitle(l10n("viewer.filter.title"))
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif
