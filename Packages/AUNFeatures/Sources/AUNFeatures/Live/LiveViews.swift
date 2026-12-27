@@ -297,6 +297,7 @@ import SwiftUI
         @Environment(\.scenePhase) private var scenePhase
         @State private var model: LiveWatchModel
         private let webBaseURL: URL
+        private static let focusRoom: CGFloat = 24
 
         init(streamID: String, core: CoreBridge) {
             _model = State(initialValue: LiveWatchModel(streamID: streamID, live: core.live, catalog: core.catalog))
@@ -362,10 +363,13 @@ import SwiftUI
                                     .accessibilityIdentifier("tv-report-stream")
                                 }
                                 LiveDetails(content: content, viewers: model.viewers, webBaseURL: webBaseURL)
-                                    .focusable()
+                                    .tvReadingText()
                             }
                             .padding(.vertical, 12)
+                            .padding(.horizontal, Self.focusRoom)
                         }
+                        // The page scrolls inside its own edges, which would cut the ring of the button in focus.
+                        .padding(.horizontal, -Self.focusRoom)
                         if content.hasChat {
                             LiveChatView(
                                 streamID: content.stream.id, webBaseURL: webBaseURL, messages: model.messages,

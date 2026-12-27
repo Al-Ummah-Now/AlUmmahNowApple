@@ -136,6 +136,9 @@ struct ExploreTopicRow: View {
         } label: {
             HStack {
                 Text(title); Spacer(); Text(DisplayFormat.count(topic.count, l10n.language))
+                #if os(tvOS)
+                    TVRowChevron()
+                #endif
             }
         }
         .accessibilityIdentifier("explore-topic-\(topic.value)")
@@ -152,7 +155,7 @@ struct ExploreChannelRow: View {
 
     var body: some View {
         let title = channel.nameLocalized?.value(for: l10n.language, fallback: channel.name) ?? channel.name
-        NavigationLink(title) {
+        NavigationLink {
             if let collections = service as? any ViewerCollectionsServing {
                 ViewerCollectionView(
                     id: channel.id, title: title, playlist: false, service: collections, openVideo: openVideo)
@@ -161,6 +164,14 @@ struct ExploreChannelRow: View {
                     title: title, service: service, query: .videos(channel: channel.id, language: language),
                     openVideo: openVideo)
             }
+        } label: {
+            #if os(tvOS)
+                HStack {
+                    Text(title); Spacer(); TVRowChevron()
+                }
+            #else
+                Text(title)
+            #endif
         }
         .accessibilityIdentifier("explore-channel-\(channel.id)")
     }

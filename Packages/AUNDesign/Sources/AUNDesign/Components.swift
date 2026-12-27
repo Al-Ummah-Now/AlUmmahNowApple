@@ -193,31 +193,6 @@ private struct FanousButtonBody: View {
             .animation(.easeOut(duration: FanousScale.durationFast), value: focused)
         }
     }
-
-    /// A row of a list that can be selected, on Apple TV: nothing at rest, a raised surface with the focus ring when the
-    /// remote is on it.
-    public struct TVRowButtonStyle: ButtonStyle {
-        public init() {}
-
-        public func makeBody(configuration: Configuration) -> some View { Row(configuration: configuration) }
-
-        private struct Row: View {
-            @Environment(\.fanous) private var theme
-            @Environment(\.isFocused) private var focused
-            let configuration: ButtonStyleConfiguration
-
-            var body: some View {
-                let shape = FanousShape.rounded(theme.radius.md)
-                configuration.label
-                    .background { if focused { FanousSurfaceKind(kind: .hover, shape: shape) } }
-                    .overlay {
-                        if focused { shape.strokeBorder(Fanous.part(\.buttonSecondaryFocus), lineWidth: 4) }
-                    }
-                    .opacity(configuration.isPressed ? 0.8 : 1)
-                    .animation(.easeOut(duration: FanousScale.durationFast), value: focused)
-            }
-        }
-    }
 #endif
 
 /// A circular icon button (`.b` icon form): ghost at rest, the hover material when pressed.
@@ -404,7 +379,8 @@ extension View {
     /// `fanousRows`. On Apple TV a list has no background of its own to hide.
     public func fanousListPage() -> some View {
         #if os(tvOS)
-            fanousPage()
+            // Every button, link and switch of the list, so a row added later has a focus that can be read too.
+            buttonStyle(TVRowButtonStyle(fullWidth: true)).toggleStyle(TVRowToggleStyle()).fanousPage()
         #else
             scrollContentBackground(.hidden).fanousPage()
         #endif
@@ -414,6 +390,10 @@ extension View {
     @ViewBuilder public func fanousRows() -> some View {
         #if os(iOS)
             listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
+        #elseif os(tvOS)
+            // The row draws its own surface and focus (`TVRowButtonStyle`), out to the edges of the list.
+            listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 0, leading: TVRow.inset, bottom: 0, trailing: TVRow.inset))
         #else
             self
         #endif
