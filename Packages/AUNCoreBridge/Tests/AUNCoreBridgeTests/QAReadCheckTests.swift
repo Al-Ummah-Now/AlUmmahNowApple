@@ -13,6 +13,8 @@ import Testing
 struct QAReadCheckTests {
     private static let qa = AppEnvironment.qa
     private static let videosProbe = "QA"
+    /// The seed's video with chapters, subtitles and comments.
+    private static let lesson = "QA Video 1"
 
     private let creator = Account.named("AUN_QA_CREATOR_TOKEN")
     private let viewer = Account.named("AUN_QA_VIEWER_TOKEN")
@@ -27,7 +29,9 @@ struct QAReadCheckTests {
         let token: String
 
         static func named(_ variable: String) -> Account {
-            Account(id: variable, token: ProcessInfo.processInfo.environment[variable] ?? "")
+            let token = ProcessInfo.processInfo.environment[variable] ?? ""
+            // The services refuse a token of another account than the active one.
+            return Account(id: DeletionToken.accountID(of: token) ?? "", token: token)
         }
 
         func accounts() async throws -> [StudioAccount] { [StudioAccount(id: id)] }
@@ -153,7 +157,8 @@ struct QAReadCheckTests {
         let page = await list("NativeStudioService.content", seeded: true) {
             try await studio.content(channelID: channel, query: ContentQuery(allStatuses: true), cursor: nil).items
         }
-        let ready = page?.first { $0.studioStatus == .published && $0.isPublic }?.id
+        let published = page?.filter { $0.studioStatus == .published && $0.isPublic } ?? []
+        let ready = (published.first { $0.title.hasPrefix(Self.lesson) } ?? published.first)?.id
         await read("NativeStudioService.contentCounts") { try await studio.contentCounts(channelID: channel) }
         await read("NativeStudioService.contentSummary") { try await studio.contentSummary(channelID: channel, accountID: nil) }
         await list("NativeStudioService.deletedVideos") { try await studio.deletedVideos(channelID: channel, cursor: nil).items }
@@ -258,9 +263,11 @@ struct QAReadCheckTests {
         }
         guard let video else { return }
         await read("NativeCatalogService.video") { try await catalog.video(id: video) }
-        await list("NativeCatalogService.videoComments") { try await catalog.videoComments(id: video, cursor: nil).comments }
-        await list("NativeCatalogService.chapters") { try await catalog.chapters(videoID: video) }
-        let tracks = await list("NativeCatalogService.subtitles") { try await catalog.subtitles(videoID: video) }
+        await list("NativeCatalogService.videoComments", seeded: true) {
+            try await catalog.videoComments(id: video, cursor: nil).comments
+        }
+        await list("NativeCatalogService.chapters", seeded: true) { try await catalog.chapters(videoID: video) }
+        let tracks = await list("NativeCatalogService.subtitles", seeded: true) { try await catalog.subtitles(videoID: video) }
         if let address = tracks?.first?.url {
             await list("NativeCatalogService.subtitleText") { try await catalog.subtitleText(url: address) }
         } else {
@@ -317,7 +324,7 @@ struct QAReadCheckTests {
         await read("NativeLibraryService.isInWatchLater") { try await library.isInWatchLater(videoID: video) }
         await read("NativeEngagementService.engagement") { try await engagement.engagement(videoID: video) }
         let comments = NativeVideoCommentsService(videoID: video, baseURL: api, auth: auth, session: session)
-        let written = await list("NativeVideoCommentsService.comments") {
+        let written = await list("NativeVideoCommentsService.comments", seeded: true) {
             try await comments.comments(sort: .top, cursor: nil).comments
         }
         if let comment = written?.first {
