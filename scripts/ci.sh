@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One entry point shared by CI and local runs:
-# scripts/ci.sh lint|brand <id>|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-remaining|studio-mac|studio-widgets|admin-widgets|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa-build|live-qa [studio|viewer|all]|boot <job>
+# scripts/ci.sh lint|brand <id>|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-screens|studio-ios-remaining|studio-mac|studio-widgets|admin-widgets|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa-build|live-qa [studio|viewer|all]|boot <job>
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -269,13 +269,19 @@ case "${1:-}" in
     ;;
   studio)
     "$0" studio-ios-flows
+    "$0" studio-ios-screens
     "$0" studio-ios-remaining
     "$0" studio-mac
     ;;
-  studio-ios-flows | studio-ios-remaining)
-    selection=skip
-    if [[ "$1" == studio-ios-flows ]]; then selection=only; fi
-    split_ios_scheme StudioIOS "$selection" StudioSignInTests StudioManageTests StudioUploadTests
+  studio-ios-flows | studio-ios-screens | studio-ios-remaining)
+    # Three runners. The last one takes every class the first two do not name.
+    flows=(StudioSignInTests StudioManageTests StudioUploadTests)
+    screens=(DiagnosticsSnapshotTests StudioTeamUITests StudioAccountStateTests StudioGoLiveTests)
+    case "$1" in
+      studio-ios-flows) split_ios_scheme StudioIOS only "${flows[@]}" ;;
+      studio-ios-screens) split_ios_scheme StudioIOS only "${screens[@]}" ;;
+      *) split_ios_scheme StudioIOS skip "${flows[@]}" "${screens[@]}" ;;
+    esac
     check_names
     # Shut down the iOS simulator before Mac UI tests so simulator daemons (e.g. MobileCal) cannot crash and pop a
     # system alert over the Mac window.
@@ -292,7 +298,7 @@ case "${1:-}" in
   boot)
     # CI runs this first, so the simulator settles while the job installs tools and builds.
     case "${2:-}" in
-      ios | ios-flows | ios-remaining | studio | studio-ios-flows | studio-ios-remaining | admin | live-qa) boot_early "$IPHONE" ;;
+      ios | ios-flows | ios-remaining | studio | studio-ios-flows | studio-ios-screens | studio-ios-remaining | admin | live-qa) boot_early "$IPHONE" ;;
       ipad | admin-ipad) boot_early "$IPAD" ;;
       # The tvOS lane booted cold when its tests started, without its runtime's dyld cache: the UI test runner and
       # the unit test host died mid-test (TVFocusTests, PlaylistSuggestionsModelTests) and the destination was unknown.
@@ -500,5 +506,5 @@ case "${1:-}" in
         "-only-testing:ViewerMacUITests/$CLASS" -resultBundlePath build/frames/mac.xcresult
     fi
     ;;
-  *) echo "usage: $0 lint|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-remaining|studio-mac|studio-widgets|admin-widgets|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa-build|live-qa [studio|viewer|all]|boot <job>" >&2; exit 2 ;;
+  *) echo "usage: $0 lint|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-screens|studio-ios-remaining|studio-mac|studio-widgets|admin-widgets|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa-build|live-qa [studio|viewer|all]|boot <job>" >&2; exit 2 ;;
 esac
