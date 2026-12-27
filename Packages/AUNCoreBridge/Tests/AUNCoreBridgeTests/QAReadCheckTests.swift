@@ -351,6 +351,7 @@ struct QAReadCheckTests {
         }
         guard let post = posts?.first else { return }
         await read("NativeCommunityService.post") { try await community.post(channelID: channel, id: post.id) }
+        await read("NativeCommunityService.channelID") { try await community.channelID(ofPost: post.id) }
         let comments = community.comments(of: post)
         let written = await list("NativePostCommentsService.comments") {
             try await comments.comments(sort: .top, cursor: nil).comments
