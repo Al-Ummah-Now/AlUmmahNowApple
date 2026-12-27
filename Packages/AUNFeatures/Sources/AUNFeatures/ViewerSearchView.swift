@@ -34,6 +34,7 @@ struct ViewerSearchView: View {
             } label: {
                 poster
             }
+            .accessibilityIdentifier("search-\(item.type)-\(item.id)")
             #if os(tvOS)
                 .buttonStyle(.card)
             #else

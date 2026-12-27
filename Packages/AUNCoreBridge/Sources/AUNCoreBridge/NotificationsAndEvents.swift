@@ -583,7 +583,7 @@ public struct FixtureEventsService: EventsServicing {
                 title: "Weekly Tafsir Halqa", kind: "live", eventType: "halqa",
                 status: "scheduled", scheduledStartAt: "2026-11-28T19:00:00Z", watchPath: "/live/str_halqa_1")
         ]
-        return items.filter { item in
+        return FixtureLongPages.events(items).filter { item in
             let matchesKind = kind == nil || kind?.isEmpty == true || item.kind == kind
             let matchesType = eventType == nil || eventType?.isEmpty == true || item.eventType == eventType
             return matchesKind && matchesType

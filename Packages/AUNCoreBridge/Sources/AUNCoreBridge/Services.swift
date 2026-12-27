@@ -296,9 +296,9 @@ private struct FixtureDuplicateLibrary: ViewerDuplicateLibraryServicing {
 
     func collections() async throws -> [DuplicateLibraryCollection] {
         guard enabled else { return [] }
-        return [
-            DuplicateLibraryCollection(id: .watchLater, title: nil),
-            DuplicateLibraryCollection(id: .personal("favorites"), title: LocalizedText(en: "Favorites", ar: "المفضّلة")),
-        ]
+        let favorites = LocalizedText(en: "Favorites", ar: "المفضّلة")
+        let more = FixtureLongPages.isOn ? (2...12).map { "favorites-\($0)" } : []
+        return [DuplicateLibraryCollection(id: .watchLater, title: nil)]
+            + (["favorites"] + more).map { DuplicateLibraryCollection(id: .personal($0), title: favorites) }
     }
 }

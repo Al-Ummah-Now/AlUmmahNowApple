@@ -216,7 +216,7 @@ extension FixtureCatalogService: ViewerCollectionsServing {
         return .init(
             title: fixturePlaylistCard.title, titleLocalized: fixturePlaylistCard.titleLocalized,
             channelName: FixtureLibrary.channelName.en, channelNameLocalized: FixtureLibrary.channelName,
-            videosCount: nil, videos: nil, videoItems: Array((short + fixtureEntries).prefix(5)))
+            videosCount: nil, videos: nil, videoItems: Array((short + fixtureEntries).prefix(FixtureLongPages.isOn ? 20 : 5)))
     }
 
     private var fixturePlaylistCard: ViewerCollectionEntry {
@@ -276,7 +276,10 @@ extension FixtureCatalogService: ViewerCollectionsServing {
         }
         let posts = FixtureCommunityService.samplePosts(channelID: "fixture-channel", language: language).map {
             ViewerSectionPost(
-                id: $0.id, channelId: $0.channelID, content: $0.content, likes: $0.likes, comments: $0.comments,
+                id: $0.id, channelId: $0.channelID,
+                content: FixtureLongPages.isOn ? Array(repeating: $0.content, count: 12).joined(separator: " ") : $0.content,
+                image: FixtureLongPages.isOn ? .init(url: Self.videos.first?.thumbnailURL?.absoluteString) : nil,
+                videoId: FixtureLongPages.isOn ? "fixture-1" : nil, likes: $0.likes, comments: $0.comments,
                 pinned: $0.pinned, createdAt: ServerDate($0.createdAt))
         }
         return [

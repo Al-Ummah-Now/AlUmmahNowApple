@@ -128,8 +128,16 @@ public actor FixtureDuplicates: DuplicateServicing {
                         DuplicateEntry(id: "second", position: 4, addedAt: try? Date("2026-12-07T12:00:00Z", strategy: .iso8601)),
                     ])
             ]
+        let shown = FixtureLongPages.repeated(items) { group, round in
+            DuplicateEntries(
+                videoID: "\(group.videoID)-\(round)", video: group.video,
+                suggestedKeeperEntryID: "\(group.suggestedKeeperEntryID)-\(round)",
+                entries: group.entries.map {
+                    DuplicateEntry(id: "\($0.id)-\(round)", position: $0.position, addedAt: $0.addedAt)
+                })
+        }
         return DuplicatePlaylist(
-            items: items, revision: items.isEmpty ? "clean" : "repeated", nextCursor: nil, activeJobs: [])
+            items: shown, revision: items.isEmpty ? "clean" : "repeated", nextCursor: nil, activeJobs: [])
     }
 
     public func removeEntries(

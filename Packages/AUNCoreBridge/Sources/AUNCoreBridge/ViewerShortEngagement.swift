@@ -41,6 +41,9 @@ extension FixtureCatalogService: ViewerShortEngagementServing {
                 id: "yusuf", text: arabic ? "جزاكم الله خيرًا." : "Jazakum Allahu khayran.",
                 author: .init(displayName: "Yusuf", displayNameLocalized: .init(en: "Yusuf", ar: "يوسف"), avatarUrl: nil)),
         ]
-        return .init(comments: comments, nextCursor: nil, commentSettings: "on")
+        let shown = FixtureLongPages.repeated(comments) { comment, round in
+            .init(id: "\(comment.id)-\(round)", text: comment.text, author: comment.author)
+        }
+        return .init(comments: shown, nextCursor: nil, commentSettings: "on")
     }
 }
