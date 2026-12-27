@@ -123,6 +123,7 @@ if [[ $SIGNED == 1 ]]; then
   if [[ "$SCHEME" == Studio* ]]; then
     settle_widgets "$([[ "${AUN_STUDIO_WIDGETS:-}" != off ]] || echo "the repository variable STUDIO_WIDGETS is off")"
   fi
+  if [[ "$SCHEME" == ViewerMac ]]; then settle_push; fi
   # Without an App Store Connect app record the upload fails with "Error Downloading App Information"; name the
   # record to create instead (scripts/asc_app_records.py, read-only). Each app is its own job, so the others go on.
   BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$(app_plist)")

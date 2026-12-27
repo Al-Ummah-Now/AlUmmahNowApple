@@ -200,6 +200,18 @@ switches it on, not before.
 
 Pictures of every widget, size, language and theme: Actions → **Store screenshots** → `studio-widgets` or `admin`.
 
+### Notifications on the Mac viewer
+
+App IDs `net.alummahnow.viewer.mac` and `net.alummahnow.viewer.mac.qa` need the **Push Notifications** capability
+(Certificates, Identifiers & Profiles → Identifiers → the ID → Capabilities). No profile has to be made by hand: the
+export makes them.
+
+`release.sh` first signs the app with it, without uploading, and checks the result (`settle_push` in
+`scripts/release-export.sh`). If Apple refuses it, or signs the app without it, the run says **ships without
+notifications** with Apple's error above it, signs the app again without the capability and goes on. Such a build doesn't
+ask for permission to notify. The next release after the capability is on has notifications; nothing else has to change.
+CI (`mac`) archives the app both ways on every pull request, and `scripts/test_release_export.py` runs the fallback.
+
 ## Store listing files
 
 fastlane `deliver` layout, en-US and ar-SA with the same files (`scripts/check-store-metadata.py`, CI job `store`,

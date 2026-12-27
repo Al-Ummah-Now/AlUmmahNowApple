@@ -69,3 +69,18 @@ settle_widgets() {
   python3 scripts/adhoc_sign_archive.py --without-app-groups "$ARCHIVE" "${ARCHIVE_ARGS[@]}"
   python3 scripts/check_widgets.py --absent "$app"
 }
+
+# The Mac viewer's Push Notifications have to be on for its app ID at Apple (docs/RELEASING.md, "Notifications on the Mac
+# viewer"). So the app is first signed with them and nothing uploaded; when Apple refuses, or signs it without them, the
+# app ships without notifications and the run says so. It then doesn't ask for permission either.
+settle_push() {
+  export_options app-store-connect export
+  # A subshell: check_export leaves the script when it finds nothing.
+  if export_archive && (check_export); then
+    rm -rf "$WORK/export" "$WORK/exported"
+    return 0
+  fi
+  echo "::warning title=$SCHEME $CONFIG ships without notifications::Apple did not sign the app with Push Notifications (see the error above, and docs/RELEASING.md, Notifications on the Mac viewer)"
+  rm -rf "$WORK/export" "$WORK/exported"
+  python3 scripts/adhoc_sign_archive.py --without-push "$ARCHIVE" "${ARCHIVE_ARGS[@]}"
+}

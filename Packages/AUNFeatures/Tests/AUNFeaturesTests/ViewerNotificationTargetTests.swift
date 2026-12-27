@@ -61,6 +61,19 @@ struct ViewerNotificationTargetTests {
         #expect(opened.take() == nil)
     }
 
+    @MainActor @Test(arguments: AppLanguage.allCases)
+    func aScreenOpensInTheAppAndAPageInTheBrowser(language: AppLanguage) {
+        var screens: [ViewerDestination] = []
+        var pages: [String] = []
+        for action in ["/post/p1", "/moderation/review/r1", "https://evil.test/post/p1"] {
+            ViewerNotificationTarget.open(
+                action, site: URL(string: "https://videos.test")!, language: language, screen: { screens.append($0) },
+                page: { pages.append($0.absoluteString) })
+        }
+        #expect(screens == [.post("p1")])
+        #expect(pages == ["https://videos.test/\(language.rawValue)/moderation/review/r1"])
+    }
+
     #if os(iOS) || os(macOS)
         private func actions(_ community: any CommunityServicing) -> ViewerActions {
             let store = FixtureViewerService()
