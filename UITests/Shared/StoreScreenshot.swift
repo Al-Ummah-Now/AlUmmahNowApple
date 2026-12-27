@@ -86,11 +86,13 @@ enum StoreScreenshot {
         let name: String
     }
 
-    /// Saves the screen (the app's front window on the Mac) as a kept attachment.
+    /// Saves the screen (the app's front window on the Mac) as a kept attachment. Without `checksEdges` the frame is about
+    /// one part of the screen, and the page may run past its edges.
     @MainActor
     static func capture(
         _ app: XCUIApplication, _ test: XCTestCase, _ shot: Shot, windowWithMenu: Bool = false,
-        edgeAttempts: Int = 3, adjustEdges: ((Int, FrameEdges.Reading) -> Void)? = nil, wholeScreen: Bool = false
+        edgeAttempts: Int = 3, adjustEdges: ((Int, FrameEdges.Reading) -> Void)? = nil, wholeScreen: Bool = false,
+        checksEdges: Bool = true
     ) {
         let name = "\(shot.language)_\(shot.theme)_\(String(format: "%02d", shot.index))_\(shot.name)"
         let attachment: XCTAttachment
@@ -105,12 +107,18 @@ enum StoreScreenshot {
                 attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
                 edges = FrameEdges.read(app)
             } else {
-                let checked = edgeCheckedScreenshot(app, edgeAttempts, adjustEdges, wholeScreen: wholeScreen)
+                let checked =
+                    checksEdges
+                    ? edgeCheckedScreenshot(app, edgeAttempts, adjustEdges, wholeScreen: wholeScreen)
+                    : (screenshot: settledScreenshot(app, wholeScreen: wholeScreen), edges: FrameEdges.Reading())
                 attachment = XCTAttachment(screenshot: checked.screenshot)
                 edges = checked.edges
             }
         #else
-            let checked = edgeCheckedScreenshot(app, edgeAttempts, adjustEdges, wholeScreen: wholeScreen)
+            let checked =
+                checksEdges
+                ? edgeCheckedScreenshot(app, edgeAttempts, adjustEdges, wholeScreen: wholeScreen)
+                : (screenshot: settledScreenshot(app, wholeScreen: wholeScreen), edges: FrameEdges.Reading())
             attachment = XCTAttachment(screenshot: checked.screenshot)
             edges = checked.edges
         #endif
