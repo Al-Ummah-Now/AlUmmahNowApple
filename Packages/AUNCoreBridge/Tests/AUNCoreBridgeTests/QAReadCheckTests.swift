@@ -154,11 +154,13 @@ struct QAReadCheckTests {
     // MARK: Studio
 
     private func studioReads(_ studio: NativeStudioService, channel: String) async -> String? {
-        let page = await list("NativeStudioService.content", seeded: true) {
+        await list("NativeStudioService.content", seeded: true) {
             try await studio.content(channelID: channel, query: ContentQuery(allStatuses: true), cursor: nil).items
         }
-        let published = page?.filter { $0.studioStatus == .published && $0.isPublic } ?? []
-        let ready = (published.first { $0.title.hasPrefix(Self.lesson) } ?? published.first)?.id
+        let found = await list("NativeStudioService.content", seeded: true) {
+            try await studio.content(channelID: channel, query: ContentQuery(text: Self.lesson), cursor: nil).items
+        }
+        let ready = found?.first { $0.title.hasPrefix(Self.lesson) }?.id
         await read("NativeStudioService.contentCounts") { try await studio.contentCounts(channelID: channel) }
         await read("NativeStudioService.contentSummary") { try await studio.contentSummary(channelID: channel, accountID: nil) }
         await list("NativeStudioService.deletedVideos") { try await studio.deletedVideos(channelID: channel, cursor: nil).items }
@@ -260,6 +262,9 @@ struct QAReadCheckTests {
             await list("NativeCatalogService.viewerPlaylist", seeded: true) {
                 try await catalog.viewerPlaylist(id: playlist).videoItems
             }
+            let library = NativeLibraryService(baseURL: Self.qa.apiBaseURL, auth: auth, session: session)
+            await read("NativeLibraryService.playlist") { try await library.playlist(id: playlist) }
+            await list("NativeLibraryService.playlistVideos", seeded: true) { try await library.playlistVideos(id: playlist) }
         }
         guard let video else { return }
         await read("NativeCatalogService.video") { try await catalog.video(id: video) }
@@ -284,16 +289,8 @@ struct QAReadCheckTests {
         await list("NativeLibraryService.history") { try await library.history(cursor: nil).items }
         await read("NativeLibraryService.isHistoryPaused") { try await library.isHistoryPaused() }
         await list("NativeLibraryService.watchLater") { try await library.watchLater(cursor: nil).items }
-        // The seed's playlists are the creator's.
-        let own = NativeLibraryService(baseURL: api, auth: AccountAuthSession(accounts: creator), session: session)
-        let playlists = await list("NativeLibraryService.playlists", seeded: true) { try await own.playlists(cursor: nil).items }
-        if let playlist = playlists?.first(where: { !$0.videoIDs.isEmpty }) {
-            await read("NativeLibraryService.playlist") { try await own.playlist(id: playlist.id) }
-            await list("NativeLibraryService.playlistVideos", seeded: true) { try await own.playlistVideos(id: playlist.id) }
-        } else {
-            await reads.leaveOut("NativeLibraryService.playlist")
-            await reads.leaveOut("NativeLibraryService.playlistVideos")
-        }
+        // Personal playlists only: the seed's belong to channels.
+        await list("NativeLibraryService.playlists") { try await library.playlists(cursor: nil).items }
         let feed = NativeSubscriptionFeed(baseURL: api, auth: auth, session: session)
         await list("NativeSubscriptionFeed.feed", seeded: true) { try await feed.feed(cursor: nil).data }
         await list("NativeSubscriptionFeed.channels", seeded: true) { try await feed.channels(page: 1).data }
