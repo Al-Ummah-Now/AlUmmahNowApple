@@ -12,23 +12,23 @@ enum ViewerChannelLiveFrames {
 
         let live = launch(language, theme, channel + ["-AUNFixtureChannelLive", "live"])
         XCTAssertTrue(any(live, "channel-live-now").waitForExistence(timeout: 30), live.debugDescription)
-        StoreScreenshot.capture(live, test, shot(80, "channel-live"))
+        capture(live, test, shot(80, "channel-live"))
         openLiveTab(live)
         XCTAssertTrue(any(live, "channel-live-tab").waitForExistence(timeout: 20), live.debugDescription)
-        StoreScreenshot.capture(live, test, shot(81, "channel-live-tab"))
+        capture(live, test, shot(81, "channel-live-tab"))
         live.terminate()
 
         let coming = launch(language, theme, channel + ["-AUNFixtureChannelLive", "upcoming"])
         openLiveTab(coming)
         XCTAssertTrue(any(coming, "channel-live-tab").waitForExistence(timeout: 20), coming.debugDescription)
         XCTAssertFalse(any(coming, "channel-live-now").exists)
-        StoreScreenshot.capture(coming, test, shot(82, "channel-upcoming"))
+        capture(coming, test, shot(82, "channel-upcoming"))
         coming.terminate()
 
         let none = launch(language, theme, channel)
         XCTAssertTrue(any(none, "viewer-channel-tab-home").waitForExistence(timeout: 30), none.debugDescription)
-        StoreScreenshot.capture(none, test, shot(83, "channel-no-live"))
         XCTAssertFalse(any(none, "viewer-channel-tab-live").exists)
+        capture(none, test, shot(83, "channel-no-live"))
         none.terminate()
 
         // The creator's own sections show the stream, so the card above the tabs does not repeat it.
@@ -40,12 +40,12 @@ enum ViewerChannelLiveFrames {
         let card = any(sections, "live-card-\(FixtureIDs.live)")
         reveal(card, in: sections)
         XCTAssertFalse(any(sections, "channel-live-now").exists, sections.debugDescription)
-        StoreScreenshot.capture(sections, test, shot(84, "channel-home-live"))
+        capture(sections, test, shot(84, "channel-home-live"))
         let post = sections.descendants(matching: .any).matching(
             NSPredicate(format: "identifier BEGINSWITH %@", "section-post-")
         ).firstMatch
         reveal(post, in: sections)
-        StoreScreenshot.capture(sections, test, shot(85, "channel-home-posts"))
+        capture(sections, test, shot(85, "channel-home-posts"))
         open(post, in: sections)
         XCTAssertTrue(any(sections, "post-page").waitForExistence(timeout: 20), sections.debugDescription)
         StoreScreenshot.capture(sections, test, shot(86, "channel-post"))
@@ -53,7 +53,16 @@ enum ViewerChannelLiveFrames {
 
         #if !os(tvOS)
             // Apple TV has no sign-in, so no account sheet.
-            let account = launch(language, theme, ["-AUNFixtureSignedIn", "YES"])
+            #if os(macOS)
+                // The page behind the sheet does not scroll, so the window ends between its rows.
+                let account = StoreScreenshot.launch(
+                    language, theme,
+                    extra: [
+                        "-AUNFixtureSignedIn", "YES", "-AUNWindowHeight", "\(Int(StoreScreenshot.viewerTrendingHeight))",
+                    ])
+            #else
+                let account = launch(language, theme, ["-AUNFixtureSignedIn", "YES"])
+            #endif
             ViewerNavigationFrames.open(account.buttons["account-button"].firstMatch, in: account)
             let row = account.descendants(matching: .any).matching(
                 NSPredicate(format: "identifier BEGINSWITH %@", "your-channel-")
@@ -75,6 +84,15 @@ enum ViewerChannelLiveFrames {
             let window: [String] = []
         #endif
         return StoreScreenshot.launch(language, theme, extra: extra + window)
+    }
+
+    /// Scrolls until no text is cut by an edge of the screen or window.
+    private static func capture(_ app: XCUIApplication, _ test: XCTestCase, _ shot: StoreScreenshot.Shot) {
+        #if os(tvOS)
+            StoreScreenshot.capture(app, test, shot)
+        #else
+            ViewerNavigationFrames.captureLifting(app, test, shot)
+        #endif
     }
 
     private static func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
@@ -127,12 +145,13 @@ enum ViewerChannelLiveFrames {
         XCTAssertTrue(element.exists, app.debugDescription)
     }
 
-    /// Clear of the bottom of the screen: a card whose top edge shows is hittable, but its middle takes no tap yet.
+    /// Clear of the bottom of the screen: a card whose top edge shows is hittable already.
     private static func isWhole(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         #if os(tvOS)
-            true
+            let gap: CGFloat = 0
         #else
-            element.frame.maxY <= app.windows.firstMatch.frame.maxY - 60
+            let gap: CGFloat = 60
         #endif
+        return element.frame.maxY <= app.windows.firstMatch.frame.maxY - gap
     }
 }
