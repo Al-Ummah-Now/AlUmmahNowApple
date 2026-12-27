@@ -106,13 +106,13 @@ public struct FixtureCatalogService: CatalogServicing {
 
     public func chapters(videoID: String) async throws -> [Chapter] { FixtureLibrary.chapters(viewerID: videoID) }
 
-    /// `-AUNFixtureArabicCaption <text>` picks the Arabic track's one cue.
+    /// `-AUNFixtureArabicCaption <text>` picks the Arabic track's one cue; `\n` in it starts a new line, as a launch argument ends at one.
     public func subtitleText(url: URL) async throws -> String {
         guard url == Self.arabicSubtitleURL else {
-            return "WEBVTT\n\n00:00:00.000 --> 00:02:00.000\nFixture cue\nSource: Quran Foundation\n"
+            return "WEBVTT\n\n00:00:00.000 --> 01:00:00.000\nFixture cue\nSource: Quran Foundation\n"
         }
         let line = UserDefaults.standard.string(forKey: "AUNFixtureArabicCaption") ?? "السلام عليكم ورحمة الله وبركاته."
-        return "WEBVTT\n\n00:00:00.000 --> 00:02:00.000\n\(line)\n"
+        return "WEBVTT\n\n00:00:00.000 --> 01:00:00.000\n\(line.replacingOccurrences(of: "\\n", with: "\n"))\n"
     }
 
     private static let subtitleURL = URL(string: "https://fixtures.invalid/subtitles.vtt")!

@@ -336,8 +336,9 @@ func speedLabel(_ speed: Float, _ l10n: L10n) -> String {
                 title: l10n("player.captionFont"), options: .displayInline,
                 children: [
                     action(l10n("player.captionFont.usual"), on: !font.addsVowelMarks) { font.addsVowelMarks = false },
+                    // The TV's menu cuts a note at one short line
                     action(
-                        l10n("player.captionFont.vowelMarks"), note: l10n("player.captionFont.vowelMarks.note"),
+                        l10n("player.captionFont.vowelMarks"), note: l10n("player.captionFont.vowelMarks.note.tv"),
                         on: font.addsVowelMarks
                     ) { font.addsVowelMarks = true },
                 ])
