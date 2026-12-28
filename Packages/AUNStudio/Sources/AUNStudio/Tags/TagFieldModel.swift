@@ -35,6 +35,8 @@ final class TagFieldModel {
     var text = ""
     /// Counts the times the field must come into view, because what is in it cannot be saved.
     private(set) var focusRequests = 0
+    /// The last of them is not answered yet: the field's row was scrolled out of the form, or its part was closed.
+    private var isFocusAwaited = false
     /// The last tags added together, to be read out.
     private(set) var lastAdded: (count: Int, tags: [String]) = (0, [])
     /// Tags found in the video are still being looked for.
@@ -136,10 +138,17 @@ final class TagFieldModel {
     /// `commit` for a form's Save: what cannot be saved brings the field back into view with its message.
     func commitToSave() -> Bool {
         guard commit() else {
+            isFocusAwaited = true
             focusRequests += 1
             return false
         }
         return true
+    }
+
+    /// True once for a request, for the field that answers it.
+    func takeFocusRequest() -> Bool {
+        defer { isFocusAwaited = false }
+        return isFocusAwaited
     }
 
     func removeLast() {
