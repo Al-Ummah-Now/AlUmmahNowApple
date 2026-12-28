@@ -80,7 +80,9 @@ public struct StudioServices: Sendable {
             transfer: FixtureTUSTransfer(stalls: UserDefaults.standard.bool(forKey: "AUNFixtureStalledUploads")),
             search: FixtureSearchService(), passkeys: FixturePasskeyService(outcome: passkey))
         services.notifications = FixtureNotificationsService(
-            empty: UserDefaults.standard.bool(forKey: "AUNFixtureNoNotifications"))
+            empty: UserDefaults.standard.bool(forKey: "AUNFixtureNoNotifications"),
+            items: UserDefaults.standard.bool(forKey: "AUNFixtureHeldNotifications")
+                ? FixtureNotificationsService.heldComments() : nil)
         services.persistsUploads = false
         let duplicates = FixtureDuplicates(
             failScan: UserDefaults.standard.bool(forKey: "AUNFixtureDuplicateScanFailure"))

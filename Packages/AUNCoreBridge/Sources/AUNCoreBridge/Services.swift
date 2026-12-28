@@ -182,6 +182,8 @@ public struct CoreBridge: Sendable {
     public var library: any LibraryServicing
     /// A video's comments: read by anyone, written by the signed-in viewer.
     public var videoComments: @Sendable (String) -> any CommentsServicing
+    /// The channel's decisions on the signed-in viewer's own comments, as they are made.
+    public var commentReviews: any CommentReviewWatching = NoCommentReviews()
     /// Channel pages: their videos and community posts, post likes, poll votes and post comments.
     public var community: any CommunityServicing
     /// Writing in live chats, moderating them and stream reminders.
@@ -245,6 +247,7 @@ public struct CoreBridge: Sendable {
             community: NativeCommunityService(baseURL: environment.apiBaseURL, auth: auth, session: session),
             liveChat: NativeLiveChatService(baseURL: environment.apiBaseURL, auth: auth, session: session)
         )
+        bridge.commentReviews = NativeCommentReviews(url: environment.realtimeURL, auth: auth, session: session)
         bridge.subscriptions = NativeSubscriptionFeed(baseURL: environment.apiBaseURL, auth: auth, session: session)
         return bridge
     }

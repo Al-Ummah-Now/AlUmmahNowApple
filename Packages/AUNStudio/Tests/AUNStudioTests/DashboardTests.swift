@@ -190,6 +190,37 @@ struct DashboardTests {
         #expect(!model.isActingOnHeldComment)
     }
 
+    @Test(arguments: [HeldCommentModeration.approve, .keepText])
+    func aTextChangedSinceIsShownAndDecidedOnAgain(action: HeldCommentModeration) async throws {
+        actor Writer {
+            var tries = 0
+            func decide() throws {
+                tries += 1
+                if tries == 1 { throw HeldCommentChanged(text: "Newer", publicText: "Old", textVersion: "v-2") }
+            }
+        }
+        let writer = Writer()
+        let services = failing(content: .offline, comments: nil, commentWrite: { try await writer.decide() })
+        let model = DashboardModel(accountID: accountID, channel: owner, services: services)
+        await model.loadHeld()
+        let initial = model.held
+        let comment = try #require(initial.items.first)
+        await model.actOnHeldComment(comment, action: .moderate(action))
+        #expect(model.held.total == initial.total && model.held.items.count == initial.items.count)
+        let changed = try #require(model.held.items.first)
+        #expect(changed.id == comment.id && changed.text == "Newer" && changed.publicText == "Old")
+        #expect(changed.textVersion == "v-2")
+        #expect(model.rewrittenComments == [comment.id])
+        #expect(model.heldMessage?.key == "studio.error.held.textChanged")
+        // A choice made on the text that is gone does nothing.
+        await model.actOnHeldComment(comment, action: .moderate(action))
+        #expect(await writer.tries == 1)
+        await model.actOnHeldComment(changed, action: .moderate(action))
+        #expect(!model.held.items.contains { $0.id == comment.id && $0.textVersion == "v-2" })
+        #expect(model.heldMessage?.key == (action == .approve ? "studio.held.approved" : "studio.held.keptText"))
+        #expect(model.rewrittenComments.isEmpty)
+    }
+
     @Test func rejectedBlockAndReportLeaveCommentsAvailableForRetry() async throws {
         let services = failing(content: .offline, comments: nil, commentWrite: { throw CoreError.forbidden })
         let model = DashboardModel(accountID: accountID, channel: owner, services: services)

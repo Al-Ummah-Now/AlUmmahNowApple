@@ -42,7 +42,7 @@ struct HeldCommentsTests {
         #expect(held.items.map(\.canModerate) == [true, false])
     }
 
-    @Test(arguments: [HeldCommentModeration.approve, .remove], [HeldCommentKind.video, .post])
+    @Test(arguments: [HeldCommentModeration.approve, .remove, .keepText], [HeldCommentKind.video, .post])
     func moderatesVideoAndPostComments(action: HeldCommentModeration, kind: HeldCommentKind) async throws {
         let comment = actionableComment(kind: kind)
         try await service { request in
@@ -53,7 +53,7 @@ struct HeldCommentsTests {
             #expect(body["action"] as? String == action.rawValue)
             #expect(
                 body["items"] as? [[String: String]] == [
-                    ["kind": kind.rawValue, "targetId": "target", "commentId": "comment"]
+                    ["kind": kind.rawValue, "targetId": "target", "commentId": "comment", "textVersion": "v-1"]
                 ])
             return (200, [:], Data(#"{"success":true,"results":[{"commentId":"comment","ok":true}]}"#.utf8))
         }.moderateHeldComment(comment, action: action, channelID: "c1", accountID: accountID)
@@ -135,7 +135,35 @@ struct HeldCommentsTests {
     }
 
     private func actionableComment(kind: HeldCommentKind = .video) -> HeldComment {
-        HeldComment(id: "comment", text: "Test comment", targetTitle: "Title", authorName: "Name", kind: kind, targetID: "target")
+        HeldComment(
+            id: "comment", text: "Test comment", targetTitle: "Title", authorName: "Name", kind: kind, targetID: "target",
+            textVersion: "v-1")
+    }
+
+    @Test func readsTheNewTextThatWaitsAndThePublicOne() async throws {
+        let body = """
+            {"success":true,"items":[
+              {"id":"m1","kind":"video","targetId":"v1","text":"New & <better>","publicText":"Old","textVersion":"8c1f","targetTitle":"T","author":{"userId":"u1"}},
+              {"id":"m2","kind":"post","targetId":"p1","text":"Waits","textVersion":"77aa","targetTitle":"T","author":{"userId":"u2"}}
+            ],"nextCursor":null,"total":2}
+            """
+        let held = try await service { _ in (200, [:], Data(body.utf8)) }
+            .heldComments(channelID: "c1", limit: 4, accountID: accountID)
+        #expect(held.items.map(\.text) == ["New & <better>", "Waits"])
+        #expect(held.items.map(\.publicText) == ["Old", nil])
+        #expect(held.items.map(\.textVersion) == ["8c1f", "77aa"])
+        #expect(HeldCommentModeration.keepText.rawValue == "discard_edit")
+    }
+
+    @Test func aTextChangedSinceBringsTheNewOneAndPublishesNothing() async {
+        let json = """
+            {"success":true,"results":[{"commentId":"comment","ok":false,"error":"text_changed",
+             "current":{"text":"Newer","publicText":"Old","textVersion":"v-2"}}]}
+            """
+        await #expect(throws: HeldCommentChanged(text: "Newer", publicText: "Old", textVersion: "v-2")) {
+            try await service { _ in (200, [:], Data(json.utf8)) }
+                .moderateHeldComment(actionableComment(), action: .approve, channelID: "c1", accountID: accountID)
+        }
     }
 
     @Test func theTargetTitleFollowsThePageLanguage() throws {

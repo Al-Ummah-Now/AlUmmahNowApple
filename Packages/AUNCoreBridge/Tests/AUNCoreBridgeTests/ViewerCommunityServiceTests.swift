@@ -108,7 +108,7 @@ struct ViewerCommunityServiceTests {
         let replies = try await service.replies(to: "c1", cursor: nil)
         #expect(replies.items.count == 1 && replies.next == nil)
         _ = try await service.post("  Thanks  ", replyTo: "c1")
-        try await service.edit("c1", text: "Edited")
+        _ = try await service.edit("c1", text: "Edited")
         try await service.delete("c1")
         let like = try await service.setLiked(true, commentID: "c1")
         #expect(like == LikeResult(isLiked: true, likesCount: 4))
@@ -214,7 +214,7 @@ struct ViewerCommunityServiceTests {
         let log = Log()
         let post = CommunityPost(id: "p1", channelID: "ch1", content: "", channelName: "Noor")
         let raw = """
-            {"id":"pc1","postId":"p1","userId":"user-2","parentCommentId":null,"content":"<p>Nice &amp; clear</p>",
+            {"id":"pc1","postId":"p1","userId":"user-2","parentCommentId":null,"content":"Nice & <clear> &amp; <b>kind</b>",
             "userDisplayName":"Omar","likes":2,"repliesCount":0,"isPinned":false,"isEdited":true,"isLikedByViewer":true,
             "status":"published","createdAt":"2026-12-02T10:00:00Z"}
             """
@@ -226,11 +226,11 @@ struct ViewerCommunityServiceTests {
             return #"{"success":true,"comment":\#(raw)}"#
         }.comments(of: post)
         let page = try await service.comments(sort: .newest, cursor: nil)
-        #expect(page.comments.first?.text == "Nice & clear")
+        #expect(page.comments.first?.text == "Nice & <clear> &amp; <b>kind</b>")
         #expect(page.comments.first?.isEdited == true)
         #expect(page.next == "k")
         _ = try await service.post("Hi", replyTo: "pc1")
-        try await service.edit("pc1", text: "Hey")
+        _ = try await service.edit("pc1", text: "Hey")
         _ = try await service.setLiked(false, commentID: "pc1")
         try await service.delete("pc1")
         #expect(
@@ -242,6 +242,35 @@ struct ViewerCommunityServiceTests {
             ])
         #expect(log.bodies[1]?["content"] as? String == "Hi")
         #expect(log.bodies[1]?["parentCommentId"] as? String == "pc1")
+    }
+
+    @Test func aNewTextThatWaitsIsTheWritersAlone() async throws {
+        let video = """
+            {"success":true,"result":{"comment":{"id":"c1","videoId":"v1","userId":"user-1","text":"New","isEdited":true,
+            "isEditHeld":true}}}
+            """
+        #expect(
+            try await comments(Log()) { _ in video }.edit("c1", text: "New")
+                == SavedCommentEdit(text: "New", isEdited: true, isEditHeld: true))
+        let post = CommunityPost(id: "p1", channelID: "ch1", content: "", channelName: "Noor")
+        let saved = #"{"id":"pc1","content":"New","isEdited":true,"isEditHeld":true,"status":"published"}"#
+        #expect(
+            try await community(Log()) { _ in #"{"success":true,"comment":\#(saved)}"# }.comments(of: post)
+                .edit("pc1", text: "New") == SavedCommentEdit(text: "New", isEdited: true, isEditHeld: true))
+        let held = #"{"id":"pc2","content":"Waits","isHeld":true,"status":"published"}"#
+        let page = try await community(Log()) { _ in #"{"success":true,"comments":[\#(saved),\#(held)]}"# }.comments(of: post)
+            .comments(sort: .newest, cursor: nil)
+        #expect(page.comments.map(\.isEditHeld) == [true, false])
+        #expect(page.comments.map(\.isHeld) == [false, true])
+        // Saved, even when the answer says nothing of the comment.
+        #expect(try await comments(Log()).edit("c1", text: " New ") == SavedCommentEdit(text: "New"))
+    }
+
+    @Test func aPollsTextIsPlainAndAnotherPostsIsNot() {
+        let poll = CommunityPost(id: "p", channelID: "c", type: "poll", content: "Is 2 <x> 3 & 4?", channelName: "N")
+        #expect(poll.text == "Is 2 <x> 3 & 4?")
+        #expect(CommunityPost(id: "p", channelID: "c", type: "quiz", content: "&amp;", channelName: "N").text == "&amp;")
+        #expect(CommunityPost(id: "p", channelID: "c", content: "<p>A &amp; B</p>", channelName: "N").text == "A & B")
     }
 
     // MARK: Live chat

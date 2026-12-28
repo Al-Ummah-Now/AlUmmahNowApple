@@ -49,6 +49,8 @@ struct StudioNotificationTarget: Equatable {
         case [], ["dashboard"]: return section(.home)
         case ["content"], ["content", "videos"]: return section(.content)
         case ["content", "deleted"]: return section(.deleted)
+        // Comments that wait are decided on the Dashboard.
+        case ["comments"]: return section(.home)
         case ["analytics"]: return section(.analytics)
         case ["settings", "permissions"]: return section(.permissions)
         // Premieres are made and changed on the site: Studio's Live page does not list them.

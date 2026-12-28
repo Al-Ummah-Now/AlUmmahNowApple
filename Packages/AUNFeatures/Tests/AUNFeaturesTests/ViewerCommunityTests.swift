@@ -39,13 +39,14 @@ struct ViewerCommunityTests {
 
     private func actions(
         account: Account = Account(), chat: any LiveChatWriting = FixtureLiveChatService(viewer: .fixtureViewer),
-        community: any CommunityServicing = FixtureCommunityService(), terms: any ViewerTermsStoring = MemoryViewerTerms()
+        community: any CommunityServicing = FixtureCommunityService(), terms: any ViewerTermsStoring = MemoryViewerTerms(),
+        reviews: any CommentReviewWatching = NoCommentReviews()
     ) -> ViewerActions {
         let store = FixtureViewerService()
         let registry = FixtureCommentsRegistry()
         return ViewerActions(
             engagement: store, library: store, videoComments: { registry.service(for: $0) }, community: community,
-            liveChat: chat, terms: terms, isSignedIn: { account.signedIn },
+            commentReviews: reviews, liveChat: chat, terms: terms, isSignedIn: { account.signedIn },
             currentUserID: { account.signedIn ? "fixture-viewer" : nil },
             signIn: {
                 account.signInCount += 1
@@ -128,6 +129,48 @@ struct ViewerCommunityTests {
         #expect(off.isOff)
         #expect(!(await off.post("Hi")))
         #expect(actions.notice == "viewer.comments.off")
+    }
+
+    private struct Reviews: CommentReviewWatching {
+        let sent: [CommentReviewEvent]
+        func events() -> AsyncStream<CommentReviewEvent> {
+            AsyncStream { continuation in
+                for event in sent { continuation.yield(event) }
+                continuation.finish()
+            }
+        }
+    }
+
+    @Test func aNewTextWaitsUntilTheChannelDecides() async throws {
+        let review = CommentReview(commentID: "c-own", text: "Changed", isEdited: true)
+        let actions = actions(reviews: Reviews(sent: [.reviewed(review)]))
+        let model = CommentsModel(service: actions.videoComments("fixture-4"), actions: actions)
+        await model.load()
+        #expect(!model.isWaiting)
+        let mine = try #require(model.comments.first { $0.id == "c-own" })
+        #expect(await model.edit(mine, text: " Changed "))
+        var shown = try #require(model.comments.first { $0.id == "c-own" })
+        #expect(shown.text == "Changed" && shown.isEditHeld && !shown.isHeld)
+        #expect(model.isWaiting)
+        await model.followReviews()
+        shown = try #require(model.comments.first { $0.id == "c-own" })
+        #expect(shown.text == "Changed" && shown.isEdited && !shown.isEditHeld)
+        #expect(!model.isWaiting)
+    }
+
+    @Test func theKeptTextComesBackAndAHeldCommentIsShown() async throws {
+        let kept = CommentReview(commentID: "c-own", text: "Barakallahu feekum.", isEdited: false)
+        let approved = CommentReview(commentID: "mine-1", text: "Wait for it", isEdited: false)
+        let actions = actions(reviews: Reviews(sent: [.reviewed(kept), .reviewed(approved)]))
+        let model = CommentsModel(service: actions.videoComments("fixture-4"), actions: actions)
+        await model.load()
+        #expect(await model.edit(try #require(model.comments.first { $0.id == "c-own" }), text: "Changed"))
+        #expect(await model.post("Wait for it"))
+        #expect(model.heldNotice && model.isWaiting)
+        await model.followReviews()
+        #expect(model.comments.first { $0.id == "c-own" }?.text == "Barakallahu feekum.")
+        #expect(model.comments.allSatisfy { !$0.isHeld && !$0.isEditHeld })
+        #expect(!model.heldNotice && !model.isWaiting)
     }
 
     @Test func aGuestsLikeAsksForASignInFirst() async {

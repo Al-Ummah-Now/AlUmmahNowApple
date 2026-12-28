@@ -207,7 +207,7 @@
                     menu
                 }
                 if !post.content.isEmpty {
-                    Text(PostCommentText.plain(post.content)).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
+                    Text(post.text).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("post-text-\(post.id)")

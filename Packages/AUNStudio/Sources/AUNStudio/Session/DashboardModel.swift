@@ -16,6 +16,8 @@ final class DashboardModel {
     private(set) var heldPhase: LoadPhase
     private(set) var isActingOnHeldComment = false
     private(set) var hiddenAuthors: Set<String> = []
+    /// Comments whose writer changed them while the channel was deciding: nothing was done, and the row shows the new text.
+    private(set) var rewrittenComments: Set<String> = []
     var heldMessage: (key: String, values: [String])?
 
     private(set) var drafts: [StudioVideo] = []
@@ -120,7 +122,8 @@ final class DashboardModel {
                 held.total = max(held.items.count, held.total - 1)
                 try await services.studio.moderateHeldComment(
                     comment, action: moderation, channelID: channel.id, accountID: accountID)
-                message = moderation == .approve ? "studio.held.approved" : "studio.held.removed"
+                rewrittenComments.remove(comment.id)
+                message = moderation.done
             case .report(let reason, let description):
                 try await services.studio.reportHeldComment(
                     id: comment.id, reason: reason, description: description, accountID: accountID)
@@ -135,6 +138,11 @@ final class DashboardModel {
             if let authorToHide { hiddenAuthors.insert(authorToHide) }
             heldPhase = .loaded(isEmpty: held.total == 0 && held.items.isEmpty)
             heldMessage = (message, [])
+        } catch let changed as HeldCommentChanged {
+            held = previous
+            await show(changed, for: comment)
+            isActingOnHeldComment = false
+            return
         } catch {
             held = previous
             await handleHeldWriteError(error, action: action)
@@ -146,6 +154,14 @@ final class DashboardModel {
         if case .moderate = action, held.total > held.items.count {
             await loadHeld()
         }
+    }
+
+    /// Nothing was done: the row takes the writer's new text, and the channel decides again.
+    private func show(_ changed: HeldCommentChanged, for comment: HeldComment) async {
+        guard await isActiveAccount() else { return }
+        held.items = held.items.map { $0.id == comment.id ? $0.with(changed) : $0 }
+        rewrittenComments.insert(comment.id)
+        heldMessage = ("studio.error.held.textChanged", [])
     }
 
     private func isActiveAccount() async -> Bool {
@@ -216,5 +232,15 @@ final class DashboardModel {
 
     static func query(_ status: StudioStatus) -> ContentQuery {
         ContentQuery(status: status, sort: .newest, limit: rows)
+    }
+}
+
+extension HeldCommentModeration {
+    fileprivate var done: String {
+        switch self {
+        case .approve: "studio.held.approved"
+        case .remove: "studio.held.removed"
+        case .keepText: "studio.held.keptText"
+        }
     }
 }

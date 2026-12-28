@@ -21,7 +21,9 @@ struct HeldCommentsSection: View {
                 HeldCommentRow(
                     comment: comment, isBusy: model.isActingOnHeldComment,
                     authorHidden: comment.authorUserID.map { model.hiddenAuthors.contains($0) } ?? false,
+                    isRewritten: model.rewrittenComments.contains(comment.id),
                     approve: { actOnComment(comment, action: .moderate(.approve)) },
+                    keepText: { actOnComment(comment, action: .moderate(.keepText)) },
                     present: { commentSheet = $0 })
             }
         }
@@ -55,14 +57,34 @@ struct HeldCommentRow: View {
     let comment: HeldComment
     let isBusy: Bool
     let authorHidden: Bool
+    let isRewritten: Bool
     let approve: () -> Void
+    let keepText: () -> Void
     let present: (HeldCommentSheet) -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: FanousScale.spacingXs) {
             VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
                 Text(comment.authorName).fanousFont(.label).foregroundStyle(Fanous.textPrimary)
+                if isRewritten {
+                    Text(l10n("studio.held.textChanged")).fanousFont(.caption).fontWeight(.semibold)
+                        .foregroundStyle(Fanous.accent)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if comment.publicText != nil {
+                    Text(l10n("studio.held.editWaiting")).fanousFont(.caption).fontWeight(.semibold)
+                        .foregroundStyle(Fanous.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Text(comment.text).fanousFont(.body).foregroundStyle(Fanous.textPrimary).lineLimit(3)
+                if let publicText = comment.publicText {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(l10n("studio.held.publicText")).fanousFont(.caption)
+                        Text(publicText).fanousFont(.body).lineLimit(3)
+                    }
+                    .foregroundStyle(Fanous.textSecondary)
+                    .padding(.leading, FanousScale.spacingMd)
+                    .overlay(alignment: .leading) { Rectangle().fill(Fanous.textSecondary.opacity(0.4)).frame(width: 2) }
+                }
                 Text(comment.displayTargetTitle(l10n.language)).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                 if comment.isHeldByModeration {
@@ -78,6 +100,11 @@ struct HeldCommentRow: View {
             Menu {
                 if comment.canModerate {
                     Button(l10n("studio.held.approve"), action: approve)
+                        .accessibilityIdentifier("held-approve-\(comment.id)")
+                    if comment.publicText != nil {
+                        Button(l10n("studio.held.keepText"), action: keepText)
+                            .accessibilityIdentifier("held-keep-text-\(comment.id)")
+                    }
                 }
                 Button(l10n("studio.held.report")) { present(.report(comment)) }
                 if comment.canModerate {

@@ -41,7 +41,8 @@
                 "api": "videos.api.alummahnow.net",
                 "adminApi": "admin.api.alummahnow.net",
                 "auth": "auth.alummahnow.net",
-                "shortLinks": "alummahnow.link"
+                "shortLinks": "alummahnow.link",
+                "realtime": "realtime.alummahnow.net"
               },
               "linkDomains": [
                 "videos.alummahnow.net",
@@ -61,7 +62,8 @@
                 "api": "videos.api.stage.alummahnow.net",
                 "adminApi": "admin.api.stage.alummahnow.net",
                 "auth": "auth.stage.alummahnow.net",
-                "shortLinks": "stage.alummahnow.link"
+                "shortLinks": "stage.alummahnow.link",
+                "realtime": "realtime.stage.alummahnow.net"
               },
               "linkDomains": [
                 "videos.stage.alummahnow.net",
@@ -81,7 +83,8 @@
                 "api": "videos.api.qa.alummahnow.net",
                 "adminApi": "admin.api.qa.alummahnow.net",
                 "auth": "auth.qa.alummahnow.net",
-                "shortLinks": "qa.alummahnow.link"
+                "shortLinks": "qa.alummahnow.link",
+                "realtime": "realtime.qa.alummahnow.net"
               },
               "linkDomains": [
                 "videos.qa.alummahnow.net",

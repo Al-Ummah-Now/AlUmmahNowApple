@@ -24,6 +24,8 @@ public struct AppBrand: Codable, Hashable, Sendable, Identifiable {
         public var adminApi: String
         public var auth: String
         public var shortLinks: String
+        /// The live connection (`wss://<host>/ws`).
+        public var realtime: String
 
         /// The WebAuthn relying party: the sign-in host without `auth.`.
         public var passkeyDomain: String { auth.hasPrefix("auth.") ? String(auth.dropFirst(5)) : auth }

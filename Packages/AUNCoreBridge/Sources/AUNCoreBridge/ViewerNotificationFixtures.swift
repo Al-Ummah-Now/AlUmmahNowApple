@@ -26,4 +26,20 @@ extension FixtureNotificationsService {
                     createdAt: Date.now.addingTimeInterval(-Double(300 + index * 1_800)))
             })
     }
+
+    /// What a channel's owner gets when comments wait (`-AUNFixtureHeldNotifications YES` in Studio).
+    static func heldComments() -> [NotificationEntry] {
+        let name = AppBrand.current.name
+        let channel = ["channel": name.en, "channel_ar": name.ar]
+        let sent: [(key: String, params: [String: String])] = [
+            ("commentEditHeld", channel), ("postCommentHeld", channel),
+            ("videoCommentHeld", ["videoTitle": "Introduction to Tafsir", "videoTitle_ar": "مقدمة في التفسير"]),
+        ]
+        return sent.enumerated().map { index, item in
+            NotificationEntry(
+                id: "fixture-\(item.key)", category: "comments", notificationType: "comments", notificationKey: item.key,
+                title: "", params: item.params, actionUrl: "/studio/fixture-channel/comments?tab=held",
+                createdAt: Date.now.addingTimeInterval(-Double(300 + index * 1_800)))
+        }
+    }
 }

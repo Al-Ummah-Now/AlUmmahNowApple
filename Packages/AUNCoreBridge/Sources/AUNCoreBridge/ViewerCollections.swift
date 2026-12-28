@@ -96,6 +96,7 @@ public struct ViewerSectionPost: Identifiable, Hashable, Decodable, Sendable {
 
     public let id: String
     public var channelId: String?
+    public var type: String?
     public var content: String?
     public var image: Image?
     public var gifUrl: String?
@@ -111,7 +112,8 @@ public struct ViewerSectionPost: Identifiable, Hashable, Decodable, Sendable {
     }
     /// Its text, else what its poll asks.
     public var text: String {
-        let words = PostCommentText.plain(content ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = PostCommentText.shown(content ?? "", type: type, isPoll: poll != nil)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         return words.isEmpty ? poll?.question ?? "" : words
     }
 }

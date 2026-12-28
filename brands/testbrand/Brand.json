@@ -34,7 +34,8 @@
         "api": "videos.api.nimbus-video.example",
         "adminApi": "admin.api.nimbus-video.example",
         "auth": "auth.nimbus-video.example",
-        "shortLinks": "nimbus-link.example"
+        "shortLinks": "nimbus-link.example",
+        "realtime": "realtime.nimbus-video.example"
       },
       "linkDomains": [
         "videos.nimbus-video.example",
@@ -54,7 +55,8 @@
         "api": "videos.api.stage.nimbus-video.example",
         "adminApi": "admin.api.stage.nimbus-video.example",
         "auth": "auth.stage.nimbus-video.example",
-        "shortLinks": "stage.nimbus-link.example"
+        "shortLinks": "stage.nimbus-link.example",
+        "realtime": "realtime.stage.nimbus-video.example"
       },
       "linkDomains": [
         "videos.stage.nimbus-video.example",
@@ -74,7 +76,8 @@
         "api": "videos.api.qa.nimbus-video.example",
         "adminApi": "admin.api.qa.nimbus-video.example",
         "auth": "auth.qa.nimbus-video.example",
-        "shortLinks": "qa.nimbus-link.example"
+        "shortLinks": "qa.nimbus-link.example",
+        "realtime": "realtime.qa.nimbus-video.example"
       },
       "linkDomains": [
         "videos.qa.nimbus-video.example",
