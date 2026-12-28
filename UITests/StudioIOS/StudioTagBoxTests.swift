@@ -46,7 +46,8 @@ final class StudioTagBoxTests: XCTestCase {
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 20))
         // With the largest text it is below the first screen.
         let row = part(app, "video-fixture-content-1")
-        raise(row, in: app, by: 0.25)
+        // From a video's card: a drag that starts on the buttons over the list does not scroll it.
+        raise(row, in: app, by: 0.25, from: 0.8)
         row.tap()
     }
 
@@ -60,24 +61,25 @@ final class StudioTagBoxTests: XCTestCase {
     }
 
     @MainActor
-    private func raise(_ element: XCUIElement, in app: XCUIApplication, by step: Double) {
+    private func raise(_ element: XCUIElement, in app: XCUIApplication, by step: Double, from start: Double = 0.6) {
         for _ in 0..<8 {
             if element.exists, element.isHittable, element.frame.midY < app.frame.height * 0.6 { return }
-            scroll(app, by: step)
+            scroll(app, by: step, from: start)
         }
     }
 
     @MainActor
-    private func scroll(_ app: XCUIApplication, by step: Double) {
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(
-            forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6 - step)),
+    private func scroll(_ app: XCUIApplication, by step: Double, from start: Double = 0.6) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: start)).press(
+            forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: start - step)),
             withVelocity: .slow, thenHoldForDuration: 0.2)
     }
 
     @MainActor
     private func waitUntilInSight(_ element: XCUIElement, _ message: String) {
         let inSight = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [inSight], timeout: 10), .completed, message)
+        // One look at the page can take CI's iPad nine seconds.
+        XCTAssertEqual(XCTWaiter.wait(for: [inSight], timeout: 40), .completed, message)
     }
 
     /// The word in the other language, under the tags of the video, with the box still in view.
