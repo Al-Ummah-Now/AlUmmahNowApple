@@ -298,7 +298,7 @@ private struct SubscribedChannelsScroller<Items: View>: View {
             }
         }
         #if !os(tvOS)
-                .scrollTargetLayout()
+            .scrollTargetLayout()
         #endif
         .padding(.horizontal, max(FanousScale.spacingSm, inset - (RowMetrics.item - RowMetrics.avatar) / 2))
         .padding(.bottom, FanousScale.spacingSm)
