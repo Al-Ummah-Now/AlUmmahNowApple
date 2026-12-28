@@ -51,6 +51,9 @@ struct TagField: View {
             more
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // A form's row offers the height it had before. With less than they need, views with a least height take only
+        // that, and large text in them lies over what follows.
+        .fixedSize(horizontal: false, vertical: true)
         .onChange(of: model.text) { _, text in model.write(text) }
         .onChange(of: isFocused) { _, focused in
             if !focused { model.commit() }
@@ -186,8 +189,7 @@ struct TagField: View {
                 if addsAll {
                     let count = DisplayFormat.number(suggestions.count, l10n.language)
                     let all = link(l10n("studio.tags.addAll", count), "\(id)-all") { model.pick(suggestions) }
-                    // With the large sizes the two do not fit on one line. By the size, not ViewThatFits: that kept the
-                    // height of one line for the two it showed, and "Add all" lay on the first suggestion.
+                    // With the large sizes the two do not fit on one line.
                     let line =
                         typeSize.isAccessibilitySize
                         ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
