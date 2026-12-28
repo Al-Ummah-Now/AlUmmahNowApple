@@ -12,6 +12,7 @@
         func makeUIView(context: Context) -> Place {
             let place = Place()
             place.isUserInteractionEnabled = false
+            place.accessibilityElementsHidden = true
             place.write = write
             return place
         }

@@ -116,9 +116,6 @@ struct TagField: View {
                 model.removeLast()
                 return .handled
             }
-            #if os(iOS)
-                .background { TypedText(write: model.write).allowsHitTesting(false).accessibilityHidden(true) }
-            #endif
         return Group {
             switch look {
             case .row:
@@ -138,6 +135,10 @@ struct TagField: View {
             .accessibilityLabel(Text(label))
         #endif
         .accessibilityIdentifier(identifier)
+        #if os(iOS)
+            // After the identifier, which is the text field's alone.
+            .background { TypedText(write: model.write).allowsHitTesting(false).accessibilityHidden(true) }
+        #endif
     }
 
     // MARK: Suggestions
