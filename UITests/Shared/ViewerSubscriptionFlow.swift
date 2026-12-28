@@ -9,16 +9,16 @@ enum ViewerSubscriptionFlow {
         let app = ViewerSubscriptionFrames.open(language, "dark", arguments: [], layout: nil)
         let new = app.buttons["subscribed-channel-patience-daily"].firstMatch
         XCTAssertTrue(new.waitForExistence(timeout: 30), app.debugDescription)
-        XCTAssertEqual(new.label, arabic ? "الصبر كل يوم، مرئيات جديدة" : "Patience Every Day, new videos")
+        XCTAssertEqual(spoken(new), arabic ? "الصبر كل يوم، مرئيات جديدة" : "Patience Every Day, new videos")
         XCTAssertEqual(
-            app.buttons["subscribed-channel-evening-circle"].firstMatch.label,
+            spoken(app.buttons["subscribed-channel-evening-circle"].firstMatch),
             arabic ? "حلقة المساء، مباشر الآن" : "Evening Circle, live now")
 
         // The channel's page, and back: its videos are no longer new
         ViewerSubscriptionFrames.press(new, in: app)
         XCTAssertTrue(app.buttons["viewer-channel-tab-about"].firstMatch.waitForExistence(timeout: 20), app.debugDescription)
         back(app)
-        XCTAssertTrue(eventually { new.exists && new.label == (arabic ? "الصبر كل يوم" : "Patience Every Day") }, new.label)
+        XCTAssertTrue(eventually { new.exists && spoken(new) == (arabic ? "الصبر كل يوم" : "Patience Every Day") }, new.label)
         #if os(tvOS)
             XCTAssertTrue(eventually { new.hasFocus }, "Back lost the channel's place")
         #endif
@@ -52,6 +52,11 @@ enum ViewerSubscriptionFlow {
         let heading = app.buttons["subscribed-channels-heading"].firstMatch
         XCTAssertTrue(eventually { heading.exists && heading.label.contains(arabic ? "١٣ قناة" : "13 channels") }, heading.label)
         app.terminate()
+    }
+
+    /// A name in a sentence stands between marks that keep its direction (U+2068 … U+2069).
+    private static func spoken(_ element: XCUIElement) -> String {
+        element.label.filter { !"\u{2068}\u{2069}".contains($0) }
     }
 
     private static func back(_ app: XCUIApplication) {
