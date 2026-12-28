@@ -64,6 +64,19 @@ final class StudioTagBoxTests: XCTestCase {
         add(shot)
     }
 
+    /// Letters typed without a pause around a comma all arrive, in their order.
+    @MainActor
+    func testFastTypingKeepsEveryLetter() {
+        let app = launch("en", section: "content")
+        let box = openVideo(app)
+        box.click()
+        let words = ["fiqh", "Prayer", "Friday sermon", "Seerah", "Ramadan", "Zakat", "Hadith", "Patience", "Charity"]
+        box.typeText(words.joined(separator: ",") + ",")
+        XCTAssertTrue(part(app, "edit-tags-chip", "Charity").waitForExistence(timeout: 10))
+        let chips = app.descendants(matching: .any).matching(identifier: "edit-tags-chip")
+        XCTAssertEqual(chips.allElementsBoundByIndex.map(\.label), words)
+    }
+
     /// Return ends a tag and leaves the sheet open, though Save is the sheet's default button. Backspace in an empty box
     /// takes the last tag. A pasted list keeps its lines apart.
     @MainActor

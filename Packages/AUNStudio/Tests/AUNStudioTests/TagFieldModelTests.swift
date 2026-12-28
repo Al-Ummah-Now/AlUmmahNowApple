@@ -57,11 +57,11 @@ struct TagFieldModelTests {
         return model
     }
 
-    /// As the view does: the box changes, then the field is told.
+    /// As the view does: the box changes during the keystroke, and is told again with the next update.
     private func write(_ text: String, in model: TagFieldModel) {
-        let old = model.text
-        model.text = text
-        model.textChanged(from: old, to: text)
+        let left = model.write(text)
+        #expect(left == model.text)
+        #expect(model.write(model.text) == left, "the same text again changes nothing")
     }
 
     private func type(_ text: String, in model: TagFieldModel) {
