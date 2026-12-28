@@ -19,12 +19,13 @@ extension FixtureNotificationsService {
             ("newSubscriber", "subscribers", channel, "/channels/fixture-channel"),
         ]
         return FixtureNotificationsService(
-            items: sent.enumerated().map { index, item in
-                NotificationEntry(
-                    id: "fixture-\(item.key)", category: item.category, notificationType: item.category,
-                    notificationKey: item.key, title: "", params: item.params, actionUrl: item.url,
-                    createdAt: Date.now.addingTimeInterval(-Double(300 + index * 1_800)))
-            })
+            items: FixtureCollaborations.notices(.now)
+                + sent.enumerated().map { index, item in
+                    NotificationEntry(
+                        id: "fixture-\(item.key)", category: item.category, notificationType: item.category,
+                        notificationKey: item.key, title: "", params: item.params, actionUrl: item.url,
+                        createdAt: Date.now.addingTimeInterval(-Double(300 + index * 1_800)))
+                })
     }
 
     /// What a channel's owner gets when comments wait (`-AUNFixtureHeldNotifications YES` in Studio).

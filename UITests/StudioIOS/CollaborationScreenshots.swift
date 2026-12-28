@@ -44,6 +44,18 @@ extension StoreScreenshots {
         return app
     }
 
+    /// A tap on the card's Edit opens a video; the Mac's list opens it with a double click.
+    @MainActor
+    private func openVideo(_ frames: CollaborationFrames, _ app: XCUIApplication) {
+        #if os(macOS)
+            frames.wait(app, "content-card-fixture-content-1")
+            frames.element(app, "content-card-fixture-content-1").doubleClick()
+            frames.wait(app, "edit-title")
+        #else
+            frames.press(app, "edit-fixture-content-1")
+        #endif
+    }
+
     @MainActor
     private func openCollaborations(_ frames: CollaborationFrames, _ extra: [String] = []) -> XCUIApplication {
         let app = openContent(frames, extra)
@@ -72,16 +84,16 @@ extension StoreScreenshots {
     @MainActor
     private func field(_ frames: CollaborationFrames) {
         let app = openContent(frames)
-        frames.press(app, "edit-fixture-content-1")
+        openVideo(frames, app)
         frames.reveal(app, "collab-search")
         frames.shoot(app, 84, "field", waitingFor: "collab-row-fixture-study-circle")
         frames.type(app, "collab-search", frames.language == "ar" ? "أسئلة" : "Community")
         frames.shoot(app, 85, "search", waitingFor: "collab-found-fixture-community")
         frames.press(app, "collab-found-fixture-community")
         frames.press(app, "edit-save")
-        frames.wait(app, "collab-state-refused")
-        frames.reveal(app, "collab-message")
         frames.shoot(app, 86, "refused", waitingFor: "collab-message")
+        frames.reveal(app, "collab-state-refused")
+        frames.shoot(app, 95, "refused-row", waitingFor: "collab-state-refused")
         app.terminate()
     }
 
@@ -135,10 +147,10 @@ extension StoreScreenshots {
     @MainActor
     private func switchedOff(_ frames: CollaborationFrames) {
         let app = openContent(frames, on: false)
-        frames.wait(app, "edit-fixture-content-1")
+        frames.wait(app, "content-card-fixture-content-1")
         XCTAssertFalse(frames.element(app, "content-tab-collaborations").exists)
-        frames.shoot(app, 94, "off", waitingFor: "edit-fixture-content-1")
-        frames.press(app, "edit-fixture-content-1")
+        frames.shoot(app, 94, "off", waitingFor: "content-card-fixture-content-1")
+        openVideo(frames, app)
         frames.wait(app, "edit-title")
         for _ in 0..<4 { frames.scroll(app) }
         XCTAssertFalse(frames.element(app, "collab-field").exists)

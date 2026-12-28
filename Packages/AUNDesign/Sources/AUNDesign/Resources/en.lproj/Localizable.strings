@@ -3641,7 +3641,7 @@
 "studio.collab.remove" = "Remove";
 "studio.collab.removeTitle" = "Remove %@ from this video?";
 "studio.collab.removeBody" = "The video leaves its page, and viewers no longer see its name. To bring it back, you invite it again.";
-"studio.collab.fieldHelp" = "Each channel gets an invitation, and appears on the video once it accepts.";
+"studio.collab.fieldHelp" = "Name other channels on this video. Each one gets an invitation, and appears once it accepts. Only your channel can edit the video.";
 "studio.collab.tab" = "Collaborations";
 "studio.collab.invitations" = "Invitations";
 "studio.collab.joined" = "Joined videos";
