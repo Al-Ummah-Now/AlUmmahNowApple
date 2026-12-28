@@ -454,7 +454,8 @@ public final class LiveWatchModel {
         loadedURL = url
         player.load(
             PlaybackItem(
-                url: url, title: content.stream.title, subtitle: content.stream.creditLine(language), startAt: startAt))
+                url: url, title: content.stream.title, subtitle: content.stream.creditLine(language),
+                isCredited: !content.stream.collaborators.isEmpty, startAt: startAt))
     }
 
     /// The video is released a moment after the premiere starts: asked for again with the state until it is there.

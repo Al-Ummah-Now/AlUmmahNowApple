@@ -170,6 +170,7 @@ private struct CreditedChannelRows: View {
                         .keyboardShortcut(.cancelAction)
                         .accessibilityIdentifier("credited-done")
                 }
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("credited-sheet")
             #else
                 VStack(alignment: .leading, spacing: 0) {
@@ -388,13 +389,14 @@ private struct CreditedChannelRows: View {
                     }
                     .padding(.horizontal, -24)
                     .focusSection()
+                    // On the line alone: on the panel, false takes the focus from every button in it
                     Text(l10n("collab.tv.back")).font(.callout).foregroundStyle(Fanous.textSecondary)
+                        .focusable(!hasActions)
                 }
                 .padding(60)
                 .frame(width: 860)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .background { FanousSurfaceKind(kind: .page, shape: .rect).ignoresSafeArea() }
-                .focusable(!hasActions)
             }
             .ignoresSafeArea()
             .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)

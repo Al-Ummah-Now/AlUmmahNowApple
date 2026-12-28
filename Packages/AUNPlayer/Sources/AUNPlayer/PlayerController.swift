@@ -12,6 +12,8 @@ public struct PlaybackItem: Hashable, Sendable {
     public var others: [URL]
     public var title: String
     public var subtitle: String?
+    /// The subtitle names several channels: the Apple TV player shows it with the title over its bar.
+    public var isCredited: Bool
     public var resolutions: [String]
     public var subtitles: [SubtitleTrack]
     public var chapters: [Chapter]
@@ -19,8 +21,8 @@ public struct PlaybackItem: Hashable, Sendable {
     public var startAt: Double?
 
     public init(
-        url: URL, title: String, subtitle: String? = nil, resolutions: [String] = [], subtitles: [SubtitleTrack] = [],
-        chapters: [Chapter] = [], resumeID: String? = nil, startAt: Double? = nil, others: [URL] = []
+        url: URL, title: String, subtitle: String? = nil, isCredited: Bool = false, resolutions: [String] = [],
+        subtitles: [SubtitleTrack] = [], chapters: [Chapter] = [], resumeID: String? = nil, startAt: Double? = nil, others: [URL] = []
     ) {
         self.others = others
         self.startAt = startAt
@@ -28,6 +30,7 @@ public struct PlaybackItem: Hashable, Sendable {
         self.url = url
         self.title = title
         self.subtitle = subtitle
+        self.isCredited = isCredited
         self.resolutions = resolutions
         self.subtitles = subtitles
         self.chapters = chapters
@@ -153,6 +156,9 @@ public final class PlayerController {
         let playerItem = AVPlayerItem(asset: partLoader?.asset(newItem.url) ?? AVURLAsset(url: newItem.url))
         playerItem.audioTimePitchAlgorithm = .timeDomain
         applyAudioOnlyPolicy(to: playerItem)
+        #if os(tvOS)
+            if newItem.isCredited { playerItem.externalMetadata = Self.titleView(newItem) }
+        #endif
         player.defaultRate = speed
         isResuming = currentTime > 0
         if isResuming {
@@ -209,6 +215,20 @@ public final class PlayerController {
     func finishSeek(_ seek: Int) {
         if seek == seekCount { isSeeking = false }
     }
+
+    #if os(tvOS)
+        /// The title over the player's own bar, with the channels under it.
+        private static func titleView(_ item: PlaybackItem) -> [AVMetadataItem] {
+            [(AVMetadataIdentifier.commonIdentifierTitle, item.title), (.iTunesMetadataTrackSubTitle, item.subtitle ?? "")]
+                .map { identifier, text in
+                    let line = AVMutableMetadataItem()
+                    line.identifier = identifier
+                    line.value = text as NSString
+                    line.extendedLanguageTag = "und"
+                    return line
+                }
+        }
+    #endif
 
     /// Nothing is missing to go on playing; false while it loads.
     public var canKeepUp: Bool { player.currentItem?.isPlaybackLikelyToKeepUp ?? false }
