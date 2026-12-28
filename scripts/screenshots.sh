@@ -99,7 +99,7 @@ shoot() { # app scheme destination device themes [udid]
   if [[ -n "${AUN_TEST_XCTESTRUN:-}" ]]; then
     [[ -f "$AUN_TEST_XCTESTRUN" ]] || return 1
     test_command=(test-without-building -xctestrun "$AUN_TEST_XCTESTRUN" -parallel-testing-enabled NO
-                  -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600
+                  -test-timeouts-enabled YES -maximum-test-execution-time-allowance 1500
                   -retry-tests-on-failure -test-iterations 2 -test-repetition-relaunch-enabled YES)
   else
     if [[ -n "$udid" ]]; then

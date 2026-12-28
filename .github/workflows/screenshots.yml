@@ -197,8 +197,10 @@ jobs:
                       # own content and live chat (26); sign-in, account, comments,
                       # chat and the channel's posts (5); the Upcoming events and Short comments sheets (2);
                       # cards, playlist rows, the search that finds nothing and the language setting (5).
-                      if len(frames) != 49:
-                          raise SystemExit(f"{device} {language} {appearance}: expected 49 frames, found {len(frames)}")
+                      # Subscriptions and All subscriptions: every state in dark (23), the page and both layouts in light (3).
+                      expected = 49 + (23 if appearance == "dark" else 3)
+                      if len(frames) != expected:
+                          raise SystemExit(f"{device} {language} {appearance}: expected {expected} frames, found {len(frames)}")
           PYTHON
       - uses: actions/upload-artifact@v4
         with:
