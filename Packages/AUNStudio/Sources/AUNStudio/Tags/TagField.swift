@@ -122,7 +122,12 @@ struct TagField: View {
             }
         return Group {
             switch look {
-            case .row: field.modifier(UploadFieldAlignment())
+            case .row:
+                #if os(iOS)
+                    field.modifier(UploadFieldAlignment())
+                #else
+                    field.fanousFieldAlignment()
+                #endif
             case .boxed:
                 field.textFieldStyle(.plain)
                     .fanousFieldFont(.body, severalLines: true).foregroundStyle(Fanous.part(\.formInputText))

@@ -261,7 +261,7 @@ struct HeldCommentReportSheet: View {
                         prompt: fanousPrompt(l10n("studio.held.reportDetails")), axis: .vertical
                     )
                     .lineLimit(3...6)
-                    .fanousFieldAlignment()
+                    .fanousFormFieldAlignment()
                 } footer: {
                     if detailsTooLong {
                         Text(

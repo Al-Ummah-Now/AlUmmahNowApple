@@ -127,6 +127,7 @@ final class StudioTagBoxTests: XCTestCase {
 
                 app = launch(language, section: "upload", theme: theme)
                 let upload = field(app, "upload-tags")
+                keep(app, "9-upload-form-\(suffix)")
                 upload.click()
                 upload.typeText("Prayer, fiqh,")
                 XCTAssertTrue(part(app, "upload-tags-other", "صلاة").waitForExistence(timeout: 10))
@@ -150,6 +151,17 @@ final class StudioTagBoxTests: XCTestCase {
                 XCTAssertTrue(part(app, "live-tags-found").waitForExistence(timeout: 15))
                 scrollToTags(field(app, "live-tags"))
                 keep(app, "8-live-\(suffix)")
+                app.terminate()
+
+                app = launch(language, section: "home", theme: theme)
+                let actions = part(app, "held-actions-fixture-held-1")
+                XCTAssertTrue(actions.waitForExistence(timeout: 30))
+                let page = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+                for _ in 0..<10 where !actions.isHittable { page.scroll(byDeltaX: 0, deltaY: -160) }
+                actions.click()
+                app.menuItems[language == "ar" ? "الإبلاغ عن التعليق" : "Report comment"].firstMatch.click()
+                XCTAssertTrue(app.sheets.firstMatch.waitForExistence(timeout: 10))
+                keep(app, "10-report-comment-\(suffix)")
                 app.terminate()
             }
         }

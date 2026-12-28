@@ -52,6 +52,24 @@ final class StudioSmokeTests: XCTestCase {
         }
     }
 
+    /// A form's label stands before its field: at the right in Arabic.
+    @MainActor
+    func testFormLabelsStandBeforeTheirFields() {
+        for (language, label, isArabic) in [("en", "Title pattern", false), ("ar", "نمط العنوان", true)] {
+            let app = launch(language, signedIn: true, sampleVideos: 1)
+            let upload = app.descendants(matching: .any)["section-upload"]
+            XCTAssertTrue(upload.waitForExistence(timeout: 30))
+            upload.click()
+            let field = app.textFields["upload-pattern"].firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 20))
+            let title = app.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", label, label)).firstMatch
+            XCTAssertTrue(title.exists, app.debugDescription)
+            let middle = app.windows.firstMatch.frame.midX
+            XCTAssertEqual(title.frame.midX > middle, isArabic, "\(language): \(title.frame) in \(app.windows.firstMatch.frame)")
+            app.terminate()
+        }
+    }
+
     @MainActor
     private func assertTagsLabel(_ app: XCUIApplication, identifier: String, label: String) {
         let field = app.textFields[identifier]

@@ -15,7 +15,7 @@ struct UploadFieldAlignment: ViewModifier {
             content.multilineTextAlignment(.trailing)
                 .environment(\.layoutDirection, l10n.language.isRTL ? .leftToRight : .rightToLeft)
         #else
-            content.fanousFieldAlignment()
+            content.fanousFormFieldAlignment()
         #endif
     }
 }
