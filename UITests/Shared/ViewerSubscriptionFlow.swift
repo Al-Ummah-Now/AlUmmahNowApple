@@ -50,7 +50,8 @@ enum ViewerSubscriptionFlow {
         XCTAssertTrue(channel.waitForNonExistence(timeout: 10))
         back(app)
         let heading = app.buttons["subscribed-channels-heading"].firstMatch
-        XCTAssertTrue(eventually { heading.exists && heading.label.contains(arabic ? "١٣ قناة" : "13 channels") }, heading.label)
+        let left = arabic ? "١٣ قناة" : "13 channels"
+        XCTAssertTrue(eventually { heading.exists && spoken(heading).contains(left) }, heading.label)
         app.terminate()
     }
 
