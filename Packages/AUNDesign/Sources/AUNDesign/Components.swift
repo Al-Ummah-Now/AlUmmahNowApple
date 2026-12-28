@@ -507,6 +507,17 @@ extension View {
     /// pattern like {{filename}}) stays readable: the line starts at the right, its characters keep their own order.
     public func fanousFieldAlignment() -> some View { modifier(FieldAlignment()) }
 
+    /// `fanousFieldAlignment` for a row of a Form whose label is the field's own title. The Mac's Form draws that title
+    /// beside the field, as part of it: turning the field put the title at the wrong side in Arabic. There the Form
+    /// aligns the text itself.
+    @ViewBuilder public func fanousFormFieldAlignment() -> some View {
+        #if os(macOS)
+            self
+        #else
+            fanousFieldAlignment()
+        #endif
+    }
+
     /// A text field for handles and email addresses, found by its accessibility identifier. In Arabic, iOS reads what is
     /// being typed right to left, so "@huda" showed as "huda@" until the field lost the focus.
     public func fanousHandleField(_ identifier: String) -> some View {
