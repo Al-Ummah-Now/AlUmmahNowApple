@@ -4,7 +4,7 @@ import XCTest
 /// `AUN_FRAME_THEMES` in both languages.
 final class StudioTagBoxTests: XCTestCase {
     static let longest = "Gratitude in ease and patience through hardship"
-    static let tooLong = "This is far too long for a single tag, so it stays in the box"
+    static let tooLong = "This is far too long for a single tag and so it stays in the box"
 
     override func setUp() { continueAfterFailure = false }
 
