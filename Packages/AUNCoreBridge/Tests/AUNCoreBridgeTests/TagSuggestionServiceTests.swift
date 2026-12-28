@@ -31,10 +31,10 @@ struct TagSuggestionServiceTests {
     @Test func searchesTheChannelsTags() async throws {
         let sent = LockedBox(Sent())
         let found = try await service(FixtureTagStore.known, sent: sent)
-            .tagSuggestions(channelID: "c1", query: "fiqh", limit: 30, accountID: nil)
+            .tagSuggestions(channelID: "c1", query: "fiqh", limit: 50, accountID: nil)
         #expect(sent.value.method == "GET")
         #expect(sent.value.path == "/api/channels/c1/tag-suggestions")
-        #expect(sent.value.query == "q=fiqh&limit=30")
+        #expect(sent.value.query == "q=fiqh&limit=50")
         #expect(found.first == TagSuggestion(tag: "tafsir", language: .en, source: .channel))
         #expect(found.last?.source == .glossary)
     }
@@ -42,15 +42,15 @@ struct TagSuggestionServiceTests {
     @Test func theMostUsedTagsNeedNoQuery() async throws {
         let sent = LockedBox(Sent())
         _ = try await service(FixtureTagStore.known, sent: sent)
-            .tagSuggestions(channelID: "c1", query: "", limit: 30, accountID: nil)
-        #expect(sent.value.query == "limit=30")
+            .tagSuggestions(channelID: "c1", query: "", limit: 50, accountID: nil)
+        #expect(sent.value.query == "limit=50")
     }
 
     @Test func sendsWhatTheVideoSaysAboutItself() async throws {
         let sent = LockedBox(Sent())
-        let context = TagContext(
-            videoID: "v1", title: "Patience and gratitude", description: "",
-            storedTitle: LocalizedText(en: "Patience", ar: "الصبر"))
+        let video = StudioVideo(
+            id: "v1", title: "Patience", titleLocalized: LocalizedText(en: "Patience", ar: "الصبر"), description: "Old")
+        let context = TagContext(video: video, title: "Patience and gratitude", description: " ")
         let answer = try await service(FixtureTagStore.quick, sent: sent)
             .tagSuggestions(channelID: "c1", for: context, tags: ["fiqh"], accountID: nil)
         #expect(sent.value.method == "POST")
@@ -58,10 +58,30 @@ struct TagSuggestionServiceTests {
         let fields = try sent.value.fields()
         #expect(fields["videoId"] as? String == "v1")
         #expect(fields["title"] as? [String: String] == ["en": "Patience and gratitude", "ar": "الصبر"])
-        #expect(fields["description"] == nil)
+        // Left out, the server would read the description it has stored.
+        #expect(fields["description"] as? [String: String] == [:])
         #expect(fields["tags"] as? [String] == ["fiqh"])
         #expect(answer.isPending)
         #expect(answer.suggestions.first?.source == .title)
+    }
+
+    @Test func aChangedTextLeavesNothingOfTheOldOne() {
+        let video = StudioVideo(
+            id: "v1", title: "Patience", titleLocalized: LocalizedText(en: "Patience", ar: "الصبر"), description: "Old",
+            descriptionLocalized: LocalizedText(en: "Old"))
+        let same = TagContext(video: video, title: "Patience", description: "Old")
+        #expect(same.title == LocalizedText(en: "Patience", ar: "الصبر") && same.description == LocalizedText(en: "Old"))
+        let arabic = TagContext(video: video, title: "الشكر", description: "جديد")
+        #expect(arabic.title == LocalizedText(ar: "الشكر") && arabic.description == LocalizedText(ar: "جديد"))
+        let emptied = TagContext(video: video, title: "", description: "")
+        #expect(emptied.title == LocalizedText() && emptied.description == LocalizedText())
+    }
+
+    @Test func aNewItemSendsNoEmptyTexts() async throws {
+        let sent = LockedBox(Sent())
+        _ = try await service(FixtureTagStore.quick, sent: sent)
+            .tagSuggestions(channelID: "c1", for: TagContext(title: "T", description: ""), tags: [], accountID: nil)
+        #expect(try Set(sent.value.fields().keys) == ["title"])
     }
 
     @Test func readsAFinishedAnswerAndSourcesOfALaterServer() async throws {
@@ -90,10 +110,10 @@ struct TagSuggestionServiceTests {
     @Test func aServerWithoutTheRoutesSaysNotFound() async {
         await #expect(throws: CoreError.notFound) {
             _ = try await service(#"{"error":"Not found"}"#, status: 404)
-                .tagSuggestions(channelID: "c1", query: "", limit: 30, accountID: nil)
+                .tagSuggestions(channelID: "c1", query: "", limit: 50, accountID: nil)
         }
         await #expect(throws: CoreError.notFound) {
-            _ = try await service("{}").tagSuggestions(channelID: "../me", query: "", limit: 30, accountID: nil)
+            _ = try await service("{}").tagSuggestions(channelID: "../me", query: "", limit: 50, accountID: nil)
         }
     }
 

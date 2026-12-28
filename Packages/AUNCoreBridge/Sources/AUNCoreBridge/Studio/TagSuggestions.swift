@@ -39,23 +39,34 @@ public struct TagContext: Hashable, Sendable {
         self.description = description
     }
 
-    /// From a form's one title and one description. `stored` are the versions the video has per language; the form's text
-    /// takes the place of the one in its own language.
-    public init(
-        videoID: String? = nil, title: String, description: String, storedTitle: LocalizedText? = nil,
-        storedDescription: LocalizedText? = nil
-    ) {
-        self.init(
-            videoID: videoID, title: Self.localized(title, storedTitle),
-            description: Self.localized(description, storedDescription))
+    /// From a form's one title and one description.
+    public init(title: String, description: String) {
+        self.init(title: Self.localized(title), description: Self.localized(description))
     }
 
-    private static func localized(_ text: String, _ stored: LocalizedText?) -> LocalizedText {
-        var result = LocalizedText(en: stored?.text(for: .en), ar: stored?.text(for: .ar))
+    /// The same for a video that is being edited. The form's text takes the place of the one it opened with, in whichever
+    /// language it is now; the video's version in the other language stays. An emptied text leaves nothing.
+    public init(video: StudioVideo, title: String, description: String) {
+        self.init(
+            videoID: video.id, title: Self.edited(title, from: video.title, video.titleLocalized),
+            description: Self.edited(description, from: video.description ?? "", video.descriptionLocalized))
+    }
+
+    private static func localized(_ text: String) -> LocalizedText {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return result }
-        if TagRules.isRightToLeft(text) { result.ar = text } else { result.en = text }
-        return result
+        guard !text.isEmpty else { return LocalizedText() }
+        return TagRules.isRightToLeft(text) ? LocalizedText(ar: text) : LocalizedText(en: text)
+    }
+
+    private static func edited(_ text: String, from old: String, _ stored: LocalizedText?) -> LocalizedText {
+        let new = localized(text)
+        guard hasText(new) else { return new }
+        let old = localized(old)
+        func version(_ language: AppLanguage) -> String? {
+            if let text = new.text(for: language) { return text }
+            return old.text(for: language) == nil ? stored?.text(for: language) : nil
+        }
+        return LocalizedText(en: version(.en), ar: version(.ar))
     }
 
     public var isEmpty: Bool { videoID == nil && !Self.hasText(title) && !Self.hasText(description) }
@@ -149,9 +160,13 @@ extension NativeStudioService: TagSuggesting {
     public func tagSuggestions(
         channelID: String, for context: TagContext, tags: [String], accountID: String?
     ) async throws -> VideoTagSuggestions {
+        // For a video an empty text is sent as empty: left out, the server reads the one it has stored.
+        func sent(_ text: LocalizedText) -> LocalizedText? {
+            context.videoID != nil || TagContext.hasText(text) ? text : nil
+        }
         let body = VideoBody(
-            videoId: context.videoID, title: TagContext.hasText(context.title) ? context.title : nil,
-            description: TagContext.hasText(context.description) ? context.description : nil, tags: tags.isEmpty ? nil : tags)
+            videoId: context.videoID, title: sent(context.title), description: sent(context.description),
+            tags: tags.isEmpty ? nil : tags)
         return try await client.send(
             .post, Self.tagPath(channelID, "tag-suggestions"), channelID: channelID, body: body, accountID: accountID,
             as: TagAnswer<VideoTagSuggestions>.self

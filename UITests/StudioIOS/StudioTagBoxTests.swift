@@ -50,15 +50,28 @@ final class StudioTagBoxTests: XCTestCase {
     @MainActor
     private func field(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         let field = part(app, id)
-        for _ in 0..<8 {
-            if field.exists, field.isHittable, field.frame.midY < app.frame.height * 0.6 { break }
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
-            start.press(
-                forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)),
-                withVelocity: .slow, thenHoldForDuration: 0.2)
-        }
+        raise(field, in: app, by: 0.25)
         XCTAssertTrue(field.waitForExistence(timeout: 10), id)
         return field
+    }
+
+    @MainActor
+    private func raise(_ element: XCUIElement, in app: XCUIApplication, by step: Double) {
+        for _ in 0..<8 {
+            if element.exists, element.isHittable, element.frame.midY < app.frame.height * 0.6 { return }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(
+                forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6 - step)),
+                withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+    }
+
+    /// The word in the other language, under the tags of the video, with the box still in view.
+    @MainActor
+    private func other(_ app: XCUIApplication, _ field: String) -> XCUIElement {
+        let other = part(app, "\(field)-other", "صلاة")
+        XCTAssertTrue(other.waitForExistence(timeout: 10))
+        raise(other, in: app, by: 0.1)
+        return other
     }
 
     @MainActor
@@ -82,8 +95,7 @@ final class StudioTagBoxTests: XCTestCase {
         for tag in ["fiqh", "Friday sermon", "Prayer"] {
             XCTAssertTrue(part(app, "edit-tags-chip", tag).waitForExistence(timeout: 10), tag)
         }
-        let other = part(app, "edit-tags-other", "صلاة")
-        XCTAssertTrue(other.waitForExistence(timeout: 10))
+        let other = other(app, "edit-tags")
         XCTAssertFalse(part(app, "edit-tags-chip", "صلاة").exists, "never added without a tap")
         other.tap()
         XCTAssertTrue(part(app, "edit-tags-chip", "صلاة").waitForExistence(timeout: 10))
@@ -152,8 +164,7 @@ final class StudioTagBoxTests: XCTestCase {
         part(app, "edit-tags-found", Self.longest).tap()
         box.tap()
         box.typeText("#fiqh #صلاة_الفجر, Prayer,")
-        XCTAssertTrue(part(app, "edit-tags-other", "صلاة").waitForExistence(timeout: 10))
-        _ = field(app, "edit-tags")
+        _ = other(app, "edit-tags")
         keep("3-mixed-tags-\(suffix)")
         // The other language than the page's also starts beside the last chip.
         box.typeText(language == "ar" ? "Zakat" : "صيام")
@@ -212,7 +223,7 @@ final class StudioTagBoxTests: XCTestCase {
         let upload = field(app, "upload-tags")
         upload.tap()
         upload.typeText("Prayer, fiqh,")
-        XCTAssertTrue(part(app, "upload-tags-other", "صلاة").waitForExistence(timeout: 10))
+        _ = other(app, "upload-tags")
         keep("6-upload-\(suffix)")
         app.terminate()
 
