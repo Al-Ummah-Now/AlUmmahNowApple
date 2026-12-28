@@ -22,8 +22,6 @@ struct TagField: View {
     var look = Look.row
     var subject = Subject.video
     @FocusState private var isFocused: Bool
-    @State private var showsAllFound = false
-    private static let foundAtFirst = 8
 
     private var fieldTitle: String {
         #if os(macOS)
@@ -46,8 +44,9 @@ struct TagField: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("\(identifier)-problem")
             }
-            counterparts
+            // First, so that what a tap on one brings does not push the others away.
             found
+            counterparts
             more
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -151,10 +150,8 @@ struct TagField: View {
     @ViewBuilder private var found: some View {
         let offered = model.videoSuggestions
         let isTyping = !model.text.isEmpty
-        let hidden = showsAllFound ? 0 : max(0, offered.count - Self.foundAtFirst)
         group(
-            l10n("studio.tags.from.\(subject.rawValue)"), id: "found", offered, hidden: hidden,
-            addsAll: offered.count > 1 && !isTyping)
+            l10n("studio.tags.from.\(subject.rawValue)"), id: "found", offered, addsAll: offered.count > 1 && !isTyping)
         if model.isLooking {
             HStack(spacing: FanousScale.spacingSm) {
                 ProgressView().controlSize(.small).accessibilityHidden(true)
@@ -173,7 +170,7 @@ struct TagField: View {
     }
 
     @ViewBuilder private func group(
-        _ title: String, id: String, _ suggestions: [TagSuggestion], hidden: Int = 0, addsAll: Bool = false
+        _ title: String, id: String, _ suggestions: [TagSuggestion], addsAll: Bool = false
     ) -> some View {
         if !suggestions.isEmpty {
             VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
@@ -189,15 +186,10 @@ struct TagField: View {
                 }
                 .frame(minHeight: TagChipSize.height)
                 FlowLayout {
-                    ForEach(suggestions.dropLast(hidden), id: \.tag) { suggestion in
+                    ForEach(suggestions, id: \.tag) { suggestion in
                         TagSuggestionChip(
                             suggestion: suggestion, showsLanguage: id == "other", identifier: "\(identifier)-\(id)",
                             add: { model.pick(suggestion) }, dismiss: { model.dismiss(suggestion) })
-                    }
-                    if hidden > 0 {
-                        link(l10n("studio.tags.showMore", DisplayFormat.number(hidden, l10n.language)), "\(id)-more") {
-                            showsAllFound = true
-                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

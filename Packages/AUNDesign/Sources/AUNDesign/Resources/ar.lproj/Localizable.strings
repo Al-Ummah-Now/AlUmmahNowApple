@@ -290,15 +290,14 @@
 "studio.tags.otherLanguage" = "باللغة الأخرى";
 "studio.tags.looking" = "جارٍ البحث عن وسوم أخرى…";
 "studio.tags.addAll" = "إضافة الكل (%@)";
-"studio.tags.showMore" = "عرض %@ أخرى";
 "studio.tags.add" = "إضافة الوسم %@";
 "studio.tags.remove" = "إزالة الوسم %@";
 "studio.tags.dismiss" = "إخفاء الاقتراح %@";
 "studio.tags.added" = "أُضيفت الوسوم: %@";
 "studio.tags.tooLong" = "هذا النص أطول من أن يكون وسمًا واحدًا. الحد الأقصى لطول الوسم %@ حرفًا. اختصره أو قسّمه بفاصلة.";
 "studio.tags.tooMany" = "الحد الأقصى لعدد الوسوم %@. أزل وسمًا لتضيف غيره.";
-"studio.tags.source.channel" = "من وسوم هذه القناة";
-"studio.tags.source.glossary" = "من مسرد المصطلحات";
+"studio.tags.source.channel" = "وسوم قناتك";
+"studio.tags.source.glossary" = "مصطلحات إسلامية";
 "studio.tags.source.title" = "من العنوان";
 "studio.tags.source.description" = "من الوصف";
 "studio.tags.source.transcript" = "من النص المفرّغ";

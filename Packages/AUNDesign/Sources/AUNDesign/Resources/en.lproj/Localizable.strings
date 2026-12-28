@@ -290,15 +290,14 @@
 "studio.tags.otherLanguage" = "In the other language";
 "studio.tags.looking" = "Looking for more tags…";
 "studio.tags.addAll" = "Add all (%@)";
-"studio.tags.showMore" = "Show %@ more";
 "studio.tags.add" = "Add tag %@";
 "studio.tags.remove" = "Remove tag %@";
 "studio.tags.dismiss" = "Hide suggestion %@";
 "studio.tags.added" = "Tags added: %@";
 "studio.tags.tooLong" = "This is too long for one tag. A tag has up to %@ characters. Shorten it, or split it with a comma.";
 "studio.tags.tooMany" = "There can be up to %@ tags. Remove one to add another.";
-"studio.tags.source.channel" = "From this channel’s tags";
-"studio.tags.source.glossary" = "From the glossary";
+"studio.tags.source.channel" = "Your channel’s tags";
+"studio.tags.source.glossary" = "Islamic terms";
 "studio.tags.source.title" = "From the title";
 "studio.tags.source.description" = "From the description";
 "studio.tags.source.transcript" = "From the transcript";

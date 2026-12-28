@@ -49,11 +49,7 @@ struct VideoEditView: View {
 
     private var hasChanges: Bool { edit != VideoEdit() || !tags.text.isEmpty }
 
-    private var tagContext: TagContext {
-        TagContext(
-            videoID: video.id, title: title, description: description, storedTitle: video.titleLocalized,
-            storedDescription: video.descriptionLocalized)
-    }
+    private var tagContext: TagContext { TagContext(video: video, title: title, description: description) }
 
     var body: some View {
         NavigationStack {

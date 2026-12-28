@@ -27,6 +27,8 @@ final class TagFieldModel {
     /// Every 3 seconds, for at most a minute.
     static let maxRepeats = 20
     static let shownMatches = 8
+    /// Tags from the video at a time; the next ones follow as these are added or dismissed.
+    static let shownFound = 10
 
     private(set) var tags: [String]
     /// What is typed and not a tag yet.
@@ -204,16 +206,17 @@ final class TagFieldModel {
         return !query.isEmpty && TagRules.key(suggestion.tag).contains(TagRules.key(query))
     }
 
-    /// The words in the other language of tags that were just added.
-    var counterparts: [TagSuggestion] {
-        let known = Set(tags.map(TagRules.key))
-        return others.filter { known.contains($0.origin) && isOffered($0.suggestion, known: known) }.map(\.suggestion)
-    }
-
     /// Tags found in this video, those that match while typing.
     var videoSuggestions: [TagSuggestion] {
-        let known = Set((tags + counterparts.map(\.tag)).map(TagRules.key))
-        return foundInVideo.filter { isOffered($0, known: known) && isMatch($0) }
+        let known = Set(tags.map(TagRules.key))
+        return Array(foundInVideo.filter { isOffered($0, known: known) && isMatch($0) }.prefix(Self.shownFound))
+    }
+
+    /// The words in the other language of tags that were just added.
+    var counterparts: [TagSuggestion] {
+        let onItem = Set(tags.map(TagRules.key))
+        let known = onItem.union(videoSuggestions.map { TagRules.key($0.tag) })
+        return others.filter { onItem.contains($0.origin) && isOffered($0.suggestion, known: known) }.map(\.suggestion)
     }
 
     /// The channel's tags, then the glossary's.
@@ -271,7 +274,7 @@ final class TagFieldModel {
         do {
             if !query.isEmpty { try await pause(Self.typingPause) }
             let answer = try await source.service.tagSuggestions(
-                channelID: source.id.channelID, query: query, limit: 30, accountID: source.id.accountID)
+                channelID: source.id.channelID, query: query, limit: 50, accountID: source.id.accountID)
             guard !Task.isCancelled, query == self.query else { return }
             matches = Self.usable(answer).filter { !offersOnlyChannelTags || $0.source == .channel }
             matchedQuery = query
@@ -307,6 +310,8 @@ final class TagFieldModel {
         } catch {
             guard !Task.isCancelled, lookup == lookups else { return }
             if Self.isMissing(error) { offersVideoTags = false }
+            // Nothing came for this text: what is there is from the one before it.
+            if repeats == 0 { foundInVideo = [] }
             isAnswered = true
         }
     }

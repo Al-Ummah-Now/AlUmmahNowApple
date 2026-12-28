@@ -20,6 +20,8 @@ private actor FakeTags: TagSuggesting {
         self.refusal = refusal
     }
 
+    func refuse(_ error: CoreError) { refusal = error }
+
     func tagSuggestions(channelID: String, query: String, limit: Int, accountID: String?) async throws -> [TagSuggestion] {
         queries.append(query)
         if let refusal { throw refusal }
@@ -175,7 +177,7 @@ struct TagFieldModelTests {
             VideoTagSuggestions(isPending: false, suggestions: [spoken, title]),
         ])
         let model = field(service)
-        let context = TagContext(videoID: "v1", title: "Patience", description: "")
+        let context = TagContext(videoID: "v1", title: LocalizedText(en: "Patience"))
         await model.look(in: context)
         #expect(model.videoSuggestions == [title, spoken], "those already shown keep their places")
         #expect(pauses.value == [.seconds(3)])
@@ -183,9 +185,34 @@ struct TagFieldModelTests {
         await model.look(in: context)
         #expect(await service.contexts.count == 2, "an answered video is not asked for again")
         // Another title is looked at after a pause in typing.
-        await model.look(in: TagContext(videoID: "v1", title: "Patience and", description: ""))
+        await model.look(in: TagContext(videoID: "v1", title: LocalizedText(en: "Patience and")))
         #expect(await service.contexts.count == 3)
         #expect(pauses.value == [.seconds(3), .milliseconds(800)])
+    }
+
+    /// The next ones follow at the end, so nothing moves under a finger.
+    @Test func showsTenTagsFromTheVideoAtATime() async {
+        let all = (1...14).map { TagSuggestion(tag: "t\($0)", language: .en, source: .transcript) }
+        let service = FakeTags(found: [
+            VideoTagSuggestions(isPending: true, suggestions: Array(all[..<8])),
+            VideoTagSuggestions(isPending: false, suggestions: Array(all.reversed())),
+        ])
+        let model = field(service)
+        await model.look(in: TagContext(title: "Patience", description: ""))
+        #expect(model.videoSuggestions.map(\.tag) == all[..<8].map(\.tag) + ["t14", "t13"])
+        model.pick(all[0])
+        model.dismiss(all[2])
+        #expect(model.videoSuggestions.map(\.tag) == ["t2", "t4", "t5", "t6", "t7", "t8", "t14", "t13", "t12", "t11"])
+    }
+
+    @Test func tagsOfTheTextBeforeGoWhenTheNewOneBringsNone() async {
+        let service = FakeTags(found: [VideoTagSuggestions(isPending: false, suggestions: [title])])
+        let model = field(service)
+        await model.look(in: TagContext(videoID: "v1", title: LocalizedText(en: "Patience")))
+        #expect(model.videoSuggestions == [title])
+        await service.refuse(.offline)
+        await model.look(in: TagContext(videoID: "v1"))
+        #expect(model.videoSuggestions.isEmpty)
     }
 
     @Test func stopsLookingAfterAMinute() async {
@@ -301,7 +328,7 @@ struct TagFieldModelTests {
 
     @Test func theFixtureAnswersInTheContractsFormat() async throws {
         let store = FixtureTagStore(mode: .normal)
-        let context = TagContext(videoID: "v1", title: "Patience", description: "")
+        let context = TagContext(videoID: "v1", title: LocalizedText(en: "Patience"))
         #expect(try await store.found(in: context).isPending)
         #expect(try await !store.found(in: context).isPending)
         #expect(try await store.search("صَلاة", limit: 5).map(\.tag) == ["صلاة"])
