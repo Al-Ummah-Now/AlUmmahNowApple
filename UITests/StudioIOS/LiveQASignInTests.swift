@@ -257,7 +257,7 @@ final class LiveQAManageTests: StudioLiveQATestCase {
         app.buttons["content-select"].tap()
         selectAllRows(matching: testRows(app), in: app, listIdentifier: "content-list")
         app.buttons["bulk-edit"].tap()
-        let addTags = app.textFields["bulk-add-tags"]
+        let addTags = app.descendants(matching: .any)["bulk-add-tags"].firstMatch
         XCTAssertTrue(addTags.waitForExistence(timeout: 10))
         addTags.tap()
         addTags.typeText("e2e-native")

@@ -25,7 +25,8 @@ private final class FakeLiveStudio: LiveStudioServicing {
     }
     func createLiveStream(_ draft: LiveDraft, withChat: Bool, channelID: String) async throws -> StudioLiveStream {
         try answer("create \(draft.title) \(withChat ? "chat" : "no chat")")
-        return StudioLiveStream(id: "s1", title: draft.title, isPrivate: draft.isPrivate, allowsChat: draft.allowsChat)
+        return StudioLiveStream(
+            id: "s1", title: draft.title, isPrivate: draft.isPrivate, allowsChat: draft.allowsChat, tags: draft.tags)
     }
     func updateLiveStream(
         id: String, _ draft: LiveDraft, withChat: Bool, channelID: String
@@ -91,6 +92,20 @@ struct LiveStudioModelTests {
             channelID: "c1", source: source, capture: hasCamera ? capture : nil, services: services, hasChatFeature: true,
             onError: { [errors] error in errors.change { $0.append("\(error)") } },
             pause: { _ in try await Task.sleep(for: .seconds(3600)) })
+    }
+
+    @Test func tagsGoWithTheStreamAndALongOneHoldsItBack() async throws {
+        let model = model(.encoder)
+        model.draft.title = "Evening adhkar"
+        model.tags.text = "adhkar, " + String(repeating: "a", count: 60)
+        await model.prepareEncoder()
+        #expect(studio.log.value.isEmpty, "nothing is made while a tag cannot be saved")
+        #expect(model.tags.problems == [.tooLong] && model.tags.focusRequests == 1)
+        model.tags.text = ""
+        await model.prepareEncoder()
+        #expect(model.stream?.tags == ["adhkar"])
+        await model.open(StudioLiveStream(id: "s2", title: "Khutbah", tags: ["khutbah"]))
+        #expect(model.tags.tags == ["khutbah"])
     }
 
     private func putOnAir(_ model: LiveStudioModel) async throws {

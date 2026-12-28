@@ -16,7 +16,7 @@ struct VideoEditView: View {
     @State private var isPublic: Bool
     @State private var category: VideoCategory?
     @State private var language: VideoLanguage?
-    @State private var tags: String
+    @State private var tags: TagFieldModel
     @State private var saving = false
 
     init(
@@ -32,23 +32,28 @@ struct VideoEditView: View {
         _isPublic = State(initialValue: video.isPublic)
         _category = State(initialValue: video.category.flatMap(VideoCategory.init(rawValue:)))
         _language = State(initialValue: video.language.flatMap(VideoLanguage.init(rawValue:)))
-        _tags = State(initialValue: video.tags.joined(separator: ", "))
+        _tags = State(initialValue: TagFieldModel(tags: video.tags))
     }
 
     /// Only the fields that changed, as the web sends them.
     private var edit: VideoEdit {
-        let tagList = tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         return VideoEdit(
             title: trimmedTitle != video.title ? trimmedTitle : nil,
             description: description != (video.description ?? "") ? description : nil,
             isPublic: isPublic != video.isPublic ? isPublic : nil,
             category: category?.rawValue != video.category ? category?.rawValue : nil,
-            tags: tagList != video.tags ? tagList : nil,
+            tags: tags.tags != video.tags ? tags.tags : nil,
             language: language?.rawValue != video.language ? language?.rawValue : nil)
     }
 
-    private var hasChanges: Bool { edit != VideoEdit() }
+    private var hasChanges: Bool { edit != VideoEdit() || !tags.text.isEmpty }
+
+    private var tagContext: TagContext {
+        TagContext(
+            videoID: video.id, title: title, description: description, storedTitle: video.titleLocalized,
+            storedDescription: video.descriptionLocalized)
+    }
 
     var body: some View {
         NavigationStack {
@@ -98,9 +103,7 @@ struct VideoEditView: View {
                             Text(l10n("videoLanguage.\($0.rawValue)")).tag(VideoLanguage?.some($0))
                         }
                     }
-                    LabeledField(
-                        label: l10n("studio.upload.tags"), text: $tags, prompt: l10n("studio.upload.tagsHint"),
-                        identifier: "edit-tags")
+                    TagField(model: tags, label: l10n("studio.upload.tags"), identifier: "edit-tags")
                 }
                 .studioRows()
                 if model.showsStats() {
@@ -126,6 +129,7 @@ struct VideoEditView: View {
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
             .fanousPage()
+            .tagSuggestions(tags, from: model.tagSource, for: tagContext)
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 .safeAreaInset(edge: .top, spacing: 0) { heading }
@@ -169,6 +173,8 @@ struct VideoEditView: View {
 
     private var saveButton: some View {
         Button(l10n("studio.edit.save")) {
+            guard tags.commitToSave() else { return }
+            guard edit != VideoEdit() else { return dismiss() }
             Task {
                 saving = true
                 if await model.save(video.id, edit) { dismiss() }
@@ -202,18 +208,22 @@ struct BulkEditView: View {
     let model: ContentModel
     @State private var visibility: UploadVisibility?
     @State private var category: VideoCategory?
-    @State private var addTags = ""
-    @State private var removeTags = ""
+    /// The selected videos' tags get some more and lose some, or are all replaced.
+    @State private var replacesTags = false
+    @State private var addTags = TagFieldModel()
+    @State private var removeTags = TagFieldModel(onlyChannelTags: true)
+    @State private var newTags = TagFieldModel()
 
-    private func list(_ text: String) -> [String]? {
-        let items = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        return items.isEmpty ? nil : items
+    private var tagFields: [TagFieldModel] { replacesTags ? [newTags] : [addTags, removeTags] }
+
+    private func list(_ field: TagFieldModel) -> [String]? {
+        tagFields.contains { $0 === field } && !field.tags.isEmpty ? field.tags : nil
     }
 
     private var changes: BulkChanges {
         BulkChanges(
             isPublic: visibility.map { $0 == .public }, category: category?.rawValue, addTags: list(addTags),
-            removeTags: list(removeTags))
+            removeTags: list(removeTags), replaceTags: list(newTags))
     }
 
     var body: some View {
@@ -233,12 +243,17 @@ struct BulkEditView: View {
                         }
                     }
                     .accessibilityIdentifier("bulk-category")
-                    LabeledField(
-                        label: l10n("studio.bulk.addTags"), text: $addTags, prompt: l10n("studio.upload.tagsHint"),
-                        identifier: "bulk-add-tags")
-                    LabeledField(
-                        label: l10n("studio.bulk.removeTags"), text: $removeTags, prompt: l10n("studio.upload.tagsHint"),
-                        identifier: "bulk-remove-tags")
+                    Picker(l10n("studio.upload.tags"), selection: $replacesTags) {
+                        Text(l10n("studio.bulk.changeTags")).tag(false)
+                        Text(l10n("studio.bulk.replaceTags")).tag(true)
+                    }
+                    .accessibilityIdentifier("bulk-tags-mode")
+                    if replacesTags {
+                        TagField(model: newTags, label: l10n("studio.bulk.newTags"), identifier: "bulk-replace-tags")
+                    } else {
+                        TagField(model: addTags, label: l10n("studio.bulk.addTags"), identifier: "bulk-add-tags")
+                        TagField(model: removeTags, label: l10n("studio.bulk.removeTags"), identifier: "bulk-remove-tags")
+                    }
                 } footer: {
                     Text(DisplayFormat.counted(model.selection.count, "studio.bulk.footer", l10n))
                         .fanousSectionText()
@@ -248,16 +263,20 @@ struct BulkEditView: View {
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
             .fanousPage()
+            .tagSuggestions(addTags, from: model.tagSource)
+            .tagSuggestions(removeTags, from: model.tagSource)
+            .tagSuggestions(newTags, from: model.tagSource)
             .navigationTitle(l10n("studio.content.bulkEdit"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(l10n("common.cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(l10n("studio.bulk.apply")) {
+                        guard tagFields.allSatisfy({ $0.commitToSave() }) else { return }
                         let changes = changes
                         dismiss()
                         Task { await model.bulkUpdate(changes) }
                     }
-                    .disabled(changes.isEmpty)
+                    .disabled(changes.isEmpty && !tagFields.contains(where: \.hasTags))
                     .accessibilityIdentifier("bulk-apply")
                 }
             }

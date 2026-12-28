@@ -20,6 +20,8 @@ public struct StudioServices: Sendable {
     public var liveBroadcast: any LiveBroadcastServicing
     /// The channel's live streams, their chat, and going live with an encoder.
     public var liveStudio: any LiveStudioServicing
+    /// Suggestions for the tag fields, and a tag's word in the other language.
+    public var tags: any TagSuggesting
     /// A channel's team, and the invitations to other channels' teams.
     public var team: any ChannelTeamServicing
     /// Core's media engines; nil until the Studio build links a Core release that has them.
@@ -60,6 +62,7 @@ public struct StudioServices: Sendable {
         renditions = studio as? any RenditionsServicing ?? fallback
         liveBroadcast = studio as? any LiveBroadcastServicing ?? fallback
         liveStudio = studio as? any LiveStudioServicing ?? fallback
+        tags = studio as? any TagSuggesting ?? fallback
         team = studio as? any ChannelTeamServicing ?? fallback
         self.passkeys = passkeys
     }
@@ -135,4 +138,16 @@ struct UnavailableStudioRoutes: CaptionsServicing, InstitutionServicing, Insight
     ) async throws { throw CoreError.notFound }
     func completeRenditions(videoID: String, stagingID: String, channelID: String?) async throws { throw CoreError.notFound }
     func cancelRenditions(videoID: String, stagingID: String, channelID: String?) async throws { throw CoreError.notFound }
+}
+
+extension UnavailableStudioRoutes: TagSuggesting {
+    func tagSuggestions(channelID: String, query: String, limit: Int, accountID: String?) async throws -> [TagSuggestion] {
+        throw CoreError.notFound
+    }
+    func tagSuggestions(
+        channelID: String, for context: TagContext, tags: [String], accountID: String?
+    ) async throws -> VideoTagSuggestions { throw CoreError.notFound }
+    func tagCounterparts(channelID: String, tags: [String], accountID: String?) async throws -> [TagCounterpart] {
+        throw CoreError.notFound
+    }
 }

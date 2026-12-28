@@ -64,7 +64,8 @@
             guard old?.isOnAir != true else { return }
             let model = LiveStudioModel(
                 channelID: channelID, source: old?.source ?? .device, capture: liveCapture?(), services: session.services,
-                hasChatFeature: session.shows(.liveChat), onError: { session.note($0) })
+                hasChatFeature: session.shows(.liveChat), accountID: session.account?.id,
+                onError: { session.note($0) })
             session.live = model
             await old?.close()
             await load()
@@ -327,6 +328,7 @@
                         .liveField()
                         .accessibilityIdentifier("live-description")
                     }
+                    LiveTagsField(model: model)
                     if offersStart { start }
                     if model.hasChatFeature, model.draft.allowsChat { slowMode }
                 }
@@ -341,6 +343,8 @@
                 .accessibilityElement(children: .combine)
             }
             .disclosureGroupStyle(ReadingDirectionDisclosure())
+            // A tag that keeps the stream from starting is never out of sight.
+            .onChange(of: model.tags.focusRequests) { _, _ in showsMore = true }
             .foregroundStyle(Fanous.textPrimary)
             .accessibilityIdentifier("live-more")
         }

@@ -33,6 +33,8 @@ final class LiveStudioModel {
 
     private(set) var source: Source
     var draft = LiveDraft()
+    let tags = TagFieldModel()
+    let tagSource: TagSource
     private(set) var stream: StudioLiveStream?
     private(set) var ingest: LiveIngest?
     private(set) var state: StudioLiveState?
@@ -71,7 +73,7 @@ final class LiveStudioModel {
 
     init(
         channelID: String, source: Source, capture: LiveCapture?, services: StudioServices, hasChatFeature: Bool,
-        onError: @escaping @MainActor (any Error) -> Void = { _ in },
+        accountID: String? = nil, onError: @escaping @MainActor (any Error) -> Void = { _ in },
         pause: @escaping @Sendable (Double) async throws -> Void = { try await Task.sleep(for: .seconds($0)) }
     ) {
         self.channelID = channelID
@@ -80,6 +82,7 @@ final class LiveStudioModel {
         self.hasChatFeature = hasChatFeature
         self.onError = onError
         self.pause = pause
+        tagSource = TagSource(channelID: channelID, accountID: accountID, services: services)
         studio = services.liveStudio
         broadcast = services.liveBroadcast
         broadcaster = capture?.makeBroadcaster(services.liveBroadcast)
@@ -193,6 +196,7 @@ final class LiveStudioModel {
     func open(_ existing: StudioLiveStream) async {
         stream = existing
         draft = existing.draft
+        tags.reset(tags: existing.tags)
         sent = existing.draft
         isOwn = false
         guard existing.status != .scheduled else {
@@ -253,6 +257,8 @@ final class LiveStudioModel {
             isTitleMissing = true
             return nil
         }
+        guard tags.commitToSave() else { return nil }
+        draft.tags = tags.tags
         let draft = draft
         if let stream {
             if draft != sent {

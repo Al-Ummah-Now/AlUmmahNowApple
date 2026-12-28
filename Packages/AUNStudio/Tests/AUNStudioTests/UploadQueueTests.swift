@@ -517,7 +517,7 @@ struct UploadComposerTests {
         composer.settings.titlePattern = "Tafsir {{episode}}"
         composer.settings.firstEpisode = 4
         composer.files[1].titleOverride = "Custom"
-        composer.tagsText = "fiqh, , salah "
+        composer.tags.text = "fiqh, , salah "
         let jobs = composer.makeJobs(channel: FixtureStudioService.channels[0], accountID: "a1", language: .en)
         #expect(jobs.map(\.title) == ["Tafsir 4", "Custom"])
         #expect(jobs[0].settings.tags == ["fiqh", "salah"])

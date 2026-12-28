@@ -483,7 +483,7 @@ case "${1:-}" in
     ;;
   frames)
     # Review frames from one StudioIOS UI test class (its frames test runs only with AUN_FRAME_THEMES), on the CI iPad
-    # and then the CI iPhone, one simulator at a time: build/frames/ipad.xcresult and build/frames/iphone.xcresult.
+    # and then the CI iPhone, one simulator at a time, then on the Mac: build/frames/{ipad,iphone,mac}.xcresult.
     # A viewer class is named ViewerIOS/<class>.
     CLASS="${2:-}"
     case "$CLASS" in
@@ -510,13 +510,16 @@ case "${1:-}" in
         "-only-testing:${SCHEME}UITests/$CLASS" -resultBundlePath "build/frames/$device.xcresult"
       xcrun simctl shutdown "$UDID" 2>/dev/null || true
     done
-    if [[ "$SCHEME" == ViewerIOS && ( "${AUN_FRAME_PLATFORM:-all}" == all || "${AUN_FRAME_PLATFORM:-all}" == mac ) ]]; then
+    # The Mac has frames of its own when its UI tests have a class of the same name.
+    MAC="${SCHEME%IOS}Mac"
+    if [[ "${AUN_FRAME_PLATFORM:-all}" == all || "${AUN_FRAME_PLATFORM:-all}" == mac ]] &&
+      { [[ "$MAC" == ViewerMac ]] || grep -rqw "class $CLASS" "UITests/$MAC"; }; then
       source scripts/review-display.sh
       trap stop_virtual_display EXIT
       hidpi_display
-      TEST_RUNNER_AUN_FRAME_THEMES=dark,light xcodebuild test "${COMMON[@]}" -scheme ViewerMac \
+      TEST_RUNNER_AUN_FRAME_THEMES=dark,light xcodebuild test "${COMMON[@]}" -scheme "$MAC" \
         -parallel-testing-enabled NO -destination "platform=macOS" "${ADHOC[@]}" \
-        "-only-testing:ViewerMacUITests/$CLASS" -resultBundlePath build/frames/mac.xcresult
+        "-only-testing:${MAC}UITests/$CLASS" -resultBundlePath build/frames/mac.xcresult
     fi
     ;;
   *) echo "usage: $0 lint|ios|ios-flows|ios-remaining|ios-clip|ipad|tvos|mac|studio|studio-ios-flows|studio-ios-screens|studio-ios-remaining|studio-mac|studio-widgets|admin-widgets|admin|admin-ipad|admin-mac|diagnostics-record|frames <test class>|live-qa-build|live-qa [studio|viewer|all]|boot <job>" >&2; exit 2 ;;

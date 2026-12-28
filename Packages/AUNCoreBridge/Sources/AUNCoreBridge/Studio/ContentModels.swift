@@ -216,9 +216,9 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
         isDraft = try c.decodeIfPresent(Bool.self, forKey: .isDraft) ?? false
         // Older records store tags as a comma-separated string.
         if let list = try? c.decodeIfPresent([String].self, forKey: .tags) {
-            tags = list
+            tags = TagRules.cleaned(list)
         } else if let text = try? c.decodeIfPresent(String.self, forKey: .tags) {
-            tags = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            tags = TagRules.cleaned(text.split(separator: ",").map(String.init))
         } else {
             tags = []
         }
@@ -393,16 +393,23 @@ public struct BulkChanges: Hashable, Sendable, Encodable {
     public var category: String?
     public var addTags: [String]?
     public var removeTags: [String]?
+    /// The whole list, in place of the one each video has. Not together with the other two.
+    public var replaceTags: [String]?
 
-    public init(isPublic: Bool? = nil, category: String? = nil, addTags: [String]? = nil, removeTags: [String]? = nil) {
+    public init(
+        isPublic: Bool? = nil, category: String? = nil, addTags: [String]? = nil, removeTags: [String]? = nil,
+        replaceTags: [String]? = nil
+    ) {
         self.isPublic = isPublic
         self.category = category
         self.addTags = addTags
         self.removeTags = removeTags
+        self.replaceTags = replaceTags
     }
 
     public var isEmpty: Bool {
         isPublic == nil && category == nil && (addTags ?? []).isEmpty && (removeTags ?? []).isEmpty
+            && (replaceTags ?? []).isEmpty
     }
 }
 

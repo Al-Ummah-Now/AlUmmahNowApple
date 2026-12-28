@@ -216,6 +216,7 @@ public struct FixtureStudioService: StudioServicing {
     let store = FixtureContentStore()
     let media = FixtureMediaStore()
     let live = FixtureLiveStore()
+    let tagStore = FixtureTagStore()
     let teams: FixtureTeamStore
     let termsState = FixtureTermsState()
     private let heldStore = FixtureHeldCommentStore()
@@ -510,7 +511,11 @@ public struct FixtureStudioService: StudioServicing {
         return await store.apply(ids) { video in
             if let isPublic = changes.isPublic { video.isPublic = isPublic }
             if let category = changes.category { video.category = category }
-            video.tags = (video.tags + (changes.addTags ?? [])).filter { !(changes.removeTags ?? []).contains($0) }
+            let removed = Set((changes.removeTags ?? []).map(TagRules.key))
+            video.tags =
+                TagRules.adding(
+                    changes.addTags ?? [], to: (changes.replaceTags ?? video.tags).filter { !removed.contains(TagRules.key($0)) }
+                ).tags
         }
     }
 

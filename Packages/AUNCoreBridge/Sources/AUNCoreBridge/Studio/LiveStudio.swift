@@ -11,10 +11,11 @@ public struct LiveDraft: Hashable, Sendable {
     public var allowsChat: Bool
     public var slowModeSeconds: Int
     public var scheduledStart: Date?
+    public var tags: [String]
 
     public init(
         title: String = "", description: String = "", isPrivate: Bool = false, allowsChat: Bool = true,
-        slowModeSeconds: Int = 0, scheduledStart: Date? = nil
+        slowModeSeconds: Int = 0, scheduledStart: Date? = nil, tags: [String] = []
     ) {
         self.title = title
         self.description = description
@@ -22,6 +23,7 @@ public struct LiveDraft: Hashable, Sendable {
         self.allowsChat = allowsChat
         self.slowModeSeconds = slowModeSeconds
         self.scheduledStart = scheduledStart
+        self.tags = tags
     }
 
     /// The request body. The chat fields go out only where live chat is on for this person, as on the website.
@@ -32,6 +34,7 @@ public struct LiveDraft: Hashable, Sendable {
         var allowChat: Bool?
         var slowModeSeconds: Int?
         var scheduledStartTime: Date?
+        var tags: [String]
     }
 
     func body(withChat: Bool) -> Body {
@@ -39,7 +42,7 @@ public struct LiveDraft: Hashable, Sendable {
             title: title.trimmingCharacters(in: .whitespacesAndNewlines),
             description: description.trimmingCharacters(in: .whitespacesAndNewlines), isPrivate: isPrivate,
             allowChat: withChat ? allowsChat : nil, slowModeSeconds: withChat ? slowModeSeconds : nil,
-            scheduledStartTime: scheduledStart)
+            scheduledStartTime: scheduledStart, tags: tags)
     }
 }
 
@@ -59,9 +62,10 @@ public struct StudioLiveStream: Identifiable, Hashable, Sendable, Decodable {
     public var endedAt: Date?
     public var createdAt: Date?
     public var peakViewers: Int
+    public var tags: [String]
 
     enum CodingKeys: String, CodingKey {
-        case id, title, description, status, kind, isPrivate, allowChat, slowModeSeconds, peakViewers
+        case id, title, description, status, kind, isPrivate, allowChat, slowModeSeconds, peakViewers, tags
         case thumbnailURL = "thumbnailUrl"
         case scheduledStart = "scheduledStartTime"
         case startedAt = "actualStartTime"
@@ -73,7 +77,7 @@ public struct StudioLiveStream: Identifiable, Hashable, Sendable, Decodable {
         id: String, title: String, description: String = "", status: LiveStatus = .scheduled, kind: LiveKind = .live,
         isPrivate: Bool = false, allowsChat: Bool = true, slowModeSeconds: Int = 0, thumbnailURL: URL? = nil,
         scheduledStart: Date? = nil, startedAt: Date? = nil, endedAt: Date? = nil, createdAt: Date? = nil,
-        peakViewers: Int = 0
+        peakViewers: Int = 0, tags: [String] = []
     ) {
         self.id = id
         self.title = title
@@ -89,6 +93,7 @@ public struct StudioLiveStream: Identifiable, Hashable, Sendable, Decodable {
         self.endedAt = endedAt
         self.createdAt = createdAt
         self.peakViewers = peakViewers
+        self.tags = tags
     }
 
     public init(from decoder: any Decoder) throws {
@@ -107,12 +112,13 @@ public struct StudioLiveStream: Identifiable, Hashable, Sendable, Decodable {
         endedAt = try? c.decodeIfPresent(Date.self, forKey: .endedAt)
         createdAt = try? c.decodeIfPresent(Date.self, forKey: .createdAt)
         peakViewers = (try? c.decodeIfPresent(Int.self, forKey: .peakViewers)) ?? 0
+        tags = TagRules.cleaned((try? c.decodeIfPresent([String].self, forKey: .tags)) ?? [])
     }
 
     public var draft: LiveDraft {
         LiveDraft(
             title: title, description: description, isPrivate: isPrivate, allowsChat: allowsChat,
-            slowModeSeconds: slowModeSeconds, scheduledStart: scheduledStart)
+            slowModeSeconds: slowModeSeconds, scheduledStart: scheduledStart, tags: tags)
     }
 }
 

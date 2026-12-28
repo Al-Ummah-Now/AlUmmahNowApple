@@ -34,6 +34,7 @@ final class ContentModel {
     let channelID: String
     let accountID: String?
     let services: StudioServices
+    var tagSource: TagSource { TagSource(channelID: channelID, accountID: accountID, services: services) }
     private var loadTask: Task<Void, Never>?
     private var loadMoreTask: Task<Void, Never>?
     private var loadGeneration = 0

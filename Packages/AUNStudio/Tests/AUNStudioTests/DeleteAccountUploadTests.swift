@@ -147,11 +147,11 @@ struct DeleteAccountUploadTests {
         rig.session.onBeforeSignOut = { _, _ in
             #expect(form.accountID == nil)
             form.add([picked], from: form.pickGeneration)
-            form.tagsText = "late edit"
+            form.tags.text = "late edit"
         }
         await rig.session.signOut(creator.id)
         #expect(form.accountID == creator.id)
-        #expect(form.files.isEmpty && form.tagsText.isEmpty)
+        #expect(form.files.isEmpty && form.tags.text.isEmpty && form.tags.tags.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 
