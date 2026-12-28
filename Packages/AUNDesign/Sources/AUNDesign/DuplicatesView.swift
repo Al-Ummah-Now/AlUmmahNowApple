@@ -348,6 +348,10 @@ private extension DuplicatesView {
                         Button(label("keepEntry")) { model.keepEntry(entry, in: group) }
                             .buttonStyle(.bordered)
                             .disabled(blocked)
+                            #if os(tvOS)
+                                // The button with the focus grows: room for it under the words.
+                                .padding(.vertical, FanousScale.spacingSm)
+                            #endif
                     }
                 }
             }
