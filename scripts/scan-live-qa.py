@@ -13,6 +13,7 @@ TEST_NAMES = {
     "LiveQASignInTests/testSignInThroughAuth()",
     "LiveQAUploadTests/testArabicFormLoadsPlaylists()",
     "LiveQAUploadTests/testUploadOnePrivateClip()",
+    "LiveQAManageTests/testInboxListsRealNotifications()",
     "LiveQAManageTests/testManageTestUploadsAndAnalytics()",
     "LiveQAViewerSignInTests/testViewerSignInThroughAuth()",
 }
@@ -29,7 +30,8 @@ REDACTED = "[redacted]"
 FAILURE_PREFIX = re.compile(
     r"XCTAssert(?:True|False) failed|XCTAssert(?:Not)?Equal failed"
     r'(?:: \("[0-9]{1,3}"\) is (?:not )?equal to \("[0-9]{1,3}"\))?'
-    r"|failed(?= - )|Failed to (?:tap|type|scroll|find|launch|install|terminate|get matching snapshot)"
+    r"|failed(?= - )|Failed to (?:tap|type|scroll|find|launch|install|terminate|get matching snapshot|get launch progress|get screenshot)"
+    r"|Timed out while requesting screenshot"
     r"|Multiple matching elements found|Early unexpected exit|Lost connection to test runner"
     r"|(?:The )?[Tt]est runner exited"
     r"|Test exceeded execution time allowance of [1-9][0-9]? minutes?\b"
@@ -41,6 +43,7 @@ TEST_MESSAGES = (
     "The QA sign-in password field did not appear.",
     "The QA sign-in password field did not become tappable.",
     "The QA sign-in password field did not receive focus.",
+    "The inbox listed no notification.",
     "The upload button stayed out of reach after scrolling.",
     "The upload button was disabled.",
     "Timed out selecting test uploads.",
@@ -282,7 +285,8 @@ def main(root, report, secret, outcome="success"):
     bundles = sorted(root.glob("Results/*.xcresult"))
     counts = dict(totalTestCount=0, passedTests=0, failedTests=0, skippedTests=0)
     failures = []
-    interrupted = outcome in ("failure", "cancelled")
+    # A first try that wedged can leave a bundle nobody can read; the second try decides.
+    interrupted = outcome in ("failure", "cancelled") or any(b.stem.endswith("-second") for b in bundles)
     incomplete = False
     for bundle in bundles:
         try:

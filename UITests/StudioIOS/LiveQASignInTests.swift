@@ -215,8 +215,9 @@ final class LiveQAManageTests: StudioLiveQATestCase {
         let row = app.buttons.matching(
             NSPredicate(format: "identifier IN %@", ["notifications-mark-read", "notifications-mark-unread"])
         ).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "The inbox listed no notification.")
+        let listed = row.waitForExistence(timeout: 60)
         noLoadError(app)
+        XCTAssertTrue(listed, "The inbox listed no notification.")
         keep("inbox-live-en")
         app.buttons["notifications-done"].firstMatch.tap()
     }

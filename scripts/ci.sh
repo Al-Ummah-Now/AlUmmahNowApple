@@ -383,24 +383,37 @@ case "${1:-}" in
       for app in net.alummahnow.studio.qa net.alummahnow.viewer.qa; do
         xcrun simctl terminate "$UDID" "$app" 2>/dev/null || true
       done
-      started=$SECONDS
-      status=0
-      watched_xcodebuild "$RESULTS/$tests.log" test-without-building \
-        "${COMMON[@]}" -scheme "$scheme" \
-        "-only-testing:${scheme}UITests/$tests" -destination "platform=iOS Simulator,id=$UDID" \
-        -parallel-testing-enabled NO -collect-test-diagnostics never \
-        -test-timeouts-enabled YES -default-test-execution-time-allowance "$allowance" \
-        -maximum-test-execution-time-allowance "$allowance" \
-        -resultBundlePath "$RESULTS/$tests.xcresult" || status=$?
-      minutes=$(( (SECONDS - started + 59) / 60 ))
-      if ((status == 124)); then
-        echo "$tests: stalled, no output for $((STALL_LIMIT / 60)) minutes, stopped after $minutes min" >>"$STATUS"
-      elif ((status != 0)); then
-        echo "$tests: failed after $minutes min" >>"$STATUS"
-      else
-        echo "$tests: passed in $minutes min" >>"$STATUS"
-      fi
-      ((status == 0)) || exit "$status"
+      # As in the hermetic UI jobs, a test that failed runs once more, here on a restarted simulator: a slow or wedged
+      # one shows an empty screen or never opens the app (run 52184162016), with QA answering all along. The sign-in
+      # stays in its Keychain. A second failure stands, and the first one stays in the status and the report.
+      skips=()
+      for try in first second; do
+        started=$SECONDS
+        status=0
+        watched_xcodebuild "$RESULTS/$tests-$try.log" test-without-building \
+          "${COMMON[@]}" -scheme "$scheme" \
+          "-only-testing:${scheme}UITests/$tests" ${skips[@]+"${skips[@]}"} -destination "platform=iOS Simulator,id=$UDID" \
+          -parallel-testing-enabled NO -collect-test-diagnostics never \
+          -test-timeouts-enabled YES -default-test-execution-time-allowance "$allowance" \
+          -maximum-test-execution-time-allowance "$allowance" \
+          -resultBundlePath "$RESULTS/$tests-$try.xcresult" || status=$?
+        minutes=$(( (SECONDS - started + 59) / 60 ))
+        if ((status == 124)); then
+          echo "$tests: stalled, no output for $((STALL_LIMIT / 60)) minutes, stopped after $minutes min" >>"$STATUS"
+        elif ((status != 0)); then
+          echo "$tests: failed after $minutes min" >>"$STATUS"
+        else
+          echo "$tests: passed in $minutes min" >>"$STATUS"
+          break
+        fi
+        [[ "$try" == first ]] || exit "$status"
+        while IFS= read -r name; do [[ -n "$name" ]] && skips+=("-skip-testing:$name"); done \
+          < <(python3 -B scripts/sim_stall.py passed "$RESULTS/$tests-$try.log")
+        bounded 120 xcrun simctl shutdown "$UDID" 2>/dev/null || true
+        bounded 120 xcrun simctl boot "$UDID" 2>/dev/null || true
+        bounded 600 xcrun simctl bootstatus "$UDID" -b >/dev/null || true
+        echo "$tests: running once more on a restarted simulator" >>"$STATUS"
+      done
     done
     ;;
   viewer-frames)

@@ -393,8 +393,8 @@ jobs:
   live-qa:
     if: github.event_name != 'pull_request' && !inputs.record_diagnostics && !inputs.review_frames
     runs-on: xcode-27
-    # Setup, a public build (up to 30 min) and the private tests (up to 30 min), then the report.
-    timeout-minutes: 75
+    # Setup, a public build (up to 30 min) and the private tests (up to 50 min, a second try included), then the report.
+    timeout-minutes: 95
     strategy:
       fail-fast: false
       matrix:
@@ -442,7 +442,7 @@ jobs:
         run: scripts/ci.sh live-qa-build ${{ matrix.app }}
       - name: Run live QA with private test output
         # A test has 7 minutes (a sign-in test 10); a stage silent for 12 minutes is stopped by the script.
-        timeout-minutes: 30
+        timeout-minutes: 50
         id: live-tests
         if: steps.gate.outputs.run == 'true'
         env:
@@ -460,7 +460,10 @@ jobs:
           LIVE_TEST_OUTCOME: ${{ steps.live-tests.outcome }}
         run: |
           status="$RUNNER_TEMP/aun-live-qa-status.txt"
-          grep -E '^(simulator: the iPhone did not boot|LiveQA[A-Za-z]+: (passed in|failed after|stalled, no output for [0-9]+ minutes, stopped after) [0-9]+ min)$' "$status" 2>/dev/null || true
+          grep -E '^(simulator: the iPhone did not boot|LiveQA[A-Za-z]+: (running once more on a restarted simulator|(passed in|failed after|stalled, no output for [0-9]+ minutes, stopped after) [0-9]+ min))$' "$status" 2>/dev/null || true
+          if grep -q ': running once more on a restarted simulator$' "$status" 2>/dev/null; then
+            echo "::warning title=Live QA ${{ matrix.app }}::A stage failed the first time and ran once more on a restarted simulator; the report has the first failure."
+          fi
           if [[ "$LIVE_TEST_OUTCOME" != success ]]; then
             last=$(grep -E '^(simulator: the iPhone did not boot|LiveQA[A-Za-z]+: (failed after|stalled, no output for [0-9]+ minutes, stopped after) [0-9]+ min)$' "$status" 2>/dev/null | tail -1 || true)
             echo "::error title=Live QA ${{ matrix.app }}::${last:-The live QA step ended ($LIVE_TEST_OUTCOME) before a stage finished; see the report artifact.}"
