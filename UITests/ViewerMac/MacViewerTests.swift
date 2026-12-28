@@ -101,10 +101,15 @@ final class MacViewerTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 20), app.debugDescription)
         field.click()
         field.typeText("A useful lesson")
-        XCTAssertEqual(field.value as? String, "A useful lesson")
+        let holds = { (text: String) in
+            self.wait(
+                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: field)],
+                timeout: 10)
+        }
+        holds("A useful lesson")
         app.typeKey(.leftArrow, modifierFlags: [])
         app.typeText("s ")
-        XCTAssertEqual(field.value as? String, "A useful lessos n")
+        holds("A useful lessos n")
     }
 
     @MainActor
