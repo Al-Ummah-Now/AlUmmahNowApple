@@ -1,0 +1,245 @@
+import AUNCoreBridge
+import AUNDesign
+import SwiftUI
+
+/// The one field for tags: chips, a box to type or paste in, and suggestions that are added with one tap. The form it is
+/// in asks for the suggestions with `tagSuggestions`.
+struct TagField: View {
+    enum Look {
+        /// A row of a form, as the fields around it.
+        case row
+        /// The boxed fields of the Live pages.
+        case boxed
+    }
+
+    /// The heading over what was found in the item itself.
+    enum Subject: String { case video, upload, stream }
+
+    @Environment(\.l10n) private var l10n
+    @Bindable var model: TagFieldModel
+    let label: String
+    let identifier: String
+    var look = Look.row
+    var subject = Subject.video
+    @FocusState private var isFocused: Bool
+    @State private var showsAllFound = false
+    private static let foundAtFirst = 8
+
+    private var fieldTitle: String {
+        #if os(macOS)
+            // AppKit combines a TextField's title with its explicit accessibility label.
+            ""
+        #else
+            label
+        #endif
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+            Text(label).fanousFont(.caption).foregroundStyle(Fanous.textSecondary).accessibilityHidden(true)
+            if !model.tags.isEmpty {
+                FlowLayout {
+                    ForEach(model.tags, id: \.self) { tag in
+                        TagChip(tag: tag, identifier: identifier) { model.remove(tag) }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            box
+            ForEach(TagFieldText.messages(model.problems, l10n), id: \.self) { message in
+                Text(message).fanousFont(.caption).foregroundStyle(Fanous.errorText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("\(identifier)-problem")
+            }
+            counterparts
+            found
+            group(l10n("studio.tags.more"), id: "more", model.matchingSuggestions)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onChange(of: model.text) { old, new in model.textChanged(from: old, to: new) }
+        .onChange(of: isFocused) { _, focused in
+            if focused { model.open() } else { model.commit() }
+        }
+        .onChange(of: model.focusRequests) { _, _ in
+            isFocused = true
+            announce(TagFieldText.messages(model.problems, l10n).joined(separator: " "))
+        }
+        .onChange(of: model.lastAdded.count) { _, _ in
+            announce(l10n("studio.tags.added", TagFieldText.list(model.lastAdded.tags, l10n)))
+        }
+    }
+
+    private func announce(_ words: String) {
+        if !words.isEmpty { AccessibilityNotification.Announcement(words).post() }
+    }
+
+    // MARK: The box
+
+    /// It grows with its text, so a tag that is too long can be read and shortened. One line would also lose the line
+    /// breaks of a pasted list.
+    private var box: some View {
+        let field = TextField(
+            fieldTitle, text: $model.text, prompt: fanousPrompt(l10n("studio.upload.tagsHint")), axis: .vertical
+        )
+        .lineLimit(1...5)
+        .autocorrectionDisabled()
+        .focused($isFocused)
+        .submitLabel(.done)
+        .onSubmit { model.commit() }
+        // Return is a tag's end before it is the form's Save.
+        .onKeyPress(.return) {
+            guard !model.text.isEmpty else { return .ignored }
+            model.commit()
+            return .handled
+        }
+        .onKeyPress(keys: [.delete, KeyEquivalent("\u{7F}")], phases: .down) { _ in
+            guard model.text.isEmpty, !model.tags.isEmpty else { return .ignored }
+            model.removeLast()
+            return .handled
+        }
+        return Group {
+            switch look {
+            case .row: field.modifier(UploadFieldAlignment())
+            case .boxed:
+                field.textFieldStyle(.plain)
+                    .fanousFieldFont(.body, severalLines: true).foregroundStyle(Fanous.part(\.formInputText))
+                    .fanousFieldAlignment()
+                    .liveField()
+            }
+        }
+        #if os(macOS)
+            .labelsHidden()
+            .accessibilityLabel(Text(label))
+        #endif
+        .accessibilityIdentifier(identifier)
+    }
+
+    // MARK: Suggestions
+
+    @ViewBuilder private var counterparts: some View {
+        let offered = model.counterparts
+        group(l10n("studio.tags.otherLanguage"), id: "other", offered, addsAll: offered.count > 1)
+    }
+
+    @ViewBuilder private var found: some View {
+        let offered = model.videoSuggestions
+        let isTyping = !model.text.isEmpty
+        let hidden = showsAllFound ? 0 : max(0, offered.count - Self.foundAtFirst)
+        group(
+            l10n("studio.tags.from.\(subject.rawValue)"), id: "found", offered, hidden: hidden,
+            addsAll: offered.count > 1 && !isTyping)
+        if model.isLooking {
+            HStack(spacing: FanousScale.spacingSm) {
+                ProgressView().controlSize(.small).accessibilityHidden(true)
+                Text(l10n("studio.tags.looking")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("\(identifier)-looking")
+        }
+    }
+
+    @ViewBuilder private func group(
+        _ title: String, id: String, _ suggestions: [TagSuggestion], hidden: Int = 0, addsAll: Bool = false
+    ) -> some View {
+        if !suggestions.isEmpty {
+            VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
+                HStack(spacing: FanousScale.spacingSm) {
+                    Text(title).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
+                    if addsAll {
+                        link(l10n("studio.tags.addAll", DisplayFormat.number(suggestions.count, l10n.language)), "\(id)-all") {
+                            model.pick(suggestions)
+                        }
+                    }
+                }
+                FlowLayout {
+                    ForEach(suggestions.dropLast(hidden), id: \.tag) { suggestion in
+                        TagSuggestionChip(
+                            suggestion: suggestion, showsLanguage: id == "other", identifier: "\(identifier)-\(id)",
+                            add: { model.pick(suggestion) }, dismiss: { model.dismiss(suggestion) })
+                    }
+                    if hidden > 0 {
+                        link(l10n("studio.tags.showMore", DisplayFormat.number(hidden, l10n.language)), "\(id)-more") {
+                            showsAllFound = true
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityElement(children: .contain)
+        }
+    }
+
+    private func link(_ title: String, _ id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).fanousFont(.caption).fontWeight(.semibold).foregroundStyle(Fanous.link)
+                .frame(minHeight: TagChipSize.height).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("\(identifier)-\(id)")
+    }
+}
+
+enum TagFieldText {
+    static func messages(_ problems: Set<TagRules.Problem>, _ l10n: L10n) -> [String] {
+        var messages: [String] = []
+        if problems.contains(.tooLong) {
+            messages.append(l10n("studio.tags.tooLong", DisplayFormat.number(TagRules.maxLength, l10n.language)))
+        }
+        if problems.contains(.tooMany) {
+            messages.append(l10n("studio.tags.tooMany", DisplayFormat.number(TagRules.maxCount, l10n.language)))
+        }
+        return messages
+    }
+
+    static func list(_ tags: [String], _ l10n: L10n) -> String { tags.joined(separator: l10n.language == .ar ? "، " : ", ") }
+
+    /// "From the title"; nil for a source without words here.
+    static func origin(_ suggestion: TagSuggestion, _ l10n: L10n) -> String? {
+        suggestion.source.map { l10n("studio.tags.source.\($0.rawValue)") }
+    }
+
+    static func language(_ suggestion: TagSuggestion, _ l10n: L10n) -> String {
+        l10n("videoLanguage.\(suggestion.language?.rawValue ?? (TagRules.isRightToLeft(suggestion.tag) ? "ar" : "en"))")
+    }
+}
+
+extension View {
+    /// Asks for a tag field's suggestions while the form is open. On the whole form, not on the field: a form's row that
+    /// scrolls away would stop asking. `context`: nil where there is no single video or stream.
+    func tagSuggestions(_ model: TagFieldModel, from source: TagSource?, for context: TagContext? = nil) -> some View {
+        modifier(TagSuggestionTasks(model: model, source: source, context: context))
+    }
+}
+
+private struct TagSuggestionTasks: ViewModifier {
+    private struct Key<Value: Equatable>: Equatable {
+        var source: TagSource.Owner?
+        var value: Value
+    }
+
+    let model: TagFieldModel
+    let source: TagSource?
+    let context: TagContext?
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: Key(source: source?.id, value: context)) {
+                guard use(), let context else { return }
+                await model.look(in: context)
+            }
+            .task(id: Key(source: source?.id, value: model.searchKey)) {
+                if use() { await model.search() }
+            }
+            .task(id: Key(source: source?.id, value: model.awaiting)) {
+                if use() { await model.askForCounterparts() }
+            }
+    }
+
+    private func use() -> Bool {
+        guard let source else { return false }
+        model.use(source)
+        return true
+    }
+}

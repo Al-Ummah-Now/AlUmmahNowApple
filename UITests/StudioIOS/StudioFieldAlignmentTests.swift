@@ -73,7 +73,7 @@ final class StudioFieldAlignmentTests: XCTestCase {
             try assertStarts(app.textFields["upload-pattern"], rightToLeft: arabic, "\(language) title pattern {{filename}}")
             let description = app.descendants(matching: .any)["upload-description"].firstMatch
             try assertStarts(description, rightToLeft: arabic, "\(language) description placeholder")
-            let tags = app.textFields["upload-tags"]
+            let tags = app.descendants(matching: .any)["upload-tags"].firstMatch
             for _ in 0..<6 where !(tags.exists && tags.isHittable) { app.swipeUp() }
             try assertStarts(tags, rightToLeft: arabic, "\(language) tags placeholder")
             if arabic {

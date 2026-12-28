@@ -156,6 +156,7 @@
                         VStack(alignment: .leading, spacing: FanousScale.spacingLg) { choices }
                     }
                 }
+                LiveTagsField(model: model)
                 LiveChatToggle(model: model)
                 if let problem = model.shownProblem { LiveProblemView(key: problem, opensSettings: model.needsSettings) }
                 LiveNote(text: l10n("studio.live.keepOpen"))
@@ -308,6 +309,7 @@
                         VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
                             LiveTitleField(model: model)
                             LiveAudienceField(model: model)
+                            LiveTagsField(model: model)
                             LiveChatToggle(model: model)
                         }
                     }

@@ -267,6 +267,21 @@ struct LiveTitleField: View {
     }
 }
 
+/// Tags for the stream. What it says about itself is its title and description.
+struct LiveTagsField: View {
+    @Environment(\.l10n) private var l10n
+    let model: LiveStudioModel
+
+    var body: some View {
+        TagField(
+            model: model.tags, label: l10n("studio.upload.tags"), identifier: "live-tags", look: .boxed, subject: .stream
+        )
+        .tagSuggestions(
+            model.tags, from: model.tagSource,
+            for: TagContext(title: model.draft.title, description: model.draft.description))
+    }
+}
+
 struct LiveAudienceField: View {
     @Environment(\.l10n) private var l10n
     @Bindable var model: LiveStudioModel

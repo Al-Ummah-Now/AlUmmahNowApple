@@ -281,12 +281,12 @@ struct StudioP0ParityTests {
         form.settings.description = "Private draft"
         form.settings.visibility = .private
         form.settings.preEncode = true
-        form.tagsText = "private"
+        form.tags.text = "private"
         let settings = form.settings
         let generation = form.pickGeneration
         await session.switchAccount(to: accountB.id)
         #expect(form.settings == UploadSettings())
-        #expect(form.tagsText.isEmpty && !form.scheduleEnabled)
+        #expect(form.tags.text.isEmpty && !form.scheduleEnabled)
         let late = try TermsTest.job().file
         form.add([try #require(PickedVideo.make(file: late, ownsFile: true))], from: generation)
         #expect(!FileManager.default.fileExists(atPath: late.path))
@@ -297,9 +297,9 @@ struct StudioP0ParityTests {
         // Switching back restores Account A's isolated draft files.
         await session.switchAccount(to: FixtureAccountService.creator.id)
         #expect(session.composer.files.map(\.file) == [fileA])
-        #expect(form.settings == settings && form.tagsText == "private" && form.scheduleEnabled)
+        #expect(form.settings == settings && form.tags.text == "private" && form.scheduleEnabled)
         form.discard(of: FixtureAccountService.creator.id)
-        #expect(form.settings == UploadSettings() && form.tagsText.isEmpty && !form.scheduleEnabled)
+        #expect(form.settings == UploadSettings() && form.tags.text.isEmpty && !form.scheduleEnabled)
     }
 
     @Test func switchingAccountsRestartsThePlaylistTaskEvenForTheSameChannel() {
@@ -372,14 +372,14 @@ extension StudioP0ParityTests {
         await session.start()
         let form = session.composer
         session.onBeforeSignOut = { _, _ in
-            form.tagsText = "late edit"
+            form.tags.text = "late edit"
             form.scheduleEnabled = true
             form.settings.description = "old draft"
             await form.loadPlaylists(channelID: "c", studio: studio)
         }
         await session.signOut(FixtureAccountService.creator.id)
         #expect(session.account == nil)
-        #expect(form.tagsText.isEmpty && !form.scheduleEnabled && form.settings == UploadSettings())
+        #expect(form.tags.text.isEmpty && !form.scheduleEnabled && form.settings == UploadSettings())
         #expect(form.playlists.isEmpty && !form.playlistsLoading)
         #expect(await studio.playlistRequests == 0)
     }

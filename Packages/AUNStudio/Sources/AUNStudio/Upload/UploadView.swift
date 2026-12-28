@@ -6,7 +6,7 @@ import SwiftUI
     import PhotosUI
 #endif
 
-private struct UploadFieldAlignment: ViewModifier {
+struct UploadFieldAlignment: ViewModifier {
     @Environment(\.l10n) private var l10n
 
     func body(content: Content) -> some View {
@@ -17,37 +17,6 @@ private struct UploadFieldAlignment: ViewModifier {
         #else
             content.fanousFieldAlignment()
         #endif
-    }
-}
-
-/// A text field that keeps its label visible above it, so fields stay told apart after typing.
-struct LabeledField: View {
-    let label: String
-    @Binding var text: String
-    let prompt: String
-    var identifier = ""
-
-    private var fieldTitle: String {
-        #if os(macOS)
-            // AppKit combines a TextField's title with its explicit accessibility label.
-            ""
-        #else
-            label
-        #endif
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-            Text(label).fanousFont(.caption).foregroundStyle(Fanous.textSecondary).accessibilityHidden(true)
-            TextField(fieldTitle, text: $text, prompt: fanousPrompt(prompt)).autocorrectionDisabled().modifier(
-                UploadFieldAlignment()
-            )
-            #if os(macOS)
-                .labelsHidden()
-                .accessibilityLabel(Text(label))
-            #endif
-            .accessibilityIdentifier(identifier)
-        }
     }
 }
 
@@ -115,6 +84,10 @@ struct UploadView: View {
         }
         .uploadSignInPrompt($needsSignIn, session: session)
         .fanousPage()
+        .tagSuggestions(
+            composer.tags, from: tagSource,
+            for: composer.tagContext(channelName: session.channel?.displayName(l10n.language) ?? "", language: l10n.language)
+        )
         .navigationTitle(l10n("studio.upload.title"))
         .task {
             let count = SampleVideos.requestedCount()
@@ -152,6 +125,10 @@ struct UploadView: View {
                 Task { await loadPhotos(items, from: generation) }
             }
         #endif
+    }
+
+    private var tagSource: TagSource? {
+        session.channel.map { TagSource(channelID: $0.id, accountID: session.account?.id, services: session.services) }
     }
 
     #if os(iOS)
@@ -266,7 +243,7 @@ struct UploadView: View {
         Section {
             let problem = composer.problem()
             Button {
-                guard let account = session.account else { return }
+                guard composer.tags.commitToSave(), let account = session.account else { return }
                 Task {
                     let submitted = await session.submitUpload(for: account.id) {
                         guard session.channel?.id == channel.id else { return }
@@ -288,6 +265,11 @@ struct UploadView: View {
                     .caption
                 ).foregroundStyle(Fanous.errorText)
                     .accessibilityIdentifier("upload-problem")
+            }
+            // The tag field can be far from this button.
+            ForEach(TagFieldText.messages(composer.tags.problems, l10n), id: \.self) { message in
+                Text(message).fanousFont(.caption).foregroundStyle(Fanous.errorText)
+                    .accessibilityIdentifier("upload-tag-problem")
             }
         } footer: {
             Text(l10n("studio.upload.channelNote", channel.displayName(l10n.language)))
@@ -448,9 +430,7 @@ private struct SetForAllSection: View {
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("upload-visibility")
-            LabeledField(
-                label: l10n("studio.upload.tags"), text: $composer.tagsText, prompt: l10n("studio.upload.tagsHint"),
-                identifier: "upload-tags")
+            TagField(model: composer.tags, label: l10n("studio.upload.tags"), identifier: "upload-tags", subject: .upload)
         } header: {
             FormHeader(l10n(composer.files.count > 1 ? "studio.upload.setForAll" : "studio.upload.details"))
         } footer: {

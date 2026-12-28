@@ -139,6 +139,7 @@ actor FixtureLiveStore {
         changed.allowsChat = draft.allowsChat
         changed.slowModeSeconds = draft.slowModeSeconds
         changed.scheduledStart = draft.scheduledStart
+        changed.tags = draft.tags
         return changed
     }
 }

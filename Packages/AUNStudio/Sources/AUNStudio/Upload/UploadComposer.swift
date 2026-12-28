@@ -53,7 +53,7 @@ public final class UploadComposer {
     public var scheduleEnabled = false {
         didSet { if scheduleEnabled, settings.scheduleAt == nil { settings.scheduleAt = Self.earliestSchedule() } }
     }
-    public var tagsText = ""
+    let tags = TagFieldModel()
     public private(set) var playlists: [StudioPlaylist] = []
     public private(set) var playlistsFailed = false
     public private(set) var playlistsLoading = false
@@ -67,6 +67,7 @@ public final class UploadComposer {
         var files: [PickedVideo] = []
         var settings = UploadSettings()
         var scheduleEnabled = false
+        var tags: [String] = []
         var tagsText = ""
         var playlistChannel: String?
     }
@@ -92,7 +93,7 @@ public final class UploadComposer {
         if let previous = accountID {
             drafts[previous] = Draft(
                 files: files, settings: settings, scheduleEnabled: scheduleEnabled,
-                tagsText: tagsText, playlistChannel: playlistsChannelID)
+                tags: tags.tags, tagsText: tags.text, playlistChannel: playlistsChannelID)
         }
         resetPlaylists()
         pickGeneration = UUID()
@@ -104,7 +105,7 @@ public final class UploadComposer {
         files = draft.files
         settings = draft.settings
         scheduleEnabled = draft.scheduleEnabled
-        tagsText = draft.tagsText
+        tags.reset(tags: draft.tags, text: draft.tagsText)
         playlistsChannelID = draft.playlistChannel
     }
 
@@ -242,6 +243,14 @@ public final class UploadComposer {
                 date: now, language: language))
     }
 
+    /// Where tags for this form are looked for: the title only when it is one video's, the description they all share.
+    func tagContext(channelName: String, language: AppLanguage) -> TagContext? {
+        guard !files.isEmpty else { return nil }
+        return TagContext(
+            title: files.count == 1 ? title(at: 0, channelName: channelName, language: language) : "",
+            description: settings.description)
+    }
+
     /// Why the form cannot be sent yet, as an L10n key; nil when it can.
     public func problem(now: Date = Date()) -> String? {
         if files.isEmpty { return "studio.upload.problem.noFiles" }
@@ -254,7 +263,8 @@ public final class UploadComposer {
     /// Turns the form into queue jobs and clears it.
     public func makeJobs(channel: StudioChannel, accountID: String, language: AppLanguage, now: Date = Date()) -> [UploadJob] {
         var values = settings
-        values.tags = tagsText.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        tags.commit()
+        values.tags = tags.tags
         if !scheduleEnabled { values.scheduleAt = nil }
         let batch = UUID()
         let channelName = channel.displayName(language)
@@ -266,6 +276,7 @@ public final class UploadComposer {
                 channelID: channel.id, accountID: accountID)
         }
         files = []
+        tags.forgetSuggestions()
         return jobs
     }
 }

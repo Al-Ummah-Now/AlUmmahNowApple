@@ -98,7 +98,7 @@ public final class ReuploadModel {
         let settings = UploadSettings(
             description: video.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
             visibility: video.isPublic ? .public : .private,
-            tags: video.tags.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
+            tags: TagRules.cleaned(video.tags))
         let title = video.title.trimmingCharacters(in: .whitespacesAndNewlines)
         var job = UploadJob(
             batchID: UUID(), index: 0, file: file.file, bookmark: file.bookmark, ownsFile: file.ownsFile,

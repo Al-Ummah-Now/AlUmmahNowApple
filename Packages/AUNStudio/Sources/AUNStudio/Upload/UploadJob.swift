@@ -92,7 +92,7 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
 
     /// What initiate sends: a scheduled video stays private until its time; a draft is always private.
     public var initiation: UploadInitiation {
-        let tags = settings.tags.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let tags = TagRules.cleaned(settings.tags)
         let description = settings.description.trimmingCharacters(in: .whitespacesAndNewlines)
         return UploadInitiation(
             title: title, description: description.isEmpty ? nil : description, fileSize: fileSize, mimeType: mimeType,

@@ -102,7 +102,8 @@
             guard let channel = session.channel else { return }
             let model = LiveStudioModel(
                 channelID: channel.id, source: source, capture: source == .device ? liveCapture?() : nil,
-                services: session.services, hasChatFeature: session.shows(.liveChat), onError: { session.note($0) })
+                services: session.services, hasChatFeature: session.shows(.liveChat), accountID: session.account?.id,
+                onError: { session.note($0) })
             live = model
             if let stream { Task { await model.open(stream) } }
         }
