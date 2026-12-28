@@ -191,6 +191,31 @@ private struct ShortPlayer: View {
         #endif
     }
 
+    private func credits(_ video: Video) -> [CreditedChannel] { video.credits(l10n.language) }
+
+    @ViewBuilder private func credit(_ video: Video) -> some View {
+        let service = catalog as? any ViewerCollectionsServing
+        #if os(tvOS)
+            TVCreditRow(
+                channels: credits(video), item: .video(video.id), namesOnly: video.madeForKids, service: service
+            )
+            .id(video.id)
+        #else
+            CreditedChannelsRow(
+                channels: credits(video), item: .video(video.id), namesOnly: video.madeForKids, service: service
+            )
+            .id(video.id)
+        #endif
+    }
+
+    @ViewBuilder private func channelLine(_ video: Video) -> some View {
+        if !credits(video).isEmpty {
+            credit(video)
+        } else if let channel = video.displayChannelName(l10n.language) {
+            Text(channel).foregroundStyle(Fanous.textMuted)
+        }
+    }
+
     private func short(_ video: Video) -> some View {
         HStack(alignment: .bottom, spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
@@ -204,9 +229,7 @@ private struct ShortPlayer: View {
                     .accessibilityIdentifier("viewer-short-player")
                 Text(video.displayTitle(l10n.language)).font(.headline)
                     .lineLimit(2)
-                if let channel = video.displayChannelName(l10n.language) {
-                    Text(channel).foregroundStyle(Fanous.textMuted)
-                }
+                channelLine(video)
                 VideoStatsText(video: video).font(.subheadline).foregroundStyle(Fanous.textMuted).lineLimit(1)
             }
             VStack(spacing: 12) {
@@ -247,7 +270,10 @@ private struct ShortPlayer: View {
                         ShareLink(item: url) { railLabel("square.and.arrow.up", title: l10n("common.share")) }
                     #endif
                 }
-                if let id = video.channelID, let collections = catalog as? any ViewerCollectionsServing, let profile {
+                // A Short of several channels has them under its title, with the list that holds each one's Subscribe
+                if credits(video).isEmpty, let id = video.channelID,
+                    let collections = catalog as? any ViewerCollectionsServing, let profile
+                {
                     NavigationLink {
                         ViewerCollectionView(
                             id: id, title: video.displayChannelName(l10n.language) ?? l10n("viewer.search.channel"),

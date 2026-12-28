@@ -291,7 +291,8 @@ func speedLabel(_ speed: Float, _ l10n: L10n) -> String {
     enum TransportMenus {
         static func items(
             controller: PlayerController, l10n: L10n, reportTitle: String? = nil,
-            reportIdentifier: String = "tv-report-video", onReport: (@MainActor () -> Void)? = nil
+            reportIdentifier: String = "tv-report-video", onReport: (@MainActor () -> Void)? = nil,
+            credit: PlayerCredit? = nil
         ) -> [UIMenuElement] {
             var menus: [UIMenuElement] = [
                 UIMenu(
@@ -317,6 +318,13 @@ func speedLabel(_ speed: Float, _ l10n: L10n) -> String {
                             }
                         } + (controller.hasArabicSubtitles ? [captionFont(l10n)] : [])),
             ]
+            if let credit {
+                let channels = UIAction(title: credit.title, image: UIImage(systemName: "person.2")) { _ in
+                    MainActor.assumeIsolated { credit.open() }
+                }
+                channels.accessibilityIdentifier = "watch-credit-open"
+                menus.insert(channels, at: 0)
+            }
             if let onReport {
                 let report = UIAction(
                     title: reportTitle ?? l10n("safety.report.video"),

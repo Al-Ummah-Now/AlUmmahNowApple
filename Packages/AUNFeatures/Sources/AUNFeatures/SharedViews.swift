@@ -44,7 +44,10 @@ struct VideoCardContent: View {
 
     private var metadata: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let channel = video.displayChannelName(l10n.language), !channel.isEmpty {
+            let credits = video.credits(l10n.language)
+            if !credits.isEmpty {
+                CardCredit(channels: credits)
+            } else if let channel = video.displayChannelName(l10n.language), !channel.isEmpty {
                 Text(DisplayFormat.meta([channel], l10n.language))
             }
             VideoStatsText(video: video)

@@ -143,6 +143,9 @@ public protocol NotificationsServicing: Sendable {
     func setRead(_ read: Bool, ids: [String]) async throws -> NotificationBadge
     func quietHours() async throws -> NotificationQuietHours
     func updateQuietHours(_ quietHours: NotificationQuietHours) async throws -> NotificationQuietHours
+    /// Whether the notices about collaborations arrive. Nil where the server has no such setting.
+    func collaborationNotices() async throws -> Bool?
+    func setCollaborationNotices(_ on: Bool) async throws -> Bool?
 }
 
 /// Online Event Calendar & feature-flag protocol (`CoreBridge`).
@@ -358,6 +361,13 @@ public struct NativeNotificationsService: NotificationsServicing {
 
     private struct SettingsResult: Decodable {
         var quietHours: NotificationQuietHours?
+        var settings: [String: Bool]?
+        var categories: [String]?
+
+        /// The server lists the category only while the feature is on.
+        var collaborationNotices: Bool? {
+            categories?.contains("collaborations") == true ? settings?["collaborations"] ?? true : nil
+        }
     }
 
     public func badge() async throws -> NotificationBadge {
@@ -422,6 +432,19 @@ public struct NativeNotificationsService: NotificationsServicing {
         let data = try await client.send(method: "PUT", path: "/api/notifications/settings", body: payload, bearerToken: token)
         let env = try JSONDecoder().decode(ResultEnvelope<SettingsResult>.self, from: data)
         return env.result.quietHours ?? quietHours
+    }
+
+    public func collaborationNotices() async throws -> Bool? {
+        guard let token = try await auth.accessToken() else { return nil }
+        let env: ResultEnvelope<SettingsResult> = try await client.get("/api/notifications/settings", bearerToken: token)
+        return env.result.collaborationNotices
+    }
+
+    public func setCollaborationNotices(_ on: Bool) async throws -> Bool? {
+        guard let token = try await auth.accessToken() else { throw CoreError.signInRequired }
+        let body = try JSONEncoder().encode(["settings": ["collaborations": on]])
+        let data = try await client.send(method: "PUT", path: "/api/notifications/settings", body: body, bearerToken: token)
+        return try JSONDecoder().decode(ResultEnvelope<SettingsResult>.self, from: data).result.collaborationNotices
     }
 }
 
@@ -527,7 +550,7 @@ public actor FixtureNotificationsService: NotificationsServicing {
                 ],
                 actionUrl: "/live/fixture-live", isRead: true, createdAt: now.addingTimeInterval(-7200)),
         ]
-        self.items = items ?? (empty ? [] : all)
+        self.items = items ?? (empty ? [] : FixtureCollaborations.notices(now) + all)
         unseen = initiallySeen ? 0 : self.items.filter { !$0.isRead }.count
     }
 
@@ -557,44 +580,21 @@ public actor FixtureNotificationsService: NotificationsServicing {
         return try await badge()
     }
 
+    private var storesCollaborationNotices = true
+
+    public func collaborationNotices() async throws -> Bool? {
+        FixtureCollaborations.isOn ? storesCollaborationNotices : nil
+    }
+
+    public func setCollaborationNotices(_ on: Bool) async throws -> Bool? {
+        storesCollaborationNotices = on
+        return on
+    }
+
     public func quietHours() async throws -> NotificationQuietHours { storedQuiet }
 
     public func updateQuietHours(_ quietHours: NotificationQuietHours) async throws -> NotificationQuietHours {
         storedQuiet = quietHours
         return storedQuiet
     }
-}
-
-public struct FixtureEventsService: EventsServicing {
-    public var eventCalendarEnabled: Bool
-
-    public init(eventCalendarEnabled: Bool = false) {
-        self.eventCalendarEnabled = eventCalendarEnabled
-    }
-
-    public func viewerFeatures() async throws -> UserFeatures {
-        eventCalendarEnabled ? UserFeatures(on: [.eventCalendar, .live]) : .none
-    }
-
-    public func upcomingEvents(kind: String? = nil, eventType: String? = nil) async throws -> [CalendarEvent] {
-        guard eventCalendarEnabled else { throw CoreError.featureOff }
-        let items = [
-            CalendarEvent(
-                streamId: "str_halqa_1", channelId: "ch_manar", channelName: "Al-Manar",
-                channelNameAr: "المنار", channelHandle: "almanar",
-                title: "Weekly Tafsir Halqa", kind: "live", eventType: "halqa",
-                status: "scheduled", scheduledStartAt: "2026-11-28T19:00:00Z", watchPath: "/live/str_halqa_1")
-        ]
-        return FixtureLongPages.events(items).filter { item in
-            let matchesKind = kind == nil || kind?.isEmpty == true || item.kind == kind
-            let matchesType = eventType == nil || eventType?.isEmpty == true || item.eventType == eventType
-            return matchesKind && matchesType
-        }
-    }
-}
-
-public struct NoopAppPushService: AppPushRegistering {
-    public init() {}
-    public func register(_ registration: AppPushRegistration) async throws {}
-    public func unregister(installID: String, bearerToken: String? = nil) async throws {}
 }

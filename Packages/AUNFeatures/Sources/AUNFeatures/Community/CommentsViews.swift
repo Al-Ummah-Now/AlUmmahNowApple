@@ -308,6 +308,7 @@
                     HStack(spacing: 6) {
                         Text(name).fanousFont(.caption).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary)
                             .lineLimit(1)
+                        if let role = comment.authorRole { CommentRoleBadge(role: role) }
                         if let date = comment.createdAt {
                             Text(DisplayFormat.published(date, to: Date(), l10n.language)).fanousFont(.caption)
                                 .foregroundStyle(Fanous.textSecondary)

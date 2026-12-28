@@ -76,7 +76,11 @@ struct LiveCardContent: View {
                     #endif
                     .multilineTextAlignment(.leading)
                 if hasTags { LiveTags(kind: stream.kind, event: stream.eventType, isLive: stream.status == .live) }
-                Text(DisplayFormat.meta([showsChannel ? stream.channelName : nil, when], l10n.language))
+                let credits = showsChannel ? stream.credits(l10n.language) : []
+                if !credits.isEmpty {
+                    CardCredit(channels: credits).liveFont(.caption).foregroundStyle(Fanous.part(\.cardVideoMeta))
+                }
+                Text(DisplayFormat.meta([showsChannel && credits.isEmpty ? stream.channelName : nil, when], l10n.language))
                     .liveFont(.caption)
                     .foregroundStyle(Fanous.part(\.cardVideoMeta))
                     #if !os(tvOS)
@@ -447,6 +451,8 @@ struct LiveDetails: View {
     let content: LiveContent
     let viewers: Int?
     let webBaseURL: URL
+    /// Reads and changes the subscriptions of the channels credited on a recording.
+    var collections: (any ViewerCollectionsServing)?
 
     private var blockStore: ViewerBlockStore { .shared }
     private var channelName: String? { content.stream.channelName }
@@ -476,7 +482,8 @@ struct LiveDetails: View {
                         Fanous.textPrimary
                     )
                     .accessibilityIdentifier("live-title")
-                    let meta = DisplayFormat.meta([content.stream.channelName, watching], l10n.language)
+                    let meta = DisplayFormat.meta(
+                        [content.stream.collaborators.isEmpty ? content.stream.channelName : nil, watching], l10n.language)
                     if !meta.isEmpty {
                         Text(meta).liveFont(.caption).foregroundStyle(Fanous.textSecondary)
                             .accessibilityIdentifier("live-metadata")
@@ -522,6 +529,20 @@ struct LiveDetails: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("live-actions-menu")
                     }
+                #endif
+            }
+            let credits = content.stream.credits(l10n.language)
+            if !credits.isEmpty {
+                #if os(tvOS)
+                    TVCreditRow(
+                        channels: credits, item: .stream(content.stream.id), namesOnly: content.stream.madeForKids,
+                        service: collections)
+                #else
+                    CreditedChannelsRow(
+                        channels: credits, item: .stream(content.stream.id), namesOnly: content.stream.madeForKids,
+                        service: collections
+                    )
+                    .id(content.stream.id)
                 #endif
             }
             if let description = content.stream.description, !description.isEmpty {

@@ -244,7 +244,7 @@ public final class ViewerBlockStore {
     }
 
     public func filterVideos(_ videos: [Video]) -> [Video] {
-        videos.filter { !isChannelBlocked(id: $0.channelID, name: $0.channelName) }
+        videos.filter { !isChannelBlocked(id: $0.channelID, name: $0.channelName) && !creditsBlocked($0.collaborators) }
     }
 
     public func filterRails(_ rails: [HomeRail]) -> [HomeRail] {
@@ -255,7 +255,21 @@ public final class ViewerBlockStore {
     }
 
     public func filterLiveStreams(_ streams: [LiveStream]) -> [LiveStream] {
-        streams.filter { !isChannelBlocked(id: $0.channelID, name: $0.channelName) }
+        streams.filter { !isChannelBlocked(id: $0.channelID, name: $0.channelName) && !creditsBlocked($0.collaborators) }
+    }
+
+    func filterCollaborations(_ items: [ViewerCollaboration]) -> [ViewerCollaboration] {
+        items.filter {
+            switch $0 {
+            case .video(let entry): !filterVideos([entry.video]).isEmpty
+            case .stream(let stream): !filterLiveStreams([stream]).isEmpty
+            }
+        }
+    }
+
+    /// Lists leave out what credits a channel the viewer blocked. The item's own page still opens from a link.
+    private func creditsBlocked(_ channels: [VideoCollaborator]) -> Bool {
+        channels.contains { isChannelBlocked(id: $0.id, name: $0.name) }
     }
 
     public func filterMessages(_ messages: [LiveChatMessage]) -> [LiveChatMessage] {

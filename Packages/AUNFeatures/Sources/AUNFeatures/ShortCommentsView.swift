@@ -42,6 +42,7 @@ struct ShortCommentsView: View {
                             )
                             .font(.headline)
                             .foregroundStyle(Fanous.textPrimary)
+                            if let role = comment.role { CommentRoleBadge(role: role) }
                             Text(comment.text)
                                 .foregroundStyle(Fanous.textPrimary)
                         }

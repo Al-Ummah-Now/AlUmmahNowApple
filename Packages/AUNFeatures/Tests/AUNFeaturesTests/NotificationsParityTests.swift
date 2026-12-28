@@ -1,5 +1,6 @@
 import AUNCoreBridge
 import AUNDesign
+import Foundation
 import Testing
 
 @testable import AUNFeatures
@@ -17,11 +18,14 @@ struct NotificationsParityTests {
         "channelMovedIn", "channelMovedOutByTeam", "channelMovedOutByTeamWithReason",
         "channelHandleChangedByTeam", "channelDesignResetByTeam", "channelMoveOffered", "channelMoveAccepted",
         "channelMoveDeclined", "channelMoveCancelled", "channelMoveStopped",
+        "collaborationInvited", "collaborationAccepted", "collaborationDeclined", "collaborationWithdrawn",
+        "collaborationRemoved", "collaborationRemovedByTeam", "collaborationCancelledByTeam", "collaborationFileReplaced",
+        "collaborationAudienceChanged", "collaborationTakenDown",
     ]
 
     @Test func serverKeyListMatchesNotificationKeysCount() {
-        #expect(Self.allServerNotificationKeys.count == 37)
-        #expect(Set(Self.allServerNotificationKeys).count == 37)
+        #expect(Self.allServerNotificationKeys.count == 47)
+        #expect(Set(Self.allServerNotificationKeys).count == 47)
     }
 
     @Test func everyServerNotificationKeyIsLocalizedInEnAndAr() {
@@ -39,6 +43,22 @@ struct NotificationsParityTests {
     }
 
     #if os(iOS) || os(macOS)
+        /// The sentence names both channels and the video, in the reader's language.
+        @MainActor
+        @Test(arguments: Self.allServerNotificationKeys.filter { $0.hasPrefix("collaboration") })
+        func aCollaborationNoticeSaysWhoAndWhat(key: String) {
+            let entry = NotificationEntry(
+                id: "n", category: "collaborations", notificationType: "system", notificationKey: key, title: "",
+                params: [
+                    "ownerChannel": "Owner", "ownerChannel_ar": "المالك", "channel": "Guest", "channel_ar": "الضيف",
+                    "videoTitle": "Title", "videoTitle_ar": "العنوان", "reason": "Why",
+                ], actionUrl: "/studio/collaborations/c1", createdAt: .now)
+            let en = NotificationsSheetView.localizedTitle(for: entry, l10n: L10n(.en))
+            let ar = NotificationsSheetView.localizedTitle(for: entry, l10n: L10n(.ar))
+            #expect(en.contains("Guest") && en.contains("Title") && !en.contains("%"), "\(en)")
+            #expect(ar.contains("الضيف") && ar.contains("العنوان") && !ar.contains("%"), "\(ar)")
+        }
+
         @MainActor
         @Test func quietHoursPickersForbidEqualStartAndEnd() {
             #expect(!NotificationsSheetView.availableStartMinutes(excluding: 360).contains(360))

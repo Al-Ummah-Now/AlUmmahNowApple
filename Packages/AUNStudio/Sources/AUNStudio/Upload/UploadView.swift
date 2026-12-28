@@ -164,6 +164,9 @@ struct UploadView: View {
             SetForAllSection(composer: composer, channel: channel, canPreEncode: session.uploads.canPreEncode) {
                 Task { await loadPlaylists(request) }
             }
+            if session.shows(.collaborations), channel.can("video.edit") {
+                UploadCollaborators(session: session, composer: composer, channelID: channel.id).id(channel.id)
+            }
         }
     }
 
@@ -368,6 +371,26 @@ private struct FileRow: View {
             .foregroundStyle(Fanous.textSecondary)
             .accessibilityLabel(l10n("studio.upload.removeFile", file.fileName))
         }
+    }
+}
+
+/// The Collaborators field for every video of the upload. The composer keeps the choice, so it stays with the draft.
+private struct UploadCollaborators: View {
+    @Bindable var composer: UploadComposer
+    @State private var model: CollaboratorsModel
+
+    init(session: StudioSession, composer: UploadComposer, channelID: String) {
+        self.composer = composer
+        _model = State(
+            initialValue: CollaboratorsModel(
+                item: nil, channelID: channelID, accountID: session.account?.id, service: session.services.collaborations,
+                drafts: composer.settings.collaborators))
+    }
+
+    var body: some View {
+        CollaboratorsField(model: model)
+            .onChange(of: model.drafts) { _, drafts in composer.settings.collaborators = drafts }
+            .onChange(of: composer.settings.collaborators) { _, drafts in model.replace(with: drafts) }
     }
 }
 

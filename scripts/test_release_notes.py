@@ -14,7 +14,7 @@ FOLDERS = {app: notes.built_from(scheme) for app, scheme in notes.SCHEMES.items(
 VIEWER, STUDIO = {"viewer-ios", "viewer-tv", "viewer-mac"}, {"studio-ios", "studio-mac"}
 
 
-def pull(title="fix: x", en="Playback is faster.", ar=AR, files=("Packages/AUNPlayer/Sources/AUNPlayer/A.swift",), extra="",
+def pull(title="fix: x", en="Playback is faster.", ar=AR, files=("Packages/AUNFeatures/Sources/AUNFeatures/A.swift",), extra="",
          number=1, sha="a"):
     return {"number": number, "title": title, "body": f"Text\r\n\r\nRelease note: {en}\r\nRelease note (ar): {ar}\r\n{extra}",
             "files": [{"path": f} for f in files], "mergeCommit": {"oid": sha}}
@@ -47,14 +47,14 @@ class WhichApp(unittest.TestCase):
             self.assertIn("Packages/AUNBrand/Sources/", FOLDERS[app])
             self.assertNotIn("Packages/AUNFeatures/Sources/", FOLDERS[app])
         for app in VIEWER:
-            self.assertIn("Packages/AUNPlayer/Sources/", FOLDERS[app])
+            self.assertIn("Packages/AUNFeatures/Sources/", FOLDERS[app])
             self.assertNotIn("Packages/AUNStudio/Sources/", FOLDERS[app])  # only its tests are in the viewer's scheme
 
     def test_changed_files(self):
         self.assertEqual(self.apps(), VIEWER)
         self.assertEqual(self.apps(files=["Packages/AUNDesign/Sources/A.swift"]), VIEWER | STUDIO)
         self.assertEqual(self.apps(files=["Apps/ViewerTV/A.swift"]), {"viewer-tv"})
-        self.assertEqual(self.apps(files=["Packages/AUNPlayer/Tests/A.swift", "Packages/AUNAdmin/Sources/A.swift"]), set())
+        self.assertEqual(self.apps(files=["Packages/AUNFeatures/Tests/A.swift", "Packages/AUNAdmin/Sources/A.swift"]), set())
 
     def test_scope(self):
         design = ["Packages/AUNDesign/Sources/A.swift"]

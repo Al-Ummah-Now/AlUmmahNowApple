@@ -22,11 +22,34 @@ struct UploadJobRow: View {
                 .accessibilityValue(DisplayFormat.percent(job.fraction, l10n.language))
             Text(status).fanousFont(.caption)
                 .foregroundStyle(job.state == .failed ? Fanous.errorText : Fanous.textSecondary)
+            invitations
             if let preEncode = job.preEncode { PreEncodeRow(job: job, state: preEncode, queue: queue) }
         }
         .accessibilityElement(children: .contain)
         .uploadSignInPrompt($needsSignIn, session: session)
         .accessibilityIdentifier("upload-job-\(job.index)")
+    }
+
+    @ViewBuilder private var invitations: some View {
+        switch job.invitations {
+        case .failed:
+            HStack {
+                note([l10n("studio.collab.field"), l10n("studio.collab.actionFailed")])
+                Spacer(minLength: FanousScale.spacingSm)
+                Button(l10n("common.retry")) { Task { await queue.inviteAgain(job.id) } }
+                    .buttonStyle(.borderless).fanousFont(.caption)
+                    .accessibilityIdentifier("upload-invite-again-\(job.index)")
+            }
+        case .sent(let refused) where !refused.isEmpty:
+            note([l10n("studio.collab.states.refused")] + refused.map { DisplayFormat.isolate($0.displayName(l10n.language)) })
+        case .sent, nil: EmptyView()
+        }
+    }
+
+    private func note(_ parts: [String]) -> some View {
+        Text(DisplayFormat.meta(parts, l10n.language)).fanousFont(.caption).foregroundStyle(Fanous.errorText)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("upload-invitations-\(job.index)")
     }
 
     static func isPausedForTerms(_ job: UploadJob) -> Bool {

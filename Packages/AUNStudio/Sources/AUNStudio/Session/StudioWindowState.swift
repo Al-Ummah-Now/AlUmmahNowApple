@@ -24,6 +24,9 @@ final class StudioWindowState {
     /// The live stream a notification asked for, until the Live page opened it.
     var linkedStream: LinkedStream?
 
+    /// The invitation or joined video a notification asked for, until the Content page opened it.
+    private var linkedCollaboration: (channelID: String, id: String)?
+
     struct LinkedContent {
         let channelID: String
         let list: ContentList
@@ -39,6 +42,12 @@ final class StudioWindowState {
     ) async {
         let content = LinkedContent(channelID: channelID, list: list, video: video)
         await open(StudioLink(section: .content), content: content, in: session)
+    }
+
+    /// The channel's Content page on one invitation or joined video.
+    func openCollaboration(_ id: String?, of channelID: String, in session: StudioSession) async {
+        linkedCollaboration = id.map { (channelID, $0) }
+        await open(StudioLink(section: .content), content: nil, in: session)
     }
 
     private func open(_ link: StudioLink, content: LinkedContent?, in session: StudioSession) async {
@@ -63,6 +72,13 @@ final class StudioWindowState {
         guard let link = linkedAnalytics, link.channelID == nil || link.channelID == channelID else { return nil }
         linkedAnalytics = nil
         return link
+    }
+
+    /// The invitation or joined video asked for on the page of `channelID`, once.
+    func takeCollaboration(for channelID: String) -> String? {
+        guard let linked = linkedCollaboration, linked.channelID == channelID else { return nil }
+        linkedCollaboration = nil
+        return linked.id
     }
 
     /// The list asked for on the page of `channelID`, once.

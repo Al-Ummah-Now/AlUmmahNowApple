@@ -111,6 +111,15 @@ final class StoreScreenshots: XCTestCase {
     }
 
     @MainActor
+    func testCollaborationFrames() throws {
+        try XCTSkipUnless(StoreScreenshot.reviewShots)
+        executionTimeAllowance = 1500
+        for language in StoreScreenshot.languages {
+            for theme in StoreScreenshot.themes { ViewerCollaborationFrames.record(self, language: language, theme: theme) }
+        }
+    }
+
+    @MainActor
     func testViewerSearchReviewFrames() throws {
         try XCTSkipUnless(StoreScreenshot.reviewShots)
         for language in StoreScreenshot.languages {

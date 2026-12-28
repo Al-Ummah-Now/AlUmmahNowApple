@@ -79,6 +79,8 @@ extension ViewerShortComment: ServerRow {}
 extension ViewerPlaylist: ServerRow {}
 extension HistoryEntry: ServerRow {}
 extension ChannelSummary: ServerRow {}
+extension Collaboration: ServerRow {}
+extension CollaborationPreview.Caption: ServerRow {}
 
 extension StudioPlaylist: ServerRow {}
 extension StudioVideo: ServerRow {}

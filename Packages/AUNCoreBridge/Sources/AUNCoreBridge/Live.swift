@@ -25,6 +25,10 @@ public struct LiveStream: Identifiable, Hashable, Sendable, Decodable {
     public var eventType: LiveEventType?
     public var channelID: String?
     public var channelName: String?
+    public var channelAvatarURL: URL?
+    /// The channels credited on its recording; see `Video.collaborators`.
+    public var collaborators: [VideoCollaborator] = []
+    public var madeForKids = false
     public var thumbnailURL: URL?
     public var scheduledStart: Date?
     public var startedAt: Date?
@@ -35,6 +39,8 @@ public struct LiveStream: Identifiable, Hashable, Sendable, Decodable {
 
     enum CodingKeys: String, CodingKey {
         case id, title, description, status, kind, eventType, channelName, vodUrl, premiereVideoId
+        case collaborators, madeForKids
+        case channelAvatarURL = "channelAvatarUrl"
         case channelID = "channelId"
         case thumbnailURL = "thumbnailUrl"
         case scheduledStart = "scheduledStartTime"
@@ -75,6 +81,9 @@ public struct LiveStream: Identifiable, Hashable, Sendable, Decodable {
         eventType = try? c.decodeIfPresent(LiveEventType.self, forKey: .eventType)
         channelID = try? c.decodeIfPresent(String.self, forKey: .channelID)
         channelName = try? c.decodeIfPresent(String.self, forKey: .channelName)
+        channelAvatarURL = try? c.decodeIfPresent(URL.self, forKey: .channelAvatarURL)
+        collaborators = (try c.decodeIfPresent(VideoCredits.self, forKey: .collaborators))?.channels ?? []
+        madeForKids = (try? c.decodeIfPresent(Bool.self, forKey: .madeForKids)) ?? false
         thumbnailURL = try? c.decodeIfPresent(URL.self, forKey: .thumbnailURL)
         scheduledStart = (try? c.decodeIfPresent(ServerDate.self, forKey: .scheduledStart))?.value
         startedAt = (try? c.decodeIfPresent(ServerDate.self, forKey: .startedAt))?.value

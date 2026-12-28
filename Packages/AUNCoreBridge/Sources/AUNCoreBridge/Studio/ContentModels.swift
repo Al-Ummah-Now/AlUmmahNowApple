@@ -148,11 +148,13 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
     public var failureRecovery: String?
     /// Why it failed (`processingFailure.reason`), a code of ``failureReasons`` or a newer one.
     public var failureReason: String?
+    /// Its channels are named without links or Subscribe.
+    public var madeForKids = false
 
     enum CodingKeys: String, CodingKey {
         case id, title, titleLocalized, description, descriptionLocalized, isPublic, isDraft, tags, category, language
         case views, dateCreated, uploadStatus, studioStatus, failureKind, scheduledPublishDate, attention, captionTitleReady
-        case originalFilename, fileSize, processingFailure
+        case originalFilename, fileSize, processingFailure, madeForKids
         case duplicateGroupID = "duplicateGroupId"
         case thumbnailURL = "thumbnailUrl"
         case channelID = "channelId"
@@ -212,6 +214,7 @@ public struct StudioVideo: Identifiable, Hashable, Sendable, Decodable {
         descriptionLocalized = try? c.decodeIfPresent(LocalizedText.self, forKey: .descriptionLocalized)
         thumbnailURL = try? c.decodeIfPresent(URL.self, forKey: .thumbnailURL)
         channelID = try c.decodeIfPresent(String.self, forKey: .channelID)
+        madeForKids = (try? c.decodeIfPresent(Bool.self, forKey: .madeForKids)) ?? false
         isPublic = try c.decodeIfPresent(Bool.self, forKey: .isPublic) ?? true
         isDraft = try c.decodeIfPresent(Bool.self, forKey: .isDraft) ?? false
         // Older records store tags as a comma-separated string.

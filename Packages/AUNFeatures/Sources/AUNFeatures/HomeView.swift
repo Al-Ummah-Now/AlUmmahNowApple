@@ -50,7 +50,10 @@
                     .fanousLineBox(.headline, lines: 2)
                     .accessibilityAddTraits(.isHeader)
                 VStack(alignment: .leading, spacing: 0) {
-                    if let channel = video.displayChannelName(l10n.language), !channel.isEmpty {
+                    let credits = video.credits(l10n.language)
+                    if !credits.isEmpty {
+                        CardCredit(channels: credits).fanousFont(.body).fanousLineBox(.body)
+                    } else if let channel = video.displayChannelName(l10n.language), !channel.isEmpty {
                         Text(DisplayFormat.meta([channel], l10n.language)).fanousFont(.body).fanousLineBox(.body)
                     }
                     if let stats = DisplayFormat.viewerStats(video, l10n) {

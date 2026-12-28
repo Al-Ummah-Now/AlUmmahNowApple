@@ -197,6 +197,7 @@ public struct FixtureStudioService: StudioServicing {
     let live = FixtureLiveStore()
     let tagStore = FixtureTagStore()
     let teams: FixtureTeamStore
+    let collaborationStore: FixtureCollaborationStore
     let termsState = FixtureTermsState()
     private let heldStore = FixtureHeldCommentStore()
     private let original = FixtureContentStore()
@@ -226,12 +227,21 @@ public struct FixtureStudioService: StudioServicing {
         self.featuresOff = featuresOff
         self.termsMode = termsMode
         teams = FixtureTeamStore()
+        collaborationStore = FixtureCollaborationStore()
     }
 
     /// With a team store tests hold on to.
     init(teams: FixtureTeamStore) {
         (channelsMode, accountState, featuresOff, termsMode) = (.all, .creator, [], .accepted)
         self.teams = teams
+        collaborationStore = FixtureCollaborationStore()
+    }
+
+    /// With a collaboration store tests hold on to.
+    init(collaborations: FixtureCollaborationStore) {
+        (channelsMode, accountState, featuresOff, termsMode) = (.all, .creator, [], .accepted)
+        teams = FixtureTeamStore()
+        collaborationStore = collaborations
     }
 
     /// Uploads are refused until the Terms are accepted.
@@ -239,7 +249,7 @@ public struct FixtureStudioService: StudioServicing {
 
     /// Every feature on for a creator; without a creator tier, uploads and channel creation are off.
     public func features(channelID: String?) async throws -> UserFeatures {
-        var features = UserFeatures.all
+        var features = UserFeatures.all.with(.collaborations, FixtureCollaborations.isOn)
         if accountState == .invitation {
             features = features.with(.upload, false).with(.createChannel, false).with(.live, false)
         }

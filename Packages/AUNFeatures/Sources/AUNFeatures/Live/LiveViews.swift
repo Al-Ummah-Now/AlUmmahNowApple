@@ -127,11 +127,13 @@ import SwiftUI
         @State private var writer: LiveChatWriter?
         private let streamID: String
         private let webBaseURL: URL
+        private let collections: (any ViewerCollectionsServing)?
 
         public init(streamID: String, core: CoreBridge) {
             _model = State(initialValue: LiveWatchModel(streamID: streamID, live: core.live, catalog: core.catalog))
             self.streamID = streamID
             webBaseURL = core.environment.webBaseURL
+            collections = core.catalog as? any ViewerCollectionsServing
         }
 
         /// The stream's channel once it is read ("" without one), nil before.
@@ -283,7 +285,8 @@ import SwiftUI
                         LiveNotice(content: content, untilStart: model.untilStart)
                         if content.mode == .soon, let writer { LiveReminderButton(writer: writer) }
                     }
-                    LiveDetails(content: content, viewers: model.viewers, webBaseURL: webBaseURL)
+                    LiveDetails(
+                        content: content, viewers: model.viewers, webBaseURL: webBaseURL, collections: collections)
                 }
             }
         }
@@ -297,11 +300,13 @@ import SwiftUI
         @Environment(\.scenePhase) private var scenePhase
         @State private var model: LiveWatchModel
         private let webBaseURL: URL
+        private let collections: (any ViewerCollectionsServing)?
         private static let focusRoom: CGFloat = 24
 
         init(streamID: String, core: CoreBridge) {
             _model = State(initialValue: LiveWatchModel(streamID: streamID, live: core.live, catalog: core.catalog))
             self.webBaseURL = core.environment.webBaseURL
+            collections = core.catalog as? any ViewerCollectionsServing
         }
 
         private func openStreamReport(_ stream: LiveStream) {
@@ -362,8 +367,10 @@ import SwiftUI
                                     .buttonStyle(FanousButtonStyle(.secondary, textRole: .tvBody))
                                     .accessibilityIdentifier("tv-report-stream")
                                 }
-                                LiveDetails(content: content, viewers: model.viewers, webBaseURL: webBaseURL)
-                                    .tvReadingText()
+                                LiveDetails(
+                                    content: content, viewers: model.viewers, webBaseURL: webBaseURL, collections: collections
+                                )
+                                .tvReadingText()
                             }
                             .padding(.vertical, 12)
                             .padding(.horizontal, Self.focusRoom)

@@ -29,6 +29,7 @@ struct ViewerClipTests {
         let answer = """
             {"id":"v1","title":"A title","titleLocalized":{"ar":"عنوان"},"channelName":"A channel",
              "channelNameLocalized":{"en":"A channel","ar":"قناة"},"category":"news","views":3,"isLive":false,
+             "collaborators":[{"id":"b","name":"Bee","nameLocalized":{"en":"Bee","ar":"نحلة"},"handle":"bee","isVerified":false}],
              "playUrl":"https://media.example/v1/master.m3u8",
              "sources":[{"provider":"r2","src":"https://media.example/v1/master.m3u8","type":"application/x-mpegURL"}]}
             """
@@ -39,11 +40,33 @@ struct ViewerClipTests {
             apiBaseURL: URL(string: "https://api.example")!, session: URLSession(configuration: configuration))
         let video = try await loader.load(videoID: "v1")
         #expect(video.playURL == URL(string: "https://media.example/v1/master.m3u8"))
+        #expect(video.collaborators == [ClipChannel(name: "Bee", nameLocalized: ["en": "Bee", "ar": "نحلة"])])
         #expect(video.displayTitle(isArabic: true) == "عنوان")
         #expect(video.displayChannelName(isArabic: true) == "قناة")
         #expect(video.displayChannelName(isArabic: false) == "A channel")
         #expect(ClipVideo(id: "v", title: "t", channelName: "Plain").displayChannelName(isArabic: true) == "Plain")
         #expect(ClipVideo(id: "v", title: "t", channelName: "").displayChannelName(isArabic: true) == nil)
+    }
+
+    /// The names of a video with credited channels, in words that say how many there are.
+    @Test func namesTheCreditedChannels() {
+        func line(_ others: [ClipChannel], _ isArabic: Bool) -> String? {
+            var video = ClipVideo(id: "v1", title: "T", channelName: "Ay", channelNameLocalized: ["ar": "نور"])
+            video.collaborators = others
+            // Without the marks that keep each name's own direction.
+            return video.creditLine(isArabic: isArabic).map {
+                String(
+                    String.UnicodeScalarView(
+                        $0.unicodeScalars.filter { !(0x2066...0x2069).contains($0.value) && $0.value != 0x200F }))
+            }
+        }
+        let bee = ClipChannel(name: "Bee", nameLocalized: ["ar": "نحلة"])
+        #expect(line([], false) == "Ay")
+        #expect(line([bee], false) == "Ay and Bee")
+        #expect(line([bee], true) == "نور ونحلة")
+        #expect(line([ClipChannel(name: "Bee")], true) == "نور و Bee")
+        #expect(line([bee, ClipChannel(name: "Sea")], false) == "Ay and 2 more")
+        #expect(line([bee, ClipChannel(name: "Sea")], true) == "نور وقناتان أخريان")
     }
 
     @Test func enforcesFifteenMegabytePayloadCapAndBilingualCopy() {

@@ -24,6 +24,8 @@ public struct StudioServices: Sendable {
     public var tags: any TagSuggesting
     /// A channel's team, and the invitations to other channels' teams.
     public var team: any ChannelTeamServicing
+    /// Channels named on each other's videos.
+    public var collaborations: any CollaborationsServicing
     /// Core's media engines; nil until the Studio build links a Core release that has them.
     public var renditionPackaging: (any RenditionPackaging)?
     public var edl: (any EDLEditing)?
@@ -64,6 +66,7 @@ public struct StudioServices: Sendable {
         liveStudio = studio as? any LiveStudioServicing ?? fallback
         tags = studio as? any TagSuggesting ?? fallback
         team = studio as? any ChannelTeamServicing ?? fallback
+        collaborations = studio as? any CollaborationsServicing ?? UnavailableCollaborations()
         self.passkeys = passkeys
     }
 

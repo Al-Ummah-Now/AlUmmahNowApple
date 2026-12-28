@@ -11,6 +11,8 @@ struct StudioNotificationTarget: Equatable {
         case video(String)
         case live(channelID: String, streamID: String)
         case invitations
+        /// An invitation to a video, or a video the channel joined. The address names no channel, so it says which one.
+        case collaboration(String)
     }
 
     /// Nil for what Studio has no screen for.
@@ -43,6 +45,7 @@ struct StudioNotificationTarget: Equatable {
     private static func studio(_ parts: [String], key: String?) -> Place? {
         guard let first = parts.first else { return .section(StudioLink(section: .home)) }
         if first == "video" { return parts.count == 3 && parts[2] == "edit" ? .video(parts[1]) : nil }
+        if first == "collaborations" { return parts.count == 2 ? .collaboration(parts[1]) : nil }
         guard first != "go" else { return nil }
         func section(_ section: StudioLink.Section) -> Place { .section(StudioLink(channelID: first, section: section)) }
         switch Array(parts.dropFirst()) {
@@ -92,6 +95,13 @@ extension StudioWindowState {
                 session.channel?.can("video.edit") == true
             else { return false }
             await openContent(.all, video: video, of: channelID, in: session)
+            return true
+        case .collaboration(let id):
+            guard session.shows(.collaborations),
+                let row = try? await session.services.collaborations.collaboration(id: id, accountID: session.account?.id),
+                await select(row.channel.id, in: session), session.showsContent
+            else { return false }
+            await openCollaboration(id, of: row.channel.id, in: session)
             return true
         case .live(let channelID, let streamID):
             guard await select(channelID, in: session), session.showsLive,

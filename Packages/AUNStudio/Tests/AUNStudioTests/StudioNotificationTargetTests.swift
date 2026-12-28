@@ -25,6 +25,10 @@ struct StudioNotificationTargetTests {
     }
 
     nonisolated static let routes = [
+        Route("collaborationInvited", "/studio/collaborations/col_1", .collaboration("col_1")),
+        Route("collaborationAccepted", "/studio/video/v1/edit", .video("v1")),
+        Route("collaborationAccepted", "/studio/c1/content/live/s1", .live(channelID: "c1", streamID: "s1")),
+        Route("collaborationInvited", "/studio/collaborations"),
         Route("newVideo", "/video/v1"), Route("newComment", "/video/v1"), Route("commentReply", "/video/v1"),
         Route("commentReply", "/post/p1"), Route("newPost", "/post/p1"), Route("liveStarted", "/live/s1"),
         Route("liveSoon", "/live/s1"), Route("premiereCancelled", "/live/s1"),
@@ -131,6 +135,23 @@ struct StudioNotificationTargetTests {
         #expect(window.linkedSection == .permissions)
         #expect(await open("/settings/channel-invites", in: session, window) == nil)
         #expect(window.teamSheet == .invitations)
+    }
+
+    /// With the feature off the invitation has no page here, so the site opens.
+    @Test func anInvitationOpensOnTheSiteWhileCollaborationsAreOff() async {
+        let (session, window) = (await start(["collaborations"]), StudioWindowState())
+        #expect(
+            await open("/studio/collaborations/fixture-invited-1", in: session, window)
+                == "/en/studio/collaborations/fixture-invited-1")
+    }
+
+    @Test func anInvitationIsHandedToItsChannelOnce() async throws {
+        let (session, window) = (await start(), StudioWindowState())
+        await window.openCollaboration("col_1", of: channel, in: session)
+        #expect(window.linkedSection == .content)
+        #expect(window.takeCollaboration(for: "fixture-channel-2") == nil)
+        #expect(window.takeCollaboration(for: channel) == "col_1")
+        #expect(window.takeCollaboration(for: channel) == nil)
     }
 
     /// Someone else's channel, a role without the page, a video or a stream that is gone: never another channel's page.

@@ -43,6 +43,7 @@ struct ContentView: View {
             session?.channel?.can("video.schedule") == true && session?.shows(.bulkSchedule) == true
         }
         model.canEdit = { [weak session] in session?.channel?.can("video.edit") == true }
+        model.showsCollaborations = { [weak session] in session?.shows(.collaborations) == true }
         model.canDelete = { [weak session] in session?.channel?.can("video.delete") == true }
         model.canManagePlaylists = { [weak session] in session?.channel?.can("playlist.manage") == true }
         model.canUpload = { [weak session] in session?.channel?.can("video.upload") == true }

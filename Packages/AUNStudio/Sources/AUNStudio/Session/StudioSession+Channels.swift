@@ -4,6 +4,8 @@ import Foundation
 extension StudioSession {
     /// Permissions: only for roles that may see the team, as on the web.
     var showsPermissions: Bool { channel?.can("members.view") == true }
+    /// Who may invite the channel, for the roles that edit it.
+    var showsCollaborationSettings: Bool { channel?.can("channel.edit") == true && shows(.collaborations) }
 
     /// Reads the channels again behind the page: a role changed, an invitation was accepted or a channel left. The
     /// current channel stays, with its new role; when it is gone another one opens.

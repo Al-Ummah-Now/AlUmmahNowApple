@@ -97,7 +97,7 @@
                 CreatorTermsGateView(session: session, gate: gate, bodyKey: "studio.live.terms.body")
             } else if model.stage == .ended {
                 VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
-                    LiveEndedContent(model: model)
+                    LiveEndedContent(session: session, model: model)
                     LiveEndedButtons(session: session, channelID: model.channelID, done: renew)
                 }
                 .frame(maxWidth: 520)

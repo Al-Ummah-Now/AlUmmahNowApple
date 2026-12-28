@@ -34,21 +34,22 @@ NOT_CHECKED = {
             "setWatchLater updatePlaylist",
         "NativeLiveChatService": "moderate send setReminder",
         "NativeLiveService": "beat removeOwnMessage",
-        "NativeNotificationsService": "markAllRead markSeen setRead updateQuietHours",
+        "NativeNotificationsService": "markAllRead markSeen setCollaborationNotices setRead updateQuietHours",
         "NativeOfflineDownloadsService": "createDownload",
         "NativePostCommentsService": "delete edit post setLiked",
         "NativeVideoCommentsService": "delete edit post setLiked",
         "NativeReviewService":
             "answer claim decide recordCapture register removeMissed reveal saveMissed send setClean unregister",
         "NativeStudioService":
-            "acceptCreatorTerms acceptInvite addAsset addToPlaylist addToPlaylists bulkSchedule bulkUpdate cancelCaptionJob "
-            "cancelInvite cancelRenditions changeRole completeRenditions completeUpload createChannel createLiveStream "
-            "createRenditions declineInvite deleteAsset deleteCaptionVersion deleteLiveStream deleteVideos endLiveStream "
-            "hideCommentAuthor initiateUpload invite moderateHeldComment publishCaptionVersion publishNow purgeVideos "
-            "putRenditionFile removeMember reportHeldComment reportUploadFailure reprocessVideo restoreVideos "
-            "saveBrandKit saveCaptionVersion schedule sendLiveChat setLanguage startCaptionJob "
-            "startCaptionTranslations startLiveStream "
-            "submitOnDeviceTranscript unpublishCaptionVersion updateLiveStream updateVideo",
+            "acceptCreatorTerms acceptInvite addAsset addToPlaylist addToPlaylists answerCollaboration bulkSchedule "
+            "bulkUpdate cancelCaptionJob cancelInvite cancelRenditions changeRole completeRenditions completeUpload "
+            "createChannel createLiveStream createRenditions declineInvite deleteAsset deleteCaptionVersion "
+            "deleteLiveStream deleteVideos endLiveStream hideCommentAuthor initiateUpload invite moderateHeldComment "
+            "publishCaptionVersion publishNow purgeVideos putRenditionFile removeMember reportHeldComment "
+            "reportUploadFailure reprocessVideo restoreVideos saveBrandKit saveCaptionVersion "
+            "saveCollaborationSettings saveCollaborators schedule sendLiveChat setLanguage startCaptionJob "
+            "startCaptionTranslations startLiveStream submitOnDeviceTranscript unpublishCaptionVersion "
+            "updateLiveStream updateVideo",
         "NativeSubscriptionFeed": "markAllVisited markVisited resubscribe unsubscribe",
         "NativeTUSUploadEngine": "*", "TUSTransfer": "*",
         "NativeVideosProfileService": "create",

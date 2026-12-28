@@ -24,6 +24,8 @@ public struct ClipVideo: Equatable, Sendable {
     public var channelNameLocalized: [String: String]
     public var category: String?
     public var playURL: URL?
+    /// The other channels credited on it, in its own channel's order.
+    public var collaborators: [ClipChannel] = []
 
     public init(
         id: String, title: String, titleAr: String? = nil, channelName: String? = nil,
@@ -46,6 +48,54 @@ public struct ClipVideo: Equatable, Sendable {
     /// The channel's name in the page's language, else its plain name, as the app and the site show it.
     public func displayChannelName(isArabic: Bool) -> String? {
         [channelNameLocalized[isArabic ? "ar" : "en"], channelName].compactMap(\.self).first { !$0.isEmpty }
+    }
+
+    /// "A", "A and B" or "A and 3 more", as the app writes it (`CreditText`, whose package the clip does not link).
+    public func creditLine(isArabic: Bool) -> String? {
+        guard let owner = displayChannelName(isArabic: isArabic) else { return nil }
+        guard let second = collaborators.first?.displayName(isArabic: isArabic) else { return owner }
+        func isolated(_ name: String) -> String { "\u{2068}\(name)\u{2069}" }
+        let others = collaborators.count
+        let rest: String
+        if isArabic {
+            // swiftlint:disable:next display_format - the clip links no design package
+            let number = others.formatted(.number.locale(Locale(identifier: "ar@numbers=arab")).grouping(.never))
+            switch (others, others % 100) {
+            case (1, _):
+                let joins = second.unicodeScalars.first { $0.properties.isAlphabetic }.map {
+                    (0x0600...0x06FF).contains($0.value)
+                }
+                rest = (joins == true ? "و" : "و ") + isolated(second)
+            case (2, _): rest = "وقناتان أخريان"
+            case (_, 3...10): rest = "و\(number) قنوات أخرى"
+            default: rest = "و\(number) قناة أخرى"
+            }
+            return "\u{200F}" + isolated(owner) + " " + rest
+        }
+        rest = others == 1 ? "and " + isolated(second) : "and \(others) more"
+        return isolated(owner) + " " + rest
+    }
+}
+
+public struct ClipChannel: Decodable, Equatable, Sendable {
+    public var name: String
+    public var nameLocalized: [String: String]?
+
+    public init(name: String, nameLocalized: [String: String]? = nil) {
+        self.name = name
+        self.nameLocalized = nameLocalized
+    }
+
+    func displayName(isArabic: Bool) -> String {
+        nameLocalized?[isArabic ? "ar" : "en"].flatMap { $0.isEmpty ? nil : $0 } ?? name
+    }
+}
+
+/// The `collaborators` of an answer. What can't be read is no credit, and never the end of the video it came with.
+private struct ClipCredits: Decodable {
+    let channels: [ClipChannel]
+    init(from decoder: any Decoder) {
+        channels = (try? decoder.singleValueContainer().decode([ClipChannel].self)) ?? []
     }
 }
 
@@ -76,6 +126,7 @@ public struct ClipVideoLoader: Sendable {
         var category: String?
         var playUrl: String?
         var hlsUrl: String?
+        var collaborators: ClipCredits?
     }
 
     private struct RawVideo: Decodable {
@@ -87,6 +138,7 @@ public struct ClipVideoLoader: Sendable {
         var category: String?
         var playUrl: String?
         var hlsUrl: String?
+        var collaborators: ClipCredits?
     }
 
     public func load(videoID: String) async throws -> ClipVideo {
@@ -100,16 +152,20 @@ public struct ClipVideoLoader: Sendable {
         let env = try JSONDecoder().decode(Envelope.self, from: data)
         if let raw = env.data ?? env.video {
             let play = (raw.playUrl ?? raw.hlsUrl).flatMap(URL.init(string:))
-            return ClipVideo(
+            var video = ClipVideo(
                 id: raw.id, title: raw.title ?? "", titleAr: raw.titleLocalized?["ar"],
                 channelName: raw.channelName, channelNameLocalized: raw.channelNameLocalized ?? [:], category: raw.category,
                 playURL: play)
+            video.collaborators = raw.collaborators?.channels ?? []
+            return video
         }
         let play = (env.playUrl ?? env.hlsUrl).flatMap(URL.init(string:))
-        return ClipVideo(
+        var video = ClipVideo(
             id: env.id ?? videoID, title: env.title ?? "", titleAr: env.titleLocalized?["ar"],
             channelName: env.channelName, channelNameLocalized: env.channelNameLocalized ?? [:], category: env.category,
             playURL: play)
+        video.collaborators = env.collaborators?.channels ?? []
+        return video
     }
 }
 
@@ -228,7 +284,7 @@ public struct ViewerClipRootView: View {
                         .font(.title3.weight(.bold))
                         .foregroundStyle(.primary)
                         .accessibilityIdentifier("clip-title")
-                    if let channelName = video.displayChannelName(isArabic: isArabic) {
+                    if let channelName = video.creditLine(isArabic: isArabic) {
                         Text(channelName)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
