@@ -79,7 +79,7 @@ private struct AllSubscriptionsPage: View {
                 if !$0 { asked = nil }
             }, presenting: asked
         ) { channel in
-            Button(l10n("common.cancel"), role: .cancel) {}
+            Button(l10n("viewer.subscriptions.keep"), role: .cancel) {}
             Button(l10n("viewer.actions.unsubscribe"), role: .destructive) { Task { await model.unsubscribe(channel) } }
                 .accessibilityIdentifier("confirm-unsubscribe")
         } message: { _ in

@@ -3497,6 +3497,7 @@
 "viewer.subscriptions.loading" = "جارٍ تحميل قنواتك";
 "viewer.subscriptions.unsubscribeFrom" = "مشترك في %@. إلغاء الاشتراك";
 "viewer.subscriptions.unsubscribeTitle" = "إلغاء الاشتراك في %@؟";
+"viewer.subscriptions.keep" = "إبقاء الاشتراك";
 "viewer.subscriptions.unsubscribeMessage" = "لن تظهر المرئيات الجديدة لهذه القناة في اشتراكاتك بعد الآن.";
 "viewer.subscriptions.unsubscribeFailed" = "تعذر إلغاء الاشتراك. يرجى المحاولة مرة أخرى.";
 "viewer.subscriptions.unsubscribed" = "أُلغي اشتراكك في %@";

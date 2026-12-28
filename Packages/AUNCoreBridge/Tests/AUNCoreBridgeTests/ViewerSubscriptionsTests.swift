@@ -181,6 +181,7 @@ struct ViewerSubscriptionsTests {
                 "POST /api/profile/subscriptions/visits", "POST /api/profile/subscriptions/visits",
                 "DELETE /api/channels/ch1/subscriptions?scope=all",
             ])
+        try #require(log.bodies.count >= 2)
         #expect(log.bodies[0]?["target"] as? String == "channel")
         #expect(log.bodies[0]?["channelId"] as? String == "ch1")
         #expect(log.bodies[1]?["target"] as? String == "all")

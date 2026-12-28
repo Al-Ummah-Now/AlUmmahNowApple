@@ -3,6 +3,11 @@ import Foundation
 public struct SubscriptionFeedPage: Decodable, Sendable {
     public let data: [ViewerExplorePage.Entry]
     public let cursor: String?
+
+    public init(data: [ViewerExplorePage.Entry], cursor: String?) {
+        self.data = data
+        self.cursor = cursor
+    }
 }
 
 /// A channel the viewer is subscribed to, in the Subscriptions page's row and in All subscriptions.
