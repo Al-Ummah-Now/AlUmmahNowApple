@@ -257,11 +257,19 @@ struct CaptionsPanel: View {
                 .accessibilityAddTraits(.isHeader)
             Text(l10n("studio.captions.jobs.body")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Picker(l10n("studio.captions.jobs.languageLabel"), selection: $language) {
-                ForEach(VideoLanguage.allCases, id: \.rawValue) { Text(languageName($0.rawValue, l10n)).tag($0.rawValue) }
+            VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
+                Text(l10n("studio.captions.jobs.languageLabel")).fanousFont(.label).foregroundStyle(Fanous.textPrimary)
+                    .accessibilityHidden(true)
+                Picker(l10n("studio.captions.jobs.languageLabel"), selection: $language) {
+                    ForEach(VideoLanguage.allCases, id: \.rawValue) {
+                        Text(languageName($0.rawValue, l10n)).tag($0.rawValue)
+                    }
+                }
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityLabel(l10n("studio.captions.jobs.languageLabel"))
+                .accessibilityIdentifier("captions-language")
             }
-            .frame(maxWidth: 360)
-            .accessibilityIdentifier("captions-language")
             if let minutes = model.minutes { MinutesMeter(minutes: minutes) }
             // Side by side where they fit, else one under the other.
             ViewThatFits(in: .horizontal) {

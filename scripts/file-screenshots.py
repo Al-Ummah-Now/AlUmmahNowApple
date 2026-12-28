@@ -23,9 +23,9 @@ SIZES = {
     "mac": {(2880, 1800)},
 }
 MAC = (2880, 1800)
-NAME = re.compile(r"store_(en|ar)_(dark|light)_(\d\d)_([a-z-]+)")
+NAME = re.compile(r"store_(en|ar)_(dark|light)_(\d{2,3})_([a-z-]+)")
 # Text the UI test found cut by a frame edge (UITests/Shared/FrameEdges.swift), one report per frame.
-FOLD = re.compile(r"(fold|layout)_(en|ar)_(dark|light)_(\d\d)_([a-z-]+)")
+FOLD = re.compile(r"(fold|layout)_(en|ar)_(dark|light)_(\d{2,3})_([a-z-]+)")
 
 
 def size(path: pathlib.Path) -> tuple[int, int]:

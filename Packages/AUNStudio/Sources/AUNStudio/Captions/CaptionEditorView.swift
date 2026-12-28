@@ -66,12 +66,9 @@ struct CaptionEditorView: View {
     // MARK: Header
 
     private var title: some View {
-        Text(
-            l10n(
-                "studio.captions.version.pair", languageName(model.language, l10n), CaptionWords.title(model.opened, l10n))
-        )
-        .fanousFont(.title).foregroundStyle(Fanous.textPrimary).accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier("editor-title")
+        Text(CaptionWords.titleWithLanguage(model.opened, l10n))
+            .fanousFont(.title).foregroundStyle(Fanous.textPrimary).accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("editor-title")
     }
 
     private var saveState: some View {

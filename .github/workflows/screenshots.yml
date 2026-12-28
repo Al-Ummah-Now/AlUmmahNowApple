@@ -41,6 +41,7 @@ jobs:
         env:
           APP: ${{ inputs.app }}
           REVIEW: ${{ inputs.review }}
+          TEST: ${{ inputs.test }}
         run: |
           if [[ "$APP" == all ]]; then
             apps='["viewer-ios","viewer-tv","viewer-mac","studio-ios","studio-mac"]'
@@ -54,13 +55,14 @@ jobs:
             apps=$(jq -cn --arg app "$APP" '[$app]')
           fi
           # Keep each iOS review device and locale in its own job, with one artifact assembled below. The Admin app's
-          # pages in both appearances outgrow one step, so each language is a job (and an artifact) of its own.
-          captures=$(jq -c --arg review "$REVIEW" '[
+          # pages in both appearances outgrow one step, so each language is a job (and an artifact) of its own. So do the
+          # frames of one Studio test on both devices.
+          captures=$(jq -c --arg review "$REVIEW" --arg test "$TEST" '[
             .[] as $app |
             if $app == "viewer-ios" and $review == "true" then
               ["iphone", "ipad"][] as $device | ["en", "ar"][] as $language |
               {app: $app, device: $device, language: $language, name: "\($app) (\($device), \($language))"}
-            elif $app | startswith("admin-") then
+            elif ($app | startswith("admin-")) or ($app == "studio-ios" and $test != "") then
               ["en", "ar"][] as $language | {app: $app, language: $language, name: "\($app) (\($language))"}
             else
               {app: $app, name: $app}

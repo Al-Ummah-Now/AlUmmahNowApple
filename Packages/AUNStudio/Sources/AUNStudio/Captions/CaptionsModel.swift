@@ -173,7 +173,11 @@ final class CaptionsModel {
             AUNLog.studio.error("Caption action failed: \(error)")
             message = Self.message(for: error)
             // Deleted or changed somewhere else: show what is there now.
-            if [.notFound, .conflict("draft_conflict"), .conflict("version_published")].contains(error as? CoreError) {
+            let stale: [CoreError] = [
+                .notFound, .conflict("draft_conflict"), .conflict("version_published"), .conflict("version_in_progress"),
+                .conflict("version_not_ready"),
+            ]
+            if let error = error as? CoreError, stale.contains(error) {
                 await refresh()
             }
             return false
@@ -309,6 +313,8 @@ final class CaptionsModel {
         case .conflict("source_is_translation", _): key = "studio.error.captions.sourceIsTranslation"
         case .conflict("language_cap", _): key = "studio.error.captions.languages"
         case .conflict("job_finishing", _): key = "studio.error.captions.finishing"
+        case .conflict("version_in_progress", _), .conflict("version_not_ready", _): key = "studio.error.captions.notReady"
+        case .invalid("draft_empty"): key = "studio.error.captions.empty"
         // Only a server without versions refuses these: nothing was lost, and the message says what to do.
         case .conflict("draft_exists", _): key = "studio.error.captions.draftKept"
         case .conflict("replaces_upload", _): key = "studio.error.captions.uploadKept"

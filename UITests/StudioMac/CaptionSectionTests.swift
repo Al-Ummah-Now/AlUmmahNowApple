@@ -32,17 +32,19 @@ extension StudioNativeSectionsTests {
     /// What a version offers beside Open and Publish, and the translation of one version.
     @MainActor
     func testACaptionVersionsMenuAndTranslation() {
-        for (language, translate) in [("en", "Translate from this"), ("ar", "ترجمة من هذه النسخة")] {
+        for language in ["en", "ar"] {
             for theme in ["dark", "light"] {
                 let app = launch("captions", language, theme)
                 let more = element(app, "version-more-ar-4")
                 XCTAssertTrue(more.waitForExistence(timeout: 30))
                 reveal(more, in: app)
                 more.click()
-                // A Mac menu item goes by its title.
-                let item = app.menuItems[translate].firstMatch
-                XCTAssertTrue(item.waitForExistence(timeout: 10))
-                item.click()
+                // The Mac leaves the items of a menu in the button style out of the app's elements, so the keyboard
+                // chooses here: Translate from this comes first, and the form below shows it was that one.
+                RunLoop.current.run(until: Date().addingTimeInterval(1))
+                keep(app, "captions-menu-\(language)-\(theme)")
+                app.typeKey(.downArrow, modifierFlags: [])
+                app.typeKey(.return, modifierFlags: [])
                 let french = element(app, "translate-into-fr")
                 XCTAssertTrue(french.waitForExistence(timeout: 10))
                 XCTAssertFalse(element(app, "translate-start").isEnabled, "no language is chosen yet")
@@ -52,6 +54,37 @@ extension StudioNativeSectionsTests {
                 element(app, "translate-start").click()
                 // It is in the list at once, as a version being made.
                 XCTAssertTrue(element(app, "version-fr-1").waitForExistence(timeout: 10))
+                app.terminate()
+            }
+        }
+    }
+
+    /// Deleting asks first and can be left; publishing another version puts it in front of viewers instead of the last.
+    @MainActor
+    func testACaptionVersionIsDeletedAfterAskingAndPublishedAtOnce() {
+        for language in ["en", "ar"] {
+            for theme in ["dark", "light"] {
+                let app = launch("captions", language, theme)
+                let more = element(app, "version-more-ar-4")
+                XCTAssertTrue(more.waitForExistence(timeout: 30))
+                reveal(more, in: app)
+                more.click()
+                RunLoop.current.run(until: Date().addingTimeInterval(1))
+                // Delete is the last item, where the up arrow starts.
+                app.typeKey(.upArrow, modifierFlags: [])
+                app.typeKey(.return, modifierFlags: [])
+                XCTAssertTrue(element(app, "confirm-action").waitForExistence(timeout: 10))
+                keep(app, "captions-delete-\(language)-\(theme)")
+                element(app, "confirm-cancel").click()
+                XCTAssertTrue(element(app, "confirm-action").waitForNonExistence(timeout: 10))
+
+                let publish = element(app, "version-publish-ar-4")
+                XCTAssertTrue(publish.exists, "it is still there")
+                reveal(publish, in: app)
+                publish.click()
+                XCTAssertTrue(element(app, "version-unpublish-ar-4").waitForExistence(timeout: 10))
+                XCTAssertTrue(element(app, "version-publish-ar-3").exists, "one version of a language at a time")
+                keep(app, "captions-published-\(language)-\(theme)")
                 app.terminate()
             }
         }

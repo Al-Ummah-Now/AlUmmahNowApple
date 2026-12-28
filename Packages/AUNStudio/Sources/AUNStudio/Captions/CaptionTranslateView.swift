@@ -70,12 +70,7 @@ struct CaptionTranslateView: View {
             Text(l10n("studio.captions.translate.from")).fanousFont(.label).foregroundStyle(Fanous.textPrimary)
             Picker(l10n("studio.captions.translate.from"), selection: $sourceID) {
                 ForEach(captions.translationSources) { version in
-                    Text(
-                        l10n(
-                            "studio.captions.version.pair", languageName(version.language, l10n),
-                            CaptionWords.title(version, l10n))
-                    )
-                    .tag(version.id)
+                    Text(CaptionWords.titleWithLanguage(version, l10n)).tag(version.id)
                 }
             }
             .labelsHidden()

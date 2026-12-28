@@ -35,16 +35,20 @@ enum CaptionWords {
         return l10n("studio.captions.version.title", DisplayFormat.number(version.number, l10n.language))
     }
 
+    /// "Viewers see Version 3". The one draft an older server keeps in a language has no number to name.
+    static func viewersSee(_ group: CaptionLanguageGroup, _ l10n: L10n) -> String {
+        guard let published = group.published else { return l10n("studio.captions.viewersSeeNone") }
+        if published.isDraft { return l10n("studio.captions.viewersSeeSome") }
+        return l10n("studio.captions.viewersSee", title(published, l10n))
+    }
+
     /// "Automatic transcription · 12 Nov 2026 at 3:20 PM", in local time.
     static func made(_ version: CaptionVersion, _ l10n: L10n) -> String {
         let kind = version.kind.map { l10n("studio.captions.kind.\($0.rawValue)") }
         let date = (version.createdAt ?? version.updatedAt).map {
             DisplayFormat.date($0, Date.FormatStyle(date: .abbreviated, time: .shortened), l10n.language)
         }
-        return switch (kind, date) {
-        case (let kind?, let date?): l10n("studio.captions.version.pair", kind, date)
-        default: kind ?? date ?? ""
-        }
+        return DisplayFormat.meta([kind, date], l10n.language)
     }
 
     /// "From Version 2 · Arabic", which stays after that version is deleted.
@@ -53,8 +57,16 @@ enum CaptionWords {
         guard let number = version.sourceNumber else {
             return l10n("studio.captions.version.fromLanguage", languageName(language, l10n))
         }
-        return l10n(
-            "studio.captions.version.from", DisplayFormat.number(number, l10n.language), languageName(language, l10n))
+        return DisplayFormat.meta(
+            [
+                l10n("studio.captions.version.from", DisplayFormat.number(number, l10n.language)),
+                languageName(language, l10n),
+            ], l10n.language)
+    }
+
+    /// "Arabic · Version 3", where the language is not said beside it.
+    static func titleWithLanguage(_ version: CaptionVersion, _ l10n: L10n) -> String {
+        DisplayFormat.meta([languageName(version.language, l10n), title(version, l10n)], l10n.language)
     }
 
     /// What a run is doing now.
@@ -89,6 +101,7 @@ struct CaptionVersionsSection: View {
     @State private var expanded: Set<String> = []
     @State private var deleting: CaptionVersion?
     @State private var cancelling: CaptionJob?
+    @State private var width = 0.0
 
     var body: some View {
         @Bindable var model = model
@@ -112,6 +125,12 @@ struct CaptionVersionsSection: View {
                     .accessibilityIdentifier("captions-none")
             }
             ForEach(model.groups) { group in language(group) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: Double.self) {
+            $0.size.width
+        } action: {
+            width = $0
         }
         .sheet(item: $deleting) { version in
             ConfirmSheet(
@@ -151,7 +170,8 @@ struct CaptionVersionsSection: View {
             ForEach(all ? group.versions : group.shortlist) { version in
                 Divider()
                 CaptionVersionRow(
-                    model: model, version: version, editing: $editing, translating: $translating, deleting: $deleting,
+                    model: model, version: version, wide: width >= 640, editing: $editing, translating: $translating,
+                    deleting: $deleting,
                     cancelling: $cancelling
                 )
                 .padding(FanousScale.spacingMd)
@@ -179,11 +199,8 @@ struct CaptionVersionsSection: View {
 
     private func viewers(_ group: CaptionLanguageGroup) -> some View {
         Label {
-            Text(
-                group.published.map { l10n("studio.captions.viewersSee", CaptionWords.title($0, l10n)) }
-                    ?? l10n("studio.captions.viewersSeeNone")
-            )
-            .fixedSize(horizontal: false, vertical: true)
+            Text(CaptionWords.viewersSee(group, l10n))
+                .fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: group.published == nil ? "eye.slash" : "eye").accessibilityHidden(true)
         }
@@ -197,8 +214,11 @@ struct CaptionVersionsSection: View {
 /// One version: what it is, how far it is, and what can be done with it.
 private struct CaptionVersionRow: View {
     @Environment(\.l10n) private var l10n
+    @Environment(\.dynamicTypeSize) private var typeSize
     let model: CaptionsModel
     let version: CaptionVersion
+    /// The actions stand beside the facts. The list decides for every row, so the buttons keep one place in all of them.
+    let wide: Bool
     @Binding var editing: CaptionVersion?
     @Binding var translating: CaptionVersion?
     @Binding var deleting: CaptionVersion?
@@ -208,19 +228,17 @@ private struct CaptionVersionRow: View {
     private var tag: String { "\(version.language)-\(version.number)" }
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: FanousScale.spacingMd) {
-                facts.frame(minWidth: 260, maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: FanousScale.spacingSm) { actions }
-            }
-            VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
-                facts.frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: FanousScale.spacingSm) { actions }
-            }
+        let layout =
+            wide && !typeSize.isAccessibilitySize
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: FanousScale.spacingMd))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: FanousScale.spacingMd))
+        layout {
+            facts.frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: FanousScale.spacingSm) { actions }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(
-            l10n("studio.captions.version.pair", languageName(version.language, l10n), CaptionWords.title(version, l10n))
+            CaptionWords.titleWithLanguage(version, l10n)
         )
         .accessibilityIdentifier("version-\(tag)")
     }
@@ -256,7 +274,7 @@ private struct CaptionVersionRow: View {
                     toCheck(DisplayFormat.counted(version.linesNeedingReview, "studio.captions.linesToCheck", l10n))
                 }
                 if version.pendingQuran > 0 {
-                    toCheck(l10n("studio.captions.quranPending", DisplayFormat.number(version.pendingQuran, l10n.language)))
+                    toCheck(DisplayFormat.counted(version.pendingQuran, "studio.captions.quranPending", l10n))
                 }
             }
         }
