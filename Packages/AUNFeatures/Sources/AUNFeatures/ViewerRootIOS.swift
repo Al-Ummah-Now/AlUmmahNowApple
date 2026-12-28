@@ -66,6 +66,7 @@
             .environment(actions)
             .environment(\.openViewerDestination, OpenViewerDestination { path.append($0) })
             .environment(\.channelLive, core.live)
+            .environment(\.viewerSubscriptions, .init(core))
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)
             }

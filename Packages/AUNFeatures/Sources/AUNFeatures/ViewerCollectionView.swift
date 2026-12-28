@@ -8,6 +8,8 @@ struct ViewerCollectionView: View {
     @Environment(\.channelLive) private var liveService
     @Environment(\.openViewerDestination) private var openDestination
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.viewerSubscriptions) private var subscriptions
+    @Environment(\.viewerSubscriptionSession) private var session
     @State private var live: ChannelLiveModel?
     @State private var sections: [ViewerChannelSection] = []
     @State private var homeShelves: [ViewerChannelShelf: [ViewerCollectionEntry]] = [:]
@@ -190,6 +192,7 @@ struct ViewerCollectionView: View {
         #endif
         .refreshable { await refresh() }
         .task(id: attempt) { await loadPage() }
+        .task(id: session.viewerID) { await visited() }
         // Ends when the page is covered or the app goes to the background, and reads again on the way back.
         .task(id: scenePhase == .background) {
             guard !playlist, scenePhase != .background, let liveService else { return }
@@ -206,6 +209,14 @@ struct ViewerCollectionView: View {
         .task(id: ShelfRequest(tab: tab, attempt: shelfAttempt)) {
             if let shelf = ViewerChannelShelf(rawValue: tab) { await loadShelf(shelf) }
         }
+    }
+
+    /// The viewer's visit, so the channel's videos so far are no longer new. The mark goes at once; the server hears of it
+    /// too, and when it does not, the mark is back the next time the channels are read.
+    private func visited() async {
+        guard !playlist, session.viewerID != nil else { return }
+        SubscriptionChanges.shared.tell(.visited(id))
+        try? await subscriptions.feed?.markVisited(channelID: id)
     }
 
     private func loadPage() async {

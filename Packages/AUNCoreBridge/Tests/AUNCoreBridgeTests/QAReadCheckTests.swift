@@ -290,7 +290,6 @@ struct QAReadCheckTests {
         let api = Self.qa.apiBaseURL
         let auth = AccountAuthSession(accounts: viewer)
         let library = NativeLibraryService(baseURL: api, auth: auth, session: session)
-        await list("NativeLibraryService.subscriptions", seeded: true) { try await library.subscriptions(page: 1).items }
         await list("NativeLibraryService.liked", seeded: true) { try await library.liked(cursor: nil).items }
         await list("NativeLibraryService.history") { try await library.history(cursor: nil).items }
         await read("NativeLibraryService.isHistoryPaused") { try await library.isHistoryPaused() }
@@ -299,7 +298,8 @@ struct QAReadCheckTests {
         await list("NativeLibraryService.playlists") { try await library.playlists(cursor: nil).items }
         let feed = NativeSubscriptionFeed(baseURL: api, auth: auth, session: session)
         await list("NativeSubscriptionFeed.feed", seeded: true) { try await feed.feed(cursor: nil).data }
-        await list("NativeSubscriptionFeed.channels", seeded: true) { try await feed.channels(page: 1).data }
+        await list("NativeSubscriptionFeed.channels", seeded: true) { try await feed.channels(.init(), page: 1).data }
+        await list("NativeSubscriptionFeed.row", seeded: true) { try await feed.row(page: 1).data }
         await list("NativeSubscriptionFeed.channelIDs", seeded: true) { try await feed.channelIDs() }
         await read("NativeSubscriptionFeed.hasChannels") { try await feed.hasChannels() }
         await read("NativeSubscriptionFeed.invitations") { try await feed.invitations() }

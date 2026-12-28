@@ -10,6 +10,14 @@ final class StoreScreenshots: XCTestCase {
     private var home: [String] { StoreScreenshot.viewerHomeScroll }
 
     @MainActor
+    func testSubscriptionFrames() throws {
+        try XCTSkipUnless(StoreScreenshot.reviewShots)
+        for language in StoreScreenshot.languages {
+            for theme in StoreScreenshot.themes { ViewerSubscriptionFrames.record(self, language: language, theme: theme) }
+        }
+    }
+
+    @MainActor
     func testExploreReviewFrames() throws {
         try XCTSkipUnless(StoreScreenshot.reviewShots)
         for language in StoreScreenshot.languages {

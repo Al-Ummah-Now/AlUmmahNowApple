@@ -331,26 +331,20 @@ struct ViewerActionsServiceTests {
         #expect(log.bodies[5]?["progress"] as? Double == 30)
     }
 
-    @Test func likedAndSubscriptionsPage() async throws {
+    @Test func likedPage() async throws {
         let log = Log()
-        let service = library(log) { line in
-            if line.hasPrefix("GET /api/profile") {
-                return #"{"data":[{"id":"ch1","name":"Al Ummah Now"}],"total":51,"page":1,"pageSize":50}"#
-            }
-            return #"{"success":true,"result":{"items":[{"id":"v2","title":"Two"}],"nextCursor":"c3","total":2}}"#
+        let service = library(log) { _ in
+            #"{"success":true,"result":{"items":[{"id":"v2","title":"Two"}],"nextCursor":"c3","total":2}}"#
         }
         let liked = try await service.liked(cursor: "")
         #expect(liked.items.map(\.id) == ["v2"])
         #expect(liked.next == "c3")
-        let subscriptions = try await service.subscriptions(page: 1)
-        #expect(subscriptions.items.map(\.id) == ["ch1"])
-        #expect(subscriptions.next == "2")
-        #expect(log.lines == ["GET /api/library/liked?limit=50", "GET /api/profile/subscriptions?page=1&pageSize=50"])
+        #expect(log.lines == ["GET /api/library/liked?limit=50"])
     }
 
     // MARK: Fixture store
 
-    @Test func theFixtureStoreKeepsLikesAndSubscriptionsInTheLibrary() async throws {
+    @Test func theFixtureStoreKeepsLikesAndSubscriptions() async throws {
         let store = FixtureViewerService()
         let video = FixtureCatalogService.videos[0].id
         let before = await store.engagement(videoID: video).likesCount
@@ -359,7 +353,7 @@ struct ViewerActionsServiceTests {
         #expect(await store.liked(cursor: nil).items.map(\.id) == [video])
         _ = try await store.setSubscribed(true, channelID: "fixture-channel")
         #expect(await store.bell(channelID: "fixture-channel") == .highlights)
-        #expect(await store.subscriptions(page: 1).items.map(\.id) == ["fixture-channel"])
+        #expect(await store.subscription(channelID: "fixture-channel").isSubscribed)
         try await store.setHistoryPaused(true)
         try await store.recordWatch(videoID: FixtureCatalogService.videos[4].id, durationSeconds: 60, progressSeconds: 5)
         #expect(await store.history(cursor: nil).items.count == 3)

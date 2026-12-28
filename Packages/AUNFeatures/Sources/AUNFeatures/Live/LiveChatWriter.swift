@@ -115,7 +115,9 @@ public final class LiveChatWriter {
     public func subscribe() async {
         guard let channelID, await actions.ensureSignedIn() else { return }
         do {
-            let state = try await actions.engagement.setSubscribed(true, channelID: channelID)
+            let state = try await SubscriptionChanges.shared.changing(channelID, to: true) {
+                try await actions.engagement.setSubscribed(true, channelID: channelID)
+            }
             needsSubscription = !state.isSubscribed
             if !needsSubscription, notice == "viewer.chat.subscribersOnly" { notice = nil }
         } catch {

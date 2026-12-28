@@ -91,6 +91,7 @@
             .environment(actions)
             .environment(\.openViewerDestination, OpenViewerDestination { open($0) })
             .environment(\.channelLive, core.live)
+            .environment(\.viewerSubscriptions, .init(core))
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)
             }
@@ -253,6 +254,7 @@
                 \.openViewerDestination, OpenViewerDestination { openWindow(id: ViewerRootView.watchWindowID, value: $0) }
             )
             .environment(\.channelLive, core.live)
+            .environment(\.viewerSubscriptions, .init(core))
             // It can be the only open window.
             .opensSystemNotifications(core: core) { openWindow(id: ViewerRootView.watchWindowID, value: $0) }
             .frame(minWidth: 860, minHeight: 480)
