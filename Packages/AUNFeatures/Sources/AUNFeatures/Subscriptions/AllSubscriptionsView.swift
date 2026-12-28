@@ -104,7 +104,7 @@ private struct AllSubscriptionsPage: View {
         }
         if !model.hasNone, model.phase != .failed || model.query.isNarrowed {
             let canAsk = model.counts != nil || model.phase == .loading || model.query.isNarrowed
-            VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
+            VStack(alignment: .leading, spacing: toolSpacing) {
                 if canAsk { SubscriptionSearchField(text: $model.query.text) }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: FanousScale.spacingMd) {
@@ -136,6 +136,15 @@ private struct AllSubscriptionsPage: View {
                 .focusSection()
             #endif
         }
+    }
+
+    /// What has the remote's focus grows, and its neighbours stay clear of it.
+    private var toolSpacing: CGFloat {
+        #if os(tvOS)
+            FanousScale.spacingXl
+        #else
+            FanousScale.spacingMd
+        #endif
     }
 
     private var filters: some View {

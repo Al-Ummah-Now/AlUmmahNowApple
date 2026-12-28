@@ -107,8 +107,7 @@ public struct AvatarView: View {
         let foreground = inHeader ? AnyShapeStyle(Fanous.part(\.navText)) : AnyShapeStyle(Fanous.initialText)
         ZStack {
             Circle().fill(background)
-            Text(Self.initial(of: name)).fanousFont(.label).foregroundStyle(foreground)
-                .dynamicTypeSize(...DynamicTypeSize.large)
+            letter.foregroundStyle(foreground).dynamicTypeSize(...DynamicTypeSize.large)
             if let url {
                 AsyncImage(url: url) { phase in
                     if case .success(let image) = phase { image.resizable().scaledToFill() }
@@ -119,6 +118,12 @@ public struct AvatarView: View {
         .frame(width: size, height: size)
         .overlay { if ring { Circle().strokeBorder(Fanous.outline, lineWidth: 1) } }
         .accessibilityHidden(true)
+    }
+
+    /// A large picture has a letter of its size.
+    @ViewBuilder private var letter: some View {
+        let text = Text(Self.initial(of: name))
+        if size > 56 { text.font(.system(size: size * 0.4, weight: .semibold)) } else { text.fanousFont(.label) }
     }
 
     /// The first letter of the first word; an Arabic «ال» article is skipped when the word is longer than it
