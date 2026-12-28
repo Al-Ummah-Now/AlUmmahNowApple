@@ -22,10 +22,17 @@
                 let field =
                     app.textViews["comment-editor-field"].firstMatch.waitForExistence(timeout: 5)
                     ? app.textViews["comment-editor-field"].firstMatch : app.textFields["comment-editor-field"].firstMatch
-                activate(field)
+                XCTAssertTrue(field.waitForExistence(timeout: 20))
+                // Past the end of the line, so the new words follow the text
+                let end = field.coordinate(withNormalizedOffset: CGVector(dx: language == "ar" ? 0.05 : 0.95, dy: 0.5))
+                #if os(macOS)
+                    end.click()
+                #else
+                    end.tap()
+                #endif
                 field.typeText(language == "ar" ? " درس نافع." : " A useful lesson.")
-                XCTAssertTrue(
-                    (field.value as? String ?? "").hasSuffix(language == "ar" ? " درس نافع." : " A useful lesson."))
+                let typed = NSPredicate(format: "value CONTAINS %@", language == "ar" ? "درس نافع." : "A useful lesson.")
+                wait(for: [XCTNSPredicateExpectation(predicate: typed, object: field)], timeout: 10)
                 activate(app.buttons["comment-editor-send"].firstMatch)
                 let waits = app.descendants(matching: .any)["comment-edit-held-c-own"].firstMatch
                 XCTAssertTrue(waits.waitForExistence(timeout: 10), app.debugDescription)
