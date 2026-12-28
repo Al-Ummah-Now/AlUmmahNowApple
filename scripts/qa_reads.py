@@ -17,6 +17,7 @@ NOT_CHECKED = {
     "carries other calls and reads no answer of its own": {
         "APITransport": "*", "StudioHTTPClient": "*", "ViewerHTTP": "*", "AdminHTTP": "*",
         "AccountAuthSession": "*", "AccountSessionAdapter": "*",
+        "URLSessionTextSocket": "*",
     },
     "changes something, and the check leaves nothing behind": {
         "NativeAdminAlerts": "set", "NativeAdminChecks": "set",
