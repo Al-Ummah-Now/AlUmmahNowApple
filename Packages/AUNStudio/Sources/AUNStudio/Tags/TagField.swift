@@ -54,13 +54,15 @@ struct TagField: View {
         .onChange(of: isFocused) { _, focused in
             if !focused { model.commit() }
         }
-        .onChange(of: model.focusRequests) { _, _ in
+        .onChange(of: model.focusRequests, initial: true) { _, _ in
+            guard model.takeFocusRequest() else { return }
             isFocused = true
             announce(TagFieldText.messages(model.problems, l10n).joined(separator: " "))
         }
         .onChange(of: model.lastAdded.count) { _, _ in
             announce(l10n("studio.tags.added", TagFieldText.list(model.lastAdded.tags, l10n)))
         }
+        .id(ObjectIdentifier(model))
     }
 
     private func announce(_ words: String) {
@@ -136,7 +138,10 @@ struct TagField: View {
         .accessibilityIdentifier(identifier)
         #if os(iOS)
             // After the identifier, which is the text field's alone.
-            .background { TypedText(write: model.write).allowsHitTesting(false).accessibilityHidden(true) }
+            .background {
+                TypedText(focusRequests: model.focusRequests, write: model.write)
+                .allowsHitTesting(false).accessibilityHidden(true)
+            }
         #endif
     }
 
@@ -233,8 +238,9 @@ enum TagFieldText {
 }
 
 extension View {
-    /// Asks for a tag field's suggestions while the form is open. On the whole form, not on the field: a form's row that
-    /// scrolls away would stop asking. `context`: nil where there is no single video or stream.
+    /// Asks for a tag field's suggestions while the form is open, and scrolls to the field when Save cannot take what is
+    /// in it. On the whole form, not on the field: a form's row that scrolls away would do neither.
+    /// `context`: nil where there is no single video or stream.
     func tagSuggestions(_ model: TagFieldModel, from source: TagSource?, for context: TagContext? = nil) -> some View {
         modifier(TagSuggestionTasks(model: model, source: source, context: context))
     }
@@ -251,17 +257,20 @@ private struct TagSuggestionTasks: ViewModifier {
     let context: TagContext?
 
     func body(content: Content) -> some View {
-        content
-            .task(id: Key(source: source?.id, value: context)) {
-                guard use(), let context else { return }
-                await model.look(in: context)
-            }
-            .task(id: Key(source: source?.id, value: model.searchKey)) {
-                if use() { await model.search() }
-            }
-            .task(id: Key(source: source?.id, value: model.awaiting)) {
-                if use() { await model.askForCounterparts() }
-            }
+        ScrollViewReader { form in
+            content
+                .onChange(of: model.focusRequests) { _, _ in form.scrollTo(ObjectIdentifier(model), anchor: .top) }
+        }
+        .task(id: Key(source: source?.id, value: context)) {
+            guard use(), let context else { return }
+            await model.look(in: context)
+        }
+        .task(id: Key(source: source?.id, value: model.searchKey)) {
+            if use() { await model.search() }
+        }
+        .task(id: Key(source: source?.id, value: model.awaiting)) {
+            if use() { await model.askForCounterparts() }
+        }
     }
 
     private func use() -> Bool {

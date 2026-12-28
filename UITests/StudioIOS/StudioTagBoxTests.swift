@@ -8,7 +8,7 @@ final class StudioTagBoxTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+    @MainActor private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     @MainActor
     private func launch(
@@ -41,8 +41,12 @@ final class StudioTagBoxTests: XCTestCase {
     @MainActor
     private func openVideo(_ app: XCUIApplication, _ language: String) {
         app.openStudioTab(named: language == "ar" ? "المحتوى" : "Content")
+        let rows = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "video-fixture-content-"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 20))
+        // With the largest text it is below the first screen.
         let row = part(app, "video-fixture-content-1")
-        XCTAssertTrue(row.waitForExistence(timeout: 20))
+        raise(row, in: app, by: 0.25)
         row.tap()
     }
 
@@ -59,10 +63,21 @@ final class StudioTagBoxTests: XCTestCase {
     private func raise(_ element: XCUIElement, in app: XCUIApplication, by step: Double) {
         for _ in 0..<8 {
             if element.exists, element.isHittable, element.frame.midY < app.frame.height * 0.6 { return }
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(
-                forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6 - step)),
-                withVelocity: .slow, thenHoldForDuration: 0.2)
+            scroll(app, by: step)
         }
+    }
+
+    @MainActor
+    private func scroll(_ app: XCUIApplication, by step: Double) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(
+            forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6 - step)),
+            withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
+
+    @MainActor
+    private func waitUntilInSight(_ element: XCUIElement, _ message: String) {
+        let inSight = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: element)
+        XCTAssertEqual(XCTWaiter.wait(for: [inSight], timeout: 10), .completed, message)
     }
 
     /// The word in the other language, under the tags of the video, with the box still in view.
@@ -84,7 +99,7 @@ final class StudioTagBoxTests: XCTestCase {
     }
 
     /// Typed hashes and commas make tags, the other language is offered and added with one tap, and a text that is too
-    /// long stays in the box, with its message, when Save is pressed.
+    /// long stays in the box and comes back into view, with its message, when Save is pressed.
     @MainActor
     func testTagsInTheVideoEditor() {
         let app = launch("ar")
@@ -100,8 +115,9 @@ final class StudioTagBoxTests: XCTestCase {
         other.tap()
         XCTAssertTrue(part(app, "edit-tags-chip", "صلاة").waitForExistence(timeout: 10))
         box.typeText(Self.tooLong)
+        for _ in 0..<2 { scroll(app, by: 0.3) }
         app.buttons["edit-save"].firstMatch.tap()
-        XCTAssertTrue(part(app, "edit-tags-problem").waitForExistence(timeout: 10))
+        waitUntilInSight(part(app, "edit-tags-problem"), "Save shows what keeps it from saving")
         XCTAssertEqual(box.value as? String, Self.tooLong)
         XCTAssertTrue(app.buttons["edit-save"].exists, "the editor stays open")
     }
@@ -173,7 +189,8 @@ final class StudioTagBoxTests: XCTestCase {
         part(app, "edit-tags-chip", Self.longest).press(forDuration: 1.2)
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", Self.longest)).firstMatch.exists)
         keep("9-whole-tag-\(suffix)")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
+        part(app, "edit-heading").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).tap()
+        XCTAssertTrue(part(app, "tag-whole").waitForNonExistence(timeout: 10))
         box.tap()
         box.typeText(Self.tooLong)
         XCTAssertTrue(part(app, "edit-tags-problem").waitForExistence(timeout: 10))
@@ -199,7 +216,7 @@ final class StudioTagBoxTests: XCTestCase {
         var box = field(app, "edit-tags")
         box.tap()
         box.typeText((1...32).map { "\(lesson) \($0)" }.joined(separator: ",") + ",")
-        XCTAssertTrue(part(app, "edit-tags-problem").waitForExistence(timeout: 10))
+        waitUntilInSight(part(app, "edit-tags-problem"), "the box stays in view under all its tags")
         keep("11-many-tags-\(suffix)")
         app.terminate()
 

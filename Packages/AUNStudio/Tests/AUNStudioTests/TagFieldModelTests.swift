@@ -103,6 +103,8 @@ struct TagFieldModelTests {
         #expect(model.problems == [.tooLong])
         #expect(!model.commitToSave())
         #expect(model.focusRequests == 1)
+        #expect(model.takeFocusRequest(), "also for a field that is only shown again later")
+        #expect(!model.takeFocusRequest(), "and only once")
         #expect(model.text == long, "nothing is cut")
         write(String(long.prefix(50)), in: model)
         #expect(model.problems.isEmpty, "the message goes when the tag is short enough")
