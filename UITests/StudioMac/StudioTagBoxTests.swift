@@ -37,10 +37,12 @@ final class StudioTagBoxTests: XCTestCase {
         let row = part(app, "video-fixture-content-1")
         XCTAssertTrue(row.waitForExistence(timeout: 30))
         row.doubleClick()
+        // A slow machine can take a double click for one that selects.
+        if !app.textFields["edit-tags"].firstMatch.waitForExistence(timeout: 5) { row.doubleClick() }
         return field(app, "edit-tags")
     }
 
-    /// The sheet is short on CI's screen, and a click below its edge would land on the buttons.
+    /// CI's screen is short: a click below a sheet's edge would land on its buttons.
     @MainActor
     private func scrollToTags(_ box: XCUIElement) {
         box.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).scroll(byDeltaX: 0, deltaY: -240)
@@ -115,7 +117,10 @@ final class StudioTagBoxTests: XCTestCase {
                 box.typeText("#fiqh #صلاة_الفجر, Prayer,")
                 XCTAssertTrue(part(app, "edit-tags-other", "صلاة").waitForExistence(timeout: 10))
                 keep(app, "3-mixed-tags-\(suffix)")
-                box.typeText(Self.tooLong)
+                // The other language than the page's also starts beside the last chip.
+                box.typeText(language == "ar" ? "Zakat" : "صيام")
+                keep(app, "4-typing-\(suffix)")
+                box.typeText(",\(Self.tooLong)")
                 XCTAssertTrue(part(app, "edit-tags-problem").waitForExistence(timeout: 10))
                 keep(app, "5-too-long-\(suffix)")
                 app.terminate()
@@ -125,6 +130,7 @@ final class StudioTagBoxTests: XCTestCase {
                 upload.click()
                 upload.typeText("Prayer, fiqh,")
                 XCTAssertTrue(part(app, "upload-tags-other", "صلاة").waitForExistence(timeout: 10))
+                scrollToTags(upload)
                 keep(app, "6-upload-\(suffix)")
                 app.terminate()
 
@@ -142,6 +148,7 @@ final class StudioTagBoxTests: XCTestCase {
                 app.typeLiveTitle(language)
                 part(app, "live-more").click()
                 XCTAssertTrue(part(app, "live-tags-found").waitForExistence(timeout: 15))
+                scrollToTags(field(app, "live-tags"))
                 keep(app, "8-live-\(suffix)")
                 app.terminate()
             }

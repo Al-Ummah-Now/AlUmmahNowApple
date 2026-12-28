@@ -274,7 +274,7 @@ struct LiveTagsField: View {
 
     var body: some View {
         TagField(
-            model: model.tags, label: l10n("studio.upload.tags"), identifier: "live-tags", look: .boxed, subject: .stream
+            model: model.tags, label: l10n("studio.upload.tags"), identifier: "live-tags", look: .boxed, subject: .text
         )
         .tagSuggestions(
             model.tags, from: model.tagSource,
