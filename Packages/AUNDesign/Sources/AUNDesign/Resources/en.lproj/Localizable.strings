@@ -904,7 +904,7 @@
 "studio.captions.deleteTitle" = "Delete %@?";
 "studio.captions.deleteBody" = "These captions and your edits to them are deleted. Your other versions stay, and so do translations made from it.";
 "studio.captions.deleted" = "Deleted.";
-"studio.captions.published" = "Published. Viewers now see these subtitles.";
+"studio.captions.published" = "Published. Viewers now see these captions.";
 "studio.captions.conflict" = "These captions were changed in another window. Reload them to continue.";
 "studio.captions.reload" = "Reload";
 "studio.captions.preparing" = "Preparing %@ captions…";

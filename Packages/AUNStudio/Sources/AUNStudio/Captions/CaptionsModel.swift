@@ -356,6 +356,10 @@ final class CaptionEditorModel {
     private(set) var loadFailed = false
     var selection: CaptionCue.ID?
     var message: StudioMessage?
+    /// The cues the server has: what was loaded, then what each save sent. Anything else on screen is unsaved.
+    private var savedCues: [CaptionCue] = []
+    /// The save or publish on its way. Each one names the revision it builds on, so they go one at a time.
+    private var underWay: Task<Bool, Never>?
 
     init(videoID: String, channelID: String, version: CaptionVersion, services: StudioServices) {
         self.videoID = videoID
@@ -374,6 +378,7 @@ final class CaptionEditorModel {
             let text = try await services.captions.captionVersion(videoID: videoID, id: opened.id, channelID: channelID)
             version = text.version
             history.reset(text.cues)
+            savedCues = text.cues
             save = .saved
             loadFailed = false
             if selection == nil, selectsFirst { selection = text.cues.first?.id }
@@ -446,16 +451,73 @@ final class CaptionEditorModel {
     var canUndo: Bool { history.canUndo }
     var canRedo: Bool { history.canRedo }
 
+    /// Saves the cues as they are now. An edit made while the save is on its way stays unsaved.
     @discardableResult
     func saveNow() async -> Bool {
-        guard let version, save != .saving else { return false }
+        await request { await self.send() }
+    }
+
+    /// Saves until nothing is left unsaved, edits made on the way included.
+    func saveAll() async -> Bool {
+        await request { await self.sendAll() }
+    }
+
+    /// Called after each edit, in a task the next edit cancels: only the wait is cancelled, never a save on its way.
+    func saveAfterEdit(delay: Duration = .seconds(2)) async {
+        try? await Task.sleep(for: delay)
+        guard !Task.isCancelled, save != .conflict else { return }
+        await saveNow()
+    }
+
+    /// Saves everything first, then publishes the saved version.
+    func publish() async -> Bool {
+        await request {
+            guard await self.sendAll(), let version = self.version else { return false }
+            do {
+                self.version = try await self.services.captions.publishCaptionVersion(
+                    videoID: self.videoID, id: self.opened.id, baseVersion: version.revision, channelID: self.channelID)
+                self.message = ("studio.captions.published", [])
+                return true
+            } catch {
+                AUNLog.studio.error("Publishing captions failed: \(error)")
+                self.message = CaptionsModel.message(for: error)
+                return false
+            }
+        }
+    }
+
+    /// Runs after the request under way, in a task of the model's own that no view can cancel.
+    private func request(_ work: @escaping @MainActor () async -> Bool) async -> Bool {
+        while let underWay { _ = await underWay.value }
+        let task = Task {
+            let done = await work()
+            underWay = nil
+            return done
+        }
+        underWay = task
+        return await task.value
+    }
+
+    private func sendAll() async -> Bool {
+        while cues != savedCues {
+            guard await send() else { return false }
+        }
+        return true
+    }
+
+    private func send() async -> Bool {
+        guard let version else { return false }
+        let sent = cues
+        guard sent != savedCues else {
+            save = .saved
+            return true
+        }
         save = .saving
         do {
             self.version = try await services.captions.saveCaptionVersion(
-                videoID: videoID, id: opened.id, baseVersion: version.revision, cues: cues, channelID: channelID)
-            // The server drops blank text and empty cues: show what it kept.
-            history.reset(CueEditing.forSaving(cues))
-            save = .saved
+                videoID: videoID, id: opened.id, baseVersion: version.revision, cues: sent, channelID: channelID)
+            savedCues = sent
+            save = cues == sent ? .saved : .unsaved
             return true
         } catch CoreError.conflict("draft_conflict", _) {
             save = .conflict
@@ -465,21 +527,5 @@ final class CaptionEditorModel {
             message = CaptionsModel.message(for: error)
         }
         return false
-    }
-
-    /// Saves first when there are changes, then publishes the saved version.
-    func publish() async -> Bool {
-        if save != .saved, !(await saveNow()) { return false }
-        guard let version else { return false }
-        do {
-            self.version = try await services.captions.publishCaptionVersion(
-                videoID: videoID, id: opened.id, baseVersion: version.revision, channelID: channelID)
-            message = ("studio.captions.published", [])
-            return true
-        } catch {
-            AUNLog.studio.error("Publishing captions failed: \(error)")
-            message = CaptionsModel.message(for: error)
-            return false
-        }
     }
 }

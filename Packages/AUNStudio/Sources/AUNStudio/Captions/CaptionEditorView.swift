@@ -56,9 +56,7 @@ struct CaptionEditorView: View {
         .task { await model.load(selectsFirst: !narrow) }
         // Saves two seconds after the last edit, as the web editor does.
         .task(id: model.editCount) {
-            guard model.save == .unsaved else { return }
-            try? await Task.sleep(for: .seconds(2))
-            if !Task.isCancelled, model.save == .unsaved { await model.saveNow() }
+            if model.editCount > 0 { await model.saveAfterEdit() }
         }
         .overlay(alignment: .bottom) { MessageBanner(message: $model.message) }
     }
@@ -108,7 +106,8 @@ struct CaptionEditorView: View {
     private var close: some View {
         Button(l10n("studio.captions.editor.close")) {
             Task {
-                if model.save == .unsaved { await model.saveNow() }
+                // A save that fails keeps the editor open to say so; closing again leaves without it.
+                if [.unsaved, .saving].contains(model.save), !(await model.saveAll()) { return }
                 onClose()
                 dismiss()
             }
