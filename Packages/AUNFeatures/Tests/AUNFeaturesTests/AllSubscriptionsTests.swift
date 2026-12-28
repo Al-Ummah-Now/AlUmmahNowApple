@@ -37,6 +37,15 @@ struct AllSubscriptionsTests {
         #expect(model.count == 5)
     }
 
+    @Test func pagesOfBlockedChannelsAreReadPast() async {
+        let script = SubscriptionScript([["a", "b", "c", "d", "e"].map { SubscriptionScript.channel($0) }])
+        await script.set(unshown: ["a", "b", "c", "d"])
+        let model = list(script)
+        await model.ask()
+        #expect(model.channels.map(\.id) == ["e"])
+        #expect(!model.hasMore)
+    }
+
     @Test func aSearchWithoutAnAnswerIsNotNoSubscriptions() async {
         let script = SubscriptionScript([[SubscriptionScript.channel("a")]])
         await script.set(counts: .init(all: 1, new: 0, live: 0))

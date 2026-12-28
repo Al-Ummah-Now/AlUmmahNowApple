@@ -9,6 +9,8 @@ actor SubscriptionScript: SubscriptionFeedServing {
     var feedFails = false
     var listFails = false
     var changeFails = false
+    /// Counted by the server, without a row of their own.
+    var unshown: Set<String> = []
     var counts: SubscribedChannelsPage.Counts?
     private(set) var rowAsked: [Int] = []
     private(set) var listAsked: [String] = []
@@ -31,6 +33,7 @@ actor SubscriptionScript: SubscriptionFeedServing {
     func fail(feed: Bool = false, list: Bool = false, changes: Bool = false) {
         (feedFails, listFails, changeFails) = (feed, list, changes)
     }
+    func set(unshown: Set<String>) { self.unshown = unshown }
     func set(counts: SubscribedChannelsPage.Counts?) { self.counts = counts }
 
     /// The next change waits for `release`.
@@ -62,8 +65,9 @@ actor SubscriptionScript: SubscriptionFeedServing {
             (query.filter != .live || $0.isLive) && (query.text.isEmpty || $0.name.contains(query.text))
         }
         let start = min(all.count, (page - 1) * 2)
+        let shown = all[start..<min(all.count, start + 2)].filter { !unshown.contains($0.id) }
         return .init(
-            data: Array(all[start..<min(all.count, start + 2)]), total: all.count, page: page, pageSize: 2, counts: counts)
+            data: shown, total: all.count, page: page, pageSize: 2, counts: counts)
     }
 
     func markVisited(channelID: String) {}
