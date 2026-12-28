@@ -102,8 +102,9 @@ final class TagFieldModel {
             }
             let left = add(TagRules.parse(string(after[..<same])))
             setText((left.isEmpty ? "" : left + " ") + string(after[same...]))
-        } else {
-            commit()
+        } else if !commit(), after.last.map(TagRules.isSeparator) == true {
+            // The next tag must not run into the text that stayed.
+            setText(text + ", ")
         }
     }
 

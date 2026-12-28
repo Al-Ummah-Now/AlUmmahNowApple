@@ -121,6 +121,15 @@ struct TagFieldModelTests {
         #expect(model.tags == [String(long.dropLast())] && model.text == other)
     }
 
+    @Test func theNextTagDoesNotRunIntoALongOneThatStayed() {
+        let model = field()
+        let long = String(repeating: "a", count: 60)
+        type("\(long),fiqh, salah\n", in: model)
+        #expect(model.tags == ["fiqh", "salah"])
+        #expect(model.text == "\(long), ")
+        #expect(!model.commit() && model.text == long)
+    }
+
     @Test func tagsBeyondThirtyStayInTheBox() {
         let model = field(tags: (1...29).map { "t\($0)" })
         write("one, two, three", in: model)

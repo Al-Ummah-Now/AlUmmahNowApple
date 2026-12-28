@@ -125,6 +125,17 @@ final class StudioTagBoxTests: XCTestCase {
                 keep(app, "5-too-long-\(suffix)")
                 app.terminate()
 
+                // As many tags as there can be and two more.
+                app = launch(language, section: "content", theme: theme)
+                let full = openVideo(app)
+                scrollToTags(full)
+                full.click()
+                let lesson = language == "ar" ? "درس" : "Lesson"
+                full.typeText((1...32).map { "\(lesson) \($0)" }.joined(separator: ",") + ",")
+                XCTAssertTrue(part(app, "edit-tags-problem").waitForExistence(timeout: 10))
+                keep(app, "11-many-tags-\(suffix)")
+                app.terminate()
+
                 app = launch(language, section: "upload", theme: theme)
                 let upload = field(app, "upload-tags")
                 keep(app, "9-upload-form-\(suffix)")

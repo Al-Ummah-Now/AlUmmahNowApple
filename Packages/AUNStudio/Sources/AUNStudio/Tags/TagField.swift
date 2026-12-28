@@ -13,11 +13,7 @@ struct TagField: View {
     }
 
     /// The heading over what was found in the item itself.
-    enum Subject: String {
-        case video
-        /// Not a video yet, or a live stream: there are only its words.
-        case text
-    }
+    enum Subject: String { case video, stream }
 
     @Environment(\.l10n) private var l10n
     @Bindable var model: TagFieldModel
