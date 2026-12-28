@@ -168,7 +168,7 @@ public struct AppLinkInvocation: Equatable, Sendable {
 /// `/studio`, `/studio/<channelId>[/dashboard|/analytics|/content/…|/site|…]` and `/studio/video/<videoId>/<action>`.
 public struct StudioLink: Equatable, Sendable {
     public enum Section: String, Sendable {
-        case home, content, deleted, analytics, live, permissions
+        case home, content, deleted, analytics, live, permissions, upload
     }
 
     /// The channel in the address, when it names one.
@@ -201,6 +201,8 @@ public struct StudioLink: Equatable, Sendable {
         case .deleted: path += ["content", "deleted"]
         case .content: path.append("content")
         case .permissions: path += ["settings", "permissions"]
+        // The site's upload page is not part of its Studio.
+        case .upload: path = ["upload"]
         }
         guard path.allSatisfy(SafeInput.isSafePathSegment) else { return nil }
         parts.path = "/" + path.joined(separator: "/")

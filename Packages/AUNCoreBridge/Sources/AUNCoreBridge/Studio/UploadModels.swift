@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Video categories, the fixed list shared with the web (`VideoCategory`).
@@ -223,10 +224,12 @@ public struct UploadInitiation: Hashable, Sendable, Encodable {
     /// Comma-separated, as the server stores them.
     public var tags: String?
     public var category: String?
+    /// Tells the server that a repeated request is about the same upload: it answers with the video it already made.
+    public var fingerprint: UploadFingerprint?
 
     public init(
         title: String, description: String?, fileSize: Int64, mimeType: String, isPublic: Bool, isDraft: Bool?,
-        tags: String?, category: String?
+        tags: String?, category: String?, fingerprint: UploadFingerprint? = nil
     ) {
         self.title = title
         self.description = description
@@ -236,6 +239,44 @@ public struct UploadInitiation: Hashable, Sendable, Encodable {
         self.isDraft = isDraft
         self.tags = tags
         self.category = category
+        self.fingerprint = fingerprint
+    }
+}
+
+/// The mark of a file in `upload/initiate`, as the website sends it (`lib/upload/fingerprint.ts`).
+public struct UploadFingerprint: Hashable, Sendable, Codable {
+    public var name: String
+    public var size: Int64
+    /// Milliseconds since 1970.
+    public var lastModified: Int64
+    /// SHA-256 (hex) of the first and the last MiB, or of the whole file when it is smaller than both.
+    public var hash: String
+
+    public init(name: String, size: Int64, lastModified: Int64, hash: String) {
+        self.name = name
+        self.size = size
+        self.lastModified = lastModified
+        self.hash = hash
+    }
+
+    /// The hash of the file at `url`; nil when it cannot be read.
+    public static func hash(of url: URL, size: Int64) -> String? {
+        let edge = 1 << 20
+        guard let file = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? file.close() }
+        var hash = SHA256()
+        do {
+            let isShort = size <= Int64(2 * edge)
+            hash.update(data: try file.read(upToCount: isShort ? 2 * edge : edge) ?? Data())
+            if !isShort {
+                try file.seek(toOffset: UInt64(size - Int64(edge)))
+                hash.update(data: try file.read(upToCount: edge) ?? Data())
+            }
+        } catch {
+            return nil
+        }
+        let digits = Array("0123456789abcdef")
+        return String(hash.finalize().flatMap { [digits[Int($0 >> 4)], digits[Int($0 & 15)]] })
     }
 }
 
@@ -248,6 +289,8 @@ public struct UploadTicket: Hashable, Sendable, Codable {
     public var tusUploadID: String?
     /// The size of that earlier upload's file (resume only): another size is another file, which starts a new upload.
     public var tusUploadFileSize: Int64?
+    /// The last day to finish, a date without a time ("2027-01-11"); nil when nothing is removed.
+    public var finishBy: String?
 
     public init(
         videoID: String, tusSessionID: String, chunkSize: Int, tusUploadID: String? = nil, tusUploadFileSize: Int64? = nil
@@ -265,5 +308,15 @@ public struct UploadTicket: Hashable, Sendable, Codable {
         case tusUploadID = "tusUploadId"
         case tusUploadFileSize
         case chunkSize
+        case finishBy
     }
+}
+
+/// The last day to finish an upload, a date without a time ("2027-01-11"). Nil when nothing is removed.
+public struct UploadFinishBy: Hashable, Sendable, Decodable {
+    public var date: String?
+
+    public init(date: String?) { self.date = date }
+
+    enum CodingKeys: String, CodingKey { case date = "finishBy" }
 }

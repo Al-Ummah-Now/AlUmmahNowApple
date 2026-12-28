@@ -128,8 +128,8 @@ struct ReuploadFlowTests {
         #expect(await session.resumeUpload(failed))
         try await settle(queue)
         #expect(queue.jobs.first?.state == .done)
-        #expect(await studio.calls.filter { $0 == "resume:v1" }.count == 2)
-
+        // Not asked for a file that is not there.
+        #expect(await studio.calls.filter { $0 == "resume:v1" }.count == 1)
     }
 
     @Test func replacementRemovesTheOldJobAndItsOwnedCopy() throws {

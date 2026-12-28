@@ -17,6 +17,7 @@
         @State private var live: LiveStudioModel?
         @State private var streams = LiveStreamsModel()
         @State private var chosen: StudioLiveStream?
+        @State private var showsUploadPage = false
 
         var body: some View {
             let refusal = LiveProblem.standing(session.creator, channel: session.channel)
@@ -62,11 +63,8 @@
                 .frame(maxWidth: .infinity)
             }
             .fanousPage()
-            .navigationDestination(for: Destination.self) { _ in
-                UploadView(session: session)
-                    .navigationTitle(l10n("studio.upload.title"))
-                    .studioNavigationBar(large: width != .regular)
-            }
+            .navigationDestination(for: Destination.self) { _ in uploadPage }
+            .navigationDestination(isPresented: $showsUploadPage) { uploadPage }
             .task(id: session.channel?.id) { await load() }
             .task(id: window.linkSerial) { openLinked() }
             .refreshable { await load() }
@@ -81,6 +79,12 @@
             }
         }
 
+        private var uploadPage: some View {
+            UploadView(session: session)
+                .navigationTitle(l10n("studio.upload.title"))
+                .studioNavigationBar(large: width != .regular)
+        }
+
         private var isChoosing: Binding<Bool> { Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }) }
 
         private func load() async {
@@ -88,8 +92,12 @@
             await streams.load(session.services.liveStudio, channelID: channel)
         }
 
-        /// The stream a notification is about, unless one is on air.
+        /// The Upload page or the stream a notification is about; a stream on air stays.
         private func openLinked() {
+            if window.opensUpload {
+                window.opensUpload = false
+                showsUploadPage = session.showsUpload
+            }
             guard let linked = window.takeStream(for: session.channel?.id) else { return }
             if live?.isOnAir == true { openURL(linked.page) } else { open(linked.stream) }
         }

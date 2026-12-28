@@ -250,7 +250,7 @@ struct ChannelGate<Content: View>: View {
             case .home: .home
             case .content, .deleted: .content
             case .analytics: .analytics
-            case .live: .create
+            case .live, .upload: .create
             // A page of its own over the tabs (`TeamSheet`).
             case .permissions: .home
             }
@@ -563,6 +563,7 @@ struct ChannelGate<Content: View>: View {
             case .analytics: .analytics
             case .live: .live
             case .permissions: .permissions
+            case .upload: .upload
             }
         }
     }

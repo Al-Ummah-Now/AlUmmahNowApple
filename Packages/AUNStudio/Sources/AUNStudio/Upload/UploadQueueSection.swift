@@ -6,6 +6,7 @@ import SwiftUI
 struct UploadQueueSection: View {
     @Environment(\.l10n) private var l10n
     let session: StudioSession
+    var readTerms: () -> Void = {}
 
     var body: some View {
         let queue = session.uploads
@@ -13,6 +14,9 @@ struct UploadQueueSection: View {
         let jobs = queue.jobs.filter { $0.accountID == accountID }
         let hold = queue.uploadHold(for: accountID)
         if !jobs.isEmpty || hold != .off {
+            #if os(iOS)
+                if jobs.contains(where: { $0.state != .done }) { UploadSwipeNote(defaults: queue.holdDefaults) }
+            #endif
             Section {
                 // At the top, not under the list: with a long queue the controls stay in view with the note.
                 holdControls(queue, accountID: accountID)
@@ -22,7 +26,7 @@ struct UploadQueueSection: View {
                         .accessibilityIdentifier("upload-hold-note")
                 }
                 ForEach(jobs) { job in
-                    UploadJobRow(job: job, session: session, isTermsGateOpen: session.needsCreatorTerms)
+                    UploadJobRow(job: job, session: session, isTermsGateOpen: session.needsCreatorTerms, readTerms: readTerms)
                 }
             } header: {
                 HStack {
@@ -90,3 +94,44 @@ struct UploadQueueSection: View {
         l10n("\(key).\(DisplayFormat.pluralCategory(count, l10n.language))", DisplayFormat.count(count, l10n.language))
     }
 }
+
+#if os(iOS)
+    /// What the system does not allow, said once and before it matters: an app that is swiped away sends nothing more.
+    private struct UploadSwipeNote: View {
+        @Environment(\.l10n) private var l10n
+        @AppStorage private var isRead: Bool
+        private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+        init(defaults: UserDefaults) {
+            _isRead = AppStorage(wrappedValue: false, "AUNStudioUploadSwipeNoteRead", store: defaults)
+        }
+
+        var body: some View {
+            if !isRead {
+                Section {
+                    VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+                        HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingMd) {
+                            Image(systemName: "info.circle").foregroundStyle(Fanous.link).accessibilityHidden(true)
+                            Text(l10n(isPad ? "studio.upload.swipeNote.pad" : "studio.upload.swipeNote")).foregroundStyle(
+                                Fanous.textPrimary
+                            )
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .fanousFont(.label)
+                        Button(l10n("studio.upload.gotIt")) { isRead = true }
+                            .buttonStyle(.borderless).fanousFont(.label)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .accessibilityIdentifier("upload-swipe-note-read")
+                    }
+                    .padding(FanousScale.spacingLg)
+                    .background(Fanous.surfaceRaised, in: RoundedRectangle(cornerRadius: 20))
+                    .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Fanous.accent, lineWidth: 1))
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("upload-swipe-note")
+                }
+            }
+        }
+    }
+#endif

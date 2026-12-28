@@ -24,6 +24,31 @@ check_names() {
   if [[ -n "${AUN_TEST_XCTESTRUN:-}" ]]; then products=$(dirname "$AUN_TEST_XCTESTRUN"); fi
   python3 scripts/check_app_names.py "$products"
 }
+# The main repository's proxy for slow and broken internet lines (scripts/slow-line there), for SlowLineTests: the five
+# lines of the upload rules, each before its own port, 20 times faster and shorter. It ends with this job.
+SLOW_LINE_COMMIT=701aff698e53ba7063c2213dde1f9d7c7c89d542
+slow_lines() {
+  local scale="${AUN_SLOW_LINE_SCALE:-20}" folder="$PWD/build/slow-line" port
+  mkdir -p "$folder"
+  rm -f "$folder/report.txt"
+  slow_line_pids=()
+  trap 'kill "${slow_line_pids[@]}" 2>/dev/null || true' EXIT
+  curl -fsSL --retry 5 -o "$folder/slow-line.mjs" \
+    "https://raw.githubusercontent.com/Al-Ummah-Now/AlUmmahNow/$SLOW_LINE_COMMIT/scripts/slow-line/slow-line.mjs"
+  start_line() {
+    port=$1; shift
+    node "$folder/slow-line.mjs" --port "$port" --control "$((port + 1))" --target "127.0.0.1:$((port + 2))" \
+      --scale "$scale" "$@" >"$folder/$port.log" 2>&1 &
+    slow_line_pids+=("$!")
+    curl --retry 20 --retry-connrefused --retry-delay 1 -fsS "http://127.0.0.1:$((port + 1))/stats" >/dev/null
+  }
+  start_line 9400 --line very-slow
+  start_line 9410 --line slow-broken
+  start_line 9420 --line slow-broken --cut-mode silent
+  start_line 9430 --line comes-and-goes
+  start_line 9440 --line good
+  export TEST_RUNNER_AUN_SLOW_LINE_SCALE="$scale" TEST_RUNNER_AUN_SLOW_LINE_REPORT="$folder/report.txt"
+}
 IPHONE="iPhone 17"
 IPAD="iPad Pro 11-inch (M5)"
 
@@ -231,7 +256,9 @@ case "${1:-}" in
     check_names
     ;;
   mac)
+    slow_lines
     xcodebuild test "${COMMON[@]}" -scheme ViewerMac -destination "platform=macOS" "${ADHOC[@]}"
+    cat "$TEST_RUNNER_AUN_SLOW_LINE_REPORT"
     check_names
     # Archives the app as a release does up to the export, with Push Notifications, then without, as a release does when
     # Apple has not turned them on for its app ID (settle_push in scripts/release-export.sh).

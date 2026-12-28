@@ -27,6 +27,9 @@ final class StudioWindowState {
     /// The invitation or joined video a notification asked for, until the Content page opened it.
     private var linkedCollaboration: (channelID: String, id: String)?
 
+    /// The Upload page was asked for, until Create (iPhone and iPad) opened it.
+    var opensUpload = false
+
     struct LinkedContent {
         let channelID: String
         let list: ContentList
@@ -61,6 +64,7 @@ final class StudioWindowState {
         }
         linkedContent = content
         if link.section != .live { linkedStream = nil }
+        opensUpload = link.section == .upload
         linkedSection = link.section
         linkedAnalytics = link.section == .analytics && (link.period != nil || link.videoID != nil) ? link : nil
         linkSerial += 1

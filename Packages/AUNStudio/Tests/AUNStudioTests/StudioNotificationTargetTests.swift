@@ -61,6 +61,8 @@ struct StudioNotificationTargetTests {
         Route("other", "/studio/c1/content/videos/v1/edit", .video("v1")),
         Route("other", "/ar/studio/c1/content/videos", .section(StudioLink(channelID: "c1", section: .content))),
         Route("other", "/studio/c1/site"),
+        // This device's own notifications about an upload.
+        Route("other", "/upload", .section(StudioLink(section: .upload))),
     ]
 
     @Test(arguments: routes, AppLanguage.allCases)

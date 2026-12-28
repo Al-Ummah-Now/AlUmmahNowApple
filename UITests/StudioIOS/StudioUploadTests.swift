@@ -43,8 +43,7 @@ final class StudioUploadTests: XCTestCase {
 
         let second = app.descendants(matching: .any)["upload-job-1"]
         XCTAssertTrue(second.waitForExistence(timeout: 20))
-        let done = app.staticTexts.matching(
-            NSPredicate(format: "label == %@", "Uploaded. Processing starts on the server."))
+        let done = states(app, saying: "Uploaded. We’re getting the video ready.")
         let deadline = Date().addingTimeInterval(60)
         while done.count < 2, Date() < deadline { sleep(1) }
         XCTAssertEqual(done.count, 2)
@@ -52,26 +51,30 @@ final class StudioUploadTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Tafsir 1"].firstMatch.exists)
     }
 
-    /// A server that stops answering: the upload ends in the stopped state with Retry, in both languages and themes
-    /// (Apple #105).
+    /// The uploads that say `text`: a row reads its state as the value of its title.
     @MainActor
-    func testAnUploadThatStopsMovingStopsWithRetry() {
-        for (language, stopped, retry) in [
-            ("en", "The upload stopped", "Try again"), ("ar", "توقف الرفع", "إعادة المحاولة"),
+    private func states(_ app: XCUIApplication, saying text: String) -> XCUIElementQuery {
+        app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'upload-state-' AND value CONTAINS %@", text))
+    }
+
+    /// A server that stops answering: the uploads wait and say so, keep what is saved and are never an error, in both
+    /// languages and themes.
+    @MainActor
+    func testAnUploadThatStopsMovingWaits() {
+        for (language, waiting, saved) in [
+            ("en", "Waiting for internet", "40% is saved."), ("ar", "بانتظار الإنترنت", "حُفظ ٤٠٪."),
         ] {
             for theme in ["dark", "light"] {
                 let app = launch(
-                    language, theme: theme, extra: ["-AUNFixtureStalledUploads", "YES", "-AUNUploadStallSeconds", "3"])
+                    language, theme: theme, extra: ["-AUNFixtureStalledUploads", "YES", "-AUNUploadStallSeconds", "2"])
                 app.openUpload(language)
                 let send = app.buttons["upload-send"]
                 while !send.exists || !send.isHittable { app.swipeUp() }
                 send.tap()
-                let text = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", stopped))
-                let deadline = Date().addingTimeInterval(60)
-                while text.count < 2, Date() < deadline { sleep(1) }
-                XCTAssertEqual(text.count, 2, "both clips stop with the message")
-                XCTAssertTrue(app.buttons[retry].firstMatch.exists, "Retry is offered")
-                keep("upload-stalled-\(language)-\(theme)")
+                XCTAssertTrue(states(app, saying: waiting).firstMatch.waitForExistence(timeout: 60), app.debugDescription)
+                XCTAssertTrue(states(app, saying: saved).firstMatch.waitForExistence(timeout: 30))
+                XCTAssertFalse(app.buttons["upload-resume-0"].exists, "nothing to do")
+                keep("upload-waits-\(language)-\(theme)")
                 app.terminate()
             }
         }
@@ -97,8 +100,7 @@ final class StudioUploadTests: XCTestCase {
                 XCTAssertLessThanOrEqual(footer.frame.maxY + 12, bottom, "the whole channel footer clears the tab bar")
                 keep("studio-upload-bottom-\(language)-\(theme)")
                 send.tap()
-                let done = app.staticTexts.matching(
-                    NSPredicate(format: "label CONTAINS %@", language == "en" ? "Uploaded" : "اكتمل الرفع"))
+                let done = states(app, saying: language == "en" ? "Uploaded" : "اكتمل الرفع")
                 let deadline = Date().addingTimeInterval(60)
                 while done.count < 2, Date() < deadline { sleep(1) }
                 app.swipeDown()

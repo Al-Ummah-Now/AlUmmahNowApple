@@ -49,6 +49,23 @@ struct StudioServiceTests {
         #expect(ticket.tusUploadFileSize == 4294967296)
     }
 
+    /// A date without a time, or nothing where the server removes nothing (and on a server that does not say it).
+    @Test(arguments: ["2027-01-11", nil] as [String?]) func theLastDayIsReadAsTheServerWritesIt(_ day: String?) async throws {
+        let field = day.map { #","finishBy":"\#($0)""# } ?? ""
+        let answer = try await service { request in
+            #expect(request.url?.path == "/api/videos/v1/upload-status")
+            #expect(request.value(forHTTPHeaderField: "channelId") == "c")
+            return (
+                200, [:], Data(#"{"success":true,"result":{"videoId":"v1","status":"uploading","progress":1\#(field)}}"#.utf8)
+            )
+        }.uploadFinishBy(videoID: "v1", channelID: "c", accountID: nil)
+        #expect(answer.date == day)
+        let ticket = try await service { _ in
+            (200, [:], Data(#"{"result":{"videoId":"v1","tusSessionId":"s","chunkSize":1024\#(field)}}"#.utf8))
+        }.resumeUpload(videoID: "v1", channelID: "c")
+        #expect(ticket.finishBy == day)
+    }
+
     @Test func reportingFailurePostsTheReasonForThisVideo() async throws {
         try await service { request in
             #expect(request.httpMethod == "POST")

@@ -64,6 +64,17 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
     /// Upload this file again into this existing (failed) video instead of creating a new one: its session comes from
     /// `upload/resume/{id}`, never from initiate, as Desktop and the web do; the video keeps its details.
     public var reuploadVideoID: String?
+    /// The most bytes the server was known to have. What is shown never goes back below it.
+    var reached: Int64?
+    /// The last day to finish, as the server said it last; nil when nothing is removed (`UploadDay`).
+    var finishBy: String?
+    /// The picked file as it was when the upload began, to know it again.
+    var fileHash: String?
+    var fileModified: Date?
+    /// When the channel can take videos again, after a refusal that said so.
+    var retryAt: Date?
+    /// The next try asks for a new session: the last one ended, or another file was chosen.
+    var asksSession: Bool?
 
     public init(
         batchID: UUID, index: Int, file: URL, bookmark: Data? = nil, ownsFile: Bool, fileSize: Int64, mimeType: String,
@@ -86,10 +97,14 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
     }
 
     public var videoID: String? { ticket?.videoID ?? reuploadVideoID }
+    /// How much of the file the server has. Bytes on their way do not count: a break could still lose them.
     public var fraction: Double {
-        guard fileSize > 0 else { return state == .done ? 1 : 0 }
-        return min(1, Double(offset + inFlight) / Double(fileSize))
+        if completed || state == .done { return 1 }
+        guard fileSize > 0 else { return 0 }
+        return min(1, Double(max(offset, reached ?? 0)) / Double(fileSize))
     }
+    /// `fraction` in whole percents, rounded down: 100% is a promise.
+    public var savedFraction: Double { (fraction * 100).rounded(.down) / 100 }
     public var isActive: Bool { [.preparing, .uploading, .finishing].contains(state) }
     public var scheduleDate: Date? { settings.scheduleDate(at: index) }
 
@@ -106,8 +121,23 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
             title: title, description: description.isEmpty ? nil : description, fileSize: fileSize, mimeType: mimeType,
             isPublic: settings.visibility == .public && scheduleDate == nil,
             isDraft: settings.visibility == .draft ? true : nil,
-            tags: tags.isEmpty ? nil : tags.joined(separator: ","), category: settings.category?.rawValue)
+            tags: tags.isEmpty ? nil : tags.joined(separator: ","), category: settings.category?.rawValue,
+            fingerprint: fileHash.map {
+                UploadFingerprint(name: String(fileName.prefix(200)), size: fileSize, lastModified: mark, hash: $0)
+            })
     }
+
+    /// Stands for the file's date in the fingerprint and is this upload's own: asked again, the first request finds the
+    /// video it made; the same file picked a second time gets a new one, as before.
+    private var mark: Int64 {
+        let bytes = id.uuid
+        let own = Int64(bytes.0) << 16 | Int64(bytes.1) << 8 | Int64(bytes.2)
+        return Int64((createdAt ?? .distantPast).timeIntervalSince1970.clamped(to: 0...4e9) * 1000) + own
+    }
+}
+
+extension Comparable {
+    fileprivate func clamped(to range: ClosedRange<Self>) -> Self { min(max(self, range.lowerBound), range.upperBound) }
 }
 
 /// Saves the queue as JSON in Application Support.

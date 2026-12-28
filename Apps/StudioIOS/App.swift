@@ -13,6 +13,7 @@ import UIKit
 final class StudioAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     @MainActor static var push: AppPushController?
     @MainActor static var language: AppLanguage = .ar
+    @MainActor static var session: StudioSession?
 
     func application(
         _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
@@ -36,6 +37,11 @@ final class StudioAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         guard identifier == TUSTransfer.backgroundIdentifier else { return completionHandler() }
         nonisolated(unsafe) let completion = completionHandler
         StudioBootstrap.liveTransfer.handleBackgroundEvents { completion() }
+        // Started in the background there is no window that would start the session, and uploads go only for people who
+        // are signed in.
+        guard let session = Self.session else { return }
+        session.uploads.wokenByUploads(inBackground: application.applicationState == .background)
+        Task { await session.start() }
     }
 
     /// A tap on a notification opens what it is about (StudioRootView).
@@ -88,7 +94,10 @@ struct StudioIOSApp: App {
         }
         self.push = controller
         widgets = StudioAppWidgets.updater(session: session, fixtures: fixtures, defaults: preferences)
-        MainActor.assumeIsolated { StudioAppDelegate.push = controller }
+        MainActor.assumeIsolated {
+            StudioAppDelegate.push = controller
+            StudioAppDelegate.session = fixtures ? nil : session
+        }
     }
 
     var body: some Scene {

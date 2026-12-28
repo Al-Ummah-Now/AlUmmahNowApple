@@ -9,14 +9,25 @@ public protocol TUSTransferring: AnyObject, Sendable {
         chunk file: URL, to url: URL, offset: Int64, headers: [String: String],
         progress: @escaping @Sendable (Int64) -> Void
     ) async throws -> Int64
+    /// Waits for a piece of the upload at `url` that the system is still sending from before the app was closed.
+    func takeOver(_ url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws
+    /// Nothing more is sent for now, so the system may let the app sleep.
+    func doneForNow()
 }
 
-/// Accepts every chunk after a short pause, for UI tests and previews. `stalls` makes every chunk hang until it is
-/// cancelled, to show what a creator sees when the server stops answering.
+extension TUSTransferring {
+    public func takeOver(_ url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws {}
+    public func doneForNow() {}
+}
+
+/// Accepts every chunk after a short pause, for UI tests and previews. With `stalls` two fifths of a file arrive and
+/// every later chunk hangs until it is cancelled, to show what a creator sees when the server stops answering.
 public final class FixtureTUSTransfer: TUSTransferring, @unchecked Sendable {
     public var onOrphanCompletion: (@Sendable () -> Void)?
     private let lock = NSLock()
     private var sizes: [URL: Int64] = [:]
+    /// What arrives before the stall.
+    private var arriving: [URL: Int64] = [:]
     private let delay: Duration
     private let stalls: Bool
 
@@ -26,7 +37,9 @@ public final class FixtureTUSTransfer: TUSTransferring, @unchecked Sendable {
     }
 
     public func create(endpoint: URL, headers: [String: String], size: Int64, metadata: [String: String]) async throws -> URL {
-        endpoint.appending(path: UUID().uuidString)
+        let url = endpoint.appending(path: UUID().uuidString)
+        lock.withLock { arriving[url] = size * 2 / 5 }
+        return url
     }
 
     public func offset(of url: URL, headers: [String: String]) async throws -> Int64 { lock.withLock { sizes[url] ?? 0 } }
@@ -39,9 +52,14 @@ public final class FixtureTUSTransfer: TUSTransferring, @unchecked Sendable {
         let size = ((try? FileManager.default.attributesOfItem(atPath: file.path())[.size]) as? NSNumber)?.int64Value ?? 0
         progress(size / 2)
         // Half the chunk goes, then nothing more: what a creator sees when the server stops answering mid-chunk.
-        if stalls { try await Task.sleep(for: .seconds(3600)) }
+        let early = stalls ? lock.withLock { arriving[url] } ?? 0 : 0
+        if stalls, offset >= early { try await Task.sleep(for: .seconds(3600)) }
         try await Task.sleep(for: delay)
         progress(size)
+        if stalls {
+            lock.withLock { sizes[url] = early }
+            return early
+        }
         return lock.withLock {
             sizes[url] = offset + size
             return offset + size
@@ -56,11 +74,13 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
     public static let backgroundIdentifier = "\(AppBrand.current.identifierPrefix).studio.uploads"
 
     private let control: URLSession
-    private var chunks: URLSession!
+    private(set) var chunks: URLSession!
     private let lock = NSLock()
     private var waiting: [Int: CheckedContinuation<HTTPURLResponse, any Error>] = [:]
     private var progress: [Int: @Sendable (Int64) -> Void] = [:]
     private var finishEvents: (@Sendable () -> Void)?
+    /// The system has told everything that happened while the app slept.
+    private var eventsAreTold = false
     /// Called when a chunk finished that nobody awaits any more (the app was relaunched in the background).
     public var onOrphanCompletion: (@Sendable () -> Void)?
 
@@ -80,14 +100,31 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
         #else
             let configuration = URLSessionConfiguration.default
         #endif
+        // Without a word from the server for this long the system begins the piece again (in the background) or gives it
+        // back to the queue, which asks the server where it is.
         configuration.timeoutIntervalForRequest = 120
         return TUSTransfer(chunkConfiguration: configuration)
     }
 
     /// Keeps the completion handler iOS gives when it relaunches the app for upload events.
     public func handleBackgroundEvents(_ completion: @escaping @Sendable () -> Void) {
-        lock.withLock { finishEvents = completion }
+        lock.withLock {
+            finishEvents = completion
+            eventsAreTold = false
+        }
     }
+
+    /// iOS lets the app sleep once this is called, so the next piece has to be on its way by then.
+    private func letSleep() {
+        let completion = lock.withLock { () -> (@Sendable () -> Void)? in
+            guard eventsAreTold else { return nil }
+            defer { finishEvents = nil }
+            return finishEvents
+        }
+        if let completion { DispatchQueue.main.async { completion() } }
+    }
+
+    public func doneForNow() { letSleep() }
 
     private static let blockedHeaders: Set<String> = ["host", "content-length", "transfer-encoding", "cookie"]
 
@@ -95,6 +132,7 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.setValue("1.0.0", forHTTPHeaderField: "Tus-Resumable")
+        request.setAUNClient()
         for (key, value) in headers
         where !Self.blockedHeaders.contains(key.lowercased())
             && SafeInput.isSafeHeaderValue(key) && SafeInput.isSafeHeaderValue(value)
@@ -120,6 +158,8 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
         case 401: throw CoreError.signInRequired
         case 403: throw CoreError.forbidden
         case 404, 410: throw CoreError.notFound
+        // About this one request, not about the video: the server's own count says how to go on.
+        case 413: throw CoreError.http(status: 409)
         default: throw CoreError.http(status: http.statusCode)
         }
     }
@@ -168,22 +208,48 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
         request.setValue("application/offset+octet-stream", forHTTPHeaderField: "Content-Type")
         let task = chunks.uploadTask(with: request, fromFile: file)
         task.taskDescription = url.absoluteString
-        let response = try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { continuation in
-                lock.withLock {
-                    waiting[task.taskIdentifier] = continuation
-                    progress[task.taskIdentifier] = onProgress
-                }
-                task.resume()
-            }
-        } onCancel: {
-            task.cancel()
-        }
-        let http = try Self.check(response)
+        let http = try Self.check(try await answer(to: task, progress: onProgress))
         guard let next = http.value(forHTTPHeaderField: "Upload-Offset").flatMap(Int64.init) else {
             throw CoreError.upload("no Upload-Offset")
         }
         return next
+    }
+
+    /// Waits for `task`, one that was just made or one from before the app was closed.
+    private func answer(
+        to task: URLSessionTask, progress onProgress: @escaping @Sendable (Int64) -> Void
+    ) async throws -> HTTPURLResponse {
+        do {
+            return try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { continuation in
+                    lock.withLock {
+                        waiting[task.taskIdentifier] = continuation
+                        progress[task.taskIdentifier] = onProgress
+                    }
+                    task.resume()
+                    letSleep()
+                    // One from before may have ended before anybody waited for it.
+                    if task.state == .completed { finish(task, error: task.error) }
+                }
+            } onCancel: {
+                task.cancel()
+            }
+        } catch let error as URLError where error.code == .cancelled {
+            // Cancelled by the system and not by the app: a break like any other.
+            throw Task.isCancelled ? CancellationError() : URLError(.networkConnectionLost)
+        }
+    }
+
+    public func takeOver(_ url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws {
+        let earlier = await chunks.allTasks.filter {
+            $0.taskDescription == url.absoluteString && ($0.state == .running || $0.state == .suspended)
+        }
+        for task in earlier {
+            let isWaitedFor = lock.withLock { waiting[task.taskIdentifier] != nil }
+            // How it ended does not matter: the server is asked what it has.
+            if !isWaitedFor { _ = try? await answer(to: task, progress: progress) }
+            try Task.checkCancellation()
+        }
     }
 
     public func urlSession(
@@ -195,28 +261,34 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
     }
 
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
+        if !finish(task, error: error) { onOrphanCompletion?() }
+    }
+
+    /// False when nobody waits for `task`.
+    @discardableResult
+    private func finish(_ task: URLSessionTask, error: (any Error)?) -> Bool {
         let continuation = lock.withLock {
             progress[task.taskIdentifier] = nil
             return waiting.removeValue(forKey: task.taskIdentifier)
         }
-        guard let continuation else {
-            onOrphanCompletion?()
-            return
-        }
+        guard let continuation else { return false }
         if let error {
-            continuation.resume(throwing: (error as? URLError)?.code == .cancelled ? CancellationError() : error)
+            continuation.resume(throwing: error)
         } else if let http = task.response as? HTTPURLResponse {
             continuation.resume(returning: http)
         } else {
             continuation.resume(throwing: CoreError.upload("no response"))
         }
+        return true
     }
 
     public func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
-        let completion = lock.withLock {
-            defer { finishEvents = nil }
-            return finishEvents
+        let isAsked = lock.withLock {
+            eventsAreTold = true
+            return finishEvents != nil
         }
-        DispatchQueue.main.async { completion?() }
+        guard isAsked else { return }
+        // Until the next piece is on its way. iOS gives a woken app about half a minute.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 20) { [weak self] in self?.letSleep() }
     }
 }

@@ -60,6 +60,7 @@ extension UploadQueue {
         for job in jobs where job.accountID == accountID {
             failureReports.removeValue(forKey: job.id)?.cancel()
             preEncodeTasks[job.id]?.cancel()
+            line.naps[job.id]?.cancel()
             if job.state == .uploading { tasks[job.id]?.cancel() }
         }
     }
@@ -120,6 +121,8 @@ extension UploadQueue {
             if protected.contains(path) || readers.contains(path) || Self.removeCopy(of: job) {
                 jobs.removeAll { $0.id == job.id }
                 termsResumes[job.id] = nil
+                line.forget(job.id)
+                notices?.forget(job.id)
             } else {
                 clean = false
             }

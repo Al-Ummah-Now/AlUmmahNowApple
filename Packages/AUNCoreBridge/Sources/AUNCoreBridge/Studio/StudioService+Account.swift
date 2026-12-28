@@ -4,6 +4,9 @@ import Foundation
 /// without boilerplate, while `NativeStudioService` verifies the active account and token before sending.
 extension StudioServicing {
     public func reportUploadFailure(videoID: String, reason: String, channelID: String, accountID: String?) async throws {}
+    public func uploadFinishBy(videoID: String, channelID: String, accountID: String?) async throws -> UploadFinishBy {
+        UploadFinishBy(date: nil)
+    }
     public func reprocessVideo(_ id: String, channelID: String, accountID: String?) async throws -> ReprocessOutcome { .skipped }
     public func publishNow(_ id: String, channelID: String, accountID: String?) async throws {}
     public func channels(accountID: String?) async throws -> [StudioChannel] { try await channels() }

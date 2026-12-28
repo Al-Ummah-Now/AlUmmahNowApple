@@ -18,9 +18,9 @@ final class ReuploadUITests: XCTestCase {
             "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "YES", "-AUNLanguage", language, "-AUNTheme", theme,
             "-ApplePersistenceIgnoreState", "YES", "-AUNFixtureFailedUploads", "YES",
             "-AUNReuploadSamplePick", "VID_20261206_1142.mp4",
-            // The fixture upload holds partway through its first chunk, so the frames catch it going; it stops after a
-            // while, which shows Try again.
-            "-AUNFixtureStalledUploads", stalls ? "YES" : "NO", "-AUNUploadStallSeconds", "20",
+            // Two fifths of the fixture's file arrive and then nothing moves, so the frames catch it going; after a while
+            // it says that it waits.
+            "-AUNFixtureStalledUploads", stalls ? "YES" : "NO", "-AUNUploadStallSeconds", "15",
         ]
         if !stalls { app.launchArguments += ["-AUNVideoFilters", "status=failed"] }
         app.launch()
@@ -78,7 +78,7 @@ final class ReuploadUITests: XCTestCase {
     }
 
     /// Arabic: Upload again from the list, the warning for another file, the upload going, the editor's Upload again,
-    /// and Try again once it stops.
+    /// and what the sheet says once nothing moves.
     @MainActor
     func testArabicUploadAgain() {
         walk("ar", theme: "dark", frames: nil)
@@ -122,7 +122,7 @@ final class ReuploadUITests: XCTestCase {
         if !upload.isHittable { app.swipeUp() }
         upload.tap()
         XCTAssertTrue(element(app, "reupload-progress").waitForExistence(timeout: 10))
-        // The first chunk's half is reported, then the fixture holds: a percentage above zero.
+        // Two fifths arrive, then the fixture holds: a percentage above zero.
         let going = app.progressIndicators.matching(identifier: "reupload-upload-percent").matching(
             NSPredicate(format: "value MATCHES %@", ".*[1-9١-٩].*"))
         XCTAssertTrue(going.firstMatch.waitForExistence(timeout: 10))
@@ -142,12 +142,17 @@ final class ReuploadUITests: XCTestCase {
         shoot("07-look-for-title")
         app.buttons["reupload-close"].tap()
 
-        // The held upload stops: Try again in the sheet.
-        let stopped = app.buttons["upload-again-\(Self.failed)"]
-        XCTAssertTrue(stopped.waitForExistence(timeout: 90))
-        stopped.tap()
-        XCTAssertTrue(app.buttons["reupload-retry"].waitForExistence(timeout: 10))
-        shoot("08-stopped-retry")
+        // The held upload waits, and says that it goes on by itself.
+        let waiting = language == "ar" ? "بانتظار الإنترنت" : "Waiting for internet"
+        let row = app.descendants(matching: .any).matching(
+            NSPredicate(
+                format: "identifier == %@ AND value CONTAINS %@", "upload-again-progress-\(Self.failed)", waiting)
+        ).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 90))
+        row.tap()
+        XCTAssertTrue(element(app, "reupload-state").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["reupload-retry"].exists)
+        shoot("08-waiting")
         app.terminate()
     }
 }

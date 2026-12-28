@@ -1,0 +1,204 @@
+import AUNCoreBridge
+import Foundation
+import Testing
+
+@testable import AUNStudio
+
+/// The network, the app leaving the screen, another start and another file: what the queue makes of them.
+@MainActor
+@Suite(.timeLimit(.minutes(2)))
+struct UploadWaitingTests {
+    private func queue(
+        _ transfer: ScriptedTransfer, studio: LineStudio = LineStudio(), store: UploadStore = SlowUploads.store(),
+        timing: UploadTiming = .live
+    ) -> UploadQueue {
+        let queue = UploadQueue(
+            studio: studio, transfer: transfer, store: store, defaults: UserDefaults(suiteName: "wait-\(UUID().uuidString)")!,
+            timing: timing)
+        queue.setSignedInAccounts(["a1"])
+        return queue
+    }
+
+    private func until(_ what: () -> Bool) async throws {
+        for _ in 0..<1000 where !what() { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(what())
+    }
+
+    /// Pauses of minutes end the moment the network is back.
+    @Test func theNetworkComingBackEndsThePauseAtOnce() async throws {
+        let transfer = ScriptedTransfer { piece, _ in
+            if piece.number == 1 { throw URLError(.notConnectedToInternet) }
+        }
+        var timing = UploadTiming.live
+        timing.firstPause = 300
+        let queue = queue(transfer, timing: timing)
+        queue.networkChanged(isOnline: false, sameLine: true)
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: 1000))])
+        let id = queue.jobs[0].id
+        try await until { queue.line.naps[id] != nil }
+        #expect(queue.line.waits[id] == .internet)
+        queue.networkChanged(isOnline: true, sameLine: true)
+        try await settled(queue, within: .seconds(5))
+        #expect(queue.jobs[0].state == .done)
+        #expect(queue.line.waits.isEmpty)
+    }
+
+    /// A piece on a line that is gone is not waited for: Wi-Fi to mobile data.
+    @Test func anotherLineCutsThePieceOnItsWay() async throws {
+        let transfer = ScriptedTransfer { piece, _ in
+            if piece.number == 1 { try await Task.sleep(for: .seconds(60)) }
+        }
+        let queue = queue(transfer)
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: 1000))])
+        let id = queue.jobs[0].id
+        try await until { !transfer.pieces.isEmpty && queue.line.sending[id] != nil }
+        queue.networkChanged(isOnline: true, sameLine: false)
+        try await settled(queue, within: .seconds(5))
+        #expect(queue.jobs[0].state == .done)
+        #expect(transfer.pieces.count == 2)
+        #expect(transfer.creates == 1)
+    }
+
+    /// The app leaves: the small piece makes place for a big one, so that iOS need not wake the app often.
+    @Test func leavingTheAppSendsABigPiece() async throws {
+        let transfer = ScriptedTransfer { piece, _ in
+            if piece.number == 1 { try await Task.sleep(for: .seconds(60)) }
+        }
+        let queue = queue(transfer)
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: 3_000_000))])
+        let id = queue.jobs[0].id
+        try await until { !transfer.pieces.isEmpty && queue.line.sending[id] != nil }
+        queue.appLeaves()
+        try await settled(queue, within: .seconds(5))
+        #expect(transfer.pieces.map(\.size).prefix(2) == [256 << 10, 1 << 20])
+        #expect(transfer.pieces[1].offset == 0)
+        queue.appReturns()
+        #expect(!queue.line.isAway)
+    }
+
+    /// A refusal is told, with the time; what waiting cannot mend does not wait.
+    @Test func onlyARealReasonEndsAnUpload() {
+        for error in [CoreError.http(status: 500), .http(status: 429), .offline, .signInRequired, .decoding] {
+            #expect(UploadQueue.wait(for: error) != nil, "\(error)")
+        }
+        for error in [
+            CoreError.notFound, .forbidden, .invalid("x"), .refused(Refusal(code: Refusal.uploadLimit)), .featureOff,
+            .http(status: 413), .conflict("import_reupload"),
+        ] {
+            #expect(UploadQueue.wait(for: error) == nil, "\(error)")
+        }
+        #expect(UploadQueue.failureKey(CoreError.notFound) == UploadQueue.deletedKey)
+        #expect(UploadQueue.failureKey(UploadFileProblem.gone) == UploadQueue.fileGoneKey)
+        #expect(UploadQueue.failureKey(CoreError.http(status: 413)) == UploadQueue.tooLargeKey)
+    }
+
+    // MARK: What the server says
+
+    /// The server lost something and has less than it said, or answers a piece with less: the upload goes on from there, at
+    /// the same address, and is never an error.
+    @Test(arguments: [true, false]) func aServerThatHasLessIsBelieved(_ answersSo: Bool) async throws {
+        let box = TransferBox()
+        let transfer = ScriptedTransfer { piece, _ in
+            guard piece.number == 3 else { return }
+            box.transfer?.lose(downTo: 100_000)
+            if !answersSo { throw CoreError.http(status: 409) }
+        }
+        box.transfer = transfer
+        transfer.answersLess = answersSo
+        let queue = queue(transfer, timing: UploadTiming.live.faster(20))
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: 3_000_000))])
+        var lowest = 0.0
+        while queue.jobs[0].state != .done, queue.jobs[0].state != .failed {
+            #expect(queue.jobs[0].fraction >= lowest, "what is shown never goes back")
+            lowest = queue.jobs[0].fraction
+            #expect(queue.jobs[0].failure == nil)
+            try await Task.sleep(for: .milliseconds(2))
+        }
+        #expect(queue.jobs[0].state == .done)
+        #expect(transfer.creates == 1)
+        #expect(transfer.pieces[3].offset == 100_000)
+        let last = try #require(transfer.pieces.last)
+        #expect(last.offset + last.size == 3_000_000)
+    }
+
+    /// The day comes with the ticket, moves with the bytes and is asked for again when the upload stands still. Without one
+    /// nothing is said.
+    @Test func theLastDayIsTheServersNewest() async throws {
+        let transfer = ScriptedTransfer { piece, _ in
+            if piece.number > 1 { try await Task.sleep(for: .seconds(60)) }
+        }
+        let studio = LineStudio()
+        await studio.name("2027-01-11")
+        let queue = queue(transfer, studio: studio)
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: 1_000_000))])
+        let id = queue.jobs[0].id
+        try await until { transfer.pieces.count == 2 }
+        #expect(queue.jobs[0].finishBy == "2027-01-11")
+        #expect(await studio.finishByAsked == 0, "the answer to the first request is new enough")
+        await studio.name("2027-01-12")
+        queue.pause(id)
+        try await until { queue.jobs[0].finishBy == "2027-01-12" }
+        await studio.name(nil)
+        queue.appReturns()
+        try await until { queue.jobs[0].finishBy == nil }
+    }
+
+    // MARK: The file
+
+    private func pick(_ bytes: Data) throws -> PickedVideo {
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)/again.mp4")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try bytes.write(to: url)
+        return try #require(PickedVideo.make(file: url, ownsFile: true))
+    }
+
+    @Test(arguments: [true, false]) func choosingTheVideoGoesOnOnlyForTheSameFile(_ same: Bool) async throws {
+        let source = try SlowUploads.file(bytes: 1_000_000)
+        let original = try Data(contentsOf: source)
+        let transfer = ScriptedTransfer { piece, _ in
+            if piece.number == 1 { try FileManager.default.removeItem(at: source) }
+        }
+        let studio = LineStudio()
+        let queue = queue(transfer, studio: studio)
+        queue.enqueue([SlowUploads.job(source)])
+        try await settled(queue, within: .seconds(10))
+        #expect(queue.jobs[0].failure == UploadQueue.fileGoneKey)
+        #expect(queue.jobs[0].offset == 256 << 10)
+        await queue.choose(try pick(same ? original : Data(original.reversed())), for: queue.jobs[0].id)
+        try await settled(queue, within: .seconds(10))
+        #expect(queue.jobs[0].state == .done)
+        #expect(transfer.pieces[1].offset == (same ? 256 << 10 : 0))
+        #expect(transfer.creates == (same ? 1 : 2))
+        #expect(await studio.initiations.count == 1, "the video stays the same one")
+    }
+
+    // MARK: Queues of the version in the store
+
+    /// A queue file as the version in the store writes it, with an upload that it ended for a lost connection.
+    @Test func uploadsSavedByTheVersionInTheStoreGoOn() async throws {
+        let source = try SlowUploads.file(bytes: 1000)
+        let store = SlowUploads.store()
+        let settings = try #require(String(bytes: JSONEncoder().encode(UploadSettings()), encoding: .utf8))
+        let old = """
+            [{"id":"6F1B2C1E-0B1D-4B52-8E43-0C5B0B0F0A01","batchID":"6F1B2C1E-0B1D-4B52-8E43-0C5B0B0F0A02","index":0,
+            "createdAt":820000000,"file":"\(source.absoluteString)","ownsFile":true,"fileName":"clip.mp4","fileSize":1000,
+            "mimeType":"video/mp4","title":"Clip","channelID":"c1","accountID":"a1","state":"failed",
+            "settings":\(settings),
+            "failure":"studio.upload.error.stalled","offset":400,"inFlight":100,"languageSet":false,"playlistsQueued":false,
+            "completed":false,"scheduled":false,"uploadURL":"https://fixtures.invalid/api/videos/tus/upload-0",
+            "ticket":{"videoId":"v1","tusSessionId":"s1","chunkSize":67108864}}]
+            """
+        try FileManager.default.createDirectory(at: store.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(old.utf8).write(to: store.url)
+        #expect(try store.read().count == 1)
+        let transfer = ScriptedTransfer()
+        let studio = LineStudio()
+        let queue = queue(transfer, studio: studio, store: store)
+        try await settled(queue, within: .seconds(10))
+        #expect(queue.jobs.map(\.state) == [.done])
+        #expect(transfer.creates == 0, "it goes on in the upload it had")
+        #expect(await studio.initiations.isEmpty)
+    }
+}
+
+private final class TransferBox: @unchecked Sendable { var transfer: ScriptedTransfer? }

@@ -62,7 +62,7 @@ struct UploadView: View {
                 ScrollViewReader { scroll in
                     Form {
                         if let gate {
-                            termsGate(gate)
+                            termsGate(gate, scroll)
                         } else {
                             mainSections(includingSetForAll: !twoColumns)
                         }
@@ -146,7 +146,7 @@ struct UploadView: View {
     private static let gateRow = "creator-terms-row"
 
     /// The Terms wait for an agreement: the gate, and the uploads that wait with it.
-    @ViewBuilder private func termsGate(_ gate: CreatorTerms.Gate) -> some View {
+    @ViewBuilder private func termsGate(_ gate: CreatorTerms.Gate, _ scroll: ScrollViewProxy) -> some View {
         Section {
             CreatorTermsGateView(session: session, gate: gate)
                 .id(Self.gateRow)
@@ -154,7 +154,7 @@ struct UploadView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
         }
-        UploadQueueSection(session: session).studioRows()
+        UploadQueueSection(session: session) { withAnimation { scroll.scrollTo(Self.gateRow, anchor: .top) } }.studioRows()
     }
 
     /// Set for all is shown once there are files to send to a channel.
