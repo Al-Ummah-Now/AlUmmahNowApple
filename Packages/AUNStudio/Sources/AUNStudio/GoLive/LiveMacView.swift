@@ -346,6 +346,8 @@
             // A tag that keeps the stream from starting is never out of sight.
             .onChange(of: model.tags.focusRequests) { _, _ in showsMore = true }
             .foregroundStyle(Fanous.textPrimary)
+            // A group of its own, or its identifier would take the place of those of the fields in it.
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("live-more")
         }
 
