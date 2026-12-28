@@ -55,6 +55,10 @@ private struct AllSubscriptionsPage: View {
                 }
                 .padding(.horizontal, inset)
                 .padding(.vertical, FanousScale.spacingLg)
+                #if os(macOS)
+                    // The last channel can be scrolled clear of the notice.
+                    .padding(.bottom, 72)
+                #endif
             }
             .scrollPosition(id: $top, anchor: .top)
         }
@@ -70,7 +74,12 @@ private struct AllSubscriptionsPage: View {
         .task(id: model.query) { await model.ask() }
         .task(id: changes.log.count) { await model.followChanges() }
         .onChange(of: l10n.language, initial: true) { _, language in model.query.language = language }
-        .safeAreaInset(edge: .bottom) { SubscriptionNotice(model: model) }
+        #if os(macOS)
+            // An inset that comes and goes moves the whole Mac window's content, its sidebar too.
+            .overlay(alignment: .bottom) { SubscriptionNotice(model: model) }
+        #else
+            .safeAreaInset(edge: .bottom) { SubscriptionNotice(model: model) }
+        #endif
         .fanousAlert(
             l10n("viewer.subscriptions.unsubscribeTitle", asked?.displayName(l10n.language) ?? ""),
             isPresented: Binding {
