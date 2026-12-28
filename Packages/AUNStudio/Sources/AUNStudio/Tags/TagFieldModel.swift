@@ -32,7 +32,7 @@ final class TagFieldModel {
 
     private(set) var tags: [String]
     /// What is typed and not a tag yet.
-    var text = ""
+    var text = "" { didSet { changes?.yield() } }
     /// Counts the times the field must come into view, because what is in it cannot be saved.
     private(set) var focusRequests = 0
     /// The last of them is not answered yet: the field's row was scrolled out of the form, or its part was closed.
@@ -65,10 +65,13 @@ final class TagFieldModel {
     private var offersMatches = true
 
     /// Tags whose word in the other language is still to be asked for.
-    private(set) var awaiting: [String] = []
+    private(set) var awaiting: [String] = [] { didSet { changes?.yield() } }
+    private var isAsking = false
     /// Each with the tag it is the other word of.
     private var others: [(origin: String, suggestion: TagSuggestion)] = []
     private var offersOthers = true
+    /// Tells `keepAsking` of every change.
+    @ObservationIgnored private var changes: AsyncStream<Void>.Continuation?
 
     init(
         tags: [String] = [], onlyChannelTags: Bool = false,
@@ -269,6 +272,30 @@ final class TagFieldModel {
         self.source = source
     }
 
+    /// Searches for what is typed and asks for the other language's words, for as long as the form is open. It follows
+    /// the changes itself: of two in one frame SwiftUI tells a view's task only the first, and a tag typed quickly
+    /// after another was never asked for.
+    func keepAsking() async {
+        let (stream, changes) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        self.changes = changes
+        changes.yield()
+        var searched: String?
+        var search: Task<Void, Never>?
+        var asking: Task<Void, Never>?
+        for await _ in stream {
+            if searched != searchKey {
+                searched = searchKey
+                search?.cancel()
+                search = Task { await self.search() }
+            }
+            if !isAsking, !awaiting.isEmpty {
+                asking = Task { await self.askForCounterparts() }
+            }
+        }
+        search?.cancel()
+        asking?.cancel()
+    }
+
     /// What the search below depends on. Empty: the most used tags.
     var searchKey: String { query }
 
@@ -357,7 +384,13 @@ final class TagFieldModel {
 
     /// Asks for the other language's words of the tags that were just added.
     func askForCounterparts() async {
-        guard let source, offersOthers, !awaiting.isEmpty else { return }
+        guard let source, offersOthers, !isAsking, !awaiting.isEmpty else { return }
+        isAsking = true
+        defer {
+            isAsking = false
+            // For tags added meanwhile, and for those a closed form left.
+            changes?.yield()
+        }
         let asked = Array(awaiting.prefix(TagRules.maxCount))
         do {
             let answer = try await source.service.tagCounterparts(

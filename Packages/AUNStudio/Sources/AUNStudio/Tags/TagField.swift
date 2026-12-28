@@ -251,35 +251,42 @@ extension View {
     /// Asks for a tag field's suggestions while the form is open, and scrolls to the field when Save cannot take what is
     /// in it. On the whole form, not on the field: a form's row that scrolls away would do neither.
     /// `context`: nil where there is no single video or stream.
-    func tagSuggestions(_ model: TagFieldModel, from source: TagSource?, for context: TagContext? = nil) -> some View {
-        modifier(TagSuggestionTasks(model: model, source: source, context: context))
+    func tagSuggestions(
+        _ model: TagFieldModel, from source: TagSource?, for context: @autoclosure @escaping () -> TagContext? = nil
+    ) -> some View {
+        modifier(TagSuggestionTasks(model: model, source: source, context: context(), latestContext: context))
     }
 }
 
 private struct TagSuggestionTasks: ViewModifier {
-    private struct Key<Value: Equatable>: Equatable {
+    private struct Key: Equatable {
         var source: TagSource.Owner?
-        var value: Value
+        var model: ObjectIdentifier
+        var context: TagContext?
     }
 
     let model: TagFieldModel
     let source: TagSource?
     let context: TagContext?
+    /// The form's text at the time of the call.
+    let latestContext: () -> TagContext?
 
     func body(content: Content) -> some View {
         ScrollViewReader { form in
             content
                 .onChange(of: model.focusRequests) { _, _ in form.scrollTo(ObjectIdentifier(model), anchor: .top) }
         }
-        .task(id: Key(source: source?.id, value: context)) {
-            guard use(), let context else { return }
-            await model.look(in: context)
+        .task(id: Key(source: source?.id, model: ObjectIdentifier(model), context: context)) {
+            guard use() else { return }
+            // Of two changes in one frame SwiftUI tells only the first.
+            var looked: TagContext?
+            while !Task.isCancelled, let context = latestContext(), context != looked {
+                looked = context
+                await model.look(in: context)
+            }
         }
-        .task(id: Key(source: source?.id, value: model.searchKey)) {
-            if use() { await model.search() }
-        }
-        .task(id: Key(source: source?.id, value: model.awaiting)) {
-            if use() { await model.askForCounterparts() }
+        .task(id: Key(source: source?.id, model: ObjectIdentifier(model))) {
+            if use() { await model.keepAsking() }
         }
     }
 
