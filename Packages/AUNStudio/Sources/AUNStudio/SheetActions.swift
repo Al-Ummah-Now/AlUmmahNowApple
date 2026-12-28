@@ -28,6 +28,8 @@ private struct SheetActions<Action: View>: ViewModifier {
                     action.keyboardShortcut(.defaultAction)
                 }
                 .padding().fanousMaterial(.card)
+                // The card's edge lets through what is behind it: the form's text.
+                .background(Fanous.background)
             }
         #else
             content.toolbar {
