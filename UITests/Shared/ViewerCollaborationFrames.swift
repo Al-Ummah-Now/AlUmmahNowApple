@@ -48,6 +48,18 @@ enum ViewerCollaborationFrames {
         XCTAssertTrue(element(app, identifier).waitForExistence(timeout: 30), "\(identifier)\n\(app.debugDescription)")
     }
 
+    /// The names on a card. The Mac reads a card as one button, so there they are part of the card's own label.
+    private static func cardCredit(_ app: XCUIApplication, _ language: String) -> XCUIElement {
+        #if os(macOS)
+            let more = language == "ar" ? "أخر" : " more"
+            return app.buttons.matching(
+                NSPredicate(format: "identifier BEGINSWITH 'video-card-' AND label CONTAINS %@", more)
+            ).firstMatch
+        #else
+            return element(app, "card-credit")
+        #endif
+    }
+
     private static func openWatch(_ frames: Frames, _ id: String, _ extra: [String] = on) -> XCUIApplication {
         frames.launch(["-AUNOpenVideo", id, "-AUNWatchWindowHeight", "800"] + extra)
     }
@@ -119,7 +131,7 @@ enum ViewerCollaborationFrames {
 
     private static func cards(_ frames: Frames) {
         let app = frames.launch(on + ["-AUNReviewDestination", "search", "-AUNReviewQuery", "a", "-AUNWindowHeight", "850"])
-        waitFor(app, "card-credit")
+        XCTAssertTrue(cardCredit(app, frames.language).waitForExistence(timeout: 30), app.debugDescription)
         frames.shoot(app, 7, "cards")
         app.terminate()
         let home = frames.launch(on + ["-AUNWindowHeight", "882"])
@@ -128,7 +140,7 @@ enum ViewerCollaborationFrames {
             for _ in 0..<2 { XCUIRemote.shared.press(.down) }
         #else
             waitFor(home, "home-hero")
-            for _ in 0..<3 where !element(home, "card-credit").isHittable { scroll(home) }
+            for _ in 0..<3 where !cardCredit(home, frames.language).isHittable { scroll(home) }
         #endif
         frames.shoot(home, 8, "home")
         home.terminate()
@@ -186,9 +198,10 @@ enum ViewerCollaborationFrames {
             waitFor(app, "watch-channel-link")
             reveal(app, "watch-channel-link")
         #endif
-        for identifier in ["watch-credit", "watch-credit-open", "card-credit"] {
+        for identifier in ["watch-credit", "watch-credit-open"] {
             XCTAssertFalse(element(app, identifier).exists, identifier)
         }
+        XCTAssertFalse(cardCredit(app, frames.language).exists)
         frames.shoot(app, 14, "off")
         app.terminate()
     }

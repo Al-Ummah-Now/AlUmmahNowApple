@@ -3641,7 +3641,7 @@
 "studio.collab.remove" = "إزالة";
 "studio.collab.removeTitle" = "إزالة %@ من هذا المرئي؟";
 "studio.collab.removeBody" = "يختفي المرئي من صفحتها ولا يرى المشاهدون اسمها عليه. لإعادتها تدعوها من جديد.";
-"studio.collab.fieldHelp" = "تصل إلى كل قناة دعوة، ويظهر اسمها على المرئي بعد قبولها.";
+"studio.collab.fieldHelp" = "اذكر قنوات أخرى على هذا المرئي. تصل إلى كل قناة دعوة، ويظهر اسمها بعد قبولها. قناتك وحدها تستطيع تعديل المرئي.";
 "studio.collab.tab" = "التعاون";
 "studio.collab.invitations" = "الدعوات";
 "studio.collab.joined" = "مرئيات شاركت فيها";

@@ -200,11 +200,13 @@ private struct CollaboratorRowView: View {
                 handle
                 CollaboratorIdentity(channel: row.channel, isFaded: !row.state.holdsPlace).layoutPriority(-1)
                 Spacer(minLength: 0)
-                if isWide { state.fixedSize() }
+                if isWide { HStack(spacing: FanousScale.spacingMd) { state }.fixedSize() }
                 menu
             }
             if !isWide {
-                FlowLayout { state }.padding(.leading, 24 + FanousScale.spacingSm)
+                // The chip and the switch wrap as two items, each whole: together they were measured short and cut.
+                FlowLayout(spacing: FanousScale.spacingMd, lineSpacing: FanousScale.spacingSm) { state }
+                    .padding(.leading, 24 + FanousScale.spacingSm)
             }
             if row.state == .refused || row.state.canInviteAgain {
                 Text(l10n("studio.collab.stateHelp.\(row.state.rawValue)")).fanousFont(.caption)
@@ -232,8 +234,9 @@ private struct CollaboratorRowView: View {
             .accessibilityAction(named: l10n("studio.collab.moveDown")) { model.move(row.id, by: 1) }
     }
 
-    private var state: some View {
-        HStack(spacing: FanousScale.spacingMd) {
+    @ViewBuilder private var state: some View {
+        let whole = !dynamicTypeSize.isAccessibilitySize
+        Group {
             CollaboratorStateChip(state: row.state)
             if row.state.holdsPlace {
                 HStack(spacing: FanousScale.spacingSm) {
@@ -260,6 +263,7 @@ private struct CollaboratorRowView: View {
                     .accessibilityIdentifier("collab-remove-\(row.id)")
             }
         }
+        .fixedSize(horizontal: whole, vertical: true)
     }
 
     private var menu: some View {

@@ -339,7 +339,6 @@ private struct CreditedChannelRows: View {
                     ChannelNames(channels: model.channels)
                     Image(systemName: l10n.language.isRTL ? "chevron.left" : "chevron.right").imageScale(.small)
                 }
-                .frame(maxWidth: 900)
                 .fixedSize(horizontal: false, vertical: true)
             }
             .buttonStyle(FanousButtonStyle(.secondary, textRole: .tvBody))
