@@ -317,12 +317,15 @@ final class TagFieldModel {
             guard try await poll(new, source, lookup) else { return }
             isAnswered = true
         } catch {
-            guard !Task.isCancelled, lookup == lookups else { return }
-            if Self.isMissing(error) { offersVideoTags = false }
-            // Nothing came for this text: what is there is from the one before it.
-            if repeats == 0 { foundInVideo = [] }
-            isAnswered = true
+            if !Task.isCancelled, lookup == lookups { stopLooking(after: error) }
         }
+    }
+
+    private func stopLooking(after error: any Error) {
+        if Self.isMissing(error) { offersVideoTags = false }
+        // Nothing came for this text: what is there is from the one before it.
+        if repeats == 0 { foundInVideo = [] }
+        isAnswered = true
     }
 
     /// Asks until the server has no more to come, or a minute is over. False when another lookup took its place.
