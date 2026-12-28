@@ -22,7 +22,7 @@ final class StudioNativeSectionsTests: XCTestCase {
     }
 
     @MainActor
-    private func launch(_ section: String, _ language: String, _ theme: String, extra: [String] = []) -> XCUIApplication {
+    func launch(_ section: String, _ language: String, _ theme: String, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
             [
@@ -34,7 +34,7 @@ final class StudioNativeSectionsTests: XCTestCase {
     }
 
     @MainActor
-    private func keep(_ app: XCUIApplication, _ name: String) {
+    func keep(_ app: XCUIApplication, _ name: String) {
         // Where the runner may not capture the screen, the fixture app saves its own windows (⌃⌥⌘S).
         if ProcessInfo.processInfo.environment["AUN_LOCAL_SNAPSHOTS"] != nil {
             app.typeKey("s", modifierFlags: [.control, .option, .command])
@@ -48,7 +48,7 @@ final class StudioNativeSectionsTests: XCTestCase {
     }
 
     @MainActor
-    private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
+    func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
@@ -86,7 +86,7 @@ final class StudioNativeSectionsTests: XCTestCase {
     /// Scrolls the form until `target` is on screen; the CI runner's window is shorter than a desktop one. The
     /// scroll lands in the middle of the window, in the target's column, so the sidebar list is never the one moved.
     @MainActor
-    private func reveal(_ target: XCUIElement, in app: XCUIApplication) {
+    func reveal(_ target: XCUIElement, in app: XCUIApplication) {
         let window = app.windows.firstMatch
         let frame = window.frame
         guard frame.width > 0, frame.height > 0 else { return }
@@ -102,69 +102,6 @@ final class StudioNativeSectionsTests: XCTestCase {
             ) { _ in }
             point.scroll(byDeltaX: 0, deltaY: delta)
             Thread.sleep(forTimeInterval: 0.3)
-        }
-    }
-
-    @MainActor
-    func testCaptionsInEveryLanguageAndTheme() {
-        for language in ["en", "ar"] {
-            for theme in ["dark", "light"] {
-                let app = launch("captions", language, theme)
-                XCTAssertTrue(element(app, "draft-ar").waitForExistence(timeout: 30))
-                XCTAssertTrue(element(app, "captions-minutes").waitForExistence(timeout: 10))
-                keep(app, "captions-\(language)-\(theme)")
-                app.terminate()
-            }
-        }
-    }
-
-    /// A job waiting for the site's caption budget says only "Waiting to start": people are never told about site limits.
-    @MainActor
-    func testACaptionJobWaitingForTheSiteOnlyWaitsToStart() {
-        for (language, waiting) in [("en", "Waiting to start"), ("ar", "في انتظار البدء")] {
-            let app = launch("captions", language, "dark", extra: ["-AUNFixtureCaptionsWaiting", "YES"])
-            let start = element(app, "captions-transcribe-server")
-            XCTAssertTrue(start.waitForExistence(timeout: 30))
-            reveal(start, in: app)
-            start.click()
-            let cancel = element(app, "job-cancel-fixture-job-1")
-            XCTAssertTrue(cancel.waitForExistence(timeout: 10))
-            let step = app.staticTexts.matching(
-                NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", waiting, waiting)
-            ).firstMatch
-            XCTAssertTrue(step.waitForExistence(timeout: 10))
-            reveal(cancel, in: app)
-            keep(app, "captions-waiting-\(language)-dark")
-            app.terminate()
-        }
-    }
-
-    @MainActor
-    func testCaptionEditorInArabic() {
-        for theme in ["dark", "light"] {
-            let app = launch("captions", "ar", theme)
-            let edit = element(app, "draft-edit-ar")
-            XCTAssertTrue(edit.waitForExistence(timeout: 30))
-            edit.click()
-            XCTAssertTrue(element(app, "cue-c1").waitForExistence(timeout: 20))
-            element(app, "cue-c2").click()
-            element(app, "nudge-start-later").click()
-            XCTAssertTrue(element(app, "editor-undo").isEnabled)
-            keep(app, "caption-editor-ar-\(theme)")
-            app.terminate()
-        }
-    }
-
-    @MainActor
-    func testOnDeviceTranscriptionSheet() {
-        for language in ["en", "ar"] {
-            let app = launch("captions", language, "dark")
-            let device = element(app, "captions-transcribe-device")
-            XCTAssertTrue(device.waitForExistence(timeout: 30))
-            device.click()
-            XCTAssertTrue(element(app, "ondevice-model").waitForExistence(timeout: 10))
-            keep(app, "ondevice-\(language)-dark")
-            app.terminate()
         }
     }
 

@@ -1,9 +1,8 @@
 import Foundation
 
-/// Caption drafts, the brand kit and assets that fixture actions change.
+/// Caption versions, the brand kit and assets that fixture actions change.
 actor FixtureMediaStore {
-    var drafts: [String: CaptionDraft] = [:]
-    var jobs: [CaptionJob] = []
+    var captions = FixtureCaptions()
     var kit = BrandKit(name: BrandKit.Name(en: AppBrand.current.name.en, ar: AppBrand.current.name.ar), logo: "a1b2c3d4e5f60001")
     var assets: [StudioAsset]
 
@@ -23,86 +22,9 @@ actor FixtureMediaStore {
                 contentType: "audio/mpeg", bytes: 640_000,
                 createdAt: Date(timeIntervalSince1970: 1_793_800_000)),
         ]
-        let arabic = [
-            ("بسم الله، نبدأ اليوم بتفسير سورة الكهف.", 0, 3_200),
-            ("وهي سورة مكية، عدد آياتها مئة وعشر آيات.", 3_200, 7_000),
-            ("نقرأ أولًا الآيات الأولى منها.", 7_000, 9_800),
-        ]
-        var cues = arabic.enumerated().map { index, item in
-            CaptionCue(id: "c\(index + 1)", startMs: item.1, endMs: item.2, segments: [.speech(item.0)])
-        }
-        cues.append(
-            CaptionCue(
-                id: "c4", startMs: 9_800, endMs: 15_000,
-                segments: [.quran(CaptionQuranSegment(range: "18:1:1-18:1:12", status: "confirmed"))]))
-        drafts["ar"] = CaptionDraft(
-            summary: CaptionDraftSummary(
-                language: "ar", version: 3, origin: .onDevice, edited: true, cueCount: cues.count, pendingQuran: 1,
-                updatedAt: Date(timeIntervalSince1970: 1_794_100_000)),
-            cues: cues)
-        let english = [
-            ("In the name of Allah, today we begin the tafsir of Surah Al-Kahf.", 0, 3_200),
-            ("It is a Makki surah of one hundred and ten ayat.", 3_200, 7_000),
-        ]
-        let enCues = english.enumerated().map { index, item in
-            CaptionCue(id: "c\(index + 1)", startMs: item.1, endMs: item.2, segments: [.speech(item.0)])
-        }
-        drafts["en"] = CaptionDraft(
-            summary: CaptionDraftSummary(
-                language: "en", version: 2, origin: .translation, cueCount: enCues.count,
-                updatedAt: Date(timeIntervalSince1970: 1_794_050_000), publishedVersion: 2,
-                publishedAt: Date(timeIntervalSince1970: 1_794_060_000), track: .machine),
-            cues: enCues)
     }
 
-    func list() -> CaptionDraftList {
-        CaptionDraftList(drafts: drafts.values.map(\.summary).sorted { $0.language < $1.language })
-    }
-
-    func draft(_ language: String) throws -> CaptionDraft {
-        guard let draft = drafts[language] else { throw CoreError.notFound }
-        return draft
-    }
-
-    func save(_ language: String, base: Int, cues: [CaptionCue]) throws -> CaptionDraftSummary {
-        guard var draft = drafts[language] else { throw CoreError.notFound }
-        guard draft.summary.version == base else { throw CoreError.conflict("draft_conflict") }
-        draft.cues = CueEditing.forSaving(cues)
-        draft.summary.version += 1
-        draft.summary.edited = true
-        draft.summary.cueCount = draft.cues.count
-        draft.summary.updatedAt = Date()
-        drafts[language] = draft
-        return draft.summary
-    }
-
-    func publish(_ language: String, base: Int) throws -> CaptionDraftSummary {
-        guard var draft = drafts[language] else { throw CoreError.notFound }
-        guard draft.summary.version == base else { throw CoreError.conflict("draft_conflict") }
-        draft.summary.publishedVersion = base
-        draft.summary.publishedAt = Date()
-        draft.summary.track = .machine
-        drafts[language] = draft
-        return draft.summary
-    }
-
-    func delete(_ language: String) { drafts[language] = nil }
-
-    /// `-AUNFixtureCaptionsWaiting YES`: a new job waits for the site's caption budget instead of running.
-    func start(_ language: String) -> CaptionJob {
-        let waits = UserDefaults.standard.bool(forKey: "AUNFixtureCaptionsWaiting")
-        let job = CaptionJob(
-            id: "fixture-job-\(jobs.count + 1)", language: language, status: waits ? .waitingBudget : .transcribing,
-            progress: waits ? nil : .init(done: 2, total: 9), minutesReserved: 12, createdAt: Date())
-        jobs.insert(job, at: 0)
-        return job
-    }
-
-    func cancel(_ id: String) throws -> CaptionJob {
-        guard let index = jobs.firstIndex(where: { $0.id == id }) else { throw CoreError.notFound }
-        jobs[index].status = .cancelled
-        return jobs[index]
-    }
+    func change<T: Sendable>(_ change: @Sendable (inout FixtureCaptions) throws -> T) rethrows -> T { try change(&captions) }
 
     func setKit(_ kit: BrandKit) { self.kit = kit }
 
@@ -124,54 +46,74 @@ actor FixtureMediaStore {
 }
 
 extension FixtureStudioService: CaptionsServicing, InstitutionServicing, InsightsServicing, RenditionsServicing {
-    public func captionDrafts(videoID: String, channelID: String?) async throws -> CaptionDraftList { await media.list() }
-
-    public func captionDraft(videoID: String, language: String, channelID: String?) async throws -> CaptionDraft {
-        try await media.draft(language)
+    public func captionVersions(videoID: String, channelID: String?) async throws -> CaptionVersionList {
+        await media.captions.list()
     }
 
-    public func saveCaptionDraft(
-        videoID: String, language: String, baseVersion: Int, cues: [CaptionCue], channelID: String?
-    ) async throws -> CaptionDraftSummary {
+    public func captionVersion(videoID: String, id: String, channelID: String?) async throws -> CaptionVersionText {
+        try await media.captions.text(id)
+    }
+
+    public func saveCaptionVersion(
+        videoID: String, id: String, baseVersion: Int, cues: [CaptionCue], channelID: String?
+    ) async throws -> CaptionVersion {
         try refuseWrites()
-        return try await media.save(language, base: baseVersion, cues: cues)
+        return try await media.change { try $0.save(id, base: baseVersion, cues: cues) }
     }
 
-    public func deleteCaptionDraft(videoID: String, language: String, channelID: String?) async throws {
+    public func deleteCaptionVersion(videoID: String, id: String, channelID: String?) async throws {
         try refuseWrites()
-        await media.delete(language)
+        try await media.change { try $0.delete(id) }
     }
 
-    public func publishCaptionDraft(
-        videoID: String, language: String, baseVersion: Int, replaceUpload: Bool, channelID: String?
-    ) async throws -> CaptionDraftSummary {
+    public func publishCaptionVersion(
+        videoID: String, id: String, baseVersion: Int, channelID: String?
+    ) async throws -> CaptionVersion {
         try refuseWrites()
-        return try await media.publish(language, base: baseVersion)
+        return try await media.change { try $0.publish(id, base: baseVersion) }
     }
 
-    public func captionJobs(videoID: String, channelID: String?) async throws -> [CaptionJob] { await media.jobs }
+    public func unpublishCaptionVersion(videoID: String, id: String, channelID: String?) async throws -> CaptionVersion {
+        try refuseWrites()
+        return try await media.change { try $0.unpublish(id) }
+    }
 
-    public func startCaptionJob(videoID: String, language: String, replace: Bool, channelID: String?) async throws
+    public func downloadCaptionVersion(
+        videoID: String, id: String, format: CaptionFileFormat, channelID: String?
+    ) async throws -> Data { try await media.captions.file(id, format) }
+
+    public func captionJobs(videoID: String, channelID: String?) async throws -> [CaptionJob] { await media.captions.jobs }
+
+    public func startCaptionJob(videoID: String, language: String, requestID: UUID, channelID: String?) async throws
         -> CaptionJob
     {
         try refuseWrites()
-        return await media.start(language)
+        return await media.change { $0.start(language, request: requestID) }
+    }
+
+    public func startCaptionTranslations(
+        videoID: String, source: CaptionVersion, languages: [String], requestID: UUID, channelID: String?
+    ) async throws -> [CaptionJob] {
+        try refuseWrites()
+        return await media.change { $0.translate(from: source, into: languages, request: requestID) }
     }
 
     public func cancelCaptionJob(videoID: String, jobID: String, channelID: String?) async throws -> CaptionJob {
-        try await media.cancel(jobID)
+        try await media.change { try $0.cancel(jobID) }
     }
 
     public func captionMinutes(videoID: String, channelID: String?) async throws -> CaptionMinutes {
         CaptionMinutes(
             monthLimit: 300, monthUsed: 84, remaining: 216, resetsAt: Date(timeIntervalSince1970: 1_796_083_200),
-            minutesNeeded: 12)
+            minutesNeeded: 12,
+            translation: CaptionTranslationChoices(languages: ["ar", "en", "fr", "ur", "tr"], maxLanguages: 5, existing: ["en"]))
     }
 
     public func submitOnDeviceTranscript(
         videoID: String, language: String, transcript: OnDeviceTranscript, channelID: String?
     ) async throws -> Int {
         try refuseWrites()
+        await media.change { $0.submit(transcript, language: language) }
         return transcript.segments.count
     }
 

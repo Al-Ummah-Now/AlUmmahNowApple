@@ -98,6 +98,19 @@ struct VideoEditView: View {
                     TagField(model: tags, label: l10n("studio.upload.tags"), identifier: "edit-tags")
                 }
                 .studioRows()
+                #if os(iOS)
+                    // The Mac has a Captions section in its sidebar.
+                    Section {
+                        NavigationLink(l10n("studio.captions.title")) {
+                            CaptionsPanel(services: model.services, channelID: model.channelID, video: video)
+                                .fanousPage()
+                                .navigationTitle(l10n("studio.captions.title"))
+                                .navigationBarTitleDisplayMode(.inline)
+                        }
+                        .accessibilityIdentifier("edit-captions")
+                    }
+                    .studioRows()
+                #endif
                 if model.showsStats() {
                     Section {
                         VideoStatsView(services: model.services, videoID: video.id, onFeatureOff: model.onStatsOff)

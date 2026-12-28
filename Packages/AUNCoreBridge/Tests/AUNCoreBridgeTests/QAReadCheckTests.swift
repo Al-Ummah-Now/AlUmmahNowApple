@@ -244,15 +244,15 @@ struct QAReadCheckTests {
         await read("NativeStudioService.retention") { try await studio.retention(videoID: video, period: period) }
         await list("NativeStudioService.captionJobs") { try await studio.captionJobs(videoID: video, channelID: channel) }
         await read("NativeStudioService.captionMinutes") { try await studio.captionMinutes(videoID: video, channelID: channel) }
-        let drafts = await list("NativeStudioService.captionDrafts") {
-            try await studio.captionDrafts(videoID: video, channelID: channel).drafts
+        let versions = await list("NativeStudioService.captionVersions") {
+            try await studio.captionVersions(videoID: video, channelID: channel).versions
         }
-        if let draft = drafts?.first {
-            await list("NativeStudioService.captionDraft") {
-                try await studio.captionDraft(videoID: video, language: draft.language, channelID: channel).cues
+        if let version = versions?.first(where: { $0.state == .ready }) {
+            await list("NativeStudioService.captionVersion") {
+                try await studio.captionVersion(videoID: video, id: version.id, channelID: channel).cues
             }
         } else {
-            await reads.leaveOut("NativeStudioService.captionDraft")
+            await reads.leaveOut("NativeStudioService.captionVersion")
         }
     }
 

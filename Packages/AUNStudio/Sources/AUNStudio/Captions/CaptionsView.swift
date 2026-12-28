@@ -2,7 +2,7 @@ import AUNCoreBridge
 import AUNDesign
 import SwiftUI
 
-/// Paginated, filterable video list for the Captions sidebar so channels with >50 videos or unpublished drafts can be reached.
+/// Paginated, filterable video list for the Captions sidebar so channels with >50 videos or unpublished videos can be reached.
 @MainActor @Observable
 final class CaptionsVideoListModel {
     static let statuses: [StudioStatus] = [.published, .scheduled, .drafts, .processing, .inReview]
@@ -89,7 +89,7 @@ final class CaptionsVideoListModel {
     }
 }
 
-/// Captions: pick a video of the channel, then its drafts, transcription and the cue editor.
+/// Captions: pick a video of the channel, then its versions, transcription, translation and the cue editor.
 struct CaptionsView: View {
     @Environment(\.l10n) private var l10n
     let services: StudioServices
@@ -191,20 +191,22 @@ func languageName(_ code: String, _ l10n: L10n) -> String {
     return l10n.language.locale.localizedString(forLanguageCode: code) ?? code
 }
 
-/// One video's caption drafts, jobs and minutes.
+/// One video's caption versions, what makes new ones, and the caption minutes. On iPhone and iPad it is a page of the
+/// video's edit sheet; on the Mac it stands beside the video list.
 struct CaptionsPanel: View {
     @Environment(\.l10n) private var l10n
     @State private var model: CaptionsModel
-    @State private var editing: String?
-    @State private var deleting: CaptionDraftSummary?
-    @State private var cancelling: CaptionJob?
+    @State private var editing: CaptionVersion?
+    @State private var translating: CaptionVersion?
     @State private var onDevice = false
     @State private var language: String
     let video: StudioVideo
 
     init(services: StudioServices, channelID: String, video: StudioVideo) {
         self.video = video
-        _model = State(initialValue: CaptionsModel(videoID: video.id, channelID: channelID, services: services))
+        _model = State(
+            initialValue: CaptionsModel(
+                videoID: video.id, channelID: channelID, videoLanguage: video.language, services: services))
         _language = State(initialValue: video.language ?? "ar")
     }
 
@@ -217,8 +219,7 @@ struct CaptionsPanel: View {
                 case .loading: ThemeLoader().frame(maxWidth: .infinity, minHeight: 200)
                 case .failed: ErrorStateView { Task { await model.refresh() } }
                 case .loaded:
-                    drafts
-                    if !model.jobs.filter(\.isActive).isEmpty || !model.list.claims.isEmpty { activity }
+                    CaptionVersionsSection(model: model, editing: $editing, translating: $translating)
                     create
                 }
             }
@@ -228,172 +229,23 @@ struct CaptionsPanel: View {
         }
         .task(id: model.isWorking) { await model.poll() }
         .overlay(alignment: .bottom) { MessageBanner(message: $model.message) }
-        .sheet(item: Binding(get: { editing.map(EditingLanguage.init) }, set: { editing = $0?.id })) { item in
-            CaptionEditorView(
-                model: CaptionEditorModel(
-                    videoID: model.videoID, channelID: model.channelID, language: item.id, services: model.services)
-            ) {
-                Task { await model.refresh() }
-            }
-        }
+        #if os(iOS)
+            .fullScreenCover(item: $editing) { editor($0) }
+        #else
+            .sheet(item: $editing) { editor($0) }
+        #endif
         .sheet(isPresented: $onDevice) {
             OnDeviceTranscribeView(captions: model, language: language)
         }
-        .sheet(item: $deleting) { draft in
-            ConfirmSheet(
-                title: l10n("studio.captions.deleteTitle"), message: l10n("studio.captions.deleteBody"),
-                actionTitle: l10n("studio.captions.deleteDraft")
-            ) { Task { await model.delete(draft) } }
-        }
-        .sheet(item: $cancelling) { job in
-            ConfirmSheet(
-                title: l10n("studio.captions.jobs.cancelTitle"), message: l10n("studio.captions.jobs.cancelBody"),
-                actionTitle: l10n("studio.captions.jobs.cancelConfirm")
-            ) { Task { await model.cancel(job) } }
-        }
-        .sheet(item: $model.pendingReplace) { pending in replaceSheet(pending) }
+        .sheet(item: $translating) { CaptionTranslateView(captions: model, source: $0) }
     }
 
-    private struct EditingLanguage: Identifiable { let id: String }
-
-    @ViewBuilder private func replaceSheet(_ pending: CaptionsModel.PendingReplace) -> some View {
-        switch pending {
-        case .transcribe(let language):
-            ConfirmSheet(
-                title: l10n("studio.captions.jobs.replaceTitle"),
-                message: l10n("studio.captions.jobs.replaceBody", languageName(language, l10n)),
-                actionTitle: l10n("studio.captions.replace")
-            ) { Task { await model.transcribe(language: language, replace: true) } }
-        case .publish(let language, let version):
-            ConfirmSheet(
-                title: l10n("studio.captions.replaceUploadTitle"),
-                message: l10n("studio.captions.replaceUploadBody", languageName(language, l10n)),
-                actionTitle: l10n("studio.captions.replace")
-            ) {
-                if let draft = model.list.drafts.first(where: { $0.language == language && $0.version == version }) {
-                    Task { await model.publish(draft, replaceUpload: true) }
-                }
-            }
-        }
-    }
-
-    // MARK: Drafts
-
-    private var drafts: some View {
-        VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-            Text(l10n("studio.captions.draftsTitle")).fanousFont(.headline).foregroundStyle(Fanous.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            Text(l10n("studio.captions.draftsHint")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-            if model.list.drafts.isEmpty {
-                Text(l10n("studio.captions.noDrafts")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
-                    .padding(.vertical, FanousScale.spacingSm)
-            }
-            ForEach(model.list.drafts) { draft in draftRow(draft) }
-        }
-    }
-
-    private func draftRow(_ draft: CaptionDraftSummary) -> some View {
-        HStack(alignment: .top, spacing: FanousScale.spacingMd) {
-            VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-                HStack(spacing: FanousScale.spacingSm) {
-                    Text(languageName(draft.language, l10n)).fanousFont(.label).foregroundStyle(Fanous.textPrimary)
-                    CaptionStatusBadge(text: l10n(statusKey(draft)), emphasised: draft.isPublished && !draft.isOutdated)
-                }
-                if let origin = draft.origin {
-                    Text(l10n("studio.captions.origin.\(origin.rawValue)")).fanousFont(.caption)
-                        .foregroundStyle(Fanous.textSecondary)
-                        .accessibilityIdentifier("draft-origin-\(draft.language)")
-                }
-                Text(DisplayFormat.counted(draft.cueCount, "studio.captions.cues", l10n))
-                    .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                if draft.pendingQuran > 0 {
-                    Text(l10n("studio.captions.quranPending", DisplayFormat.number(draft.pendingQuran, l10n.language)))
-                        .fanousFont(.caption).foregroundStyle(Fanous.accent)
-                }
-            }
-            Spacer(minLength: FanousScale.spacingMd)
-            Button(l10n("studio.captions.edit")) { editing = draft.language }
-                .buttonStyle(FanousButtonStyle(.secondary))
-                .accessibilityIdentifier("draft-edit-\(draft.language)")
-            Button(l10n("studio.captions.publish")) { Task { await model.publish(draft) } }
-                .buttonStyle(FanousButtonStyle(.primary))
-                .disabled(model.busy || (draft.isPublished && !draft.isOutdated))
-                .accessibilityIdentifier("draft-publish-\(draft.language)")
-            Button {
-                deleting = draft
-            } label: {
-                Image(systemName: "trash")
-            }
-            .buttonStyle(FanousIconButtonStyle())
-            .accessibilityLabel(l10n("studio.captions.deleteDraft"))
-            .accessibilityIdentifier("draft-delete-\(draft.language)")
-        }
-        .padding(FanousScale.spacingMd)
-        .fanousMaterial(.card) { .rounded($0.md) }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("draft-\(draft.language)")
-    }
-
-    private func statusKey(_ draft: CaptionDraftSummary) -> String {
-        if draft.isOutdated { return "studio.captions.status.outdated" }
-        return draft.isPublished ? "studio.captions.status.published" : "studio.captions.status.draft"
-    }
-
-    // MARK: Activity
-
-    private var activity: some View {
-        VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-            ForEach(model.jobs.filter(\.isActive)) { job in
-                HStack {
-                    ProgressView(value: job.progress.map { Double($0.done) / Double(max($0.total, 1)) })
-                        .frame(width: 120)
-                        .accessibilityHidden(true)
-                    Text(l10n("studio.captions.jobs.chip", languageName(job.language, l10n), stepText(job)))
-                        .fanousFont(.body).foregroundStyle(Fanous.textPrimary)
-                    Spacer()
-                    if job.status != .postprocessing {
-                        Button(l10n("studio.captions.jobs.cancel")) { cancelling = job }
-                            .buttonStyle(FanousButtonStyle(.ghost))
-                            .accessibilityIdentifier("job-cancel-\(job.id)")
-                    }
-                }
-                // Not combined: that turns the whole row into one Cancel button.
-                .accessibilityElement(children: .contain)
-            }
-            ForEach(model.list.claims, id: \.language) { claim in
-                Text(
-                    claim.status == .queued
-                        ? l10n("studio.captions.preparing", languageName(claim.language, l10n))
-                        : l10n("studio.captions.claimFailed")
-                )
-                .fanousFont(.body).foregroundStyle(claim.status == .failed ? Fanous.errorText : Fanous.textSecondary)
-            }
-        }
-        .padding(FanousScale.spacingMd)
-        .fanousMaterial(.card) { .rounded($0.md) }
-        // A container of its own, or its identifier replaces the ones inside it.
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("captions-activity")
-    }
-
-    private func stepText(_ job: CaptionJob) -> String {
-        let format = { (value: Int) in DisplayFormat.number(value, l10n.language) }
-        switch job.status {
-        case .transcribing:
-            if let progress = job.progress, progress.total > 0 {
-                return l10n("studio.captions.jobs.step.transcribing", format(progress.done), format(progress.total))
-            }
-            return l10n("studio.captions.jobs.step.transcribingStart")
-        default: return l10n(Self.stepKey(job.status))
-        }
-    }
-
-    /// A job waiting for the site's caption budget reads like any queued one: people are never told about site limits.
-    nonisolated static func stepKey(_ status: CaptionJob.Status) -> String {
-        switch status {
-        case .extracting: "studio.captions.jobs.step.extracting"
-        case .postprocessing: "studio.captions.jobs.step.postprocessing"
-        default: "studio.captions.jobs.step.queued"
+    private func editor(_ version: CaptionVersion) -> some View {
+        CaptionEditorView(
+            model: CaptionEditorModel(
+                videoID: model.videoID, channelID: model.channelID, version: version, services: model.services)
+        ) {
+            Task { await model.refresh() }
         }
     }
 
@@ -411,34 +263,55 @@ struct CaptionsPanel: View {
             .frame(maxWidth: 360)
             .accessibilityIdentifier("captions-language")
             if let minutes = model.minutes { MinutesMeter(minutes: minutes) }
-            HStack(spacing: FanousScale.spacingMd) {
-                VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-                    Button(l10n("studio.captions.jobs.server")) { Task { await model.transcribe(language: language) } }
-                        .buttonStyle(FanousButtonStyle(.primary))
-                        .disabled(model.busy || !(model.minutes?.canStart ?? true) || model.minutes?.minutesNeeded == nil)
-                        .accessibilityIdentifier("captions-transcribe-server")
-                    if let note = costNote { Text(note).fanousFont(.caption).foregroundStyle(Fanous.textSecondary) }
-                }
-                if model.services.transcription?.isAvailable == true {
-                    VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-                        Button(l10n("studio.captions.onDevice.action")) { onDevice = true }
-                            .buttonStyle(FanousButtonStyle(.secondary))
-                            .accessibilityIdentifier("captions-transcribe-device")
-                        Text(l10n("studio.captions.onDevice.hint")).fanousFont(.caption)
-                            .foregroundStyle(Fanous.textSecondary)
-                    }
-                }
+            // Side by side where they fit, else one under the other.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: FanousScale.spacingLg) { ways }
+                VStack(alignment: .leading, spacing: FanousScale.spacingMd) { ways }
             }
         }
         .padding(FanousScale.spacingLg)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .fanousMaterial(.card) { .rounded($0.lg) }
+    }
+
+    @ViewBuilder private var ways: some View {
+        VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
+            Button(l10n("studio.captions.jobs.server")) { Task { await model.transcribe(language: language) } }
+                .buttonStyle(FanousButtonStyle(.primary))
+                .disabled(model.busy || !(model.minutes?.canStart ?? true) || model.minutes?.minutesNeeded == nil)
+                .accessibilityIdentifier("captions-transcribe-server")
+            if let note = costNote { way(note) }
+        }
+        if model.services.transcription?.isAvailable == true {
+            VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
+                Button(l10n("studio.captions.onDevice.action")) { onDevice = true }
+                    .buttonStyle(FanousButtonStyle(.secondary))
+                    .accessibilityIdentifier("captions-transcribe-device")
+                way(l10n("studio.captions.onDevice.hint"))
+            }
+        }
+        if model.canTranslate {
+            VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
+                Button(l10n("studio.captions.translate.action")) { translating = model.defaultSource }
+                    .buttonStyle(FanousButtonStyle(.secondary))
+                    .accessibilityIdentifier("captions-translate")
+                way(l10n("studio.captions.translate.hint"))
+            }
+        }
+    }
+
+    private func way(_ note: String) -> some View {
+        Text(note).fanousFont(.caption).foregroundStyle(Fanous.textSecondary).fixedSize(horizontal: false, vertical: true)
     }
 
     private var costNote: String? { model.minutes.flatMap { Self.costNote($0, l10n) } }
 
-    /// What transcribing takes, or why it can't start; `nil` when nothing is left (the meter says so).
-    nonisolated static func costNote(_ minutes: CaptionMinutes, _ l10n: L10n) -> String? {
-        guard let needed = minutes.minutesNeeded else { return l10n("studio.captions.jobs.notReady") }
+    /// What a run takes, or why it can't start; `nil` when nothing is left (the meter says so). A translation takes the
+    /// video's length once per language.
+    nonisolated static func costNote(_ minutes: CaptionMinutes, languages: Int = 1, _ l10n: L10n) -> String? {
+        guard let needed = minutes.minutesNeeded.map({ $0 * Double(languages) }) else {
+            return l10n("studio.captions.jobs.notReady")
+        }
         if minutes.hasNoPlan { return l10n("studio.captions.jobs.noPlan") }
         if minutes.unlimited { return l10n("studio.captions.jobs.costUnlimited", l10n.minutes(needed, .caption)) }
         let remaining = minutes.remaining ?? 0
@@ -479,7 +352,7 @@ extension L10n {
     }
 }
 
-/// Draft, Published or Edited since publishing.
+/// A version's state in a word or two.
 struct CaptionStatusBadge: View {
     let text: String
     let emphasised: Bool

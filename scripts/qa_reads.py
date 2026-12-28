@@ -43,12 +43,13 @@ NOT_CHECKED = {
         "NativeStudioService":
             "acceptCreatorTerms acceptInvite addAsset addToPlaylist addToPlaylists bulkSchedule bulkUpdate cancelCaptionJob "
             "cancelInvite cancelRenditions changeRole completeRenditions completeUpload createChannel createLiveStream "
-            "createRenditions declineInvite deleteAsset deleteCaptionDraft deleteLiveStream deleteVideos endLiveStream "
-            "hideCommentAuthor initiateUpload invite moderateHeldComment publishCaptionDraft publishNow purgeVideos "
+            "createRenditions declineInvite deleteAsset deleteCaptionVersion deleteLiveStream deleteVideos endLiveStream "
+            "hideCommentAuthor initiateUpload invite moderateHeldComment publishCaptionVersion publishNow purgeVideos "
             "putRenditionFile removeMember reportHeldComment reportUploadFailure reprocessVideo restoreVideos "
-            "saveBrandKit saveCaptionDraft schedule sendLiveChat setLanguage startCaptionJob startLiveStream "
-            "submitOnDeviceTranscript updateLiveStream updateVideo",
-        "NativeSubscriptionFeed": "markAllVisited markVisited resubscribe unsubscribe",
+            "saveBrandKit saveCaptionVersion schedule sendLiveChat setLanguage startCaptionJob "
+            "startCaptionTranslations startLiveStream "
+            "submitOnDeviceTranscript unpublishCaptionVersion updateLiveStream updateVideo",
+         "NativeSubscriptionFeed": "markAllVisited markVisited resubscribe unsubscribe",
         "NativeTUSUploadEngine": "*", "TUSTransfer": "*",
         "NativeVideosProfileService": "create",
         "NativeAttestationService": "*",
@@ -58,7 +59,7 @@ NOT_CHECKED = {
     "answers with a stream key, which stays out of CI": {"NativeStudioService": "encoderIngest liveIngest"},
     "only for an upload that is under way": {"NativeStudioService": "resumeUpload"},
     "asks no server": {"NativeStudioService": "tusEndpoint", "NativeCatalogService": "ownsChannel", "StoreInstallSource": "*"},
-    "a file as it is, with no fields to read": {"NativeReviewService": "audio media"},
+    "a file as it is, with no fields to read": {"NativeReviewService": "audio media", "NativeStudioService": "downloadCaptionVersion"},
     "asked by NativeAdminDecisions.list and .detail": {
         "NativeAdminDecisions":
             "access accessRequest approval approvals categories get kids kidsVideo message messages suggestion",
