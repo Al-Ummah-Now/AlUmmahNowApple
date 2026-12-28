@@ -54,13 +54,20 @@ public struct ViewerSearchItem: Decodable, Sendable {
         public var views: Int?
         public var publishedAt: ServerDate?
         public var dateCreated: ServerDate?
+        /// Credited channels; see `Video.collaborators`.
+        public var collaborators: VideoCredits?
+        public var madeForKids: Bool?
+        public var channelId: String?
+        public var channelAvatarUrl: URL?
 
         public func card(id: String) -> Video {
             Video(
                 id: id, title: title ?? "", titleLocalized: titleLocalized,
                 thumbnailURL: thumbnailUrl, channelName: channelName, channelNameLocalized: channelNameLocalized,
                 views: views ?? 0, durationSeconds: duration,
-                dateCreated: ServerDate.published(publishedAt, dateCreated))
+                dateCreated: ServerDate.published(publishedAt, dateCreated)
+            )
+            .crediting(collaborators, madeForKids: madeForKids, channelID: channelId, avatar: channelAvatarUrl)
         }
     }
 }

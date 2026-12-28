@@ -21,6 +21,9 @@ public final class UploadQueue {
     public private(set) var isRunning = false
 
     let studio: any StudioServicing
+    static let invitationAttempts = 3
+    /// Before the second try; the third waits twice as long.
+    var invitationDelay = Duration.seconds(3)
     let transfer: any TUSTransferring
     let store: UploadStore
     let defaults: UserDefaults
@@ -314,7 +317,9 @@ public final class UploadQueue {
                     $0.inFlight = 0
                 }
             }
-            try await publish(id, videoID: self.job(id)?.ticket?.videoID ?? job.reuploadVideoID ?? job.videoID)
+            let videoID = self.job(id)?.ticket?.videoID ?? job.reuploadVideoID ?? job.videoID
+            try await publish(id, videoID: videoID)
+            await inviteCollaborators(id, videoID: videoID)
         } catch {
             preEncodeTasks[id]?.cancel()
             handleRunFailure(error, for: job)
@@ -472,7 +477,6 @@ public final class UploadQueue {
             videoID: videoID, at: date, timeZone: .current, channelID: job.channelID, accountID: job.accountID)
         update(id) { $0.scheduled = true }
     }
-
 }
 
 extension UploadQueue {

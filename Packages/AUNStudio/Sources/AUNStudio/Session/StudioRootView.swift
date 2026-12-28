@@ -319,7 +319,7 @@ struct ChannelGate<Content: View>: View {
             case .home: screen(title(tab)) { StudioHomeView(session: session) }
             case .content:
                 screen(title(tab)) {
-                    ChannelGate(session: session) { channel in ContentView(session: session, channelID: channel) }
+                    ChannelGate(session: session) { channel in ContentTabs(session: session, channelID: channel) }
                 }
             case .create:
                 screen(title(tab)) {
@@ -405,7 +405,7 @@ struct ChannelGate<Content: View>: View {
                         case .home: StudioHomeView(session: session)
                         case .channels: AllChannelsView(session: session)
                         case .content:
-                            ChannelGate(session: session) { ContentView(session: session, channelID: $0) }
+                            ChannelGate(session: session) { ContentTabs(session: session, channelID: $0) }
                         case .deleted:
                             ChannelGate(session: session) {
                                 RecentlyDeletedView(services: session.services, channelID: $0, accountID: session.account?.id)

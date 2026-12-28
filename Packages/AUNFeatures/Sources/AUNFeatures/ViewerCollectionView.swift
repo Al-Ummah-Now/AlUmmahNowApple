@@ -152,7 +152,10 @@ struct ViewerCollectionView: View {
                                         ThumbnailImage(url: entry.thumbnailUrl).frame(maxWidth: 150)
                                         VStack(alignment: .leading) {
                                             Text(entry.label(l10n.language)).font(.headline)
-                                            if let channel = entry.video.displayChannelName(l10n.language) {
+                                            let credits = entry.video.credits(l10n.language)
+                                            if !credits.isEmpty {
+                                                CardCredit(channels: credits).foregroundStyle(Fanous.textMuted)
+                                            } else if let channel = entry.video.displayChannelName(l10n.language) {
                                                 Text(channel).foregroundStyle(Fanous.textMuted)
                                             }
                                             VideoStatsText(video: entry.video)
@@ -169,16 +172,21 @@ struct ViewerCollectionView: View {
                 }
                 ForEach(tab == "home" ? sections : []) { section in
                     if let content = section.populatedContent, section.isEmpty != true {
-                        Section(sectionTitle(section)) {
-                            videoButtons([content.spotlight?.trailer ?? content.spotlight?.returning].compactMap { $0 })
-                            videoButtons(content.videos ?? [])
-                                #if os(tvOS)
-                                    .padding(.bottom, 24)
-                                #endif
-                            nested(content.playlists ?? content.playlist.map { [$0] } ?? [], playlist: true)
-                            nested(content.channels ?? [], playlist: false)
-                            LiveStreamGrid(streams: shown(content.streams ?? []), open: openLive)
-                            postCards(content.posts ?? [])
+                        if section.isCollaborations {
+                            let items = ViewerBlockStore.shared.filterCollaborations(section.collaborations)
+                            if !items.isEmpty { Section(sectionTitle(section)) { collaborations(items) } }
+                        } else {
+                            Section(sectionTitle(section)) {
+                                videoButtons([content.spotlight?.trailer ?? content.spotlight?.returning].compactMap { $0 })
+                                videoButtons(content.videos ?? [])
+                                    #if os(tvOS)
+                                        .padding(.bottom, 24)
+                                    #endif
+                                nested(content.playlists ?? content.playlist.map { [$0] } ?? [], playlist: true)
+                                nested(content.channels ?? [], playlist: false)
+                                LiveStreamGrid(streams: shown(content.streams ?? []), open: openLive)
+                                postCards(content.posts ?? [])
+                            }
                         }
                     }
                 }
@@ -231,7 +239,9 @@ struct ViewerCollectionView: View {
                 async let channel = service.channelProfile(id: id)
                 async let layout = try? service.channelSections(id: id)
                 profile = try await channel
-                sections = await (layout ?? []).filter { $0.isEmpty != true && $0.populatedContent != nil }
+                sections = await (layout ?? []).filter {
+                    $0.isEmpty != true && $0.populatedContent != nil && !($0.isCollaborations && $0.collaborations.isEmpty)
+                }
                 if sections.isEmpty { try await loadChannelHomeShelves() }
             }
         } catch { if !Task.isCancelled { failed = !isThere } }
@@ -497,7 +507,7 @@ extension ViewerCollectionView {
         switch section.type {
         case "channel_spotlight", "featured_videos", "recent_uploads", "popular_uploads", "shorts", "live_streams",
             "liked_videos", "single_playlist", "multiple_playlists", "created_playlists", "featured_channels",
-            "subscribed_channels", "community_posts":
+            "subscribed_channels", "community_posts", "collaborations":
             return l10n("viewer.channelSection." + section.titleKey)
         default: return title
         }
@@ -512,6 +522,23 @@ extension ViewerCollectionView {
                 }
             }
         }
+    }
+
+    /// Videos and recordings of other channels in one row, the newest first. Each card names its own channel.
+    private func collaborations(_ items: [ViewerCollaboration]) -> some View {
+        ViewerPosterGrid {
+            ForEach(items) { item in
+                switch item {
+                case .video(let entry): ViewerPosterButton(video: entry.video) { openVideo(entry.id) }
+                case .stream(let stream): LiveStreamButton(stream: stream, showsChannel: true) { openLive(stream) }
+                }
+            }
+        }
+        #if os(tvOS)
+            .padding(.bottom, 24)
+        #endif
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("channel-collaborations")
     }
 
     @ViewBuilder private func nested(_ entries: [ViewerCollectionEntry], playlist: Bool) -> some View {

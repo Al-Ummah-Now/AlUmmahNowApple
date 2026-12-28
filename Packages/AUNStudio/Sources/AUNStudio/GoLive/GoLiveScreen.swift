@@ -362,7 +362,7 @@
 
         private var ended: some View {
             ScrollView {
-                LiveEndedContent(model: model).frame(maxWidth: 680).padding(FanousScale.spacingLg)
+                LiveEndedContent(session: session, model: model).frame(maxWidth: 680).padding(FanousScale.spacingLg)
                     .padding(.top, FanousScale.spacingXl)
                     .frame(maxWidth: .infinity)
             }

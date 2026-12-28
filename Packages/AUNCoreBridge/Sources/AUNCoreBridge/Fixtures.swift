@@ -34,6 +34,7 @@ public struct FixtureCatalogService: CatalogServicing {
         if UserDefaults.standard.bool(forKey: "AUNFixtureUnwatched") {
             for index in videos.indices where index % 2 == 1 { videos[index].views = 0 }
         }
+        if FixtureCollaborations.isOn { videos = videos.map(FixtureCollaborations.credit) }
         return FixtureLongPages.repeated(videos) { video, round in
             var video = video
             video.id += "-\(round)"
@@ -134,7 +135,9 @@ extension FixtureCatalogService: ViewerSearching {
                 thumbnailUrl: Self.shortNames[video.id].flatMap(Self.channelArtwork) ?? video.thumbnailURL,
                 channelName: video.channelName,
                 channelNameLocalized: video.channelNameLocalized,
-                duration: video.durationSeconds, views: video.views, dateCreated: ServerDate(video.dateCreated))
+                duration: video.durationSeconds, views: video.views, dateCreated: ServerDate(video.dateCreated),
+                collaborators: VideoCredits(video.collaborators), madeForKids: video.madeForKids, channelId: video.channelID,
+                channelAvatarUrl: video.channelAvatarURL)
             return ViewerSearchItem(type: "video", id: video.id, video: payload, channel: nil, playlist: nil, post: nil)
         }
         let channel = ViewerSearchItem.Content(

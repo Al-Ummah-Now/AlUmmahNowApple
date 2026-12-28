@@ -94,7 +94,8 @@ public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHom
                     id: item.id, title: title, titleLocalized: video.titleLocalized, thumbnailUrl: video.thumbnailUrl,
                     channelName: video.channelName, channelNameLocalized: video.channelNameLocalized,
                     duration: video.duration, views: video.views, publishedAt: video.publishedAt,
-                    dateCreated: video.dateCreated)
+                    dateCreated: video.dateCreated, collaborators: video.collaborators, madeForKids: video.madeForKids,
+                    channelId: video.channelId, channelAvatarUrl: video.channelAvatarUrl)
             })
     }
 
@@ -212,6 +213,19 @@ public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHom
     public func channelProfile(id: String) async throws -> ViewerChannelProfile {
         guard SafeInput.isSafePathSegment(id) else { throw CoreError.notFound }
         return try await decode(ViewerChannelProfile.self, from: get("/api/channels/\(id)", asViewer: true))
+    }
+
+    /// Read as the viewer and never from the cache: the item's own page says which of them they subscribe to.
+    public func collaborators(of item: CreditedItem) async throws -> [VideoCollaborator] {
+        struct Credited: Decodable { let collaborators: VideoCredits? }
+        let (path, id) =
+            switch item {
+            case .video(let id): ("/api/videos/", id)
+            case .stream(let id): ("/api/live-streams/", id)
+            }
+        guard SafeInput.isSafePathSegment(id) else { throw CoreError.notFound }
+        let bytes = try await get(path + id, asViewer: true)
+        return try decode(Wrapped<Credited>.self, from: bytes).value.collaborators?.channels ?? []
     }
 
     public func viewerPlaylist(id: String) async throws -> ViewerPlaylistDetails {

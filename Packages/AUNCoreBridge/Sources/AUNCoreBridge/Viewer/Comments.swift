@@ -63,11 +63,13 @@ public struct ViewerComment: Identifiable, Hashable, Sendable {
     public var isHeld: Bool
     /// The writer's own new text, waiting for the channel: everyone else still reads the earlier one.
     public var isEditHeld: Bool
+    /// The author is the video's own channel, or one credited on it.
+    public var authorRole: CommentAuthorRole?
 
     public init(
         id: String, parentID: String, replyTo: String? = nil, author: CommentAuthor, text: String, createdAt: Date? = nil,
         likesCount: Int = 0, repliesCount: Int = 0, isLiked: Bool = false, isEdited: Bool = false, isPinned: Bool = false,
-        isHearted: Bool = false, isHeld: Bool = false, isEditHeld: Bool = false
+        isHearted: Bool = false, isHeld: Bool = false, isEditHeld: Bool = false, authorRole: CommentAuthorRole? = nil
     ) {
         self.id = id
         self.parentID = parentID
@@ -83,6 +85,7 @@ public struct ViewerComment: Identifiable, Hashable, Sendable {
         self.isHearted = isHearted
         self.isHeld = isHeld
         self.isEditHeld = isEditHeld
+        self.authorRole = authorRole
     }
 
     /// Whether `userID` wrote it, so it may be edited and deleted.
@@ -186,6 +189,7 @@ public struct NativeVideoCommentsService: CommentsServicing {
         var isHeld: Bool?
         var isEditHeld: Bool?
         var isDeleted: Bool?
+        var authorRole: String?
         var author: CommentAuthor?
 
         func comment(videoID: String) -> ViewerComment {
@@ -194,7 +198,8 @@ public struct NativeVideoCommentsService: CommentsServicing {
                 author: author ?? CommentAuthor(userID: userId, channelID: channelId, displayName: ""),
                 text: text ?? "", createdAt: dateCreated, likesCount: likesCount ?? 0, repliesCount: repliesCount ?? 0,
                 isLiked: isLiked ?? false, isEdited: isEdited ?? false, isPinned: isPinned ?? false,
-                isHearted: isHearted ?? false, isHeld: isHeld ?? false, isEditHeld: isEditHeld ?? false)
+                isHearted: isHearted ?? false, isHeld: isHeld ?? false, isEditHeld: isEditHeld ?? false,
+                authorRole: authorRole.flatMap(CommentAuthorRole.init(rawValue:)))
         }
     }
 
@@ -322,6 +327,7 @@ public actor FixtureCommentsService: CommentsServicing {
         let day: TimeInterval = 86_400
         let now = Date(timeIntervalSince1970: 1_797_000_000)
         func text(_ en: String, _ ar: String) -> String { language == .ar ? ar : en }
+        if FixtureCollaborations.isOn { return FixtureCollaborations.comments(parentID: parentID, language: language, now: now) }
         return [
             ViewerComment(
                 id: "c-1", parentID: parentID,

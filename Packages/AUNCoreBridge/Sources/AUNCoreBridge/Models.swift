@@ -92,11 +92,16 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
     public var isLive: Bool
     public var isShort: Bool = false
     public private(set) var isPrivate: Bool = false
+    /// The channels credited beside the video's own, in its owner's order; empty when there are none.
+    public var collaborators: [VideoCollaborator] = []
+    /// Made for kids: channels are names only, without links, counts or Subscribe.
+    public var madeForKids: Bool = false
 
     enum CodingKeys: String, CodingKey {
         case id, title, titleLocalized, description, descriptionLocalized, channelName, channelNameLocalized, views, category
         case likesCount, commentsCount
         case dateCreated, publishedAt, availableResolutions, uploadStatus, isLive, isShort, isPublic, isUnlisted
+        case collaborators, madeForKids
         case thumbnailURL = "thumbnailUrl"
         case playURL = "playUrl"
         case channelID = "channelId"
@@ -160,9 +165,22 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
         let isPublic = try c.decodeIfPresent(Bool.self, forKey: .isPublic)
         let isUnlisted = try c.decodeIfPresent(Bool.self, forKey: .isUnlisted)
         isPrivate = isPublic == false && isUnlisted != true
+        collaborators = (try c.decodeIfPresent(VideoCredits.self, forKey: .collaborators))?.channels ?? []
+        madeForKids = (try? c.decodeIfPresent(Bool.self, forKey: .madeForKids)) ?? false
     }
 
     public var isPlayable: Bool { uploadStatus == "ready" && playURL != nil }
+
+    /// This card with the channels a list credits on it (the lists' own row types carry them separately).
+    func crediting(_ credits: VideoCredits?, madeForKids: Bool?, channelID: String?, avatar: URL?) -> Video {
+        guard let credits, !credits.channels.isEmpty else { return self }
+        var card = self
+        card.collaborators = credits.channels
+        card.madeForKids = madeForKids == true
+        card.channelID = channelID
+        card.channelAvatarURL = avatar
+        return card
+    }
 
     public func displayTitle(_ language: AppLanguage) -> String {
         titleLocalized?.value(for: language, fallback: title) ?? title

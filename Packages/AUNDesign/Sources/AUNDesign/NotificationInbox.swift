@@ -56,6 +56,8 @@
         @State private var loaded = false
         @State private var loadFailed = false
         @State private var quietHoursLoaded = false
+        /// Nil until it is read, and where the server has no such setting.
+        @State private var collaborationNotices: Bool?
 
         public init(
             service: any NotificationsServicing,
@@ -93,6 +95,7 @@
             var reason: String
             var handle: String
             var post: String
+            var ownerChannel: String
 
             init(item: NotificationEntry, language: AppLanguage) {
                 func param(_ key: String) -> String {
@@ -123,6 +126,7 @@
                 reason = iso(param("reason"))
                 handle = iso(param("handle"))
                 post = iso(param("postExcerpt"))
+                ownerChannel = iso(localizedParam("ownerChannel"))
             }
         }
 
@@ -130,6 +134,26 @@
             let p = FormattedParams(item: item, language: l10n.language)
             return formattedMediaMessage(key: item.notificationKey, p: p, l10n: l10n)
                 ?? formattedChannelOrTierMessage(key: item.notificationKey, p: p, l10n: l10n)
+                ?? formattedCollaborationMessage(key: item.notificationKey, p: p, l10n: l10n)
+        }
+
+        private static func formattedCollaborationMessage(key: String, p: FormattedParams, l10n: L10n) -> String? {
+            guard key.hasPrefix("collaboration"), !p.channel.isEmpty, !p.video.isEmpty else { return nil }
+            let message = "notifications.item.\(key).msg"
+            switch key {
+            case "collaborationInvited" where !p.ownerChannel.isEmpty, "collaborationRemoved" where !p.ownerChannel.isEmpty:
+                return l10n(message, p.ownerChannel, p.channel, p.video)
+            case "collaborationFileReplaced" where !p.ownerChannel.isEmpty,
+                "collaborationAudienceChanged" where !p.ownerChannel.isEmpty:
+                return l10n(message, p.ownerChannel, p.video, p.channel)
+            case "collaborationAccepted", "collaborationDeclined", "collaborationWithdrawn", "collaborationCancelledByTeam":
+                return l10n(message, p.channel, p.video)
+            case "collaborationRemovedByTeam" where !p.reason.isEmpty:
+                return l10n(message, p.channel, p.video, p.reason)
+            case "collaborationTakenDown":
+                return l10n(message, p.video, p.channel)
+            default: return nil
+            }
         }
 
         private static func formattedMediaMessage(key: String, p: FormattedParams, l10n: L10n) -> String? {
@@ -216,6 +240,7 @@
                         if quietHoursEnabled && quietHoursLoaded {
                             quietHoursSection
                         }
+                        CollaborationNoticesCard(isOn: $collaborationNotices, service: service)
                     }
                     .padding(FanousScale.spacingLg)
                     .tint(Fanous.link)
@@ -419,6 +444,7 @@
                 quietHoursLoaded = true
             }
             loaded = true
+            collaborationNotices = (try? await service.collaborationNotices()) ?? nil
         }
 
         private func saveQuietHours(_ next: NotificationQuietHours) {

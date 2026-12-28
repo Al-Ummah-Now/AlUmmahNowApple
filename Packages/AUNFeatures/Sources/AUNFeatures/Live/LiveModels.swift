@@ -452,7 +452,9 @@ public final class LiveWatchModel {
     private func start(_ url: URL?, _ content: LiveContent, startAt: Double? = nil) {
         guard !isClosed, !isBlocked, let url, url != loadedURL else { return }
         loadedURL = url
-        player.load(PlaybackItem(url: url, title: content.stream.title, subtitle: content.stream.channelName, startAt: startAt))
+        player.load(
+            PlaybackItem(
+                url: url, title: content.stream.title, subtitle: content.stream.creditLine(language), startAt: startAt))
     }
 
     /// The video is released a moment after the premiere starts: asked for again with the state until it is there.

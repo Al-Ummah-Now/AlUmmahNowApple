@@ -10,6 +10,7 @@ public enum UserFeature: String, CaseIterable, Sendable {
     case eventCalendar, quietHours
     case duplicates, studioDuplicates
     case playlistSuggestions
+    case collaborations
 }
 
 /// Which features this person sees, from `GET /api/me/features[?channelId=]`. Fails closed: a key that is missing,

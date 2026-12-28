@@ -180,6 +180,7 @@ struct QAReadCheckTests {
         await studioTagReads(studio, channel: channel)
         await studioNumberReads(studio, channel: channel)
         await studioTeamReads(studio, channel: channel)
+        await studioCollaborationReads(studio, channel: channel, video: video)
         if let video { await studioVideoReads(studio, channel: channel, video: video) }
     }
 
@@ -295,6 +296,7 @@ struct QAReadCheckTests {
         await list("NativeCatalogService.videoComments", seeded: true) {
             try await catalog.videoComments(id: video, cursor: nil).comments
         }
+        await list("NativeCatalogService.collaborators") { try await catalog.collaborators(of: .video(video)) }
         await list("NativeCatalogService.chapters", seeded: true) { try await catalog.chapters(videoID: video) }
         let tracks = await list("NativeCatalogService.subtitles", seeded: true) { try await catalog.subtitles(videoID: video) }
         if let address = tracks?.first?.url {
@@ -329,6 +331,7 @@ struct QAReadCheckTests {
             try await NativeNotificationsService(baseURL: api, auth: AccountAuthSession(accounts: creator), session: session)
                 .list(limit: 50).0
         }
+        await read("NativeNotificationsService.collaborationNotices") { try await notifications.collaborationNotices() }
         await read("NativeNotificationsService.quietHours") { try await notifications.quietHours() }
         let events = NativeEventsService(baseURL: api, auth: auth, session: session)
         await read("NativeEventsService.viewerFeatures") { try await events.viewerFeatures() }
@@ -481,6 +484,44 @@ extension QAReadCheckTests {
         await list("NativeLiveChatService.held") {
             try await NativeLiveChatService(baseURL: api, auth: AccountAuthSession(accounts: creator), session: session)
                 .held(streamID: stream.id)
+        }
+    }
+}
+
+extension QAReadCheckTests {
+    private func studioCollaborationReads(_ studio: NativeStudioService, channel: String, video: String?) async {
+        await list("NativeStudioService.channelsToInvite") {
+            try await studio.channelsToInvite(matching: Self.videosProbe, accountID: nil)
+        }
+        await read("NativeStudioService.collaborationSettings") {
+            try await studio.collaborationSettings(channelID: channel, refusedCursor: nil, accountID: nil)
+        }
+        if let video {
+            await read("NativeStudioService.collaborators") { try await studio.collaborators(of: .video(video), accountID: nil) }
+        }
+        var rows: [Collaboration] = []
+        for view in CollaborationView.allCases {
+            rows +=
+                await list("NativeStudioService.collaborations") {
+                    try await studio.collaborations(view, channelID: channel, cursor: nil, accountID: nil).items
+                } ?? []
+        }
+        guard let row = rows.first(where: { $0.item != nil }) else {
+            for name in ["collaboration", "collaborationPreview", "collaborationCaption"] {
+                await reads.leaveOut("NativeStudioService.\(name)")
+            }
+            return
+        }
+        await read("NativeStudioService.collaboration") { try await studio.collaboration(id: row.id, accountID: nil) }
+        let preview = await read("NativeStudioService.collaborationPreview") {
+            try await studio.collaborationPreview(id: row.id, accountID: nil)
+        }
+        if let caption = preview?.captions.first {
+            await read("NativeStudioService.collaborationCaption") {
+                try await studio.collaborationCaption(caption, accountID: nil)
+            }
+        } else {
+            await reads.leaveOut("NativeStudioService.collaborationCaption")
         }
     }
 }

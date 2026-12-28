@@ -115,20 +115,30 @@ struct LiveStreamGrid: View {
         if !streams.isEmpty {
             ViewerPosterGrid {
                 ForEach(streams) { stream in
-                    Button {
-                        open(stream)
-                    } label: {
-                        LiveCardContent(stream: stream, showsChannel: false).tvCardInset()
-                    }
-                    #if os(tvOS)
-                        .buttonStyle(.card)
-                    #else
-                        .buttonStyle(VideoCardButtonStyle())
-                    #endif
-                    .accessibilityIdentifier("live-card-\(stream.id)")
+                    LiveStreamButton(stream: stream) { open(stream) }
                 }
             }
         }
+    }
+}
+
+/// A stream's card as a button.
+struct LiveStreamButton: View {
+    let stream: LiveStream
+    /// Off where every stream is the page's own channel's.
+    var showsChannel = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            LiveCardContent(stream: stream, showsChannel: showsChannel).tvCardInset()
+        }
+        #if os(tvOS)
+            .buttonStyle(.card)
+        #else
+            .buttonStyle(VideoCardButtonStyle())
+        #endif
+        .accessibilityIdentifier("live-card-\(stream.id)")
     }
 }
 

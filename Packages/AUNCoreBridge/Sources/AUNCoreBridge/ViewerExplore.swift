@@ -31,13 +31,20 @@ public struct ViewerExplorePage: Decodable, Sendable {
         public var views: Int?
         public var publishedAt: ServerDate?
         public var dateCreated: ServerDate?
+        /// Credited channels; see `Video.collaborators`.
+        public var collaborators: VideoCredits?
+        public var madeForKids: Bool?
+        public var channelId: String?
+        public var channelAvatarUrl: URL?
 
         public var card: Video {
             Video(
                 id: id, title: title, titleLocalized: titleLocalized, thumbnailURL: thumbnailUrl,
                 channelName: channelName, channelNameLocalized: channelNameLocalized,
                 views: views ?? 0, durationSeconds: duration,
-                dateCreated: ServerDate.published(publishedAt, dateCreated))
+                dateCreated: ServerDate.published(publishedAt, dateCreated)
+            )
+            .crediting(collaborators, madeForKids: madeForKids, channelID: channelId, avatar: channelAvatarUrl)
         }
     }
 }
@@ -55,7 +62,9 @@ extension FixtureCatalogService: ViewerExploring {
                 .init(
                     id: $0.id, title: $0.title, titleLocalized: $0.titleLocalized, thumbnailUrl: $0.thumbnailURL,
                     channelName: $0.channelName, channelNameLocalized: $0.channelNameLocalized, duration: $0.durationSeconds,
-                    views: $0.views, dateCreated: ServerDate($0.dateCreated))
+                    views: $0.views, dateCreated: ServerDate($0.dateCreated),
+                    collaborators: VideoCredits($0.collaborators), madeForKids: $0.madeForKids, channelId: $0.channelID,
+                    channelAvatarUrl: $0.channelAvatarURL)
             })
     }
 

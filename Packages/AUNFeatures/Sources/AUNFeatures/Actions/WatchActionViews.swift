@@ -81,7 +81,8 @@
         /// The channel row, as on the web, with these actions' Subscribe and bell in place of its own.
         private var channelRow: some View {
             WatchChannelRow(
-                video: video, collections: collections, openVideo: openVideo, subscribers: model.subscriberCount
+                video: video, collections: collections, openVideo: openVideo, subscribers: model.subscriberCount,
+                canFollow: !actions.isHidden(.subscribe)
             ) {
                 if model.channelID != nil { SubscribeControls(model: model, actions: actions, idPrefix: "watch") }
             }

@@ -673,6 +673,7 @@ targets:
       - UITests/StudioMac
       - UITests/StudioIOS/FirstChannelScreenshots.swift
       - UITests/StudioIOS/TeamScreenshots.swift
+      - UITests/StudioIOS/CollaborationScreenshots.swift
       - UITests/StudioIOS/WidgetScreenshots.swift
       - UITests/StudioIOS/ThemeAndLanguageTests.swift
       - UITests/Shared

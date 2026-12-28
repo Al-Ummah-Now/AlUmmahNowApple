@@ -22,13 +22,20 @@ public struct ViewerCollectionEntry: Identifiable, Decodable, Sendable {
     public var duration: Double?
     public var publishedAt: ServerDate?
     public var dateCreated: ServerDate?
+    /// Credited channels; see `Video.collaborators`.
+    public var collaborators: VideoCredits?
+    public var madeForKids: Bool?
+    public var channelId: String?
+    public var channelAvatarUrl: URL?
 
     public var video: Video {
         Video(
             id: id, title: title ?? name ?? "", titleLocalized: titleLocalized ?? nameLocalized,
             thumbnailURL: thumbnailUrl, channelName: channelName, channelNameLocalized: channelNameLocalized,
             views: views ?? 0, durationSeconds: duration,
-            dateCreated: ServerDate.published(publishedAt, dateCreated))
+            dateCreated: ServerDate.published(publishedAt, dateCreated)
+        )
+        .crediting(collaborators, madeForKids: madeForKids, channelID: channelId, avatar: channelAvatarUrl)
     }
 
     public func label(_ language: AppLanguage) -> String {
@@ -164,6 +171,13 @@ public protocol ViewerCollectionsServing: ViewerSearching, CatalogServicing {
     func channelProfile(id: String) async throws -> ViewerChannelProfile
     func viewerPlaylist(id: String) async throws -> ViewerPlaylistDetails
     func channelSections(id: String) async throws -> [ViewerChannelSection]
+    /// The channels credited on an item as this viewer sees them now, with their subscriber counts and which of them the
+    /// viewer subscribes to.
+    func collaborators(of item: CreditedItem) async throws -> [VideoCollaborator]
+}
+
+extension ViewerCollectionsServing {
+    public func collaborators(of item: CreditedItem) async throws -> [VideoCollaborator] { [] }
 }
 
 extension FixtureCatalogService: ViewerCollectionsServing {
@@ -172,6 +186,12 @@ extension FixtureCatalogService: ViewerCollectionsServing {
     }
 
     public func channelProfile(id: String) async throws -> ViewerChannelProfile {
+        if FixtureCollaborations.isOn, let channel = FixtureCollaborations.all.first(where: { $0.id == id }) {
+            return .init(
+                userId: nil, handle: channel.handle, name: channel.name, nameLocalized: channel.nameLocalized,
+                description: nil, descriptionLocalized: nil, coverUrl: nil, avatarUrl: channel.avatarURL,
+                subscribersCount: channel.subscriberCount)
+        }
         if id != "fixture-channel", let channel = FixtureSubscriptions.all.first(where: { $0.id == id }) {
             return .init(
                 userId: nil, handle: channel.handle, name: channel.name, nameLocalized: channel.nameLocalized, description: nil,
@@ -192,6 +212,7 @@ extension FixtureCatalogService: ViewerCollectionsServing {
     public func ownsChannel(profile: ViewerChannelProfile) async throws -> Bool { false }
 
     public func channelSubscription(id: String) async throws -> ViewerChannelSubscription {
+        if FixtureCollaborations.isOn { return FixtureCollaborations.subscription(id) }
         // Someone signed out has no subscriptions.
         let signedIn = UserDefaults.standard.bool(forKey: "AUNFixtureSignedIn")
         let subscribed = signedIn ? await FixtureSubscriptions.shared.contains(id) : false
@@ -206,12 +227,26 @@ extension FixtureCatalogService: ViewerCollectionsServing {
     }
 
     public func setChannelSubscription(id: String, subscribed: Bool) async throws -> ViewerChannelSubscription {
+        if FixtureCollaborations.isOn {
+            FixtureCollaborations.Subscriptions.shared.set(id, subscribed)
+            return FixtureCollaborations.subscription(id)
+        }
         if subscribed {
             await FixtureSubscriptions.shared.add(id)
         } else {
             await FixtureSubscriptions.shared.remove(id)
         }
         return .init(isSubscribed: subscribed, subscriberCount: Self.fixtureSubscribers(id) + (subscribed ? 1 : 0))
+    }
+
+    public func collaborators(of item: CreditedItem) async throws -> [VideoCollaborator] {
+        guard case .video(let id) = item else { return [] }
+        return FixtureCollaborations.channels(on: id).map {
+            var channel = $0
+            let now = FixtureCollaborations.subscription($0.id)
+            (channel.subscriberCount, channel.isSubscribed) = (now.subscriberCount, now.isSubscribed)
+            return channel
+        }
     }
 
     public func channelPage(id: String, shelf: ViewerChannelShelf, cursor: String?) async throws -> ViewerChannelPage {
@@ -255,14 +290,16 @@ extension FixtureCatalogService: ViewerCollectionsServing {
                 id: $0.id, title: $0.title, titleLocalized: $0.titleLocalized, name: nil, nameLocalized: nil, content: nil,
                 thumbnailUrl: Self.shortNames[$0.id].flatMap(Self.channelArtwork) ?? $0.thumbnailURL,
                 channelName: $0.channelName, channelNameLocalized: $0.channelNameLocalized,
-                views: $0.views, duration: $0.durationSeconds, dateCreated: ServerDate($0.dateCreated))
+                views: $0.views, duration: $0.durationSeconds, dateCreated: ServerDate($0.dateCreated),
+                collaborators: VideoCredits($0.collaborators), madeForKids: $0.madeForKids, channelId: $0.channelID,
+                channelAvatarUrl: $0.channelAvatarURL)
         }
     }
 
     public func channelSections(id: String) async throws -> [ViewerChannelSection] {
         if Self.isOtherSubscription(id) { return [] }
         guard id == "fixture-channel" else { throw CoreError.notFound }
-        return fixtureLiveAndPostSections + [
+        return fixtureLiveAndPostSections + fixtureCollaborationSection + [
             .init(
                 id: "uploads", title: nil, type: "recent_uploads",
                 populatedContent:
@@ -280,6 +317,38 @@ extension FixtureCatalogService: ViewerCollectionsServing {
                 populatedContent: .init(
                     videos: nil, playlists: [fixturePlaylistCard], playlist: nil, channels: nil,
                     posts: nil, streams: nil, spotlight: nil), isEmpty: false),
+        ]
+    }
+
+    /// Another channel's videos and a recording, newest first across both, as `CollaborationShelf` on the web.
+    private var fixtureCollaborationSection: [ViewerChannelSection] {
+        guard FixtureCollaborations.isOn else { return [] }
+        let circle = FixtureCollaborations.studyCircle
+        let mine = VideoCollaborator(
+            id: "fixture-channel", name: FixtureLibrary.channelName.en ?? "", nameLocalized: FixtureLibrary.channelName,
+            avatarURL: Self.channelArtwork("fixture-avatar"))
+        let videos = Self.videos.filter { ["fixture-7", "fixture-8"].contains($0.id) }.map {
+            ViewerCollectionEntry(
+                id: $0.id, title: $0.title, titleLocalized: $0.titleLocalized, name: nil, nameLocalized: nil, content: nil,
+                thumbnailUrl: $0.thumbnailURL, channelName: circle.name, channelNameLocalized: circle.nameLocalized,
+                views: $0.views, duration: $0.durationSeconds, dateCreated: ServerDate($0.dateCreated),
+                collaborators: VideoCredits([mine]), channelId: circle.id, channelAvatarUrl: circle.avatarURL)
+        }
+        let language = AppLanguage.current(defaults: .standard)
+        var recording = LiveStream(
+            id: FixtureLiveService.recordingID,
+            title: language == .ar ? "قراءة في سورة الكهف" : "A reading of Surah Al-Kahf", status: .ended,
+            channelID: circle.id, channelName: circle.displayName(language),
+            thumbnailURL: FixtureLibrary.thumbnail("kahf"), startedAt: Date().addingTimeInterval(-50 * 86_400),
+            endedAt: Date().addingTimeInterval(-50 * 86_400 + 3600), hasRecording: true)
+        recording.collaborators = [mine]
+        recording.channelAvatarURL = circle.avatarURL
+        return [
+            .init(
+                id: "collaborations", title: nil, type: "collaborations",
+                populatedContent: .init(
+                    videos: videos, playlists: nil, playlist: nil, channels: nil, posts: nil, streams: [recording],
+                    spotlight: nil), isEmpty: false)
         ]
     }
 
@@ -311,5 +380,37 @@ extension FixtureCatalogService: ViewerCollectionsServing {
             section("past", "live_streams", streams: live.channelStreams(.ended), filter: "past"),
             section("posts", "community_posts", posts: posts),
         ]
+    }
+}
+
+/// One item of a channel's `collaborations` section: another channel's video, or its recording.
+public enum ViewerCollaboration: Identifiable, Sendable {
+    case video(ViewerCollectionEntry)
+    case stream(LiveStream)
+
+    public var id: String {
+        switch self {
+        case .video(let entry): "video-\(entry.id)"
+        case .stream(let stream): "stream-\(stream.id)"
+        }
+    }
+
+    /// When it was published, or when the broadcast ended.
+    var date: Date {
+        switch self {
+        case .video(let entry): entry.video.publishedDate ?? .distantPast
+        case .stream(let stream): stream.endedAt ?? stream.startedAt ?? .distantPast
+        }
+    }
+}
+
+extension ViewerChannelSection {
+    public var isCollaborations: Bool { type == "collaborations" }
+
+    /// The section's videos and recordings as one list, the newest first.
+    public var collaborations: [ViewerCollaboration] {
+        let items = (populatedContent?.videos ?? []).map(ViewerCollaboration.video)
+        return (items + (populatedContent?.streams ?? []).map(ViewerCollaboration.stream))
+            .enumerated().sorted { ($1.element.date, $0.offset) < ($0.element.date, $1.offset) }.map(\.element)
     }
 }

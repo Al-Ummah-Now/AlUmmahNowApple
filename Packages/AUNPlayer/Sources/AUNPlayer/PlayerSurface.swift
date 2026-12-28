@@ -7,6 +7,19 @@ import SwiftUI
     import SafariServices
 #endif
 
+#if os(tvOS)
+    /// The channels credited on what plays, as a button in the player's own bar.
+    public struct PlayerCredit {
+        let title: String
+        let open: @MainActor () -> Void
+
+        public init(title: String, open: @escaping @MainActor () -> Void) {
+            self.title = title
+            self.open = open
+        }
+    }
+#endif
+
 #if os(iOS) || os(tvOS)
     /// AVKit's player view: gives PiP, AirPlay, fullscreen and system transport controls.
     public struct PlayerSurface: UIViewControllerRepresentable {
@@ -14,6 +27,9 @@ import SwiftUI
         let reportTitle: String?
         let reportIdentifier: String
         let onReport: (@MainActor () -> Void)?
+        #if os(tvOS)
+            var credit: PlayerCredit?
+        #endif
         @Environment(\.fanous) private var theme
         @Environment(\.l10n) private var l10n
 
@@ -26,6 +42,15 @@ import SwiftUI
             self.reportIdentifier = reportIdentifier
             self.onReport = onReport
         }
+
+        #if os(tvOS)
+            /// The surface with the credit's button, first in the bar.
+            public func credit(_ credit: PlayerCredit?) -> PlayerSurface {
+                var surface = self
+                surface.credit = credit
+                return surface
+            }
+        #endif
 
         public func makeCoordinator() -> Coordinator { Coordinator(controller: controller) }
 
@@ -93,7 +118,7 @@ import SwiftUI
             #if os(tvOS)
                 view.transportBarCustomMenuItems = TransportMenus.items(
                     controller: controller, l10n: l10n, reportTitle: reportTitle,
-                    reportIdentifier: reportIdentifier, onReport: onReport)
+                    reportIdentifier: reportIdentifier, onReport: onReport, credit: credit)
             #endif
         }
 

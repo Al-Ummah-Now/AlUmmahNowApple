@@ -17,6 +17,12 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
         case failed
     }
 
+    public enum Invitations: Hashable, Sendable, Codable {
+        /// The channels the server would not invite; the others were.
+        case sent(refused: [CollaborationChannel])
+        case failed
+    }
+
     public let id: UUID
     /// Older saved jobs have no timestamp; their saved order breaks ties during restoration.
     public var createdAt: Date?
@@ -48,6 +54,8 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
     public var playlistsQueued = false
     public var completed = false
     public var scheduled = false
+    /// What became of the channels to invite; nil until they were asked (optional so older saved queues decode).
+    public var invitations: Invitations?
     /// Nil until pre-encoding starts (or when it was not asked for).
     public var preEncode: PreEncodeState?
     /// Progress of a running pre-encode, 0…1, and the rung being encoded (optional so older saved queues decode).

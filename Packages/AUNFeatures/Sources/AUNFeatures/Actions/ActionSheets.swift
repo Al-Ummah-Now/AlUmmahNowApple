@@ -119,7 +119,7 @@
             }
         }
 
-        private struct MacActionSheet<Content: View, Footer: View>: View {
+        struct MacActionSheet<Content: View, Footer: View>: View {
             @Environment(\.l10n) private var l10n
             let title: String
             @ViewBuilder let content: () -> Content

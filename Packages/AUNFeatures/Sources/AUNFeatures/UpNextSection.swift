@@ -50,7 +50,10 @@
         var body: some View {
             let channel = ChannelLabel.name(video, l10n.language)
             VStack(alignment: .leading, spacing: 0) {
-                if !channel.isEmpty {
+                let credits = video.credits(l10n.language)
+                if !credits.isEmpty {
+                    CardCredit(channels: credits)
+                } else if !channel.isEmpty {
                     ChannelLink(channelID: video.channelID, name: channel, collections: collections, openVideo: openVideo) {
                         Text(DisplayFormat.meta([channel], l10n.language)).lineLimit(1)
                     }

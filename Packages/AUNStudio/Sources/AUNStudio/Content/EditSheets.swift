@@ -18,6 +18,7 @@ struct VideoEditView: View {
     @State private var language: VideoLanguage?
     @State private var tags: TagFieldModel
     @State private var saving = false
+    @State private var collaborators: CollaboratorsModel?
 
     init(
         model: ContentModel, video: StudioVideo, onDelete: @escaping ([String]) -> Void,
@@ -33,6 +34,7 @@ struct VideoEditView: View {
         _category = State(initialValue: video.category.flatMap(VideoCategory.init(rawValue:)))
         _language = State(initialValue: video.language.flatMap(VideoLanguage.init(rawValue:)))
         _tags = State(initialValue: TagFieldModel(tags: video.tags))
+        _collaborators = State(initialValue: model.collaborators(of: video))
     }
 
     /// Only the fields that changed, as the web sends them.
@@ -47,7 +49,8 @@ struct VideoEditView: View {
             language: language?.rawValue != video.language ? language?.rawValue : nil)
     }
 
-    private var hasChanges: Bool { edit != VideoEdit() || !tags.text.isEmpty }
+    private var hasDetailChanges: Bool { edit != VideoEdit() }
+    private var hasChanges: Bool { hasDetailChanges || !tags.text.isEmpty || collaborators?.hasChanges == true }
 
     private var tagContext: TagContext { TagContext(video: video, title: title, description: description) }
 
@@ -98,6 +101,9 @@ struct VideoEditView: View {
                     TagField(model: tags, label: l10n("studio.upload.tags"), identifier: "edit-tags")
                 }
                 .studioRows()
+                if let collaborators, collaborators.phase != .hidden {
+                    CollaboratorsField(model: collaborators, isForKids: video.madeForKids)
+                }
                 #if os(iOS)
                     // The Mac has a Captions section in its sidebar.
                     Section {
@@ -144,8 +150,9 @@ struct VideoEditView: View {
             .sheetActions(cancelIdentifier: "edit-cancel") { saveButton }
         }
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
+        .task { await collaborators?.load() }
         #if os(macOS)
-            .frame(width: 560, height: 520)
+            .frame(width: collaborators == nil ? 560 : 640, height: 520)
         #endif
     }
 
@@ -160,15 +167,24 @@ struct VideoEditView: View {
     private var saveButton: some View {
         Button(l10n("studio.edit.save")) {
             guard tags.commitToSave() else { return }
-            guard edit != VideoEdit() else { return dismiss() }
+            guard hasChanges else { return dismiss() }
             Task {
                 saving = true
-                if await model.save(video.id, edit) { dismiss() }
+                if await save() { dismiss() }
                 saving = false
             }
         }
         .disabled(!hasChanges || saving || title.trimmingCharacters(in: .whitespaces).isEmpty)
         .accessibilityIdentifier("edit-save")
+    }
+
+    /// Everything on the page with one press. It stays open while a channel needs another look.
+    private func save() async -> Bool {
+        if hasDetailChanges, await !model.save(video.id, edit) { return false }
+        guard let collaborators, collaborators.hasChanges else { return true }
+        guard await collaborators.save() == .done else { return false }
+        if !hasDetailChanges { model.message = ("studio.content.saved", []) }
+        return true
     }
 
     #if os(iOS)

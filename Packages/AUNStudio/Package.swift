@@ -13,12 +13,12 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../AUNCoreBridge"), .package(path: "../AUNDesign"), .package(path: "../AUNAccount"),
-        .package(path: "../AUNStudioWidgets"), .package(path: "../AUNWidgetParts"),
+        .package(path: "../AUNPlayer"), .package(path: "../AUNStudioWidgets"), .package(path: "../AUNWidgetParts"),
     ],
     targets: [
         .target(
             name: "AUNStudio",
-            dependencies: ["AUNCoreBridge", "AUNDesign", "AUNAccount", "AUNStudioWidgets", "AUNWidgetParts"]),
+            dependencies: ["AUNCoreBridge", "AUNDesign", "AUNAccount", "AUNPlayer", "AUNStudioWidgets", "AUNWidgetParts"]),
         .target(name: "AUNStudioCapture", dependencies: ["AUNStudio", "AUNCoreBridge"]),
         .testTarget(name: "AUNStudioTests", dependencies: ["AUNStudio", "AUNStudioCapture"]),
     ]

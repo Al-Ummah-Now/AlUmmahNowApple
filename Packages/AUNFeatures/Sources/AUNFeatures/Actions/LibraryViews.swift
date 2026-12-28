@@ -61,6 +61,8 @@
         /// watched.
         var video: Video?
 
+        private var credits: [CreditedChannel] { video?.credits(l10n.language) ?? [] }
+
         var body: some View {
             HStack(spacing: FanousScale.spacingMd) {
                 ThumbnailImage(url: thumbnail, corners: 8)
@@ -69,7 +71,9 @@
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).fanousFont(.body).fontWeight(.medium).foregroundStyle(Fanous.textPrimary)
                         .lineLimit(2)
-                    if let detail {
+                    if !credits.isEmpty {
+                        CardCredit(channels: credits).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                    } else if let detail {
                         Text(detail).fanousFont(.caption).foregroundStyle(Fanous.textSecondary).lineLimit(1)
                     }
                     if let video {

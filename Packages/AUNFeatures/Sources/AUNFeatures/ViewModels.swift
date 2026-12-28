@@ -99,7 +99,7 @@ public final class WatchViewModel {
             guard video.isPlayable, let url = video.playURL else { return }
             player.load(
                 PlaybackItem(
-                    url: url, title: video.displayTitle(language), subtitle: video.displayChannelName(language),
+                    url: url, title: video.displayTitle(language), subtitle: video.creditLine(language),
                     resolutions: video.availableResolutions, subtitles: loadedTracks, chapters: loadedChapters,
                     resumeID: video.isLive || !resume ? nil : video.id),
                 autoplay: autoplay)

@@ -118,6 +118,7 @@ public final class UploadComposer {
         playlistsFailed = false
         playlistsLoading = false
         settings.playlistIDs = []
+        settings.collaborators = []
     }
 
     /// Drops what an account that left this device had picked and not sent, with its copies.
@@ -188,6 +189,7 @@ public final class UploadComposer {
         if playlistsChannelID != channelID {
             playlists = []
             settings.playlistIDs = []
+            settings.collaborators = []
             playlistsChannelID = channelID
         }
         playlistsLoading = true
@@ -277,6 +279,8 @@ public final class UploadComposer {
         }
         files = []
         tags.forgetSuggestions()
+        // An invitation is for these videos, never for the next ones picked.
+        settings.collaborators = []
         return jobs
     }
 }

@@ -5,13 +5,14 @@ import SwiftUI
 /// The team pages opened over Studio: Permissions (iPhone and iPad; the Mac has it in the sidebar), the person's own
 /// invitations, and leaving the channel.
 enum TeamSheet: Identifiable, Equatable {
-    case permissions, invitations
+    case permissions, invitations, collaborationSettings
     case leave(StudioChannel)
 
     var id: String {
         switch self {
         case .permissions: "permissions"
         case .invitations: "invitations"
+        case .collaborationSettings: "collaborationSettings"
         case .leave(let channel): "leave-\(channel.id)"
         }
     }
@@ -22,6 +23,7 @@ enum TeamSheet: Identifiable, Equatable {
         switch UserDefaults.standard.string(forKey: "AUNOpenTeamSheet") {
         case "permissions": session.showsPermissions ? .permissions : nil
         case "invitations": .invitations
+        case "collaborations": session.showsCollaborationSettings ? .collaborationSettings : nil
         case "leave": session.channel.map { .leave($0) }
         default: nil
         }
@@ -56,6 +58,12 @@ private struct TeamSheets: ViewModifier {
                             InvitationsView(session: session) { channel in
                                 window.teamSheet = nil
                                 Task { await session.select(channel) }
+                            }
+                        }
+                    case .collaborationSettings:
+                        if let channel = session.channel, session.showsCollaborationSettings {
+                            page("studio.collab.settings.settingsTitle") {
+                                CollaborationSettingsView(session: session, channelID: channel.id).id(channel.id)
                             }
                         }
                     case .leave(let channel): LeaveChannelSheet(session: session, channel: channel)
@@ -186,7 +194,7 @@ struct TeamMenuItems: View {
         #if os(iOS)
             if session.showsPermissions { return true }
         #endif
-        return !session.invitations.isEmpty || leavable(session) != nil
+        return session.showsCollaborationSettings || !session.invitations.isEmpty || leavable(session) != nil
     }
 
     /// The channel the person can leave: any but their own.
@@ -204,6 +212,12 @@ struct TeamMenuItems: View {
                 .accessibilityIdentifier("channel-permissions")
             }
         #endif
+        if session.showsCollaborationSettings {
+            FanousMenuButton(l10n("studio.collab.settings.settingsTitle"), symbol: "person.2") {
+                window.teamSheet = .collaborationSettings
+            }
+            .accessibilityIdentifier("channel-collaborations")
+        }
         if !session.invitations.isEmpty {
             FanousMenuButton(invitationsTitle(session, l10n), symbol: "envelope") { window.teamSheet = .invitations }
                 .accessibilityIdentifier("channel-invitations")

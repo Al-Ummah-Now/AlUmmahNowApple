@@ -298,6 +298,8 @@ final class ContentModel {
     /// Channel role capabilities for row/bulk actions; default to true so unit tests without a session stay concise.
     @ObservationIgnored var canEdit: () -> Bool = { true }
     @ObservationIgnored var canDelete: () -> Bool = { true }
+    /// Channels can be named on a video.
+    @ObservationIgnored var showsCollaborations: () -> Bool = { false }
     @ObservationIgnored var canManagePlaylists: () -> Bool = { true }
     @ObservationIgnored var canUpload: () -> Bool = { true }
     @ObservationIgnored var canPublish: () -> Bool = { true }
@@ -377,6 +379,13 @@ final class ContentModel {
         } catch {
             fail(error)
         }
+    }
+
+    /// The Collaborators field of one video; nil while the feature is off or for a role that can't edit.
+    func collaborators(of video: StudioVideo) -> CollaboratorsModel? {
+        guard canEdit(), showsCollaborations() else { return nil }
+        return CollaboratorsModel(
+            item: .video(video.id), channelID: channelID, accountID: accountID, service: services.collaborations)
     }
 
     func save(_ id: String, _ edit: VideoEdit) async -> Bool {

@@ -175,7 +175,10 @@
                     VStack(alignment: .leading, spacing: 12) {
                         Text(video.displayTitle(l10n.language)).font(.title2.weight(.bold)).foregroundStyle(Fanous.textPrimary)
                         VStack(alignment: .leading, spacing: 0) {
-                            if let channel = video.displayChannelName(l10n.language), !channel.isEmpty {
+                            let credits = video.credits(l10n.language)
+                            if !credits.isEmpty {
+                                CardCredit(channels: credits)
+                            } else if let channel = video.displayChannelName(l10n.language), !channel.isEmpty {
                                 Text(DisplayFormat.meta([channel], l10n.language))
                             }
                             VideoStatsText(video: video)
@@ -247,11 +250,22 @@
     struct TVWatchView: View {
         @Environment(\.l10n) private var l10n
         @State private var model: WatchViewModel
+        @State private var credits: CreditedChannelsModel?
+        @State private var showingChannels = false
         private let webBaseURL: URL
+        private let catalog: any CatalogServicing
 
         init(videoID: String, catalog: any CatalogServicing, webBaseURL: URL) {
+            self.catalog = catalog
             _model = State(initialValue: WatchViewModel(videoID: videoID, catalog: catalog))
             self.webBaseURL = webBaseURL
+        }
+
+        /// The credit's button in the player's own bar: the one place there that the remote reaches.
+        private var credit: PlayerCredit? {
+            credits.map { credits in
+                PlayerCredit(title: CreditText.line(credits.channels.map(\.name), l10n)) { showingChannels = true }
+            }
         }
 
         private func report(_ id: String) {
@@ -270,12 +284,14 @@
                     Group {
                         if content.video.isPlayable {
                             PlayerSurface(controller: model.player) { report(content.video.id) }
+                                .credit(credit)
                                 .ignoresSafeArea()
                                 .accessibilityIdentifier("player")
                         } else {
                             VStack(spacing: 24) {
                                 Text(l10n("watch.notReady")).foregroundStyle(Fanous.textPrimary)
                                     .accessibilityIdentifier("watch-not-ready")
+                                if let credits { TVCreditButton(model: credits, showing: $showingChannels) }
                                 Button {
                                     report(content.video.id)
                                 } label: {
@@ -292,9 +308,22 @@
                     ) { request in
                         TVReportPage(request: request) { model.reportClosed() }
                     }
+                    .fullScreenCover(isPresented: $showingChannels) {
+                        if let credits { TVCreditedChannelsPanel(model: credits).presentationBackground(.clear) }
+                    }
                 }
             }
-            .task(id: l10n.language) { await model.load(language: l10n.language) }
+            .task(id: l10n.language) {
+                await model.load(language: l10n.language)
+                guard case .loaded(let content) = model.state else { return }
+                let channels = content.video.credits(l10n.language)
+                credits =
+                    channels.isEmpty
+                    ? nil
+                    : CreditedChannelsModel(
+                        channels: channels, item: .video(content.video.id), namesOnly: content.video.madeForKids,
+                        service: catalog as? any ViewerCollectionsServing)
+            }
             .onDisappear { model.player.stop() }
         }
     }

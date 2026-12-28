@@ -83,12 +83,14 @@ public struct UploadSettings: Hashable, Sendable, Codable {
     public var firstEpisode: Int
     /// Encode the server's renditions on this computer too (desktop Studio, D11). Off by default.
     public var preEncode: Bool
+    /// The channels to invite to every video of the batch, in order.
+    public var collaborators: [UploadCollaborator]
 
     public init(
         titlePattern: String = TitlePattern.defaultPattern, description: String = "", category: VideoCategory? = nil,
         language: VideoLanguage? = nil, visibility: UploadVisibility = .public, playlistIDs: [String] = [],
         tags: [String] = [], scheduleAt: Date? = nil, scheduleIntervalMinutes: Int = 0, firstEpisode: Int = 1,
-        preEncode: Bool = false
+        preEncode: Bool = false, collaborators: [UploadCollaborator] = []
     ) {
         self.titlePattern = titlePattern
         self.description = description
@@ -101,6 +103,7 @@ public struct UploadSettings: Hashable, Sendable, Codable {
         self.scheduleIntervalMinutes = scheduleIntervalMinutes
         self.firstEpisode = firstEpisode
         self.preEncode = preEncode
+        self.collaborators = collaborators
     }
 
     /// Queues saved before a setting existed decode with its default.
@@ -117,6 +120,7 @@ public struct UploadSettings: Hashable, Sendable, Codable {
         scheduleIntervalMinutes = try c.decode(Int.self, forKey: .scheduleIntervalMinutes)
         firstEpisode = try c.decode(Int.self, forKey: .firstEpisode)
         preEncode = try c.decodeIfPresent(Bool.self, forKey: .preEncode) ?? false
+        collaborators = try c.decodeIfPresent([UploadCollaborator].self, forKey: .collaborators) ?? []
     }
 
     /// The publish time of the file at `index`, or nil when not scheduled.

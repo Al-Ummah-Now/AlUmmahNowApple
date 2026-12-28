@@ -5,6 +5,7 @@ import SwiftUI
 /// After the stream: its recording, and how it went.
 struct LiveEndedContent: View {
     @Environment(\.l10n) private var l10n
+    let session: StudioSession
     let model: LiveStudioModel
 
     var body: some View {
@@ -26,6 +27,14 @@ struct LiveEndedContent: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             FanousCard { LiveStats(items: stats).padding(.vertical, FanousScale.spacingXs) }
+            if let stream = model.stream, model.isRecordingReady, session.shows(.collaborations),
+                session.channel?.id == model.channelID, session.channel?.can("video.edit") == true
+            {
+                RecordingCollaborators(
+                    streamID: stream.id, channelID: model.channelID, services: session.services, accountID: session.account?.id
+                )
+                .id(stream.id)
+            }
         }
         .onChange(of: model.isRecordingReady) { _, ready in
             if ready { AccessibilityNotification.Announcement(l10n("studio.live.recording.ready")).post() }
