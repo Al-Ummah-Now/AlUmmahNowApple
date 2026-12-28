@@ -230,18 +230,19 @@ struct DailyTable: View {
     /// The Mac's disclosure triangle always points right; this one points the reading direction (‹ in Arabic, as on
     /// iPhone and iPad) and turns down when open.
     struct ReadingDirectionDisclosure: DisclosureGroupStyle {
-        @Environment(\.layoutDirection) private var direction
-
         func makeBody(configuration: Configuration) -> some View {
             VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
                 Button {
                     withAnimation(.easeOut(duration: 0.2)) { configuration.isExpanded.toggle() }
                 } label: {
                     HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
-                        Image(systemName: "chevron.forward")
-                            .font(.caption.weight(.semibold))
-                            .rotationEffect(.degrees(configuration.isExpanded ? (direction == .rightToLeft ? -90 : 90) : 0))
-                            .accessibilityHidden(true)
+                        // Two symbols, not one that turns: turned, the mirrored one pointed up in Arabic.
+                        ZStack {
+                            Image(systemName: "chevron.forward").opacity(configuration.isExpanded ? 0 : 1)
+                            Image(systemName: "chevron.down").opacity(configuration.isExpanded ? 1 : 0)
+                        }
+                        .font(.caption.weight(.semibold))
+                        .accessibilityHidden(true)
                         configuration.label
                         Spacer(minLength: 0)
                     }
