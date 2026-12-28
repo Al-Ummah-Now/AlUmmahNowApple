@@ -190,18 +190,26 @@ public struct CaptionDraft: Hashable, Sendable, Decodable {
     }
 }
 
-/// A server transcription (`POST|GET …/captions/jobs`).
+/// A transcription or translation the server runs (`GET …/captions/jobs`).
 public struct CaptionJob: Identifiable, Hashable, Sendable, Decodable {
     public enum Status: String, Sendable, Decodable {
-        case queued, waitingBudget = "waiting_budget", extracting, transcribing, postprocessing, ready, failed, cancelled
+        case queued, waitingBudget = "waiting_budget", extracting, transcribing, translating, postprocessing, ready, failed
+        case cancelled
     }
+    public enum Kind: String, Sendable, Decodable { case transcribe, translate }
     public struct Progress: Hashable, Sendable, Decodable {
         public var done: Int
         public var total: Int
     }
 
     public var id: String
+    public var kind: Kind
     public var language: String
+    /// The version this run writes; nil on a server without versions.
+    public var versionID: String?
+    /// What a translation starts from.
+    public var sourceLanguage: String?
+    public var sourceVersionID: String?
     public var status: Status
     public var progress: Progress?
     public var minutesReserved: Double
@@ -210,11 +218,16 @@ public struct CaptionJob: Identifiable, Hashable, Sendable, Decodable {
     public var createdAt: Date?
 
     public init(
-        id: String, language: String, status: Status, progress: Progress? = nil, minutesReserved: Double = 0,
+        id: String, kind: Kind = .transcribe, language: String, versionID: String? = nil, sourceLanguage: String? = nil,
+        sourceVersionID: String? = nil, status: Status, progress: Progress? = nil, minutesReserved: Double = 0,
         minutesCharged: Double? = nil, error: String? = nil, createdAt: Date? = nil
     ) {
         self.id = id
+        self.kind = kind
         self.language = language
+        self.versionID = versionID
+        self.sourceLanguage = sourceLanguage
+        self.sourceVersionID = sourceVersionID
         self.status = status
         self.progress = progress
         self.minutesReserved = minutesReserved
@@ -223,12 +236,20 @@ public struct CaptionJob: Identifiable, Hashable, Sendable, Decodable {
         self.createdAt = createdAt
     }
 
-    enum CodingKeys: String, CodingKey { case id, language, status, progress, minutesReserved, minutesCharged, error, createdAt }
+    enum CodingKeys: String, CodingKey {
+        case id, kind, language, sourceLanguage, status, progress, minutesReserved, minutesCharged, error, createdAt
+        case versionID = "versionId"
+        case sourceVersionID = "sourceVersionId"
+    }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
+        kind = (try? c.decodeIfPresent(Kind.self, forKey: .kind)) ?? .transcribe
         language = try c.decode(String.self, forKey: .language)
+        versionID = try c.decodeIfPresent(String.self, forKey: .versionID)
+        sourceLanguage = try c.decodeIfPresent(String.self, forKey: .sourceLanguage)
+        sourceVersionID = try c.decodeIfPresent(String.self, forKey: .sourceVersionID)
         status = (try? c.decode(Status.self, forKey: .status)) ?? .failed
         progress = try? c.decodeIfPresent(Progress.self, forKey: .progress)
         minutesReserved = try c.decodeIfPresent(Double.self, forKey: .minutesReserved) ?? 0
@@ -238,6 +259,25 @@ public struct CaptionJob: Identifiable, Hashable, Sendable, Decodable {
     }
 
     public var isActive: Bool { ![.ready, .failed, .cancelled].contains(status) }
+}
+
+/// The languages a video can be translated into.
+public struct CaptionTranslationChoices: Hashable, Sendable, Decodable {
+    public var languages: [String]
+    /// Languages, not versions: another version in a language the video already has never counts again.
+    public var maxLanguages: Int
+    public var existing: [String]
+
+    public init(languages: [String], maxLanguages: Int, existing: [String] = []) {
+        self.languages = languages
+        self.maxLanguages = maxLanguages
+        self.existing = existing
+    }
+
+    /// Whether `language` can still be added to `chosen`.
+    public func canAdd(_ language: String, to chosen: Set<String>) -> Bool {
+        existing.contains(language) || Set(existing).union(chosen).union([language]).count <= maxLanguages
+    }
 }
 
 /// Caption minutes for transcribing one video (`GET …/captions/minutes`).
@@ -253,13 +293,16 @@ public struct CaptionMinutes: Hashable, Sendable, Decodable {
     public var held: Double
     public var warning: Bool
     public var resetsAt: Date?
-    /// What transcribing this video costs; nil while its length is unknown.
+    /// What transcribing this video costs, and translating it into one language; nil while its length is unknown.
     public var minutesNeeded: Double?
+    /// Nil when the server says nothing about translating.
+    public var translation: CaptionTranslationChoices?
 
     public init(
         unlimited: Bool = false, via: String = "tier", monthLimit: Double? = nil, monthUsed: Double = 0,
         remaining: Double? = nil, overdraft: Double = 0, packsRemaining: Double = 0, held: Double = 0, warning: Bool = false,
-        resetsAt: Date? = nil, minutesNeeded: Double? = nil
+        resetsAt: Date? = nil, minutesNeeded: Double? = nil,
+        translation: CaptionTranslationChoices? = nil
     ) {
         self.unlimited = unlimited
         self.via = via
@@ -272,9 +315,10 @@ public struct CaptionMinutes: Hashable, Sendable, Decodable {
         self.warning = warning
         self.resetsAt = resetsAt
         self.minutesNeeded = minutesNeeded
+        self.translation = translation
     }
 
-    enum Outer: String, CodingKey { case usage, minutesNeeded }
+    enum Outer: String, CodingKey { case usage, minutesNeeded, translation }
     enum CodingKeys: String, CodingKey {
         case unlimited, via, monthLimit, monthUsed, remaining, overdraft, packsRemaining, held, warning, resetsAt
     }
@@ -293,6 +337,7 @@ public struct CaptionMinutes: Hashable, Sendable, Decodable {
         warning = try c.decodeIfPresent(Bool.self, forKey: .warning) ?? false
         resetsAt = try? c.decodeIfPresent(Date.self, forKey: .resetsAt)
         minutesNeeded = try outer.decodeIfPresent(Double.self, forKey: .minutesNeeded)
+        translation = try? outer.decodeIfPresent(CaptionTranslationChoices.self, forKey: .translation)
     }
 
     /// The plan includes no caption minutes.
@@ -329,13 +374,13 @@ public struct TranscriptEngine: Hashable, Sendable, Codable {
 public struct OnDeviceTranscript: Hashable, Sendable, Encodable {
     public var segments: [TranscriptSegment]
     public var engine: TranscriptEngine
-    /// Replaces an existing draft of the language; send it only after asking.
-    public var replace: Bool
+    /// Sending the same transcript again with the same id never makes a second version.
+    public var requestId: String
 
-    public init(segments: [TranscriptSegment], engine: TranscriptEngine, replace: Bool = false) {
+    public init(segments: [TranscriptSegment], engine: TranscriptEngine, requestID: UUID) {
         self.segments = segments
         self.engine = engine
-        self.replace = replace
+        requestId = requestID.uuidString.lowercased()
     }
 }
 

@@ -27,53 +27,124 @@ struct StudioMediaServiceTests {
 
     // MARK: Captions
 
-    @Test func draftsListDecodesOriginsCountsAndActsAsTheChannel() async throws {
+    private static let version = """
+        {"id":"cv_01KDJ4Q8Z3M7X5T9RWN2B6CH13","number":3,"videoId":"v1","language":"ar","kind":"device","version":4,
+         "state":"ready","edited":true,"cues":12,"pendingQuran":2,"linesNeedingReview":0,
+         "createdAt":"2026-12-28T10:00:00.000Z","updatedAt":"2026-12-28T11:00:00.000Z","createdBy":{"id":"u1","name":"Aisha"},
+         "published":true,"publishedAt":"2026-12-28T10:30:00.000Z","publishedVersion":3}
+        """
+
+    @Test func versionsDecodeAndActAsTheChannel() async throws {
         let list = try await service { request in
-            #expect(request.url?.path() == "/api/videos/v1/captions/drafts")
+            #expect(request.url?.path() == "/api/videos/v1/captions/versions")
             #expect(request.value(forHTTPHeaderField: "channelId") == "c1")
             return json(
                 """
-                {"success":true,"data":{"drafts":[
-                  {"language":"ar","version":3,"kind":"source","origin":"on_device","edited":true,"cues":12,"pendingQuran":2,
-                   "updatedAt":"2026-11-14T10:00:00.000Z","track":"none"},
-                  {"language":"en","version":2,"kind":"translation","origin":"translation","edited":false,"cues":9,
-                   "pendingQuran":0,"updatedAt":"2026-11-14T10:00:00Z","publishedVersion":1,"track":"machine"},
-                  {"language":"fr","version":1,"origin":"something_new","cues":1,"updatedAt":"x","track":"later"}
-                ],"claims":[{"language":"ur","status":"queued","requestedAt":"2026-11-14T10:00:00Z"}],"transcriptAvailable":true}}
+                {"success":true,"data":{"versions":[
+                  {"id":"cv_b","number":1,"videoId":"v1","language":"en","kind":"translate","version":1,"state":"in_progress",
+                   "edited":false,"cues":0,"pendingQuran":0,"linesNeedingReview":0,"createdAt":"2026-12-28T12:00:00Z",
+                   "updatedAt":"2026-12-28T12:00:00Z","jobId":"j1","sourceVersionId":"cv_a","sourceLanguage":"ar",
+                   "sourceNumber":3,"published":false},
+                  \(Self.version),
+                  {"id":"cv_c","number":1,"language":"fr","kind":"something_new","state":"later","published":false}
+                ]}}
                 """)
-        }.captionDrafts(videoID: "v1", channelID: "c1")
-        #expect(list.drafts.map(\.language) == ["ar", "en", "fr"])
-        #expect(list.drafts[0].origin == .onDevice)
-        #expect(list.drafts[0].cueCount == 12)
-        #expect(list.drafts[0].pendingQuran == 2)
-        #expect(list.drafts[1].isOutdated)
-        #expect(list.drafts[2].origin == nil)
-        #expect(list.drafts[2].track == .none)
-        #expect(list.claims == [CaptionClaim(language: "ur", status: .queued)])
-        #expect(list.transcriptAvailable)
+        }.captionVersions(videoID: "v1", channelID: "c1").versions
+        #expect(list.map(\.number) == [1, 3, 1])
+        #expect(list[0].state == .inProgress)
+        #expect(list[0].jobID == "j1")
+        #expect(list[0].sourceVersionID == "cv_a")
+        #expect(list[0].sourceNumber == 3)
+        #expect(list[1].kind == .device)
+        #expect(list[1].cueCount == 12)
+        #expect(list[1].createdBy == "Aisha")
+        #expect(list[1].published)
+        #expect(list[1].editedSincePublishing)
+        #expect(!list[1].isDraft)
+        #expect(list[2].kind == nil)
+        #expect(list[2].state == .ready)
     }
 
-    @Test func oneDraftKeepsQuranSegmentsExactlyWhenSaved() async throws {
-        let draftJSON = """
-            {"success":true,"data":{"language":"ar","version":4,"kind":"source","origin":"transcription","edited":false,
-            "cueCount":2,"pendingQuran":1,"updatedAt":"2026-11-14T10:00:00Z","track":"none","cues":[
-              {"id":"c1","startMs":0,"endMs":2000,"segments":[{"type":"speech","text":"بسم الله"}]},
-              {"id":"c2","startMs":2000,"endMs":9000,"segments":[{"type":"quran","range":"1:1:1-1:1:4","status":"review",
-               "alternatives":["27:30:3-27:30:6"],"heard":"بسم الله الرحمن الرحيم"},{"type":"speech","text":"  "}]}
-            ]}}
-            """
-        let draft = try await service { _ in json(draftJSON) }.captionDraft(videoID: "v1", language: "ar", channelID: nil)
-        #expect(draft.summary.cueCount == 2)
-        #expect(draft.cues[1].hasQuran)
-        let sent = LockedBox<Data>(Data())
-        _ = try await service { request in
-            #expect(request.httpMethod == "PUT")
-            #expect(request.url?.path() == "/api/videos/v1/captions/drafts/ar")
-            sent.value = StubURLProtocol.body(of: request)
+    /// A server without versions answers 404: its drafts become one version per language, with their own routes.
+    @Test func aServerWithoutVersionsKeepsWorkingWithItsDrafts() async throws {
+        let asked = LockedBox<[String]>([])
+        let studio = service { request in
+            asked.value.append("\(request.httpMethod ?? "") \(request.url?.path() ?? "")")
+            switch (request.httpMethod, request.url?.path()) {
+            case ("GET", "/api/videos/v1/captions/versions"): return json(#"{"success":false,"error":"Not Found"}"#, status: 404)
+            case ("GET", "/api/videos/v1/captions/drafts"):
+                return json(
+                    """
+                    {"success":true,"data":{"drafts":[
+                      {"language":"ar","version":3,"origin":"on_device","edited":true,"cues":12,"pendingQuran":2,"track":"none"},
+                      {"language":"en","version":2,"origin":"translation","cues":9,"publishedVersion":1,"track":"machine"},
+                      {"language":"fr","version":1,"origin":"something_new","cues":1,"updatedAt":"x","track":"later"}
+                    ],"claims":[{"language":"ur","status":"queued"}],"transcriptAvailable":true}}
+                    """)
+            case ("GET", "/api/videos/v1/captions/drafts/ar"):
+                return json(
+                    #"{"success":true,"data":{"language":"ar","version":3,"cueCount":1,"cues":[{"id":"c1","startMs":0,"endMs":900,"segments":[{"type":"speech","text":"x"}]}]}}"#
+                )
+            case ("POST", "/api/videos/v1/captions/drafts/ar/publish"):
+                return json(
+                    #"{"success":true,"data":{"draft":{"language":"ar","version":3,"cues":12,"publishedVersion":3,"track":"machine"}}}"#
+                )
+            default: return json(#"{"success":true,"data":{"language":"ar","version":4,"cues":12,"edited":true}}"#)
+            }
+        }
+        let list = try await studio.captionVersions(videoID: "v1", channelID: nil)
+        #expect(list.claims == [CaptionClaim(language: "ur", status: .queued)])
+        #expect(list.versions.map(\.language) == ["ar", "en", "fr"])
+        #expect(list.versions.allSatisfy(\.isDraft))
+        #expect(list.versions.map(\.kind) == [.device, .translate, nil])
+        #expect(list.versions[1].published)
+        #expect(list.versions[1].editedSincePublishing)
+        let id = list.versions[0].id
+        #expect(try await studio.captionVersion(videoID: "v1", id: id, channelID: nil).cues.count == 1)
+        #expect(
+            try await studio.saveCaptionVersion(videoID: "v1", id: id, baseVersion: 3, cues: [], channelID: nil).revision == 4)
+        #expect(try await studio.publishCaptionVersion(videoID: "v1", id: id, baseVersion: 3, channelID: nil).published)
+        _ = try await studio.downloadCaptionVersion(videoID: "v1", id: id, format: .vtt, channelID: nil)
+        try await studio.deleteCaptionVersion(videoID: "v1", id: id, channelID: nil)
+        let drafts = "/api/videos/v1/captions/drafts"
+        #expect(
+            asked.value == [
+                "GET /api/videos/v1/captions/versions", "GET \(drafts)", "GET \(drafts)/ar", "PUT \(drafts)/ar",
+                "POST \(drafts)/ar/publish", "GET \(drafts)/ar/download", "DELETE \(drafts)/ar",
+            ])
+    }
+
+    @Test func aFeatureThatIsOffIsNotAnOldServer() async {
+        await #expect(throws: CoreError.featureOff) {
+            try await service { _ in json(#"{"success":false,"error":"feature_off","code":"feature_off"}"#, status: 404) }
+                .captionVersions(videoID: "v1", channelID: nil)
+        }
+    }
+
+    @Test func oneVersionKeepsQuranSegmentsExactlyWhenSaved() async throws {
+        let text = try await service { request in
+            #expect(request.url?.path() == "/api/videos/v1/captions/versions/cv_a")
             return json(
-                #"{"success":true,"data":{"language":"ar","version":5,"origin":"transcription","edited":true,"cues":2,"track":"none"}}"#
-            )
-        }.saveCaptionDraft(videoID: "v1", language: "ar", baseVersion: 4, cues: draft.cues, channelID: nil)
+                """
+                {"success":true,"data":{"id":"cv_a","number":3,"language":"ar","kind":"transcribe","version":4,"state":"ready",
+                "edited":false,"cueCount":2,"pendingQuran":1,"published":false,"cues":[
+                  {"id":"c1","startMs":0,"endMs":2000,"segments":[{"type":"speech","text":"بسم الله"}]},
+                  {"id":"c2","startMs":2000,"endMs":9000,"segments":[{"type":"quran","range":"1:1:1-1:1:4","status":"review",
+                   "alternatives":["27:30:3-27:30:6"],"heard":"بسم الله الرحمن الرحيم"},{"type":"speech","text":"  "}]}
+                ]}}
+                """)
+        }.captionVersion(videoID: "v1", id: "cv_a", channelID: nil)
+        #expect(text.version.cueCount == 2)
+        #expect(text.version.revision == 4)
+        #expect(text.cues[1].hasQuran)
+        let sent = LockedBox<Data>(Data())
+        let saved = try await service { request in
+            #expect(request.httpMethod == "PUT")
+            #expect(request.url?.path() == "/api/videos/v1/captions/versions/cv_a")
+            sent.value = StubURLProtocol.body(of: request)
+            return json("{\"success\":true,\"data\":\(Self.version)}")
+        }.saveCaptionVersion(videoID: "v1", id: "cv_a", baseVersion: 4, cues: text.cues, channelID: nil)
+        #expect(saved.number == 3)
         #expect(parsed(sent.value)["baseVersion"] as? Int == 4)
         let cues = parsed(sent.value)["cues"] as? [[String: Any]] ?? []
         let quran = (cues.last?["segments"] as? [[String: Any]])?.first ?? [:]
@@ -86,28 +157,50 @@ struct StudioMediaServiceTests {
         #expect((cues.last?["segments"] as? [Any])?.count == 1)
     }
 
+    @Test func publishUnpublishDownloadAndDeleteNameTheVersion() async throws {
+        let asked = LockedBox<[String]>([])
+        let sent = LockedBox<Data>(Data())
+        let studio = service { request in
+            asked.value.append("\(request.httpMethod ?? "") \(request.url?.path() ?? "")?\(request.url?.query() ?? "")")
+            if request.url?.path().hasSuffix("/publish") == true { sent.value = StubURLProtocol.body(of: request) }
+            return json("{\"success\":true,\"data\":{\"version\":\(Self.version)}}")
+        }
+        #expect(try await studio.publishCaptionVersion(videoID: "v1", id: "cv_a", baseVersion: 3, channelID: nil).published)
+        #expect(parsed(sent.value)["baseVersion"] as? Int == 3)
+        _ = try await studio.unpublishCaptionVersion(videoID: "v1", id: "cv_a", channelID: nil)
+        _ = try await studio.downloadCaptionVersion(videoID: "v1", id: "cv_a", format: .srt, channelID: nil)
+        try await studio.deleteCaptionVersion(videoID: "v1", id: "cv_a", channelID: nil)
+        let path = "/api/videos/v1/captions/versions/cv_a"
+        #expect(
+            asked.value == [
+                "POST \(path)/publish?", "POST \(path)/unpublish?", "GET \(path)/download?format=srt", "DELETE \(path)?",
+            ])
+    }
+
     @Test func conflictsCarryTheServerCode() async {
         await #expect(throws: CoreError.conflict("draft_conflict")) {
             try await service { _ in json(#"{"success":false,"error":"draft_conflict","version":7}"#, status: 409) }
-                .publishCaptionDraft(videoID: "v1", language: "ar", baseVersion: 6, replaceUpload: false, channelID: nil)
+                .publishCaptionVersion(videoID: "v1", id: "cv_a", baseVersion: 6, channelID: nil)
         }
-        await #expect(throws: CoreError.conflict("draft_exists")) {
-            try await service { _ in json(#"{"success":false,"error":"draft_exists"}"#, status: 409) }
-                .submitOnDeviceTranscript(
-                    videoID: "v1", language: "ar",
-                    transcript: OnDeviceTranscript(
-                        segments: [TranscriptSegment(startMs: 0, endMs: 900, text: "x")], engine: TranscriptEngine(model: "base")),
-                    channelID: nil)
+        await #expect(throws: CoreError.conflict("version_published")) {
+            try await service { _ in json(#"{"success":false,"error":"version_published"}"#, status: 409) }
+                .deleteCaptionVersion(videoID: "v1", id: "cv_a", channelID: nil)
+        }
+        await #expect(throws: CoreError.notFound) {
+            try await service { _ in json(#"{"success":false,"error":"version_not_found"}"#, status: 404) }
+                .captionVersion(videoID: "v1", id: "cv_a", channelID: nil)
         }
     }
 
-    @Test func onDeviceTranscriptSendsSegmentsEngineAndReplace() async throws {
+    @Test func onDeviceTranscriptSendsSegmentsEngineAndItsRequest() async throws {
         let sent = LockedBox<Data>(Data())
+        let request = UUID()
         let count = try await service { request in
             #expect(request.httpMethod == "POST")
             #expect(request.url?.path() == "/api/videos/v1/captions/drafts/ar/transcript")
             sent.value = StubURLProtocol.body(of: request)
-            return json(#"{"success":true,"data":{"status":"queued","segments":2}}"#, status: 202)
+            return json(
+                #"{"success":true,"data":{"status":"queued","segments":2,"versionId":"cv_a","number":3}}"#, status: 202)
         }.submitOnDeviceTranscript(
             videoID: "v1", language: "ar",
             transcript: OnDeviceTranscript(
@@ -115,46 +208,82 @@ struct StudioMediaServiceTests {
                     TranscriptSegment(startMs: 0, endMs: 1500, text: "السلام عليكم"),
                     TranscriptSegment(startMs: 1500, endMs: 3000, text: "ورحمة الله"),
                 ],
-                engine: TranscriptEngine(model: "large-v3-turbo-q5_0"), replace: true),
+                engine: TranscriptEngine(model: "large-v3-turbo-q5_0"), requestID: request),
             channelID: "c1")
         #expect(count == 2)
         #expect((parsed(sent.value)["segments"] as? [[String: Any]])?.first?["text"] as? String == "السلام عليكم")
         #expect(
             (parsed(sent.value)["engine"] as? [String: String]) == ["provider": "whisper.cpp", "model": "large-v3-turbo-q5_0"])
-        #expect(parsed(sent.value)["replace"] as? Bool == true)
+        #expect(parsed(sent.value)["requestId"] as? String == request.uuidString.lowercased())
+        #expect(parsed(sent.value)["replace"] == nil)
+    }
+
+    @Test func translationsNameTheirSourceVersionAndRequest() async throws {
+        let sent = LockedBox<Data>(Data())
+        let request = UUID()
+        let studio = service { request in
+            #expect(request.url?.path() == "/api/videos/v1/captions/translations")
+            sent.value = StubURLProtocol.body(of: request)
+            return json(
+                """
+                {"success":true,"data":{"jobs":[{"id":"j1","kind":"translate","language":"en","sourceLanguage":"ar",
+                "sourceVersionId":"cv_a","versionId":"cv_b","status":"translating","progress":{"done":1,"total":4}}]}}
+                """, status: 202)
+        }
+        let source = CaptionVersion(id: "cv_a", number: 3, language: "ar", kind: .transcribe)
+        let jobs = try await studio.startCaptionTranslations(
+            videoID: "v1", source: source, languages: ["en"], requestID: request, channelID: nil)
+        #expect(jobs.first?.kind == .translate)
+        #expect(jobs.first?.status == .translating)
+        #expect(jobs.first?.versionID == "cv_b")
+        #expect(jobs.first?.sourceVersionID == "cv_a")
+        #expect(jobs.first?.isActive == true)
+        #expect(parsed(sent.value)["sourceLanguage"] as? String == "ar")
+        #expect(parsed(sent.value)["sourceVersionId"] as? String == "cv_a")
+        #expect(parsed(sent.value)["languages"] as? [String] == ["en"])
+        #expect(parsed(sent.value)["requestId"] as? String == request.uuidString.lowercased())
     }
 
     @Test func jobsAndMinutes() async throws {
+        let sent = LockedBox<Data>(Data())
+        let press = UUID()
         let job = try await service { request in
             #expect(request.url?.path() == "/api/videos/v1/captions/jobs")
+            sent.value = StubURLProtocol.body(of: request)
             return json(
                 """
-                {"success":true,"data":{"existing":false,"job":{"id":"j1","videoId":"v1","language":"ar","replace":false,
+                {"success":true,"data":{"existing":false,"job":{"id":"j1","versionId":"cv_a","videoId":"v1","language":"ar","replace":false,
                 "status":"waiting_budget","progress":null,"minutesReserved":12,"minutesCharged":null,"waived":false,
                 "error":null,"createdAt":"2026-11-14T10:00:00Z","updatedAt":"2026-11-14T10:00:00Z","finishedAt":null}}}
                 """, status: 202)
-        }.startCaptionJob(videoID: "v1", language: "ar", replace: false, channelID: nil)
+        }.startCaptionJob(videoID: "v1", language: "ar", requestID: press, channelID: nil)
+        #expect(parsed(sent.value)["requestId"] as? String == press.uuidString.lowercased())
+        #expect(job.versionID == "cv_a")
+        #expect(job.kind == .transcribe)
         #expect(job.status == .waitingBudget)
         #expect(job.isActive)
         let minutes = try await service { _ in
             json(
                 """
-                {"success":true,"data":{"minutesNeeded":12,"usage":{"period":"2026-11","resetsAt":"2026-12-01T00:00:00Z",
+                {"success":true,"data":{"minutesNeeded":12,"translation":{"languages":["en","fr"],"maxLanguages":5,"existing":["en"]},
+                "usage":{"period":"2026-11","resetsAt":"2026-12-01T00:00:00Z",
                 "unlimited":false,"via":"tier","tierMinutes":300,"monthGranted":0,"monthLimit":300,"monthUsed":84,
                 "packsRemaining":0,"overdraft":0,"held":12,"remaining":216,"warning":false}}}
                 """)
         }.captionMinutes(videoID: "v1", channelID: nil)
         #expect(minutes.remaining == 216)
         #expect(minutes.minutesNeeded == 12)
+        #expect(
+            minutes.translation == CaptionTranslationChoices(languages: ["en", "fr"], maxLanguages: 5, existing: ["en"]))
         #expect(minutes.canStart)
         #expect(!minutes.hasNoPlan)
     }
 
     @Test func pathSegmentsCannotEscapeTheRoute() async throws {
         _ = try? await service { request in
-            #expect(request.url?.path() == "/api/videos/_invalid_/captions/drafts")
-            return json(#"{"success":true,"data":{"drafts":[]}}"#)
-        }.captionDrafts(videoID: "../admin", channelID: nil)
+            #expect(request.url?.path() == "/api/videos/_invalid_/captions/versions")
+            return json(#"{"success":true,"data":{"versions":[]}}"#)
+        }.captionVersions(videoID: "../admin", channelID: nil)
     }
 
     // MARK: Institution

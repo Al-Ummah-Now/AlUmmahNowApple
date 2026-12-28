@@ -1,24 +1,33 @@
 import Foundation
 
-/// Caption drafts, server transcription and on-device transcripts of one video (AUN-CAPTIONS, E19 19.4).
+/// Caption versions, server transcription and translation, and on-device transcripts of one video (AUN-CAPTIONS,
+/// E19 19.4). Every run makes a new version: none replaces another. `requestID` names one press, so the same press sent
+/// twice starts one run.
 public protocol CaptionsServicing: Sendable {
-    func captionDrafts(videoID: String, channelID: String?) async throws -> CaptionDraftList
-    func captionDraft(videoID: String, language: String, channelID: String?) async throws -> CaptionDraft
+    /// Every version, newest first. A server without versions answers with its one draft per language (`isDraft`).
+    func captionVersions(videoID: String, channelID: String?) async throws -> CaptionVersionList
+    func captionVersion(videoID: String, id: String, channelID: String?) async throws -> CaptionVersionText
     /// Saves over `baseVersion`; `CoreError.conflict("draft_conflict")` when it changed meanwhile.
-    func saveCaptionDraft(
-        videoID: String, language: String, baseVersion: Int, cues: [CaptionCue], channelID: String?
-    ) async throws -> CaptionDraftSummary
-    func deleteCaptionDraft(videoID: String, language: String, channelID: String?) async throws
-    /// `CoreError.conflict("replaces_upload")` when an uploaded track exists and `replaceUpload` is false.
-    func publishCaptionDraft(
-        videoID: String, language: String, baseVersion: Int, replaceUpload: Bool, channelID: String?
-    ) async throws -> CaptionDraftSummary
+    func saveCaptionVersion(
+        videoID: String, id: String, baseVersion: Int, cues: [CaptionCue], channelID: String?
+    ) async throws -> CaptionVersion
+    /// `CoreError.conflict("version_published")` for the one viewers see.
+    func deleteCaptionVersion(videoID: String, id: String, channelID: String?) async throws
+    /// Makes it the one viewers see in its language; the one before stays as a version.
+    func publishCaptionVersion(videoID: String, id: String, baseVersion: Int, channelID: String?) async throws -> CaptionVersion
+    func unpublishCaptionVersion(videoID: String, id: String, channelID: String?) async throws -> CaptionVersion
+    func downloadCaptionVersion(
+        videoID: String, id: String, format: CaptionFileFormat, channelID: String?
+    ) async throws -> Data
     func captionJobs(videoID: String, channelID: String?) async throws -> [CaptionJob]
-    func startCaptionJob(videoID: String, language: String, replace: Bool, channelID: String?) async throws -> CaptionJob
+    func startCaptionJob(videoID: String, language: String, requestID: UUID, channelID: String?) async throws -> CaptionJob
+    /// One run per language, each a new version made from `source`.
+    func startCaptionTranslations(
+        videoID: String, source: CaptionVersion, languages: [String], requestID: UUID, channelID: String?
+    ) async throws -> [CaptionJob]
     func cancelCaptionJob(videoID: String, jobID: String, channelID: String?) async throws -> CaptionJob
     func captionMinutes(videoID: String, channelID: String?) async throws -> CaptionMinutes
-    /// Queues a draft from a transcript made on this computer. `draft_exists` / `claim_pending` come back as
-    /// `CoreError.conflict`; send `replace` only after asking.
+    /// Queues a version from a transcript made on this computer.
     func submitOnDeviceTranscript(
         videoID: String, language: String, transcript: OnDeviceTranscript, channelID: String?
     ) async throws -> Int
@@ -58,7 +67,7 @@ public protocol RenditionsServicing: Sendable {
 extension NativeStudioService: CaptionsServicing, InstitutionServicing, InsightsServicing, RenditionsServicing {
     struct Success<T: Decodable>: Decodable { let data: T }
 
-    private func captions(_ videoID: String) -> String { "/api/videos/\(Self.segment(videoID))/captions" }
+    func captions(_ videoID: String) -> String { "/api/videos/\(Self.segment(videoID))/captions" }
 
     /// One path segment. Server ids and language codes are `[A-Za-z0-9_.-]`; anything else (a `/`, `..`) is refused
     /// rather than sent, so an id can never reach another route.
@@ -70,69 +79,23 @@ extension NativeStudioService: CaptionsServicing, InstitutionServicing, Insights
         return valid ? value : "_invalid_"
     }
 
-    public func captionDrafts(videoID: String, channelID: String?) async throws -> CaptionDraftList {
-        try await client.send(.get, "\(captions(videoID))/drafts", channelID: channelID, as: Success<CaptionDraftList>.self)
-            .data
-    }
-
-    public func captionDraft(videoID: String, language: String, channelID: String?) async throws -> CaptionDraft {
-        try await client.send(
-            .get, "\(captions(videoID))/drafts/\(Self.segment(language))", channelID: channelID,
-            as: Success<CaptionDraft>.self
-        ).data
-    }
-
-    private struct SaveBody: Encodable {
-        let baseVersion: Int
-        let cues: [CaptionCue]
-    }
-
-    public func saveCaptionDraft(
-        videoID: String, language: String, baseVersion: Int, cues: [CaptionCue], channelID: String?
-    ) async throws -> CaptionDraftSummary {
-        try await client.send(
-            .put, "\(captions(videoID))/drafts/\(Self.segment(language))", channelID: channelID,
-            body: SaveBody(baseVersion: baseVersion, cues: CueEditing.forSaving(cues)),
-            as: Success<CaptionDraftSummary>.self
-        ).data
-    }
-
-    public func deleteCaptionDraft(videoID: String, language: String, channelID: String?) async throws {
-        try await client.sendRaw(.delete, "\(captions(videoID))/drafts/\(Self.segment(language))", channelID: channelID)
-    }
-
-    private struct PublishBody: Encodable {
-        let baseVersion: Int
-        let replaceUpload: Bool
-    }
-    private struct Published: Decodable { let draft: CaptionDraftSummary }
-
-    public func publishCaptionDraft(
-        videoID: String, language: String, baseVersion: Int, replaceUpload: Bool, channelID: String?
-    ) async throws -> CaptionDraftSummary {
-        try await client.send(
-            .post, "\(captions(videoID))/drafts/\(Self.segment(language))/publish", channelID: channelID,
-            body: PublishBody(baseVersion: baseVersion, replaceUpload: replaceUpload), as: Success<Published>.self
-        ).data.draft
-    }
-
     private struct Jobs: Decodable { let jobs: [CaptionJob] }
     private struct OneJob: Decodable { let job: CaptionJob }
     private struct JobBody: Encodable {
         let language: String
-        let replace: Bool
+        let requestId: String
     }
 
     public func captionJobs(videoID: String, channelID: String?) async throws -> [CaptionJob] {
         try await client.send(.get, "\(captions(videoID))/jobs", channelID: channelID, as: Success<Jobs>.self).data.jobs
     }
 
-    public func startCaptionJob(videoID: String, language: String, replace: Bool, channelID: String?) async throws
+    public func startCaptionJob(videoID: String, language: String, requestID: UUID, channelID: String?) async throws
         -> CaptionJob
     {
         try await client.send(
-            .post, "\(captions(videoID))/jobs", channelID: channelID, body: JobBody(language: language, replace: replace),
-            as: Success<OneJob>.self
+            .post, "\(captions(videoID))/jobs", channelID: channelID,
+            body: JobBody(language: language, requestId: requestID.uuidString.lowercased()), as: Success<OneJob>.self
         ).data.job
     }
 

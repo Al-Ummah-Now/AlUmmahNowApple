@@ -5,65 +5,149 @@ import Observation
 /// A message by L10n key with its values, as `MessageBanner` shows it.
 typealias StudioMessage = (key: String, values: [String])
 
-/// One video's caption drafts, transcription jobs and caption minutes (E19 19.4).
+/// The versions of one language, newest first, and the one viewers see.
+struct CaptionLanguageGroup: Identifiable, Equatable {
+    static let recent = 3
+
+    let language: String
+    let versions: [CaptionVersion]
+    var id: String { language }
+    var published: CaptionVersion? { versions.first(where: \.published) }
+
+    /// The short list: the newest three with captions in them, every run under way, and a failure nothing came after.
+    /// So a failed run never pushes a good version out.
+    var shortlist: [CaptionVersion] {
+        var ready = 0
+        return versions.filter { version in
+            switch version.state {
+            case .inProgress: return true
+            case .failed: return ready == 0
+            case .ready:
+                ready += 1
+                return ready <= Self.recent
+            }
+        }
+    }
+
+    var hasMore: Bool { shortlist.count < versions.count }
+}
+
+/// One video's caption versions, the runs that make them and the caption minutes (E19 19.4).
 @MainActor @Observable
 final class CaptionsModel {
     enum Load: Equatable { case loading, loaded, failed }
 
     let videoID: String
     let channelID: String
+    /// The language spoken in the video, listed first.
+    let videoLanguage: String?
     let services: StudioServices
     private(set) var load: Load = .loading
-    private(set) var list = CaptionDraftList(drafts: [])
+    private(set) var list = CaptionVersionList(versions: [])
     private(set) var jobs: [CaptionJob] = []
     private(set) var minutes: CaptionMinutes?
     private(set) var busy = false
     var message: StudioMessage?
-    /// Asks before an action replaces something (`draft_exists`, `replaces_upload`).
-    var pendingReplace: PendingReplace?
-    /// Polling waits 2 s, 4 s, 8 s… up to 30 s while a job runs or a draft is being written.
+    /// A downloaded version, ready for the save panel.
+    var export: CaptionExport?
+    /// Polling waits 2 s, 4 s, 8 s… up to 30 s while a run is under way.
     private(set) var pollDelay: Duration = .seconds(2)
     /// Tests skip the waits.
     var pause: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
 
-    enum PendingReplace: Equatable, Identifiable {
-        case transcribe(language: String)
-        case publish(language: String, version: Int)
-        var id: String {
-            switch self {
-            case .transcribe(let language): "t-\(language)"
-            case .publish(let language, _): "p-\(language)"
-            }
-        }
-    }
-
-    init(videoID: String, channelID: String, services: StudioServices) {
+    init(videoID: String, channelID: String, videoLanguage: String? = nil, services: StudioServices) {
         self.videoID = videoID
         self.channelID = channelID
+        self.videoLanguage = videoLanguage
         self.services = services
     }
 
     private var captions: any CaptionsServicing { services.captions }
 
+    // MARK: What is shown
+
+    /// The run that makes a version, by either side's id.
+    func job(of version: CaptionVersion) -> CaptionJob? {
+        jobs.first { $0.versionID == version.id || $0.id == version.jobID }
+    }
+
+    /// Every version with the state its run is in now, and a run whose version the list does not have yet.
+    var versions: [CaptionVersion] {
+        let listed = list.versions.compactMap { version -> CaptionVersion? in
+            guard version.state != .ready, let job = job(of: version) else { return version }
+            var version = version
+            switch job.status {
+            case .cancelled: return nil
+            case .failed: version.state = .failed
+            case .ready: break
+            default: version.state = .inProgress
+            }
+            return version
+        }
+        let started = jobs.filter { job in
+            job.isActive && !list.versions.contains { $0.id == job.versionID || $0.jobID == job.id }
+        }
+        return started.map(Self.unlisted) + listed
+    }
+
+    private static func unlisted(_ job: CaptionJob) -> CaptionVersion {
+        CaptionVersion(
+            id: job.versionID ?? "job:\(job.id)", number: 0, language: job.language,
+            kind: job.kind == .translate ? .translate : .transcribe, state: .inProgress, createdAt: job.createdAt,
+            jobID: job.id, sourceVersionID: job.sourceVersionID, sourceLanguage: job.sourceLanguage)
+    }
+
+    /// The video's own language first, then the others by code, so a language never moves when a run ends.
+    var groups: [CaptionLanguageGroup] {
+        Dictionary(grouping: versions, by: \.language).map { CaptionLanguageGroup(language: $0.key, versions: $0.value) }
+            .sorted { ($0.language != videoLanguage ? 1 : 0, $0.language) < ($1.language != videoLanguage ? 1 : 0, $1.language) }
+    }
+
     /// Something the server is still doing that will change the list.
-    var isWorking: Bool { jobs.contains(where: \.isActive) || list.claims.contains { $0.status == .queued } }
+    var isWorking: Bool {
+        versions.contains { $0.state == .inProgress } || list.claims.contains { $0.status == .queued }
+    }
+
+    /// What a translation can start from. A translation is never translated again: the server refuses it.
+    var translationSources: [CaptionVersion] { versions.filter(canTranslate(from:)) }
+
+    private func canTranslate(from version: CaptionVersion) -> Bool {
+        version.state == .ready && version.cueCount > 0 && version.kind != .translate
+    }
+
+    /// Whether the version's own menu offers to translate it.
+    func offersTranslation(of version: CaptionVersion) -> Bool { canTranslate && canTranslate(from: version) }
+
+    /// The published version of the video's own language, else its newest; another language only when it has none.
+    var defaultSource: CaptionVersion? {
+        let sources = translationSources
+        let spoken = sources.filter { $0.language == videoLanguage }
+        for candidates in [spoken, sources] where !candidates.isEmpty {
+            return candidates.first(where: \.published) ?? candidates.first
+        }
+        return nil
+    }
+
+    var canTranslate: Bool { minutes?.translation != nil && !translationSources.isEmpty }
+
+    // MARK: Loading
 
     func refresh() async {
         do {
-            async let drafts = captions.captionDrafts(videoID: videoID, channelID: channelID)
+            async let versions = captions.captionVersions(videoID: videoID, channelID: channelID)
             async let jobs = captions.captionJobs(videoID: videoID, channelID: channelID)
-            list = try await drafts
+            list = try await versions
             self.jobs = (try? await jobs) ?? self.jobs
             load = .loaded
         } catch is CancellationError {
         } catch {
-            AUNLog.studio.error("Caption drafts failed: \(error)")
+            AUNLog.studio.error("Caption versions failed: \(error)")
             if load != .loaded { load = .failed }
         }
-        minutes = try? await captions.captionMinutes(videoID: videoID, channelID: channelID)
+        if let fresh = try? await captions.captionMinutes(videoID: videoID, channelID: channelID) { minutes = fresh }
     }
 
-    /// Reloads with backoff while the server works, so a finished job or claim shows up on its own.
+    /// Reloads with backoff while the server works, so a finished run shows up on its own.
     func poll() async {
         while !Task.isCancelled {
             await refresh()
@@ -76,28 +160,88 @@ final class CaptionsModel {
         }
     }
 
-    private func run(_ action: () async throws -> Void) async {
+    // MARK: Actions
+
+    @discardableResult
+    private func run(_ action: () async throws -> Void) async -> Bool {
         busy = true
         defer { busy = false }
         do {
             try await action()
+            return true
         } catch {
             AUNLog.studio.error("Caption action failed: \(error)")
             message = Self.message(for: error)
+            // Deleted or changed somewhere else: show what is there now.
+            if [.notFound, .conflict("draft_conflict"), .conflict("version_published")].contains(error as? CoreError) {
+                await refresh()
+            }
+            return false
         }
     }
 
-    func transcribe(language: String, replace: Bool = false) async {
+    /// Sends one press. When the connection drops before the answer, the same press goes once more with its own id, so
+    /// it starts one run whether or not the first one arrived.
+    private func press<T: Sendable>(_ send: (UUID) async throws -> T) async throws -> T {
+        let request = UUID()
+        do {
+            return try await send(request)
+        } catch CoreError.offline {
+            try await pause(.seconds(1))
+            return try await send(request)
+        }
+    }
+
+    private func started(_ new: [CaptionJob]) async {
+        jobs.removeAll { job in new.contains { $0.id == job.id } }
+        jobs.insert(contentsOf: new, at: 0)
+        pollDelay = .seconds(2)
+        await refresh()
+    }
+
+    /// Always a new version, also while another run is under way.
+    func transcribe(language: String) async {
         await run {
-            do {
-                let job = try await captions.startCaptionJob(
-                    videoID: videoID, language: language, replace: replace, channelID: channelID)
-                jobs.removeAll { $0.id == job.id }
-                jobs.insert(job, at: 0)
-                pollDelay = .seconds(2)
-            } catch CoreError.conflict("draft_exists", _) {
-                pendingReplace = .transcribe(language: language)
+            let job = try await press {
+                try await captions.startCaptionJob(
+                    videoID: videoID, language: language, requestID: $0, channelID: channelID)
             }
+            await started([job])
+        }
+    }
+
+    @discardableResult
+    func translate(from source: CaptionVersion, into languages: [String]) async -> Bool {
+        await run {
+            let jobs = try await press {
+                try await captions.startCaptionTranslations(
+                    videoID: videoID, source: source, languages: languages, requestID: $0, channelID: channelID)
+            }
+            message = ("studio.captions.translate.started", [])
+            await started(jobs)
+        }
+    }
+
+    /// Whether a failed run can be started again from here: its input is on the server.
+    func canRetry(_ version: CaptionVersion) -> Bool {
+        switch version.kind {
+        case .transcribe: true
+        case .translate: retrySource(of: version) != nil
+        default: false
+        }
+    }
+
+    private func retrySource(of version: CaptionVersion) -> CaptionVersion? {
+        translationSources.first { $0.id == version.sourceVersionID }
+            ?? translationSources.first { $0.isDraft && $0.language == version.sourceLanguage }
+    }
+
+    /// Starts the failed run again as a new version; the failed one stays in the list until it is deleted.
+    func retry(_ version: CaptionVersion) async {
+        if version.kind == .transcribe {
+            await transcribe(language: version.language)
+        } else if let source = retrySource(of: version) {
+            await translate(from: source, into: [version.language])
         }
     }
 
@@ -110,46 +254,50 @@ final class CaptionsModel {
         }
     }
 
-    func publish(_ draft: CaptionDraftSummary, replaceUpload: Bool = false) async {
+    func publish(_ version: CaptionVersion) async {
         await run {
-            do {
-                _ = try await captions.publishCaptionDraft(
-                    videoID: videoID, language: draft.language, baseVersion: draft.version, replaceUpload: replaceUpload,
-                    channelID: channelID)
-                message = ("studio.captions.published", [])
-                await refresh()
-            } catch CoreError.conflict("replaces_upload", _) {
-                pendingReplace = .publish(language: draft.language, version: draft.version)
-            }
+            _ = try await captions.publishCaptionVersion(
+                videoID: videoID, id: version.id, baseVersion: version.revision, channelID: channelID)
+            message = ("studio.captions.published", [])
+            await refresh()
         }
     }
 
-    func delete(_ draft: CaptionDraftSummary) async {
+    func unpublish(_ version: CaptionVersion) async {
         await run {
-            try await captions.deleteCaptionDraft(videoID: videoID, language: draft.language, channelID: channelID)
-            list.drafts.removeAll { $0.language == draft.language }
+            _ = try await captions.unpublishCaptionVersion(videoID: videoID, id: version.id, channelID: channelID)
+            message = ("studio.captions.unpublished", [])
+            await refresh()
+        }
+    }
+
+    func delete(_ version: CaptionVersion) async {
+        await run {
+            try await captions.deleteCaptionVersion(videoID: videoID, id: version.id, channelID: channelID)
+            list.versions.removeAll { $0.id == version.id }
             message = ("studio.captions.deleted", [])
         }
     }
 
-    enum SubmitResult: Equatable { case sent, draftExists, failed }
-
-    /// Sends a transcript made on this computer. `draftExists` means asking before sending again with `replace`.
-    func submit(_ transcript: OnDeviceTranscript, language: String) async -> SubmitResult {
-        var result = SubmitResult.failed
+    func download(_ version: CaptionVersion, as format: CaptionFileFormat) async {
         await run {
-            do {
-                _ = try await captions.submitOnDeviceTranscript(
-                    videoID: videoID, language: language, transcript: transcript, channelID: channelID)
-                result = .sent
-                message = ("studio.captions.onDevice.sent", [])
-                pollDelay = .seconds(2)
-                await refresh()
-            } catch CoreError.conflict("draft_exists", _) {
-                result = .draftExists
-            }
+            let data = try await captions.downloadCaptionVersion(
+                videoID: videoID, id: version.id, format: format, channelID: channelID)
+            let number = version.isDraft ? "" : "-v\(version.number)"
+            export = CaptionExport(file: CaptionFile(data: data), format: format, name: "captions-\(version.language)\(number)")
         }
-        return result
+    }
+
+    /// Sends a transcript made on this computer; it becomes a new version. The transcript carries its own id, so sending
+    /// it again after a failure never makes two.
+    func submit(_ transcript: OnDeviceTranscript, language: String) async -> Bool {
+        await run {
+            _ = try await captions.submitOnDeviceTranscript(
+                videoID: videoID, language: language, transcript: transcript, channelID: channelID)
+            message = ("studio.captions.onDevice.sent", [])
+            pollDelay = .seconds(2)
+            await refresh()
+        }
     }
 
     static func message(for error: any Error) -> StudioMessage? {
@@ -157,57 +305,76 @@ final class CaptionsModel {
         switch error as? CoreError {
         case .conflict("claim_pending", _): key = "studio.error.captions.pending"
         case .conflict("draft_conflict", _): key = "studio.error.captions.conflict"
+        case .conflict("version_published", _): key = "studio.error.captions.published"
+        case .conflict("source_is_translation", _): key = "studio.error.captions.sourceIsTranslation"
+        case .conflict("language_cap", _): key = "studio.error.captions.languages"
+        case .conflict("job_finishing", _): key = "studio.error.captions.finishing"
+        // Only a server without versions refuses these: nothing was lost, and the message says what to do.
+        case .conflict("draft_exists", _): key = "studio.error.captions.draftKept"
+        case .conflict("replaces_upload", _): key = "studio.error.captions.uploadKept"
+        case .notFound: key = "studio.error.captions.gone"
         case .refused(let refusal) where refusal.code == Refusal.upgradeRequired: key = "studio.error.captions.minutes"
         case .http(status: 402): key = "studio.error.captions.minutes"
         case .invalid("invalid_transcript"): key = "studio.error.captions.transcript"
+        case .invalid("language_not_offered"), .invalid("unsupported_language"): key = "studio.error.captions.language"
         default:
             return StudioFailure.message(error)
         }
         return (key, [])
     }
 
+    /// Why a run failed, in words; the server's codes are never shown.
+    static func failureKey(_ version: CaptionVersion, _ job: CaptionJob?) -> String {
+        let known = [
+            "audio_unavailable", "transcription_failed", "no_speech", "language_unsupported", "video_gone", "source_missing",
+            "source_changed", "translation_failed", "transcript_gone",
+        ]
+        if let error = version.error ?? job?.error, known.contains(error) { return "studio.captions.failed.\(error)" }
+        return version.kind == .translate ? "studio.captions.failed.translation_failed" : "studio.captions.failed.failed"
+    }
 }
 
-/// The cue editor of one draft: undo/redo over the cues, save over the loaded version, publish what is saved.
+/// The cue editor of one version: undo/redo over the cues, save over the loaded version, publish what is saved.
 @MainActor @Observable
 final class CaptionEditorModel {
     enum Save: Equatable { case saved, unsaved, saving, failed, conflict }
 
     let videoID: String
     let channelID: String
-    let language: String
+    /// The version as the list had it; editing changes this one and no other.
+    let opened: CaptionVersion
     let services: StudioServices
-    private(set) var summary: CaptionDraftSummary?
+    private(set) var version: CaptionVersion?
     private(set) var history = SnapshotHistory<[CaptionCue]>([])
     private(set) var save: Save = .saved
     private(set) var loadFailed = false
     var selection: CaptionCue.ID?
     var message: StudioMessage?
-    /// Publishing would replace subtitles the creator uploaded: ask first.
-    var confirmReplaceUpload = false
 
-    init(videoID: String, channelID: String, language: String, services: StudioServices) {
+    init(videoID: String, channelID: String, version: CaptionVersion, services: StudioServices) {
         self.videoID = videoID
         self.channelID = channelID
-        self.language = language
+        opened = version
         self.services = services
     }
 
+    var language: String { opened.language }
     var cues: [CaptionCue] { history.current }
     var selectedIndex: Int? { selection.flatMap { id in cues.firstIndex { $0.id == id } } }
 
-    func load() async {
+    /// `selectsFirst`: where the list and the caption are side by side, the first one is open from the start.
+    func load(selectsFirst: Bool = true) async {
         do {
-            let draft = try await services.captions.captionDraft(videoID: videoID, language: language, channelID: channelID)
-            summary = draft.summary
-            history.reset(draft.cues)
+            let text = try await services.captions.captionVersion(videoID: videoID, id: opened.id, channelID: channelID)
+            version = text.version
+            history.reset(text.cues)
             save = .saved
             loadFailed = false
-            if selection == nil { selection = draft.cues.first?.id }
+            if selection == nil, selectsFirst { selection = text.cues.first?.id }
         } catch is CancellationError {
         } catch {
-            AUNLog.studio.error("Caption draft failed: \(error)")
-            loadFailed = summary == nil
+            AUNLog.studio.error("Caption version failed: \(error)")
+            loadFailed = version == nil
         }
     }
 
@@ -275,11 +442,11 @@ final class CaptionEditorModel {
 
     @discardableResult
     func saveNow() async -> Bool {
-        guard let summary, save != .saving else { return false }
+        guard let version, save != .saving else { return false }
         save = .saving
         do {
-            self.summary = try await services.captions.saveCaptionDraft(
-                videoID: videoID, language: language, baseVersion: summary.version, cues: cues, channelID: channelID)
+            self.version = try await services.captions.saveCaptionVersion(
+                videoID: videoID, id: opened.id, baseVersion: version.revision, cues: cues, channelID: channelID)
             // The server drops blank text and empty cues: show what it kept.
             history.reset(CueEditing.forSaving(cues))
             save = .saved
@@ -295,19 +462,16 @@ final class CaptionEditorModel {
     }
 
     /// Saves first when there are changes, then publishes the saved version.
-    func publish(replaceUpload: Bool = false) async -> Bool {
+    func publish() async -> Bool {
         if save != .saved, !(await saveNow()) { return false }
-        guard let summary else { return false }
+        guard let version else { return false }
         do {
-            self.summary = try await services.captions.publishCaptionDraft(
-                videoID: videoID, language: language, baseVersion: summary.version, replaceUpload: replaceUpload,
-                channelID: channelID)
+            self.version = try await services.captions.publishCaptionVersion(
+                videoID: videoID, id: opened.id, baseVersion: version.revision, channelID: channelID)
             message = ("studio.captions.published", [])
             return true
-        } catch CoreError.conflict("replaces_upload", _) {
-            confirmReplaceUpload = true
-            return false
         } catch {
+            AUNLog.studio.error("Publishing captions failed: \(error)")
             message = CaptionsModel.message(for: error)
             return false
         }

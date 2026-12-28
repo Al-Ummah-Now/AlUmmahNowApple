@@ -4,9 +4,12 @@ import SwiftUI
 
 #if os(macOS)
     import AppKit
+#elseif os(iOS)
+    import UIKit
 #endif
 
-/// The cue editor of one draft: the cue list, the selected cue's text and times, undo/redo, save and publish.
+/// The cue editor of one version: the cue list, the selected cue's text and times, undo/redo, save and publish. On a
+/// narrow screen the list and the caption are two steps instead of two columns.
 struct CaptionEditorView: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.dismiss) private var dismiss
@@ -15,8 +18,14 @@ struct CaptionEditorView: View {
     /// Where the caret is in each speech segment of the selected cue, for "Split at cursor".
     @State private var caret: [Int: Int] = [:]
     @State private var focusedSegment = 0
+    #if os(iOS)
+        @Environment(\.horizontalSizeClass) private var width
+        private var narrow: Bool { width == .compact }
+    #else
+        private let narrow = false
+    #endif
 
-    /// Arabic and Urdu drafts are edited right to left whatever the app language.
+    /// Arabic and Urdu captions are edited right to left whatever the app language.
     private var direction: LayoutDirection { ["ar", "ur", "fa", "he"].contains(model.language) ? .rightToLeft : .leftToRight }
 
     var body: some View {
@@ -25,10 +34,12 @@ struct CaptionEditorView: View {
             Divider()
             if model.loadFailed {
                 ErrorStateView { Task { await model.load() } }
-            } else if model.summary == nil {
+            } else if model.version == nil {
                 ThemeLoader().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if model.cues.isEmpty {
                 EmptyStateView(title: l10n("studio.captions.editor.empty"), message: "")
+            } else if narrow {
+                if model.selectedIndex == nil { cueList } else { detail }
             } else {
                 HStack(spacing: 0) {
                     cueList.frame(width: 320)
@@ -37,10 +48,12 @@ struct CaptionEditorView: View {
                 }
             }
         }
-        .frame(minWidth: 860, minHeight: 560)
+        #if os(macOS)
+            .frame(minWidth: 860, minHeight: 560)
+        #endif
         .fanousPage()
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
-        .task { await model.load() }
+        .task { await model.load(selectsFirst: !narrow) }
         // Saves two seconds after the last edit, as the web editor does.
         .task(id: model.editCount) {
             guard model.save == .unsaved else { return }
@@ -48,49 +61,88 @@ struct CaptionEditorView: View {
             if !Task.isCancelled, model.save == .unsaved { await model.saveNow() }
         }
         .overlay(alignment: .bottom) { MessageBanner(message: $model.message) }
-        .sheet(isPresented: $model.confirmReplaceUpload) {
-            ConfirmSheet(
-                title: l10n("studio.captions.replaceUploadTitle"),
-                message: l10n("studio.captions.replaceUploadBody", languageName(model.language, l10n)),
-                actionTitle: l10n("studio.captions.replace")
-            ) { Task { await model.publish(replaceUpload: true) } }
-        }
     }
 
     // MARK: Header
 
+    private var title: some View {
+        Text(
+            l10n(
+                "studio.captions.version.pair", languageName(model.language, l10n), CaptionWords.title(model.opened, l10n))
+        )
+        .fanousFont(.title).foregroundStyle(Fanous.textPrimary).accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("editor-title")
+    }
+
+    private var saveState: some View {
+        Text(l10n(saveKey)).fanousFont(.caption)
+            .foregroundStyle([.failed, .conflict].contains(model.save) ? Fanous.errorText : Fanous.textSecondary)
+            .accessibilityIdentifier("editor-save-state")
+    }
+
+    @ViewBuilder private var history: some View {
+        Button {
+            model.undo()
+        } label: {
+            if narrow { Image(systemName: "arrow.uturn.backward") } else { Text(l10n("studio.captions.editor.undo")) }
+        }
+        .keyboardShortcut("z", modifiers: .command)
+        .disabled(!model.canUndo)
+        .accessibilityLabel(l10n("studio.captions.editor.undo"))
+        .accessibilityIdentifier("editor-undo")
+        Button {
+            model.redo()
+        } label: {
+            if narrow { Image(systemName: "arrow.uturn.forward") } else { Text(l10n("studio.captions.editor.redo")) }
+        }
+        .keyboardShortcut("z", modifiers: [.command, .shift])
+        .disabled(!model.canRedo)
+        .accessibilityLabel(l10n("studio.captions.editor.redo"))
+        .accessibilityIdentifier("editor-redo")
+    }
+
+    private var publish: some View {
+        Button(l10n("studio.captions.editor.publishSaved")) { Task { await model.publish() } }
+            .buttonStyle(FanousButtonStyle(.primary))
+            .disabled(model.version == nil || model.save == .saving || model.save == .conflict)
+            .accessibilityIdentifier("editor-publish")
+    }
+
+    private var close: some View {
+        Button(l10n("studio.captions.editor.close")) {
+            Task {
+                if model.save == .unsaved { await model.saveNow() }
+                onClose()
+                dismiss()
+            }
+        }
+        .keyboardShortcut(.cancelAction)
+        .accessibilityIdentifier("editor-close")
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-            HStack(spacing: FanousScale.spacingMd) {
-                Text(l10n("studio.captions.editor.title", languageName(model.language, l10n)))
-                    .fanousFont(.title).foregroundStyle(Fanous.textPrimary).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Text(l10n(saveKey)).fanousFont(.caption)
-                    .foregroundStyle([.failed, .conflict].contains(model.save) ? Fanous.errorText : Fanous.textSecondary)
-                    .accessibilityIdentifier("editor-save-state")
-                Button(l10n("studio.captions.editor.undo")) { model.undo() }
-                    .keyboardShortcut("z", modifiers: .command)
-                    .disabled(!model.canUndo)
-                    .accessibilityIdentifier("editor-undo")
-                Button(l10n("studio.captions.editor.redo")) { model.redo() }
-                    .keyboardShortcut("z", modifiers: [.command, .shift])
-                    .disabled(!model.canRedo)
-                    .accessibilityIdentifier("editor-redo")
-                Button(l10n("studio.captions.editor.publishSaved")) { Task { await model.publish() } }
-                    .buttonStyle(FanousButtonStyle(.primary))
-                    .disabled(model.summary == nil || model.save == .saving || model.save == .conflict)
-                    .accessibilityIdentifier("editor-publish")
-                Button(l10n("studio.captions.editor.close")) {
-                    Task {
-                        if model.save == .unsaved { await model.saveNow() }
-                        onClose()
-                        dismiss()
-                    }
+            if narrow {
+                HStack(spacing: FanousScale.spacingMd) {
+                    close
+                    Spacer()
+                    history.buttonStyle(FanousIconButtonStyle())
+                    publish
                 }
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("editor-close")
+                title
+                saveState
+            } else {
+                HStack(spacing: FanousScale.spacingMd) {
+                    title
+                    Spacer()
+                    saveState
+                    history
+                    publish
+                    close
+                }
             }
-            Text(l10n("studio.captions.editor.banner")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+            Text(l10n(bannerKey)).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             if model.save == .conflict {
                 HStack {
                     Text(l10n("studio.captions.conflict")).fanousFont(.body).foregroundStyle(Fanous.errorText)
@@ -114,6 +166,11 @@ struct CaptionEditorView: View {
         }
     }
 
+    /// Editing the published version changes nothing for viewers until it is published again.
+    private var bannerKey: String {
+        (model.version ?? model.opened).published ? "studio.captions.editor.bannerPublished" : "studio.captions.editor.banner"
+    }
+
     private var saveKey: String {
         switch model.save {
         case .saved: "studio.captions.editor.saved"
@@ -127,24 +184,52 @@ struct CaptionEditorView: View {
     // MARK: Cue list
 
     private var cueList: some View {
-        List(selection: $model.selection) {
-            ForEach(Array(model.cues.enumerated()), id: \.element.id) { _, cue in
-                VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-                    Text("\(CueTime.text(cue.startMs, l10n.language)) – \(CueTime.text(cue.endMs, l10n.language))")
-                        .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                        .environment(\.layoutDirection, .leftToRight)
-                    Text(cue.speechText.isEmpty ? l10n("studio.captions.quran.label") : cue.speechText)
-                        .fanousFont(.body).foregroundStyle(Fanous.textPrimary).lineLimit(2)
-                        .environment(\.layoutDirection, direction)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+        cues
+            .accessibilityLabel(l10n("studio.captions.editor.cueList"))
+            .scrollContentBackground(.hidden)
+    }
+
+    @ViewBuilder private var cues: some View {
+        #if os(iOS)
+            // Rows are buttons: a list selects by tap only in edit mode.
+            List(model.cues) { cue in
+                Button {
+                    model.selection = cue.id
+                } label: {
+                    cueRow(cue).contentShape(Rectangle())
                 }
-                .tag(cue.id)
-                .accessibilityElement(children: .combine)
+                .buttonStyle(.plain)
+                .listRowBackground(
+                    cue.id == model.selection
+                        ? AnyView(FanousSurfaceKind(kind: .selected, shape: .rounded(FanousScale.spacingSm)))
+                        : AnyView(Color.clear)
+                )
+                .accessibilityAddTraits(cue.id == model.selection ? .isSelected : [])
                 .accessibilityIdentifier("cue-\(cue.id)")
             }
+            .listStyle(.plain)
+        #else
+            List(selection: $model.selection) {
+                ForEach(model.cues) { cue in
+                    cueRow(cue)
+                        .tag(cue.id)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("cue-\(cue.id)")
+                }
+            }
+        #endif
+    }
+
+    private func cueRow(_ cue: CaptionCue) -> some View {
+        VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
+            Text("\(CueTime.text(cue.startMs, l10n.language)) – \(CueTime.text(cue.endMs, l10n.language))")
+                .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                .environment(\.layoutDirection, .leftToRight)
+            Text(cue.speechText.isEmpty ? l10n("studio.captions.quran.label") : cue.speechText)
+                .fanousFont(.body).foregroundStyle(Fanous.textPrimary).lineLimit(2)
+                .environment(\.layoutDirection, direction)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .accessibilityLabel(l10n("studio.captions.editor.cueList"))
-        .scrollContentBackground(.hidden)
     }
 
     // MARK: Detail
@@ -154,6 +239,15 @@ struct CaptionEditorView: View {
             let cue = model.cues[index]
             ScrollView {
                 VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
+                    if narrow {
+                        Button {
+                            model.selection = nil
+                        } label: {
+                            Label(l10n("studio.captions.editor.all"), systemImage: "chevron.backward")
+                        }
+                        .buttonStyle(FanousButtonStyle(.ghost))
+                        .accessibilityIdentifier("editor-all-cues")
+                    }
                     times(cue)
                     ForEach(Array(cue.segments.enumerated()), id: \.offset) { offset, segment in
                         switch segment {
@@ -188,14 +282,19 @@ struct CaptionEditorView: View {
     }
 
     private func times(_ cue: CaptionCue) -> some View {
-        HStack(spacing: FanousScale.spacingXl) {
-            nudger(
-                title: l10n("studio.captions.editor.start"), value: cue.startMs, edge: .start,
-                earlier: "studio.captions.editor.startEarlier", later: "studio.captions.editor.startLater")
-            nudger(
-                title: l10n("studio.captions.editor.end"), value: cue.endMs, edge: .end,
-                earlier: "studio.captions.editor.endEarlier", later: "studio.captions.editor.endLater")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: FanousScale.spacingXl) { nudgers(cue) }
+            VStack(alignment: .leading, spacing: FanousScale.spacingMd) { nudgers(cue) }
         }
+    }
+
+    @ViewBuilder private func nudgers(_ cue: CaptionCue) -> some View {
+        nudger(
+            title: l10n("studio.captions.editor.start"), value: cue.startMs, edge: .start,
+            earlier: "studio.captions.editor.startEarlier", later: "studio.captions.editor.startLater")
+        nudger(
+            title: l10n("studio.captions.editor.end"), value: cue.endMs, edge: .end,
+            earlier: "studio.captions.editor.endEarlier", later: "studio.captions.editor.endLater")
     }
 
     private func nudger(title: String, value: Int, edge: CueEditing.Edge, earlier: String, later: String) -> some View {
@@ -206,7 +305,7 @@ struct CaptionEditorView: View {
                 Button {
                     model.nudge(edge, by: -CueEditing.nudgeMs)
                 } label: {
-                    Image(systemName: "minus")
+                    Image(systemName: "minus").frame(minWidth: 28, minHeight: 28)
                 }
                 .accessibilityLabel(l10n(earlier))
                 .accessibilityIdentifier("nudge-\(edge == .start ? "start" : "end")-earlier")
@@ -216,7 +315,7 @@ struct CaptionEditorView: View {
                 Button {
                     model.nudge(edge, by: CueEditing.nudgeMs)
                 } label: {
-                    Image(systemName: "plus")
+                    Image(systemName: "plus").frame(minWidth: 28, minHeight: 28)
                 }
                 .accessibilityLabel(l10n(later))
                 .accessibilityIdentifier("nudge-\(edge == .start ? "start" : "end")-later")
@@ -227,26 +326,40 @@ struct CaptionEditorView: View {
     }
 
     private func actions(_ cue: CaptionCue, index: Int) -> some View {
-        HStack(spacing: FanousScale.spacingMd) {
-            Button(l10n("studio.captions.editor.split")) {
-                let segment = cue.segments.indices.contains(focusedSegment) ? focusedSegment : 0
-                let text = cue.segments.indices.contains(segment) ? (cue.segments[segment].speech ?? "") : ""
-                model.split(at: caret[segment] ?? text.count / 2, segment: segment)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: FanousScale.spacingMd) {
+                changes(cue, index: index)
+                Spacer()
+                delete
             }
-            .disabled(cue.segments.allSatisfy { $0.speech == nil })
-            .accessibilityIdentifier("cue-split")
-            Button(l10n("studio.captions.editor.mergeNext")) { model.mergeWithNext() }
-                .disabled(index + 1 >= model.cues.count)
-                .accessibilityIdentifier("cue-merge")
-            Spacer()
-            Button(role: .destructive) {
-                model.deleteSelected()
-            } label: {
-                Text(l10n("studio.captions.editor.deleteCue")).foregroundStyle(Fanous.errorText)
+            VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
+                changes(cue, index: index)
+                delete
             }
-            .accessibilityIdentifier("cue-delete")
         }
         .buttonStyle(FanousButtonStyle(.secondary))
+    }
+
+    @ViewBuilder private func changes(_ cue: CaptionCue, index: Int) -> some View {
+        Button(l10n("studio.captions.editor.split")) {
+            let segment = cue.segments.indices.contains(focusedSegment) ? focusedSegment : 0
+            let text = cue.segments.indices.contains(segment) ? (cue.segments[segment].speech ?? "") : ""
+            model.split(at: caret[segment] ?? text.count / 2, segment: segment)
+        }
+        .disabled(cue.segments.allSatisfy { $0.speech == nil })
+        .accessibilityIdentifier("cue-split")
+        Button(l10n("studio.captions.editor.mergeNext")) { model.mergeWithNext() }
+            .disabled(index + 1 >= model.cues.count)
+            .accessibilityIdentifier("cue-merge")
+    }
+
+    private var delete: some View {
+        Button(role: .destructive) {
+            model.deleteSelected()
+        } label: {
+            Text(l10n("studio.captions.editor.deleteCue")).foregroundStyle(Fanous.errorText)
+        }
+        .accessibilityIdentifier("cue-delete")
     }
 }
 
@@ -350,20 +463,60 @@ enum CueTime {
         }
     }
 #else
-    struct CueTextEditor: View {
+    /// The same as the Mac's: it reports the caret, and shows a text changed from outside (undo).
+    struct CueTextEditor: UIViewRepresentable {
         let text: String
         let isRightToLeft: Bool
         let accessibilityLabel: String
         let onChange: (String) -> Void
         let onCaret: (Int) -> Void
-        @State private var value = ""
 
-        var body: some View {
-            TextEditor(text: $value)
-                .environment(\.layoutDirection, isRightToLeft ? .rightToLeft : .leftToRight)
-                .accessibilityLabel(accessibilityLabel)
-                .onAppear { value = text }
-                .onChange(of: value) { _, new in if new != text { onChange(new) } }
+        final class Coordinator: NSObject, UITextViewDelegate {
+            var parent: CueTextEditor
+            init(_ parent: CueTextEditor) { self.parent = parent }
+
+            func textViewDidChange(_ view: UITextView) { parent.onChange(view.text) }
+
+            func textViewDidChangeSelection(_ view: UITextView) {
+                guard view.isFirstResponder else { return }
+                // Characters, not UTF-16 units, as the split counts them.
+                let text = view.text as NSString
+                parent.onCaret((text.substring(to: min(view.selectedRange.location, text.length)) as String).count)
+            }
+        }
+
+        func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+        func makeUIView(context: Context) -> UITextView {
+            let view = UITextView()
+            view.delegate = context.coordinator
+            view.font = .preferredFont(forTextStyle: .body)
+            view.adjustsFontForContentSizeCategory = true
+            view.backgroundColor = .clear
+            view.textColor = .label
+            view.layer.borderColor = UIColor.separator.cgColor
+            view.layer.borderWidth = 1
+            view.layer.cornerRadius = 8
+            view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            view.accessibilityLabel = accessibilityLabel
+            view.text = text
+            apply(direction: view)
+            return view
+        }
+
+        func updateUIView(_ view: UITextView, context: Context) {
+            context.coordinator.parent = self
+            if view.text != text, view.markedTextRange == nil {
+                let selection = view.selectedRange
+                view.text = text
+                view.selectedRange = NSRange(location: min(selection.location, (text as NSString).length), length: 0)
+            }
+            apply(direction: view)
+        }
+
+        private func apply(direction view: UITextView) {
+            view.semanticContentAttribute = isRightToLeft ? .forceRightToLeft : .forceLeftToRight
+            view.textAlignment = isRightToLeft ? .right : .left
         }
     }
 #endif

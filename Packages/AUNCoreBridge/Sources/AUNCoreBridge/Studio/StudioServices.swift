@@ -8,7 +8,7 @@ public struct StudioServices: Sendable {
     public var studio: any StudioServicing
     public var transfer: any TUSTransferring
     public var search: any SearchSuggesting
-    /// Caption drafts and transcription (E19 19.4).
+    /// Caption versions, transcription and translation (E19 19.4).
     public var captions: any CaptionsServicing
     /// Brand kit and shared assets (E19 19.9).
     public var institution: any InstitutionServicing
@@ -101,19 +101,28 @@ public struct StudioServices: Sendable {
 
 /// Answers every media route with `notFound`, for test stubs of `StudioServicing` that do not serve them.
 struct UnavailableStudioRoutes: CaptionsServicing, InstitutionServicing, InsightsServicing, RenditionsServicing {
-    func captionDrafts(videoID: String, channelID: String?) async throws -> CaptionDraftList { throw CoreError.notFound }
-    func captionDraft(videoID: String, language: String, channelID: String?) async throws -> CaptionDraft {
+    func captionVersions(videoID: String, channelID: String?) async throws -> CaptionVersionList { throw CoreError.notFound }
+    func captionVersion(videoID: String, id: String, channelID: String?) async throws -> CaptionVersionText {
         throw CoreError.notFound
     }
-    func saveCaptionDraft(
-        videoID: String, language: String, baseVersion: Int, cues: [CaptionCue], channelID: String?
-    ) async throws -> CaptionDraftSummary { throw CoreError.notFound }
-    func deleteCaptionDraft(videoID: String, language: String, channelID: String?) async throws { throw CoreError.notFound }
-    func publishCaptionDraft(
-        videoID: String, language: String, baseVersion: Int, replaceUpload: Bool, channelID: String?
-    ) async throws -> CaptionDraftSummary { throw CoreError.notFound }
+    func saveCaptionVersion(
+        videoID: String, id: String, baseVersion: Int, cues: [CaptionCue], channelID: String?
+    ) async throws -> CaptionVersion { throw CoreError.notFound }
+    func deleteCaptionVersion(videoID: String, id: String, channelID: String?) async throws { throw CoreError.notFound }
+    func publishCaptionVersion(
+        videoID: String, id: String, baseVersion: Int, channelID: String?
+    ) async throws -> CaptionVersion { throw CoreError.notFound }
+    func unpublishCaptionVersion(videoID: String, id: String, channelID: String?) async throws -> CaptionVersion {
+        throw CoreError.notFound
+    }
+    func downloadCaptionVersion(
+        videoID: String, id: String, format: CaptionFileFormat, channelID: String?
+    ) async throws -> Data { throw CoreError.notFound }
+    func startCaptionTranslations(
+        videoID: String, source: CaptionVersion, languages: [String], requestID: UUID, channelID: String?
+    ) async throws -> [CaptionJob] { throw CoreError.notFound }
     func captionJobs(videoID: String, channelID: String?) async throws -> [CaptionJob] { throw CoreError.notFound }
-    func startCaptionJob(videoID: String, language: String, replace: Bool, channelID: String?) async throws -> CaptionJob {
+    func startCaptionJob(videoID: String, language: String, requestID: UUID, channelID: String?) async throws -> CaptionJob {
         throw CoreError.notFound
     }
     func cancelCaptionJob(videoID: String, jobID: String, channelID: String?) async throws -> CaptionJob {

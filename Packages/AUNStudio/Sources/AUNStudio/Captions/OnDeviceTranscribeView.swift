@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Free transcription on this computer (D10): pick or download a whisper model, transcribe the video file with
-/// progress and cancel, then send the timed segments to become a draft.
+/// progress and cancel, then send the timed segments to become a new version.
 @MainActor @Observable
 final class OnDeviceTranscriptionModel {
     enum Phase: Equatable {
@@ -12,7 +12,6 @@ final class OnDeviceTranscriptionModel {
         case downloading(Double)
         case transcribing(Double)
         case sending
-        case askReplace
         case done
         case failed(String)
     }
@@ -22,7 +21,9 @@ final class OnDeviceTranscriptionModel {
     var modelID: String?
     var media: URL?
     private(set) var phase: Phase = .idle
-    private var segments: [TranscriptSegment] = []
+    /// Made once per transcription and kept, so "Try again" sends the same one.
+    private(set) var transcript: OnDeviceTranscript?
+    private var transcribed = ""
     private var work: Task<Void, Never>?
 
     init(engine: any OnDeviceTranscribing) { self.engine = engine }
@@ -66,19 +67,22 @@ final class OnDeviceTranscriptionModel {
 
     func transcribe(language: String, captions: CaptionsModel) {
         guard let id = modelID, let media else { return }
+        transcript = nil
+        transcribed = language
         phase = .transcribing(0)
         work = Task {
             let accessing = media.startAccessingSecurityScopedResource()
             defer { if accessing { media.stopAccessingSecurityScopedResource() } }
             do {
-                segments = try await engine.transcribe(model: id, media: media, language: language) { fraction in
+                let segments = try await engine.transcribe(model: id, media: media, language: language) { fraction in
                     Task { @MainActor in if case .transcribing = self.phase { self.phase = .transcribing(fraction) } }
                 }
                 guard !segments.isEmpty else {
                     phase = .failed("studio.captions.onDevice.noSpeech")
                     return
                 }
-                await send(language: language, captions: captions, replace: false)
+                transcript = OnDeviceTranscript(segments: segments, engine: TranscriptEngine(model: id), requestID: UUID())
+                await send(to: captions)
             } catch is CancellationError {
                 phase = .idle
             } catch {
@@ -88,15 +92,10 @@ final class OnDeviceTranscriptionModel {
         }
     }
 
-    func send(language: String, captions: CaptionsModel, replace: Bool) async {
+    func send(to captions: CaptionsModel) async {
+        guard let transcript else { return }
         phase = .sending
-        let transcript = OnDeviceTranscript(
-            segments: segments, engine: TranscriptEngine(model: modelID), replace: replace)
-        switch await captions.submit(transcript, language: language) {
-        case .sent: phase = .done
-        case .draftExists: phase = .askReplace
-        case .failed: phase = .failed("studio.captions.onDevice.sendFailed")
-        }
+        phase = await captions.submit(transcript, language: transcribed) ? .done : .failed("studio.captions.onDevice.sendFailed")
     }
 
     func cancel() {
@@ -127,7 +126,9 @@ struct OnDeviceTranscribeView: View {
             if let model { form(model) } else { ThemeLoader() }
         }
         .padding(FanousScale.spacingXl)
-        .frame(width: 560)
+        #if os(macOS)
+            .frame(width: 560)
+        #endif
         .fanousPage()
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         .onAppear {
@@ -198,19 +199,20 @@ struct OnDeviceTranscribeView: View {
             ProgressView(l10n("studio.captions.onDevice.transcribing"), value: fraction)
         case .sending:
             ProgressView(l10n("studio.captions.onDevice.sending"))
-        case .askReplace:
-            VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-                Text(l10n("studio.captions.jobs.replaceBody", languageName(language, l10n))).fanousFont(.body)
-                    .foregroundStyle(Fanous.textPrimary)
-                Button(l10n("studio.captions.replace")) {
-                    Task { await model.send(language: language, captions: captions, replace: true) }
-                }
-                .accessibilityIdentifier("ondevice-replace")
-            }
         case .done:
             Text(l10n("studio.captions.onDevice.sent")).fanousFont(.body).foregroundStyle(Fanous.successText)
         case .failed(let key):
-            Text(l10n(key)).fanousFont(.body).foregroundStyle(Fanous.errorText)
+            VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+                Text(l10n(key)).fanousFont(.body).foregroundStyle(Fanous.errorText)
+                if model.transcript != nil {
+                    // Already transcribed: only the sending is done again.
+                    Button(l10n("studio.captions.onDevice.sendAgain")) {
+                        Task { await model.send(to: captions) }
+                    }
+                    .buttonStyle(FanousButtonStyle(.secondary))
+                    .accessibilityIdentifier("ondevice-send-again")
+                }
+            }
         case .idle:
             EmptyView()
         }
