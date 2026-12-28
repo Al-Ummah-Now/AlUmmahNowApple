@@ -251,7 +251,7 @@ private struct SubscribedChannelCell<Picture: View>: View {
     }
 
     private var longestWord: String {
-        title.split(whereSeparator: \.isWhitespace).max { $0.count < $1.count }.map(String.init) ?? ""
+        title.split { $0.isWhitespace }.map(String.init).max { $0.count < $1.count } ?? ""
     }
 }
 

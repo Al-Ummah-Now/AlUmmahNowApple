@@ -47,6 +47,7 @@ NOT_CHECKED = {
             "putRenditionFile removeMember reportHeldComment reportUploadFailure reprocessVideo restoreVideos "
             "saveBrandKit saveCaptionDraft schedule sendLiveChat setLanguage startCaptionJob startLiveStream "
             "submitOnDeviceTranscript updateLiveStream updateVideo",
+        "NativeSubscriptionFeed": "markAllVisited markVisited resubscribe unsubscribe",
         "NativeTUSUploadEngine": "*", "TUSTransfer": "*",
         "NativeVideosProfileService": "create",
         "NativeAttestationService": "*",
