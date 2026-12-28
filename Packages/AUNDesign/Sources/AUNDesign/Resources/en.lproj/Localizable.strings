@@ -244,8 +244,14 @@
 "studio.held.hideAuthor" = "Hide user from channel";
 "studio.held.hideMessage" = "Only this user will be able to see their future comments on your channel. You can still review their existing comments.";
 "studio.held.authorHidden" = "User hidden from channel.";
+"studio.held.editWaiting" = "Edited: this new text is waiting for your approval.";
+"studio.held.publicText" = "Everyone sees this text now:";
+"studio.held.textChanged" = "The writer changed this comment while you were deciding, so nothing was published. This is the new text: decide again.";
+"studio.held.keepText" = "Keep the current text";
+"studio.held.keptText" = "The current text stays.";
 "studio.held.platformHold" = "Held by platform moderation";
 "studio.error.held.action" = "Couldn’t complete this action. Try again.";
+"studio.error.held.textChanged" = "Nothing was published: the writer changed the comment. The new text is shown.";
 "studio.error.held.signIn" = "Sign in again to manage this comment.";
 "studio.error.held.forbidden" = "You don’t have permission to complete this action.";
 "studio.error.held.platformHold" = "This comment is held by the platform’s moderation team.";
@@ -1283,6 +1289,12 @@
 "notifications.item.commentReply.msg" = "%@ replied to your comment";
 "notifications.item.newComment" = "New comment";
 "notifications.item.newComment.msg" = "New comment on “%@”";
+"notifications.item.postCommentHeld" = "Comment waiting for approval";
+"notifications.item.postCommentHeld.msg" = "A comment on a post by %@ is waiting for your approval";
+"notifications.item.videoCommentHeld" = "Comment waiting for approval";
+"notifications.item.videoCommentHeld.msg" = "A comment on your video “%@” is waiting for your approval";
+"notifications.item.commentEditHeld" = "Changed comment waiting for approval";
+"notifications.item.commentEditHeld.msg" = "A comment on %@ was changed. The new text is waiting for your approval";
 "notifications.item.newSubscriber" = "New subscriber";
 "notifications.item.newSubscriber.msg" = "%@ has a new subscriber";
 "notifications.item.uploadReady" = "Video ready";
@@ -1358,6 +1370,9 @@
 "notification.liveStarted" = "A channel you follow is live now.";
 "notification.commentReply" = "Someone replied to your comment.";
 "notification.newComment" = "New comment on your video.";
+"notification.postCommentHeld" = "A comment on your post is waiting for your approval.";
+"notification.videoCommentHeld" = "A comment on your video is waiting for your approval.";
+"notification.commentEditHeld" = "A comment was changed. The new text is waiting for your approval.";
 "notification.newSubscriber" = "You have a new subscriber.";
 "notification.uploadReady" = "Your video has finished processing.";
 "notification.uploadFailed" = "Your video could not be processed.";
@@ -1842,6 +1857,8 @@
 "viewer.comments.edited" = "(edited)";
 "viewer.comments.empty" = "No comments yet. Be the first.";
 "viewer.comments.held" = "Your comment is held for review. Only you can see it until the channel approves it.";
+"viewer.comments.editHeldBadge" = "Edit held for review";
+"viewer.comments.editHeld" = "Only you see your new text until the channel approves it. Everyone else sees the earlier one.";
 "viewer.comments.heldBadge" = "Held for review";
 "viewer.comments.hideReplies" = "Hide replies";
 "viewer.comments.more" = "Show more";

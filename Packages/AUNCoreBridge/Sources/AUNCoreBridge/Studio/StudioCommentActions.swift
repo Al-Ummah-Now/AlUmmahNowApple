@@ -6,6 +6,7 @@ extension NativeStudioService {
             let kind: HeldCommentKind
             let targetId: String
             let commentId: String
+            let textVersion: String?
         }
 
         let action: HeldCommentModeration
@@ -17,6 +18,7 @@ extension NativeStudioService {
             let commentId: String
             let ok: Bool
             let error: String?
+            let current: HeldCommentChanged?
         }
 
         let success: Bool
@@ -27,7 +29,9 @@ extension NativeStudioService {
         async throws
     {
         guard let kind = comment.kind, let targetID = comment.targetID else { throw CoreError.notFound }
-        let body = ModerationBody(action: action, items: [.init(kind: kind, targetId: targetID, commentId: comment.id)])
+        let body = ModerationBody(
+            action: action,
+            items: [.init(kind: kind, targetId: targetID, commentId: comment.id, textVersion: comment.textVersion)])
         let response = try await client.send(
             .post, "/api/channels/\(try Self.checkedSegment(channelID))/comments/bulk", channelID: channelID, body: body,
             accountID: accountID,
@@ -37,6 +41,9 @@ extension NativeStudioService {
         }
         guard result.ok else {
             switch result.error {
+            case "text_changed":
+                guard let current = result.current else { throw CoreError.decoding }
+                throw current
             case "not_found", "not_in_channel": throw CoreError.notFound
             case "forbidden": throw CoreError.forbidden
             case "removed", "held_by_moderation": throw CoreError.conflict(result.error ?? "")

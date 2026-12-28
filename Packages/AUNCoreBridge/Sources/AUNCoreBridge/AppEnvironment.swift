@@ -66,6 +66,9 @@ public struct AppEnvironment: Hashable, Sendable {
         return Self.url(site.hosts.web)
     }
 
+    /// The site's live connection.
+    public var realtimeURL: URL { URL(string: "wss://\(site.hosts.realtime)/ws")! }
+
     /// Reads the values the build configuration wrote to Info.plist. Falls back to QA, never to production.
     public static func fromInfoDictionary(_ info: [String: Any]?) -> AppEnvironment {
         guard let base = info?["AUNAPIBaseURL"] as? String, let url = URL(string: base), url.scheme == "https",

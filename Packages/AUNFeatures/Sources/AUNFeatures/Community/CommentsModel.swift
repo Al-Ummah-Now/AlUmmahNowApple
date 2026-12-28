@@ -119,11 +119,12 @@ public final class CommentsModel {
 
     public func edit(_ comment: ViewerComment, text: String) async -> Bool {
         do {
-            try await service.edit(comment.id, text: text)
-            let clean = ViewerText.trimmed(text)
+            let saved = try await service.edit(comment.id, text: text)
             update(comment.id) {
-                $0.text = clean
-                $0.isEdited = true
+                $0.text = saved.text
+                $0.isEdited = saved.isEdited
+                $0.isHeld = saved.isHeld ?? $0.isHeld
+                $0.isEditHeld = saved.isEditHeld
             }
             return true
         } catch {
@@ -168,6 +169,47 @@ public final class CommentsModel {
             }
             await actions.failed(error, .comments)
         }
+    }
+
+    // MARK: The channel's decisions
+
+    /// One of the viewer's own comments here, or its new text, waits for the channel.
+    public var isWaiting: Bool {
+        (comments + replies.values.flatMap { $0 }).contains {
+            ($0.isHeld || $0.isEditHeld)
+                && $0.isWritten(by: actions.currentUserID, channelID: actions.currentChannelID)
+        }
+    }
+
+    /// Shows each decision as the channel makes it, until cancelled.
+    public func followReviews() async {
+        for await event in actions.commentReviews.events() {
+            switch event {
+            case .reviewed(let review): apply(review)
+            case .reconnected: await readWaitingAgain()
+            }
+        }
+    }
+
+    private func apply(_ review: CommentReview) {
+        update(review.commentID) {
+            if $0.isHeld { heldNotice = false }
+            $0.text = review.text
+            $0.isEdited = review.isEdited
+            $0.isHeld = false
+            $0.isEditHeld = false
+        }
+    }
+
+    /// A decision may have been missed: the comments that wait are read again, in place.
+    private func readWaitingAgain() async {
+        func waits(_ comment: ViewerComment) -> Bool { comment.isHeld || comment.isEditHeld }
+        var read: [ViewerComment] = []
+        if comments.contains(where: waits) { read += (try? await service.comments(sort: sort, cursor: nil))?.comments ?? [] }
+        for (parent, list) in replies where list.contains(where: waits) {
+            read += (try? await service.replies(to: parent, cursor: nil))?.items ?? []
+        }
+        for comment in read { update(comment.id) { if waits($0) { $0 = comment } } }
     }
 
     /// Changes the comment wherever it is shown: in the list or among its parent's replies.

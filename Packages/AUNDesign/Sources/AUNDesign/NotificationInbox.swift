@@ -148,6 +148,12 @@
                 l10n("notifications.item.commentReply.msg", p.actor)
             case "newComment" where !p.video.isEmpty:
                 l10n("notifications.item.newComment.msg", p.video)
+            case "postCommentHeld" where !p.channel.isEmpty:
+                l10n("notifications.item.postCommentHeld.msg", p.channel)
+            case "videoCommentHeld" where !p.video.isEmpty:
+                l10n("notifications.item.videoCommentHeld.msg", p.video)
+            case "commentEditHeld" where !p.channel.isEmpty:
+                l10n("notifications.item.commentEditHeld.msg", p.channel)
             case "newSubscriber" where !p.channel.isEmpty:
                 l10n("notifications.item.newSubscriber.msg", p.channel)
             case "uploadReady" where !p.video.isEmpty:

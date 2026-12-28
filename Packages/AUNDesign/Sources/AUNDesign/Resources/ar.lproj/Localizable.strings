@@ -244,8 +244,14 @@
 "studio.held.hideAuthor" = "إخفاء المستخدم من القناة";
 "studio.held.hideMessage" = "لن يرى تعليقات هذا المستخدم المستقبلية على قناتك سواه. يمكنك مواصلة مراجعة تعليقاته الحالية.";
 "studio.held.authorHidden" = "تم إخفاء المستخدم من القناة.";
+"studio.held.editWaiting" = "عُدّل التعليق، والنص الجديد بانتظار موافقتك.";
+"studio.held.publicText" = "النص الظاهر للجميع الآن:";
+"studio.held.textChanged" = "عدّل الكاتب هذا التعليق قبل أن تقرّر، فلم يُنشر شيء. هذا هو النص الجديد، فقرّر من جديد.";
+"studio.held.keepText" = "إبقاء النص الحالي";
+"studio.held.keptText" = "بقي النص الحالي.";
 "studio.held.platformHold" = "التعليق محتجز بقرار من فريق الإشراف على المنصة";
 "studio.error.held.action" = "تعذّر إكمال هذا الإجراء. حاول مرة أخرى.";
+"studio.error.held.textChanged" = "لم يُنشر شيء، فقد عدّل الكاتب التعليق. يظهر الآن النص الجديد.";
 "studio.error.held.signIn" = "سجّل الدخول مجددًا لإدارة هذا التعليق.";
 "studio.error.held.forbidden" = "ليس لديك إذن لإكمال هذا الإجراء.";
 "studio.error.held.platformHold" = "هذا التعليق محتجز بقرار من فريق الإشراف على المنصة.";
@@ -1283,6 +1289,12 @@
 "notifications.item.commentReply.msg" = "ردّ %@ على تعليقك";
 "notifications.item.newComment" = "تعليق جديد";
 "notifications.item.newComment.msg" = "تعليق جديد على «%@»";
+"notifications.item.postCommentHeld" = "تعليق بانتظار موافقتك";
+"notifications.item.postCommentHeld.msg" = "تعليق على منشور من %@ بانتظار موافقتك";
+"notifications.item.videoCommentHeld" = "تعليق بانتظار موافقتك";
+"notifications.item.videoCommentHeld.msg" = "تعليق على مرئيك «%@» بانتظار موافقتك";
+"notifications.item.commentEditHeld" = "تعليق معدّل بانتظار موافقتك";
+"notifications.item.commentEditHeld.msg" = "عُدّل تعليق في قناة %@، والنص الجديد بانتظار موافقتك";
 "notifications.item.newSubscriber" = "مشترك جديد";
 "notifications.item.newSubscriber.msg" = "لدى %@ مشترك جديد";
 "notifications.item.uploadReady" = "المرئي جاهز";
@@ -1358,6 +1370,9 @@
 "notification.liveStarted" = "قناة تتابعها تبث مباشرة الآن.";
 "notification.commentReply" = "ردّ أحدهم على تعليقك.";
 "notification.newComment" = "تعليق جديد على مرئيك.";
+"notification.postCommentHeld" = "تعليق على منشورك بانتظار موافقتك.";
+"notification.videoCommentHeld" = "تعليق على مرئيك بانتظار موافقتك.";
+"notification.commentEditHeld" = "عُدّل تعليق، والنص الجديد بانتظار موافقتك.";
 "notification.newSubscriber" = "لديك مشترك جديد.";
 "notification.uploadReady" = "اكتملت معالجة مرئيك.";
 "notification.uploadFailed" = "تعذرت معالجة مرئيك.";
@@ -1842,6 +1857,8 @@
 "viewer.comments.edited" = "(معدّل)";
 "viewer.comments.empty" = "لا تعليقات بعد، فكن أول من يعلّق.";
 "viewer.comments.held" = "تعليقك بانتظار المراجعة، ولن يراه غيرك حتى توافق عليه القناة.";
+"viewer.comments.editHeldBadge" = "التعديل بانتظار المراجعة";
+"viewer.comments.editHeld" = "لا يرى نصك الجديد غيرك حتى توافق عليه القناة، ويرى الآخرون النص السابق.";
 "viewer.comments.heldBadge" = "بانتظار المراجعة";
 "viewer.comments.hideReplies" = "إخفاء الردود";
 "viewer.comments.more" = "عرض المزيد";

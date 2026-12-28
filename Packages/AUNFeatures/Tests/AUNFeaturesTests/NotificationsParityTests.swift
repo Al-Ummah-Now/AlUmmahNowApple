@@ -8,7 +8,7 @@ struct NotificationsParityTests {
     /// Every key in `AlUmmahNow/packages/shared-types/src/notifications.ts` (`NOTIFICATION_KEYS`).
     static let allServerNotificationKeys: [String] = [
         "newVideo", "newPost", "liveStarted", "liveSoon", "premiereCancelled",
-        "commentReply", "newComment", "newSubscriber",
+        "commentReply", "newComment", "newSubscriber", "postCommentHeld", "videoCommentHeld", "commentEditHeld",
         "uploadReady", "uploadFailed", "accountWarning",
         "reviewApproved", "reviewRejected", "reviewNeeded", "youtubeImportFinished",
         "channelInviteReceived", "channelInviteAccepted", "channelRoleChanged",
@@ -20,8 +20,8 @@ struct NotificationsParityTests {
     ]
 
     @Test func serverKeyListMatchesNotificationKeysCount() {
-        #expect(Self.allServerNotificationKeys.count == 34)
-        #expect(Set(Self.allServerNotificationKeys).count == 34)
+        #expect(Self.allServerNotificationKeys.count == 37)
+        #expect(Set(Self.allServerNotificationKeys).count == 37)
     }
 
     @Test func everyServerNotificationKeyIsLocalizedInEnAndAr() {

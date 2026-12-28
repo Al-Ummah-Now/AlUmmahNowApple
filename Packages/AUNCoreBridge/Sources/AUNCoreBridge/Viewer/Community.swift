@@ -57,6 +57,9 @@ public struct CommunityPost: Identifiable, Hashable, Sendable, Decodable {
         }
     }
 
+    /// `content` as it is read.
+    public var text: String { PostCommentText.shown(content, type: type, isPoll: poll != nil) }
+
     public var id: String
     public var channelID: String
     public var userID: String?
@@ -299,6 +302,8 @@ struct NativePostCommentsService: CommentsServicing {
         var isHeartedByCreator: Bool?
         var isLikedByViewer: Bool?
         var status: String?
+        var isHeld: Bool?
+        var isEditHeld: Bool?
         var createdAt: Date?
 
         func comment(postID: String) -> ViewerComment {
@@ -308,9 +313,10 @@ struct NativePostCommentsService: CommentsServicing {
                     userID: userId, channelID: channelId, displayName: userDisplayName ?? "",
                     displayNameLocalized: userDisplayNameLocalized, avatarURL: userAvatarUrl.flatMap(URL.init(string:)),
                     handle: userHandle),
-                text: PostCommentText.plain(content ?? ""), createdAt: createdAt, likesCount: likes ?? 0,
+                text: content ?? "", createdAt: createdAt, likesCount: likes ?? 0,
                 repliesCount: repliesCount ?? 0, isLiked: isLikedByViewer ?? false, isEdited: isEdited ?? false,
-                isPinned: isPinned ?? false, isHearted: isHeartedByCreator ?? false, isHeld: status == "held")
+                isPinned: isPinned ?? false, isHearted: isHeartedByCreator ?? false, isHeld: isHeld ?? (status == "held"),
+                isEditHeld: isEditHeld ?? false)
         }
     }
 
@@ -356,9 +362,14 @@ struct NativePostCommentsService: CommentsServicing {
 
     private struct EditBody: Encodable { var content: String }
 
-    func edit(_ commentID: String, text: String) async throws {
+    func edit(_ commentID: String, text: String) async throws -> SavedCommentEdit {
         let clean = try CommentText.validated(text, limit: ViewerText.commentLimit)
-        try await http.perform("PUT", try path(commentID), body: EditBody(content: clean))
+        let data = try await http.send("PUT", try path(commentID), body: EditBody(content: clean), requireSession: true)
+        // Saved, whatever the answer looks like.
+        guard let saved = (try? http.decode(data) as Created)?.comment else { return SavedCommentEdit(text: clean) }
+        return SavedCommentEdit(
+            text: saved.content ?? clean, isEdited: saved.isEdited ?? true, isHeld: saved.isHeld,
+            isEditHeld: saved.isEditHeld ?? false)
     }
 
     func delete(_ commentID: String) async throws { try await http.perform("DELETE", try path(commentID)) }
@@ -374,8 +385,14 @@ struct NativePostCommentsService: CommentsServicing {
     }
 }
 
-/// Post comments are stored as sanitized HTML where only links survive: shown as plain text.
+/// A post's text is sanitized HTML where only links survive: shown as plain text. A comment, and the text of a poll or a
+/// quiz, is plain already: what looks like a tag there is what the person typed.
 public enum PostCommentText {
+    /// The text of a post of this kind.
+    static func shown(_ content: String, type: String?, isPoll: Bool) -> String {
+        isPoll || type == "poll" || type == "quiz" ? content : plain(content)
+    }
+
     public static func plain(_ html: String) -> String {
         guard html.contains("<") || html.contains("&") else { return html }
         var text = html.replacingOccurrences(of: "<br\\s*/?>", with: "\n", options: .regularExpression)

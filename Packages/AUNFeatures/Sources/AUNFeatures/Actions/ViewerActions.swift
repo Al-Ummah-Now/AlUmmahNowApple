@@ -18,6 +18,8 @@ public final class ViewerActions {
     public let library: any LibraryServicing
     public let videoComments: @Sendable (String) -> any CommentsServicing
     public let community: any CommunityServicing
+    /// The channel's decisions on the viewer's own comments.
+    @ObservationIgnored public let commentReviews: any CommentReviewWatching
     public let liveChat: any LiveChatWriting
     /// Community guidelines accepted per account (App Store 1.2), before a first comment or chat message.
     public let terms: any ViewerTermsStoring
@@ -48,6 +50,7 @@ public final class ViewerActions {
         engagement: any EngagementServicing, library: any LibraryServicing,
         videoComments: @escaping @Sendable (String) -> any CommentsServicing = { FixtureCommentsService(parentID: $0) },
         community: any CommunityServicing = FixtureCommunityService(),
+        commentReviews: any CommentReviewWatching = NoCommentReviews(),
         liveChat: any LiveChatWriting = FixtureLiveChatService(viewer: .fixtureViewer),
         terms: any ViewerTermsStoring = MemoryViewerTerms(), termsSync: any ViewerTermsSyncing = NoViewerTermsSync(),
         environment: AppEnvironment = .qa,
@@ -59,6 +62,7 @@ public final class ViewerActions {
         self.library = library
         self.videoComments = videoComments
         self.community = community
+        self.commentReviews = commentReviews
         self.liveChat = liveChat
         self.terms = terms
         self.termsSync = termsSync
@@ -74,7 +78,7 @@ public final class ViewerActions {
         let fixtures = defaults.bool(forKey: "AUNUseFixtures")
         self.init(
             engagement: core.engagement, library: core.library, videoComments: core.videoComments,
-            community: core.community, liveChat: core.liveChat,
+            community: core.community, commentReviews: core.commentReviews, liveChat: core.liveChat,
             terms: fixtures ? MemoryViewerTerms() : DefaultsViewerTerms(defaults: defaults),
             environment: core.environment,
             isSignedIn: { session.isSignedIn }, currentUserID: { session.account?.id },

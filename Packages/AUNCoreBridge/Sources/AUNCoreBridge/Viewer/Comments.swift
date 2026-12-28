@@ -61,11 +61,13 @@ public struct ViewerComment: Identifiable, Hashable, Sendable {
     public var isHearted: Bool
     /// Held for review: only its author sees it.
     public var isHeld: Bool
+    /// The writer's own new text, waiting for the channel: everyone else still reads the earlier one.
+    public var isEditHeld: Bool
 
     public init(
         id: String, parentID: String, replyTo: String? = nil, author: CommentAuthor, text: String, createdAt: Date? = nil,
         likesCount: Int = 0, repliesCount: Int = 0, isLiked: Bool = false, isEdited: Bool = false, isPinned: Bool = false,
-        isHearted: Bool = false, isHeld: Bool = false
+        isHearted: Bool = false, isHeld: Bool = false, isEditHeld: Bool = false
     ) {
         self.id = id
         self.parentID = parentID
@@ -80,6 +82,7 @@ public struct ViewerComment: Identifiable, Hashable, Sendable {
         self.isPinned = isPinned
         self.isHearted = isHearted
         self.isHeld = isHeld
+        self.isEditHeld = isEditHeld
     }
 
     /// Whether `userID` wrote it, so it may be edited and deleted.
@@ -120,13 +123,28 @@ public struct LikeResult: Hashable, Sendable {
     }
 }
 
+/// What an edit left: the text as saved, and whether it waits for the channel.
+public struct SavedCommentEdit: Hashable, Sendable {
+    public var text: String
+    public var isEdited: Bool
+    public var isHeld: Bool?
+    public var isEditHeld: Bool
+
+    public init(text: String, isEdited: Bool = true, isHeld: Bool? = nil, isEditHeld: Bool = false) {
+        self.text = text
+        self.isEdited = isEdited
+        self.isHeld = isHeld
+        self.isEditHeld = isEditHeld
+    }
+}
+
 /// Comments under one thing (a video, or a post): list, reply, write, like, edit and delete one's own. Reads work for
 /// guests; writes need a signed-in viewer.
 public protocol CommentsServicing: Sendable {
     func comments(sort: CommentSort, cursor: String?) async throws -> CommentsPage
     func replies(to commentID: String, cursor: String?) async throws -> ViewerPage<ViewerComment>
     func post(_ text: String, replyTo commentID: String?) async throws -> ViewerComment
-    func edit(_ commentID: String, text: String) async throws
+    func edit(_ commentID: String, text: String) async throws -> SavedCommentEdit
     func delete(_ commentID: String) async throws
     func setLiked(_ liked: Bool, commentID: String) async throws -> LikeResult
 }
@@ -166,6 +184,7 @@ public struct NativeVideoCommentsService: CommentsServicing {
         var isPinned: Bool?
         var isHearted: Bool?
         var isHeld: Bool?
+        var isEditHeld: Bool?
         var isDeleted: Bool?
         var author: CommentAuthor?
 
@@ -175,7 +194,7 @@ public struct NativeVideoCommentsService: CommentsServicing {
                 author: author ?? CommentAuthor(userID: userId, channelID: channelId, displayName: ""),
                 text: text ?? "", createdAt: dateCreated, likesCount: likesCount ?? 0, repliesCount: repliesCount ?? 0,
                 isLiked: isLiked ?? false, isEdited: isEdited ?? false, isPinned: isPinned ?? false,
-                isHearted: isHearted ?? false, isHeld: isHeld ?? false)
+                isHearted: isHearted ?? false, isHeld: isHeld ?? false, isEditHeld: isEditHeld ?? false)
         }
     }
 
@@ -229,9 +248,16 @@ public struct NativeVideoCommentsService: CommentsServicing {
 
     private struct EditBody: Encodable { var text: String }
 
-    public func edit(_ commentID: String, text: String) async throws {
+    public func edit(_ commentID: String, text: String) async throws -> SavedCommentEdit {
         let clean = try CommentText.validated(text, limit: ViewerText.commentLimit)
-        try await http.perform("PUT", try path(commentID), body: EditBody(text: clean))
+        let data = try await http.send("PUT", try path(commentID), body: EditBody(text: clean), requireSession: true)
+        // Saved, whatever the answer looks like.
+        guard let saved = (try? http.decode(data) as Wrapped<Created>)?.value.comment else {
+            return SavedCommentEdit(text: clean)
+        }
+        return SavedCommentEdit(
+            text: saved.text ?? clean, isEdited: saved.isEdited ?? true, isHeld: saved.isHeld,
+            isEditHeld: saved.isEditHeld ?? false)
     }
 
     public func delete(_ commentID: String) async throws { try await http.perform("DELETE", try path(commentID)) }
@@ -282,6 +308,14 @@ public actor FixtureCommentsService: CommentsServicing {
         self.viewer = viewer
         self.setting = setting
         stored = comments ?? Self.sample(parentID: parentID, language: language)
+        // Where comments wait, one of the viewer's own is public already, so that changing it can be seen to wait.
+        if comments == nil, setting == .held {
+            stored.append(
+                ViewerComment(
+                    id: "c-own", parentID: parentID, author: viewer,
+                    text: language == .ar ? "بارك الله فيكم." : "Barakallahu feekum.",
+                    createdAt: Date(timeIntervalSince1970: 1_796_900_000), likesCount: 1))
+        }
     }
 
     public static func sample(parentID: String, language: AppLanguage = .en) -> [ViewerComment] {
@@ -353,11 +387,15 @@ public actor FixtureCommentsService: CommentsServicing {
         return comment
     }
 
-    public func edit(_ commentID: String, text: String) throws {
+    public func edit(_ commentID: String, text: String) throws -> SavedCommentEdit {
         guard let index = stored.firstIndex(where: { $0.id == commentID }) else { throw CoreError.notFound }
         guard stored[index].author.userID == viewer.userID else { throw CoreError.forbidden }
         stored[index].text = try CommentText.validated(text, limit: ViewerText.commentLimit)
         stored[index].isEdited = true
+        // Where comments wait, so does a new text for one that is already public.
+        if setting == .held, !stored[index].isHeld { stored[index].isEditHeld = true }
+        let saved = stored[index]
+        return SavedCommentEdit(text: saved.text, isHeld: saved.isHeld, isEditHeld: saved.isEditHeld)
     }
 
     public func delete(_ commentID: String) throws {

@@ -29,9 +29,9 @@ DEBUG_BRAND = ROOT / "Packages/AUNBrand/Sources/AUNBrand/Generated/DebugBrand.sw
 THEMES = ROOT / "Packages/AUNDesign/Sources/AUNDesign/Generated/FanousThemes.swift"
 APPLE_APPS = ["viewer", "viewerClip", "viewerTv", "viewerMac", "studio", "studioMac"]
 CLIENTS = ["viewer", "viewerMac", "studio", "studioMac", "admin", "adminMac"]
-BUILD_HOSTS = ["web", "api", "adminApi", "auth", "shortLinks"]
+BUILD_HOSTS = ["web", "api", "adminApi", "auth", "shortLinks", "realtime"]
 # The hosts the apps use; the rest of the list (cms, www, ...) stays out of them.
-APP_HOSTS = ["web", "api", "adminApi", "auth", "shortLinks"]
+APP_HOSTS = ["web", "api", "adminApi", "auth", "shortLinks", "realtime"]
 CONFIGS = {"QA": "qa", "Prod": "production"}
 NAME = re.compile(r'^[^"\\\n$/]+$')  # goes through xcconfig, .strings and sed
 UUID = re.compile(r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")

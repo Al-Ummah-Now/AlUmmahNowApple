@@ -79,6 +79,8 @@
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("comments")
             .task(id: actions.identityKey) { await model.load() }
+            // A live connection only while one of the viewer's own comments here waits.
+            .task(id: model.isWaiting) { if model.isWaiting { await model.followReviews() } }
             .termsGate(gate, actions: actions)
             .sheet(item: $editing) { editor in
                 CommentEditorSheet(editor: editor, actions: actions) { text in
@@ -327,6 +329,16 @@
                     if comment.isHeld {
                         Text(l10n("viewer.comments.heldBadge")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                             .accessibilityIdentifier("comment-held-\(comment.id)")
+                    }
+                    if comment.isEditHeld {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(l10n("viewer.comments.editHeldBadge")).fanousFont(.caption).fontWeight(.semibold)
+                            Text(l10n("viewer.comments.editHeld")).fanousFont(.caption)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .foregroundStyle(Fanous.textSecondary)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("comment-edit-held-\(comment.id)")
                     }
                     HStack(spacing: FanousScale.spacingLg) {
                         Button(action: like) {

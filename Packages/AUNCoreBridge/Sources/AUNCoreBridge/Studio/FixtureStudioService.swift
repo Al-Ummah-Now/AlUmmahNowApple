@@ -179,27 +179,6 @@ actor FixtureTermsState {
     func markAccepted() { acceptedAfterRefusal = true }
 }
 
-private actor FixtureHeldCommentStore {
-    private var moderated: [String: Set<String>] = [:]
-    private var reports: [String: [String: Set<CommentReportReason>]] = [:]
-
-    func held(in channelID: String) -> [HeldComment] {
-        FixtureStudioService.heldComments.filter { moderated[channelID]?.contains($0.id) != true }
-    }
-
-    func moderate(_ comment: HeldComment, in channelID: String) {
-        moderated[channelID, default: []].insert(comment.id)
-    }
-
-    func report(_ id: String, reason: CommentReportReason, accountID: String) throws {
-        let previous = reports[accountID]?[id] ?? []
-        if previous.contains(.childSafety) || (!previous.isEmpty && reason != .childSafety) {
-            throw CoreError.conflict("You have already reported this content")
-        }
-        reports[accountID, default: [:]][id, default: []].insert(reason)
-    }
-}
-
 /// Bilingual channels and videos for UI tests, snapshots and previews.
 public struct FixtureStudioService: StudioServicing {
     /// The account states UI tests can start in (`-AUNFixtureAccountState`).
@@ -267,30 +246,6 @@ public struct FixtureStudioService: StudioServicing {
         return features
     }
 
-    /// Two held comments in the app's language, as the server resolves display names per locale.
-    public static var heldComments: [HeldComment] { heldComments(arabic: FixtureLibrary.prefersArabic()) }
-
-    static func heldComments(arabic: Bool) -> [HeldComment] {
-        func pick(_ en: String, _ ar: String) -> String { arabic ? ar : en }
-        return [
-            HeldComment(
-                id: "fixture-held-1",
-                text: pick("Jazakum Allah khayran, is there a part 3?", "جزاكم الله خيرًا، هل هناك جزء ثالث؟"),
-                targetTitle: "Tafsir of Surah Al-Kahf, part 2",
-                targetTitleLocalized: LocalizedText(
-                    en: "Tafsir of Surah Al-Kahf, part 2", ar: "تفسير سورة الكهف، الجزء الثاني"),
-                authorName: pick("Maryam Haddad", "مريم حداد"), createdAt: Date(timeIntervalSince1970: 1_794_010_000),
-                kind: .video, targetID: "fixture-content-2", authorUserID: "fixture-commenter-maryam"),
-            HeldComment(
-                id: "fixture-held-2",
-                text: pick("Which reference was mentioned at minute ten?", "ما المرجع المذكور في الدقيقة العاشرة؟"),
-                targetTitle: "Friday khutbah: patience",
-                targetTitleLocalized: LocalizedText(en: "Friday khutbah: patience", ar: "خطبة الجمعة: الصبر"),
-                authorName: pick("Omar Saleh", "عمر صالح"), createdAt: Date(timeIntervalSince1970: 1_794_000_000),
-                kind: .video, targetID: "fixture-content-3", authorUserID: "fixture-commenter-omar"),
-        ]
-    }
-
     /// Two held comments; `-AUNFixtureFeaturesOff comments` makes the route answer `feature_off`.
     public func heldComments(channelID: String, limit: Int, accountID: String) async throws -> HeldComments {
         try refuseIfOff("comments")
@@ -303,7 +258,7 @@ public struct FixtureStudioService: StudioServicing {
         async throws
     {
         try refuseIfOff("comments")
-        await heldStore.moderate(comment, in: channelID)
+        try await heldStore.moderate(comment, in: channelID)
     }
 
     public func reportHeldComment(id: String, reason: CommentReportReason, description: String?, accountID: String) async throws {
