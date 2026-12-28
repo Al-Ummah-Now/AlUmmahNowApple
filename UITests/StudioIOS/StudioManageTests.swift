@@ -94,11 +94,18 @@ final class StudioManageTests: XCTestCase {
         first.tap()
         let title = app.textFields["edit-title"]
         XCTAssertTrue(title.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.descendants(matching: .any)["video-stats"].firstMatch.waitForExistence(timeout: 10))
         // Tap the end of the field, so the text goes after the title.
         title.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
         title.typeText(" (revised)")
         keep("edit-en")
+        // The video's numbers stand below its tags: further down than a phone shows at once.
+        let stats = app.descendants(matching: .any)["video-stats"].firstMatch
+        for _ in 0..<6 {
+            if stats.waitForExistence(timeout: 2) { break }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(
+                forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)))
+        }
+        XCTAssertTrue(stats.exists)
         app.buttons["edit-save"].tap()
         XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 10))
         XCTAssertTrue(
