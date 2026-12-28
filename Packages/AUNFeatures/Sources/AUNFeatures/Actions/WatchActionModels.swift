@@ -147,7 +147,9 @@ public final class WatchEngagementModel {
             channelID: channelID, isSubscribed: subscribe, subscriberCount: max(0, count + (subscribe ? 1 : -1)))
         bell = subscribe ? .highlights : nil
         do {
-            subscription = try await actions.engagement.setSubscribed(subscribe, channelID: channelID)
+            subscription = try await SubscriptionChanges.shared.changing(channelID, to: subscribe) {
+                try await actions.engagement.setSubscribed(subscribe, channelID: channelID)
+            }
             if subscribe { bell = await loadBell(channelID: channelID) }
         } catch {
             (subscription, bell) = before

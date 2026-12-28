@@ -78,7 +78,7 @@ enum LibraryRoute: Hashable {
                     remove: { try await actions.engagement.setLiked(false, videoID: $0.id) })
             case .playlists: PlaylistsScreen(actions: actions)
             case .playlist(let playlist): PlaylistScreen(playlist: playlist, actions: actions, openVideo: openVideo)
-            case .subscriptions: SubscriptionsScreen(actions: actions)
+            case .subscriptions: AllSubscriptionsView(open: openVideo)
             }
         }
     }

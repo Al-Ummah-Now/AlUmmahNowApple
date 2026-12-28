@@ -81,7 +81,6 @@ actor ControlledLibrary: LibraryServicing {
         try await store.recordWatch(videoID: videoID, durationSeconds: durationSeconds, progressSeconds: progressSeconds)
     }
     func liked(cursor: String?) async -> ViewerPage<Video> { await store.liked(cursor: cursor) }
-    func subscriptions(page: Int) async -> ViewerPage<ChannelSummary> { await store.subscriptions(page: page) }
 }
 
 actor RetryingEngagement: EngagementServicing {

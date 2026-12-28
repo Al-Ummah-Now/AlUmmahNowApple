@@ -186,7 +186,6 @@ public protocol LibraryServicing: Sendable {
     func recordWatch(videoID: String, durationSeconds: Double, progressSeconds: Double) async throws
 
     func liked(cursor: String?) async throws -> ViewerPage<Video>
-    func subscriptions(page: Int) async throws -> ViewerPage<ChannelSummary>
 }
 
 public struct NativeLibraryService: LibraryServicing {
@@ -349,23 +348,6 @@ public struct NativeLibraryService: LibraryServicing {
 
     public func liked(cursor: String?) async throws -> ViewerPage<Video> {
         try await videoPage("/api/library/liked", cursor: cursor)
-    }
-
-    private struct SubscriptionsPage: Decodable {
-        var data: [ChannelSummary]
-        var total: Int?
-        var page: Int?
-        var pageSize: Int?
-    }
-
-    public func subscriptions(page: Int) async throws -> ViewerPage<ChannelSummary> {
-        let body: SubscriptionsPage = try await http.get(
-            "/api/profile/subscriptions",
-            query: [URLQueryItem(name: "page", value: String(page)), URLQueryItem(name: "pageSize", value: "50")],
-            signedIn: true)
-        let size = body.pageSize ?? 50
-        let more = (body.total ?? 0) > page * size
-        return ViewerPage(items: body.data, next: more ? String(page + 1) : nil)
     }
 }
 

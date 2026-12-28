@@ -239,7 +239,8 @@ struct APITransport: Sendable {
     }
 
     func send(
-        method: String, path: String, query: [URLQueryItem] = [], body: Data? = nil, bearerToken: String? = nil
+        method: String, path: String, query: [URLQueryItem] = [], body: Data? = nil, bearerToken: String? = nil,
+        actingChannelID: String? = nil
     ) async throws -> Data {
         guard var components = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false) else {
             throw CoreError.notFound
@@ -253,6 +254,7 @@ struct APITransport: Sendable {
         if let bearerToken, !bearerToken.isEmpty {
             request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization")
         }
+        if let actingChannelID { request.setValue(actingChannelID, forHTTPHeaderField: "channelId") }
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = body

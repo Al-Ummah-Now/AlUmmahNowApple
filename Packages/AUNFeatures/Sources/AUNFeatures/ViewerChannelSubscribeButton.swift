@@ -118,7 +118,9 @@ struct ViewerChannelSubscribeButton: View {
             } else {
                 current = try await service.channelSubscription(id: id)
             }
-            status = try await service.setChannelSubscription(id: id, subscribed: !current.isSubscribed)
+            status = try await SubscriptionChanges.shared.changing(id, to: !current.isSubscribed) {
+                try await service.setChannelSubscription(id: id, subscribed: !current.isSubscribed)
+            }
         } catch CoreError.signInRequired {
             if let requestSignIn = session.requestSignIn {
                 requestSignIn()

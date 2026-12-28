@@ -171,6 +171,12 @@ extension FixtureCatalogService: ViewerCollectionsServing {
     }
 
     public func channelProfile(id: String) async throws -> ViewerChannelProfile {
+        if id != "fixture-channel", let channel = FixtureSubscriptions.all.first(where: { $0.id == id }) {
+            return .init(
+                userId: nil, handle: channel.handle, name: channel.name, nameLocalized: channel.nameLocalized, description: nil,
+                descriptionLocalized: nil, coverUrl: nil, avatarUrl: channel.avatarURL,
+                subscribersCount: Self.fixtureSubscribers(id))
+        }
         guard id == "fixture-channel" else { throw CoreError.notFound }
         return .init(
             userId: nil, handle: AppBrand.current.token, name: FixtureLibrary.channelName.en,
@@ -185,14 +191,30 @@ extension FixtureCatalogService: ViewerCollectionsServing {
     public func ownsChannel(profile: ViewerChannelProfile) async throws -> Bool { false }
 
     public func channelSubscription(id: String) async throws -> ViewerChannelSubscription {
-        .init(isSubscribed: false, subscriberCount: FixtureLibrary.subscribers)
+        // Someone signed out has no subscriptions.
+        let signedIn = UserDefaults.standard.bool(forKey: "AUNFixtureSignedIn")
+        let subscribed = signedIn ? await FixtureSubscriptions.shared.contains(id) : false
+        return .init(isSubscribed: subscribed, subscriberCount: Self.fixtureSubscribers(id))
+    }
+
+    private static func fixtureSubscribers(_ id: String) -> Int { isOtherSubscription(id) ? 1_240 : FixtureLibrary.subscribers }
+
+    /// A subscribed fixture channel besides the brand's own: a page with a name and a picture, and no videos.
+    private static func isOtherSubscription(_ id: String) -> Bool {
+        id != "fixture-channel" && FixtureSubscriptions.all.contains { $0.id == id }
     }
 
     public func setChannelSubscription(id: String, subscribed: Bool) async throws -> ViewerChannelSubscription {
-        .init(isSubscribed: subscribed, subscriberCount: FixtureLibrary.subscribers + (subscribed ? 1 : 0))
+        if subscribed {
+            await FixtureSubscriptions.shared.add(id)
+        } else {
+            await FixtureSubscriptions.shared.remove(id)
+        }
+        return .init(isSubscribed: subscribed, subscriberCount: Self.fixtureSubscribers(id) + (subscribed ? 1 : 0))
     }
 
     public func channelPage(id: String, shelf: ViewerChannelShelf, cursor: String?) async throws -> ViewerChannelPage {
+        if Self.isOtherSubscription(id) { return .init(data: [], cursor: nil) }
         guard id == "fixture-channel" else { throw CoreError.notFound }
         guard cursor == nil else { return .init(data: [], cursor: nil) }
         let entries = fixtureEntries
@@ -237,6 +259,7 @@ extension FixtureCatalogService: ViewerCollectionsServing {
     }
 
     public func channelSections(id: String) async throws -> [ViewerChannelSection] {
+        if Self.isOtherSubscription(id) { return [] }
         guard id == "fixture-channel" else { throw CoreError.notFound }
         return fixtureLiveAndPostSections + [
             .init(

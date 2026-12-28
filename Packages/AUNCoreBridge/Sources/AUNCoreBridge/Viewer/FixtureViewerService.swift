@@ -229,11 +229,7 @@ public actor FixtureViewerService: EngagementServicing, LibraryServicing {
             at: 0)
     }
 
-    // MARK: Liked and subscriptions
+    // MARK: Liked
 
     public func liked(cursor: String?) -> ViewerPage<Video> { ViewerPage(items: liked.compactMap(Self.video)) }
-
-    public func subscriptions(page: Int) -> ViewerPage<ChannelSummary> {
-        ViewerPage(items: subscribed.filter(\.value).keys.sorted().map { channel(id: $0) })
-    }
 }
