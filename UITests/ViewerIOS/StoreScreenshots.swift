@@ -12,6 +12,8 @@ final class StoreScreenshots: XCTestCase {
     @MainActor
     func testSubscriptionFrames() throws {
         try XCTSkipUnless(StoreScreenshot.reviewShots)
+        // Opens the app 20 times: 9 and a half minutes on a slow runner, with 10 the default for a test.
+        executionTimeAllowance = 1500
         for language in StoreScreenshot.languages {
             for theme in StoreScreenshot.themes { ViewerSubscriptionFrames.record(self, language: language, theme: theme) }
         }
