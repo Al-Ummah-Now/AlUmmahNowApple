@@ -95,7 +95,7 @@ struct StudioMediaServiceTests {
         let list = try await studio.captionVersions(videoID: "v1", channelID: nil)
         #expect(list.claims == [CaptionClaim(language: "ur", status: .queued)])
         #expect(list.versions.map(\.language) == ["ar", "en", "fr"])
-        #expect(list.versions.allSatisfy(\.isDraft))
+        #expect(list.versions.allSatisfy { $0.isDraft })
         #expect(list.versions.map(\.kind) == [.device, .translate, nil])
         #expect(list.versions[1].published)
         #expect(list.versions[1].editedSincePublishing)
