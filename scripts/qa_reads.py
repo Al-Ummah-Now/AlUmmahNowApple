@@ -49,7 +49,7 @@ NOT_CHECKED = {
             "saveBrandKit saveCaptionVersion schedule sendLiveChat setLanguage startCaptionJob "
             "startCaptionTranslations startLiveStream "
             "submitOnDeviceTranscript unpublishCaptionVersion updateLiveStream updateVideo",
-         "NativeSubscriptionFeed": "markAllVisited markVisited resubscribe unsubscribe",
+        "NativeSubscriptionFeed": "markAllVisited markVisited resubscribe unsubscribe",
         "NativeTUSUploadEngine": "*", "TUSTransfer": "*",
         "NativeVideosProfileService": "create",
         "NativeAttestationService": "*",
