@@ -177,9 +177,27 @@ struct QAReadCheckTests {
         await list("NativeStudioService.heldComments") {
             try await studio.heldComments(channelID: channel, limit: 20, accountID: creator.id).items
         }
+        await studioTagReads(studio, channel: channel)
         await studioNumberReads(studio, channel: channel)
         await studioTeamReads(studio, channel: channel)
         if let video { await studioVideoReads(studio, channel: channel, video: video) }
+    }
+
+    /// A server without these routes yet answers 404, as the app allows for; any other failure is one.
+    private func studioTagReads(_ studio: NativeStudioService, channel: String) async {
+        do {
+            _ = try await studio.tagSuggestions(channelID: channel, query: "", limit: 1, accountID: nil)
+        } catch CoreError.notFound {
+            await reads.leaveOut("NativeStudioService.tagSuggestions")
+            return
+        } catch {}
+        await list("NativeStudioService.tagSuggestions") {
+            try await studio.tagSuggestions(channelID: channel, query: "", limit: 20, accountID: nil)
+        }
+        // "Prayer" is in the glossary, so this asks for no translation.
+        await list("NativeStudioService.tagCounterparts", seeded: true) {
+            try await studio.tagCounterparts(channelID: channel, tags: ["Prayer"], accountID: nil)
+        }
     }
 
     private func studioNumberReads(_ studio: NativeStudioService, channel: String) async {

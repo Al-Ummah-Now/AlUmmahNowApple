@@ -4,7 +4,7 @@ import XCTest
 /// `AUN_FRAME_THEMES` in both languages.
 final class StudioTagBoxTests: XCTestCase {
     private static let longest = "Gratitude in ease and patience through hardship"
-    private static let tooLong = "This is far too long for a single tag, so it stays in the box"
+    private static let tooLong = "This is far too long for a single tag and so it stays in the box"
 
     override func setUp() { continueAfterFailure = false }
 
@@ -38,6 +38,12 @@ final class StudioTagBoxTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 30))
         row.doubleClick()
         return field(app, "edit-tags")
+    }
+
+    /// The sheet is short on CI's screen, and a click below its edge would land on the buttons.
+    @MainActor
+    private func scrollToTags(_ box: XCUIElement) {
+        box.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).scroll(byDeltaX: 0, deltaY: -240)
     }
 
     @MainActor
@@ -92,14 +98,14 @@ final class StudioTagBoxTests: XCTestCase {
             for language in ["en", "ar"] {
                 let suffix = "\(language)-\(theme)"
                 var app = launch(language, section: "content", theme: theme, tags: "pending")
-                _ = openVideo(app)
+                scrollToTags(openVideo(app))
                 XCTAssertTrue(part(app, "edit-tags-looking").waitForExistence(timeout: 10))
-                app.scrollViews.element(boundBy: app.scrollViews.count - 1).scroll(byDeltaX: 0, deltaY: -240)
                 keep(app, "1-looking-\(suffix)")
                 app.terminate()
 
                 app = launch(language, section: "content", theme: theme)
                 let box = openVideo(app)
+                scrollToTags(box)
                 let long = part(app, "edit-tags-found", Self.longest)
                 XCTAssertTrue(long.waitForExistence(timeout: 15))
                 box.click()
