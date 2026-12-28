@@ -88,7 +88,7 @@ final class ViewerFlowTests: XCTestCase {
         XCTAssertTrue(marks.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertFalse(marks.isSelected)
         XCTAssertTrue(
-            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "تُضاف الحركات تلقائيًا"))
+            app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "الحركات تلقائية وقد يقع فيها خطأ"))
                 .firstMatch.exists, app.debugDescription)
         marks.tap()
         menu.tap()
