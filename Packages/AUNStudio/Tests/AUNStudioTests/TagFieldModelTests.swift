@@ -276,6 +276,38 @@ struct TagFieldModelTests {
         #expect(model.counterparts.isEmpty)
     }
 
+    /// With tags added before, during and right after a request.
+    @Test func everyTagIsAskedForHoweverQuicklyItFollows() async throws {
+        let service = FakeTags()
+        let model = field(service)
+        let form = Task { await model.keepAsking() }
+        for wait in 0..<40 {
+            write("fiqh,", in: model)
+            for _ in 0..<wait { await Task.yield() }
+            write("Prayer,", in: model)
+            for _ in 0..<200 where model.counterparts.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(model.counterparts.map(\.tag).sorted() == ["صلاة", "فقه"], "\(wait)")
+            #expect(model.awaiting.isEmpty)
+            model.reset()
+        }
+        #expect(await service.queries.first?.isEmpty == true)
+        form.cancel()
+        await form.value
+    }
+
+    @Test func aFormOpenedAgainAsksForWhatWasLeft() async throws {
+        let model = field()
+        write("fiqh,", in: model)
+        let closed = Task { await model.keepAsking() }
+        closed.cancel()
+        await closed.value
+        write("Prayer,", in: model)
+        let form = Task { await model.keepAsking() }
+        for _ in 0..<200 where model.counterparts.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.counterparts.count == 2)
+        form.cancel()
+    }
+
     @Test func aRemovedTagTakesItsOfferWithIt() async {
         let model = field()
         write("Prayer,", in: model)
