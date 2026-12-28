@@ -177,19 +177,14 @@ struct HeldCommentReportSheet: View {
             .scrollContentBackground(.hidden)
             .fanousPage()
             .navigationTitle(l10n("studio.held.report"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(l10n("common.cancel")) { dismiss() }
+            .sheetActions(cancelIdentifier: "held-report-cancel") {
+                Button(l10n("studio.held.sendReport")) {
+                    guard let reason else { return }
+                    let description = details.trimmingCharacters(in: .whitespacesAndNewlines)
+                    dismiss()
+                    submit(reason, description.isEmpty ? nil : description)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(l10n("studio.held.sendReport")) {
-                        guard let reason else { return }
-                        let description = details.trimmingCharacters(in: .whitespacesAndNewlines)
-                        dismiss()
-                        submit(reason, description.isEmpty ? nil : description)
-                    }
-                    .disabled(reason == nil || detailsTooLong)
-                }
+                .disabled(reason == nil || detailsTooLong)
             }
         }
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
