@@ -158,6 +158,8 @@ struct SubscribedChannelAvatar: View {
     let channel: SubscribedChannel
     let size: CGFloat
     let dot: CGFloat
+    /// How far the Live mark hangs under the picture.
+    var drop: CGFloat = 0.1
 
     var body: some View {
         AvatarView(name: channel.displayName(l10n.language), url: channel.avatarURL, size: size)
@@ -167,7 +169,7 @@ struct SubscribedChannelAvatar: View {
                 }
             }
             .overlay(alignment: .bottom) {
-                if channel.isLive { LiveTag(text: l10n("live.now"), isLive: true).fixedSize().offset(y: size / 10) }
+                if channel.isLive { LiveTag(text: l10n("live.now"), isLive: true).fixedSize().offset(y: size * drop) }
             }
             .overlay(alignment: .topTrailing) {
                 if channel.hasNew {
@@ -288,7 +290,7 @@ private struct SubscribedChannelsScroller<Items: View>: View {
             #if !os(tvOS)
                 .scrollTargetLayout()
             #endif
-            .padding(.horizontal, max(0, inset - (RowMetrics.item - RowMetrics.avatar) / 2))
+            .padding(.horizontal, max(FanousScale.spacingSm, inset - (RowMetrics.item - RowMetrics.avatar) / 2))
             .padding(.bottom, FanousScale.spacingSm)
             // A lazy row is as tall as the space it is offered; its cells are all of one height.
             .fixedSize(horizontal: false, vertical: true)
@@ -328,7 +330,8 @@ private struct SubscribedChannelsScroller<Items: View>: View {
                         hidden = $0
                     }
             }
-            .scrollIndicators(.hidden)
+            // With a mouse a Mac draws a bar for `hidden`; the row has its own buttons.
+            .scrollIndicators(.never)
             .scrollPosition(id: $middle, anchor: .center)
             .onGeometryChange(for: Span.self) { proxy in
                 let frame = proxy.frame(in: .global)

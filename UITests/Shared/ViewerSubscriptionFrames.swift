@@ -158,6 +158,11 @@ enum ViewerSubscriptionFrames {
         XCTAssertTrue(row.waitForNonExistence(timeout: 10))
         // The picture waits for the page to be still, and the offer stays for ten seconds.
         shot(32, "unsubscribed-undo")
+        #if os(macOS)
+            // The offer lies over the page and moves nothing.
+            XCTAssertTrue(undo.isHittable, app.debugDescription)
+            XCTAssertTrue(app.descendants(matching: .any)["subscriptions-count"].firstMatch.isHittable, app.debugDescription)
+        #endif
     }
 
     static func confirmation(_ app: XCUIApplication) -> XCUIElement {

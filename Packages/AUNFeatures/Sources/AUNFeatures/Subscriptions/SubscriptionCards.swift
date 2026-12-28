@@ -44,17 +44,10 @@ struct SubscriptionCard: View {
             } label: {
                 VStack(spacing: FanousScale.spacingMd) {
                     SubscribedChannelAvatar(channel: channel, size: CardMetrics.picture, dot: CardMetrics.dot)
-                    VStack(spacing: 2) {
-                        // The room of two lines and a count, so the cards beside it are as tall
-                        ZStack(alignment: .top) {
-                            Text(verbatim: " \n ").lineLimit(2, reservesSpace: true).hidden()
-                            Text(channel.displayName(l10n.language)).lineLimit(2)
-                        }
-                        .liveFont(.label).fontWeight(.semibold)
-                        .foregroundStyle(Fanous.textPrimary)
-                        Text(channel.subscribers(l10n) ?? " ").liveFont(.caption)
-                            .foregroundStyle(Fanous.textSecondary)
-                            .lineLimit(1).minimumScaleFactor(0.8)
+                    // The room of two lines and a count, so the cards beside it are as tall
+                    ZStack(alignment: .top) {
+                        words(" \n ", " ", reserve: true).hidden()
+                        words(channel.displayName(l10n.language), channel.subscribers(l10n) ?? " ", reserve: false)
                     }
                     .multilineTextAlignment(.center)
                 }
@@ -74,6 +67,17 @@ struct SubscriptionCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("subscription-\(channel.id)")
     }
+
+    private func words(_ name: String, _ subscribers: String, reserve: Bool) -> some View {
+        VStack(spacing: 2) {
+            Text(verbatim: name).liveFont(.label).fontWeight(.semibold)
+                .foregroundStyle(Fanous.textPrimary)
+                .lineLimit(2, reservesSpace: reserve)
+            Text(verbatim: subscribers).liveFont(.caption)
+                .foregroundStyle(Fanous.textSecondary)
+                .lineLimit(1).minimumScaleFactor(0.8)
+        }
+    }
 }
 
 struct SubscriptionRow: View {
@@ -91,7 +95,8 @@ struct SubscriptionRow: View {
                 SubscribedChannelPage(channel: channel, open: open)
             } label: {
                 HStack(spacing: FanousScale.spacingLg) {
-                    SubscribedChannelAvatar(channel: channel, size: CardMetrics.rowPicture, dot: CardMetrics.dot * 0.8)
+                    SubscribedChannelAvatar(
+                        channel: channel, size: CardMetrics.rowPicture, dot: CardMetrics.dot * 0.8, drop: 0.25)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(channel.displayName(l10n.language)).liveFont(.label).fontWeight(.semibold)
                             .foregroundStyle(Fanous.textPrimary).lineLimit(2)
