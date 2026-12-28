@@ -37,7 +37,7 @@ final class StudioTagBoxTests: XCTestCase {
         let row = part(app, "video-fixture-content-1")
         XCTAssertTrue(row.waitForExistence(timeout: 30))
         row.doubleClick()
-        // A slow machine can take a double click for one that selects.
+        // CI can send the second click more than a second after the first: two single clicks, which only select.
         if !app.textFields["edit-tags"].firstMatch.waitForExistence(timeout: 5) { row.doubleClick() }
         return field(app, "edit-tags")
     }
@@ -74,7 +74,8 @@ final class StudioTagBoxTests: XCTestCase {
         box.typeText(words.joined(separator: ",") + ",")
         XCTAssertTrue(part(app, "edit-tags-chip", "Charity").waitForExistence(timeout: 10))
         let chips = app.descendants(matching: .any).matching(identifier: "edit-tags-chip")
-        XCTAssertEqual(chips.allElementsBoundByIndex.map(\.label), words)
+        // The Mac has a text's words in its value.
+        XCTAssertEqual(chips.allElementsBoundByIndex.map { $0.value as? String }, words)
     }
 
     /// Return ends a tag and leaves the sheet open, though Save is the sheet's default button. Backspace in an empty box
