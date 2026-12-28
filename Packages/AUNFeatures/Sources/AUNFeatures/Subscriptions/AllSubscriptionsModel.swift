@@ -100,7 +100,7 @@ final class AllSubscriptionsModel {
             let answer = try await service.channels(asked, page: 1)
             guard mine == request else { return }
             known = []
-            take(answer)
+            take(answer, page: 1)
             answered = asked
             phase = .loaded
         } catch {
@@ -109,6 +109,8 @@ final class AllSubscriptionsModel {
             if !Task.isCancelled, answered != asked { phase = .failed }
         }
         isLoading = false
+        // Every channel of the first page is one that cannot be shown.
+        if !moreFailed, channels.isEmpty { await loadMore() }
     }
 
     func loadMore() async {
@@ -119,9 +121,10 @@ final class AllSubscriptionsModel {
         let before = channels.count
         repeat {
             do {
-                let answer = try await service.channels(query, page: page + 1)
+                let next = page + 1
+                let answer = try await service.channels(query, page: next)
                 guard mine == request else { return }
-                take(answer)
+                take(answer, page: next)
             } catch {
                 guard mine == request else { return }
                 moreFailed = !Task.isCancelled
@@ -131,13 +134,14 @@ final class AllSubscriptionsModel {
         isLoadingMore = false
     }
 
-    private func take(_ answer: SubscribedChannelsPage) {
+    private func take(_ answer: SubscribedChannelsPage, page asked: Int) {
         var ids = Set(known.map(\.id))
         known += answer.data.filter { ids.insert($0.id).inserted }
         total = answer.total
         serverCounts = answer.counts
-        page = answer.page
-        hasMore = answer.nextPage != nil && !answer.data.isEmpty
+        page = asked
+        // A page can be empty, as its channels cannot be shown; a server that stays on one page has no more.
+        hasMore = answer.nextPage.map { $0 > asked } ?? false
         moreFailed = false
     }
 
