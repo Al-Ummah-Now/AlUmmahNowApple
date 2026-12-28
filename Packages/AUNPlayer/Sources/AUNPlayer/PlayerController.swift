@@ -22,7 +22,8 @@ public struct PlaybackItem: Hashable, Sendable {
 
     public init(
         url: URL, title: String, subtitle: String? = nil, isCredited: Bool = false, resolutions: [String] = [],
-        subtitles: [SubtitleTrack] = [], chapters: [Chapter] = [], resumeID: String? = nil, startAt: Double? = nil, others: [URL] = []
+        subtitles: [SubtitleTrack] = [], chapters: [Chapter] = [], resumeID: String? = nil, startAt: Double? = nil,
+        others: [URL] = []
     ) {
         self.others = others
         self.startAt = startAt
