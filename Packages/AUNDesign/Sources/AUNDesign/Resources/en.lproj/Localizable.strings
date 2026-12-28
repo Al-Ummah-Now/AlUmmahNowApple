@@ -248,6 +248,8 @@
 "studio.held.publicText" = "Everyone sees this text now:";
 "studio.held.textChanged" = "The writer changed this comment while you were deciding, so nothing was published. This is the new text: decide again.";
 "studio.held.keepText" = "Keep the current text";
+"studio.held.showMore" = "Show more";
+"studio.held.showLess" = "Show less";
 "studio.held.keptText" = "The current text stays.";
 "studio.held.platformHold" = "Held by platform moderation";
 "studio.error.held.action" = "Couldn’t complete this action. Try again.";

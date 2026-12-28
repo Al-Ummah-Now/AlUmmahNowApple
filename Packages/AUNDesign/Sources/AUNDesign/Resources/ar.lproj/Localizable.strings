@@ -248,6 +248,8 @@
 "studio.held.publicText" = "النص الظاهر للجميع الآن:";
 "studio.held.textChanged" = "عدّل الكاتب هذا التعليق قبل أن تقرّر، فلم يُنشر شيء. هذا هو النص الجديد، فقرّر من جديد.";
 "studio.held.keepText" = "إبقاء النص الحالي";
+"studio.held.showMore" = "عرض المزيد";
+"studio.held.showLess" = "عرض أقل";
 "studio.held.keptText" = "بقي النص الحالي.";
 "studio.held.platformHold" = "التعليق محتجز بقرار من فريق الإشراف على المنصة";
 "studio.error.held.action" = "تعذّر إكمال هذا الإجراء. حاول مرة أخرى.";

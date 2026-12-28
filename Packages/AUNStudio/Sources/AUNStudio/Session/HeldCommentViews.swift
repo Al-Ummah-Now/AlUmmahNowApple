@@ -62,69 +62,143 @@ struct HeldCommentRow: View {
     let keepText: () -> Void
     let present: (HeldCommentSheet) -> Void
 
+    /// Approving a change means having read it, so a changed text is whole from the start.
+    static func startsWhole(_ comment: HeldComment, isRewritten: Bool) -> Bool {
+        isRewritten || comment.publicText != nil
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: FanousScale.spacingXs) {
+            // Not one element for VoiceOver: "Show more" has to be reached on its own.
             VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-                Text(comment.authorName).fanousFont(.label).foregroundStyle(Fanous.textPrimary)
-                if isRewritten {
-                    Text(l10n("studio.held.textChanged")).fanousFont(.caption).fontWeight(.semibold)
-                        .foregroundStyle(Fanous.accent)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else if comment.publicText != nil {
-                    Text(l10n("studio.held.editWaiting")).fanousFont(.caption).fontWeight(.semibold)
-                        .foregroundStyle(Fanous.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Text(comment.text).fanousFont(.body).foregroundStyle(Fanous.textPrimary).lineLimit(3)
+                heading.accessibilityElement(children: .combine)
+                HeldCommentText(
+                    text: comment.text, identifier: "held-text-\(comment.id)",
+                    isWhole: Self.startsWhole(comment, isRewritten: isRewritten)
+                )
+                .foregroundStyle(Fanous.textPrimary)
                 if let publicText = comment.publicText {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(l10n("studio.held.publicText")).fanousFont(.caption)
-                        Text(publicText).fanousFont(.body).lineLimit(3)
+                        HeldCommentText(
+                            text: publicText, identifier: "held-public-text-\(comment.id)", isWhole: false)
                     }
                     .foregroundStyle(Fanous.textSecondary)
                     .padding(.leading, FanousScale.spacingMd)
                     .overlay(alignment: .leading) { Rectangle().fill(Fanous.textSecondary.opacity(0.4)).frame(width: 2) }
                 }
-                Text(comment.displayTargetTitle(l10n.language)).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-                if comment.isHeldByModeration {
-                    Text(l10n("studio.held.platformHold")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                }
-                if authorHidden {
-                    Text(l10n("studio.held.authorHidden")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                }
+                details.accessibilityElement(children: .combine)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
 
-            Menu {
-                if comment.canModerate {
-                    Button(l10n("studio.held.approve"), action: approve)
-                        .accessibilityIdentifier("held-approve-\(comment.id)")
-                    if comment.publicText != nil {
-                        Button(l10n("studio.held.keepText"), action: keepText)
-                            .accessibilityIdentifier("held-keep-text-\(comment.id)")
-                    }
-                }
-                Button(l10n("studio.held.report")) { present(.report(comment)) }
-                if comment.canModerate {
-                    Button(l10n("studio.held.remove"), role: .destructive) { present(.remove(comment)) }
-                }
-                if comment.authorUserID != nil && !authorHidden {
-                    Button(l10n("studio.held.hideAuthor"), role: .destructive) { present(.hideAuthor(comment)) }
-                }
-            } label: {
-                Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44)
-            }
-            .menuIndicator(.hidden)
-            .buttonStyle(.plain)
-            .fixedSize()
-            .disabled(isBusy)
-            .accessibilityLabel(l10n("studio.held.actions"))
-            .accessibilityIdentifier("held-actions-\(comment.id)")
+            actions
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("held-\(comment.id)")
+    }
+
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
+            Text(comment.authorName).fanousFont(.label).foregroundStyle(Fanous.textPrimary)
+            if isRewritten {
+                Text(l10n("studio.held.textChanged")).fanousFont(.caption).fontWeight(.semibold)
+                    .foregroundStyle(Fanous.accent)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if comment.publicText != nil {
+                Text(l10n("studio.held.editWaiting")).fanousFont(.caption).fontWeight(.semibold)
+                    .foregroundStyle(Fanous.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
+            Text(comment.displayTargetTitle(l10n.language)).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+            if comment.isHeldByModeration {
+                Text(l10n("studio.held.platformHold")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+            }
+            if authorHidden {
+                Text(l10n("studio.held.authorHidden")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+            }
+        }
+    }
+
+    private var actions: some View {
+        Menu {
+            if comment.canModerate {
+                Button(l10n("studio.held.approve"), action: approve)
+                    .accessibilityIdentifier("held-approve-\(comment.id)")
+                if comment.publicText != nil {
+                    Button(l10n("studio.held.keepText"), action: keepText)
+                        .accessibilityIdentifier("held-keep-text-\(comment.id)")
+                }
+            }
+            Button(l10n("studio.held.report")) { present(.report(comment)) }
+            if comment.canModerate {
+                Button(l10n("studio.held.remove"), role: .destructive) { present(.remove(comment)) }
+            }
+            if comment.authorUserID != nil && !authorHidden {
+                Button(l10n("studio.held.hideAuthor"), role: .destructive) { present(.hideAuthor(comment)) }
+            }
+        } label: {
+            Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44)
+        }
+        .menuIndicator(.hidden)
+        .buttonStyle(.plain)
+        .fixedSize()
+        .disabled(isBusy)
+        .accessibilityLabel(l10n("studio.held.actions"))
+        .accessibilityIdentifier("held-actions-\(comment.id)")
+    }
+}
+
+/// A comment's first lines, always at their full height, with the rest one press away when there is more. `isWhole`
+/// shows all of it from the start.
+struct HeldCommentText: View {
+    private static let lines = 3
+
+    @Environment(\.l10n) private var l10n
+    @State private var isOpen = false
+    @State private var shortHeight: CGFloat = 0
+    @State private var fullHeight: CGFloat = 0
+    let text: String
+    let identifier: String
+    let isWhole: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            words(limit: isWhole || isOpen ? nil : Self.lines)
+                .accessibilityIdentifier(identifier)
+                .background(alignment: .top) {
+                    ZStack(alignment: .top) {
+                        words(limit: Self.lines)
+                            .onGeometryChange(for: CGFloat.self, of: \.size.height) { shortHeight = $0 }
+                        words(limit: nil)
+                            .onGeometryChange(for: CGFloat.self, of: \.size.height) { fullHeight = $0 }
+                    }
+                    .hidden()
+                    .accessibilityHidden(true)
+                }
+            if !isWhole && fullHeight > shortHeight + 1 {
+                Button {
+                    isOpen.toggle()
+                } label: {
+                    Text(l10n(isOpen ? "studio.held.showLess" : "studio.held.showMore"))
+                        .fanousFont(.label).foregroundStyle(Fanous.accent)
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("\(identifier)-more")
+            }
+        }
+    }
+
+    private func words(limit: Int?) -> some View {
+        Text(text).fanousFont(.body).lineLimit(limit)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
