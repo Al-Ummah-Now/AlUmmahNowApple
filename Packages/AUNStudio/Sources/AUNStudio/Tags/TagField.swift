@@ -179,17 +179,27 @@ struct TagField: View {
     ) -> some View {
         if !suggestions.isEmpty {
             VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-                HStack(spacing: FanousScale.spacingSm) {
-                    Text(title).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityAddTraits(.isHeader)
-                    if addsAll {
-                        link(l10n("studio.tags.addAll", DisplayFormat.number(suggestions.count, l10n.language)), "\(id)-all") {
-                            model.pick(suggestions)
+                let heading = Text(title).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                if addsAll {
+                    let count = DisplayFormat.number(suggestions.count, l10n.language)
+                    let all = link(l10n("studio.tags.addAll", count), "\(id)-all") { model.pick(suggestions) }
+                    // With large text the two do not fit on one line.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: FanousScale.spacingSm) {
+                            heading
+                            all
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            heading
+                            all
                         }
                     }
+                    .frame(minHeight: TagChipSize.height)
+                } else {
+                    heading.frame(minHeight: TagChipSize.height)
                 }
-                .frame(minHeight: TagChipSize.height)
                 FlowLayout {
                     ForEach(suggestions, id: \.tag) { suggestion in
                         TagSuggestionChip(
