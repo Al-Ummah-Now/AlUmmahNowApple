@@ -276,12 +276,14 @@ struct SubscriptionsTests {
         #expect(SubscriptionScript.channel("a").spoken(en) == "A")
         #expect(SubscriptionScript.channel("a", live: true).spoken(en) == "A, live now")
         #expect(SubscriptionScript.channel("a", new: true).spoken(en) == "A, new videos")
-        #expect(SubscriptionScript.channel("a", live: true, new: true).spoken(ar) == "A، مباشر الآن، مرئيات جديدة")
+        #expect(
+            SubscriptionScript.channel("a", live: true, new: true).spoken(ar)
+                == "\u{2068}A\u{2069}، مباشر الآن، مرئيات جديدة")
         #expect(DisplayFormat.counted(42, "count.channels", en) == "42 channels")
         #expect(DisplayFormat.counted(1, "count.channels", en) == "1 channel")
         #expect(
             [1, 2, 5, 42].map { DisplayFormat.counted($0, "count.channels", ar) } == [
-                "قناة واحدة", "قناتان", "٥ قنوات", "٤٢ قناة",
+                "قناة واحدة", "قناتان", "\u{2068}٥\u{2069} قنوات", "\u{2068}٤٢\u{2069} قناة",
             ])
     }
 }
