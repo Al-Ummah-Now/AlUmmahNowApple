@@ -50,7 +50,8 @@ final class StudioTagBoxTests: XCTestCase {
     @MainActor
     private func field(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         let field = part(app, id)
-        for _ in 0..<8 where !(field.exists && field.isHittable && field.frame.midY < app.frame.height * 0.6) {
+        for _ in 0..<8 {
+            if field.exists, field.isHittable, field.frame.midY < app.frame.height * 0.6 { break }
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
             start.press(
                 forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)),
@@ -110,31 +111,40 @@ final class StudioTagBoxTests: XCTestCase {
         XCTAssertTrue(part(app, "edit-tags-chip", "Prayer").waitForExistence(timeout: 10))
     }
 
+    /// Letters typed without a pause around a comma all arrive, in their order.
     @MainActor
-    func testReviewFrames() throws {
+    func testFastTypingKeepsEveryLetter() {
+        let app = launch("en")
+        openVideo(app, "en")
+        let box = field(app, "edit-tags")
+        box.tap()
+        let words = ["fiqh", "Prayer", "Friday sermon", "Seerah", "Ramadan", "Zakat", "Hadith", "Patience", "Charity"]
+        box.typeText(words.joined(separator: ",") + ",")
+        XCTAssertTrue(part(app, "edit-tags-chip", "Charity").waitForExistence(timeout: 10))
+        let chips = app.descendants(matching: .any).matching(identifier: "edit-tags-chip")
+        XCTAssertEqual(chips.allElementsBoundByIndex.map(\.label), words)
+    }
+
+    // Apart, so that a failure in one leaves the pictures of the others.
+    @MainActor func testEditorFramesEnglish() throws { try frames { editorFrames("en", $0) } }
+    @MainActor func testEditorFramesArabic() throws { try frames { editorFrames("ar", $0) } }
+    @MainActor func testFormFramesEnglish() throws { try frames { formFrames("en", $0) } }
+    @MainActor func testFormFramesArabic() throws { try frames { formFrames("ar", $0) } }
+    @MainActor func testFullFramesEnglish() throws { try frames { fullFrames("en", $0) } }
+    @MainActor func testFullFramesArabic() throws { try frames { fullFrames("ar", $0) } }
+
+    @MainActor
+    private func frames(_ take: (String) -> Void) throws {
         guard let themes = ProcessInfo.processInfo.environment["AUN_FRAME_THEMES"] else {
             throw XCTSkip("Frames only when AUN_FRAME_THEMES is set.")
         }
-        for theme in themes.split(separator: ",").map(String.init) {
-            for language in ["en", "ar"] {
-                editorFrames(language, theme)
-                formFrames(language, theme)
-                fullFrames(language, theme)
-            }
-        }
+        for theme in themes.split(separator: ",") { take(String(theme)) }
     }
 
     @MainActor
     private func editorFrames(_ language: String, _ theme: String) {
         let suffix = "\(language)-\(theme)"
-        var app = launch(language, theme: theme, tags: "pending")
-        openVideo(app, language)
-        _ = field(app, "edit-tags")
-        XCTAssertTrue(part(app, "edit-tags-looking").waitForExistence(timeout: 10))
-        keep("1-looking-\(suffix)")
-        app.terminate()
-
-        app = launch(language, theme: theme)
+        var app = launch(language, theme: theme)
         openVideo(app, language)
         let box = field(app, "edit-tags")
         XCTAssertTrue(part(app, "edit-tags-found", Self.longest).waitForExistence(timeout: 15))
@@ -157,6 +167,14 @@ final class StudioTagBoxTests: XCTestCase {
         box.typeText(Self.tooLong)
         XCTAssertTrue(part(app, "edit-tags-problem").waitForExistence(timeout: 10))
         keep("5-too-long-\(suffix)")
+        app.terminate()
+
+        // Last: the field looks for a minute only, which the first launch on a slow machine can take.
+        app = launch(language, theme: theme, tags: "pending")
+        openVideo(app, language)
+        _ = field(app, "edit-tags")
+        XCTAssertTrue(part(app, "edit-tags-looking").waitForExistence(timeout: 10))
+        keep("1-looking-\(suffix)")
         app.terminate()
     }
 

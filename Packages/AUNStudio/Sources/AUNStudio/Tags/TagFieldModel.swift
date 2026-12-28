@@ -42,7 +42,8 @@ final class TagFieldModel {
     /// Removing takes tags from videos, so only the channel's own are of use.
     private let offersOnlyChannelTags: Bool
     private var source: TagSource?
-    private var ownText: String?
+    /// The text as it was after the last change.
+    private var lastText = ""
     private var isFull = false
     private var dismissed: Set<String> = []
 
@@ -87,10 +88,19 @@ final class TagFieldModel {
     }
 
     /// The box changed: a new separator or hash makes tags of what is before it, a pasted list becomes tags at once.
-    func textChanged(from old: String, to new: String) {
-        guard new == text, new != ownText else { return }
-        ownText = nil
+    /// Returns what stays in the box. The same text again changes nothing.
+    @discardableResult
+    func write(_ new: String) -> String {
+        let old = lastText
+        guard new != old else { return text }
+        text = new
+        lastText = new
         isFull = false
+        makeTags(from: old, to: new)
+        return text
+    }
+
+    private func makeTags(from old: String, to new: String) {
         guard TagRules.boundaries(in: new) > TagRules.boundaries(in: old) else { return }
         let before = Array(old.unicodeScalars)
         let after = Array(new.unicodeScalars)
@@ -161,7 +171,7 @@ final class TagFieldModel {
     }
 
     private func setText(_ value: String) {
-        ownText = value
+        lastText = value
         text = value
     }
 

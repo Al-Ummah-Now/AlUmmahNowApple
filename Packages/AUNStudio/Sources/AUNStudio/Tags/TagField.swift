@@ -51,7 +51,7 @@ struct TagField: View {
             more
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onChange(of: model.text) { old, new in model.textChanged(from: old, to: new) }
+        .onChange(of: model.text) { _, text in model.write(text) }
         .onChange(of: isFocused) { _, focused in
             if !focused { model.commit() }
         }
@@ -116,6 +116,9 @@ struct TagField: View {
                 model.removeLast()
                 return .handled
             }
+            #if os(iOS)
+                .background { TypedText(write: model.write).allowsHitTesting(false).accessibilityHidden(true) }
+            #endif
         return Group {
             switch look {
             case .row:
