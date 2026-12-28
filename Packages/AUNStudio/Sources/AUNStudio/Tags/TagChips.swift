@@ -67,7 +67,9 @@ private struct ChipCross: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(Fanous.textSecondary)
-                .frame(width: 32, height: TagChipSize.height)
+                // Both grow with the text size, so the cross stays clear of the text and the edge.
+                .padding(.horizontal, 10)
+                .frame(minWidth: 32, minHeight: TagChipSize.height)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
