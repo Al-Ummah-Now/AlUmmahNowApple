@@ -132,26 +132,7 @@ struct VideoEditView: View {
             #else
                 .navigationTitle(l10n("studio.edit.heading"))
             #endif
-            #if os(macOS)
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    HStack {
-                        Spacer()
-                        Button(l10n("common.cancel")) { dismiss() }
-                        .keyboardShortcut(.cancelAction).accessibilityIdentifier("edit-cancel")
-                        saveButton.keyboardShortcut(.defaultAction)
-                    }
-                    .padding().fanousMaterial(.card)
-                }
-            #else
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(l10n("common.cancel")) { dismiss() }.accessibilityIdentifier("edit-cancel")
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        saveButton
-                    }
-                }
-            #endif
+            .sheetActions(cancelIdentifier: "edit-cancel") { saveButton }
         }
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         #if os(macOS)
@@ -263,18 +244,15 @@ struct BulkEditView: View {
             .tagSuggestions(removeTags, from: model.tagSource)
             .tagSuggestions(newTags, from: model.tagSource)
             .navigationTitle(l10n("studio.content.bulkEdit"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(l10n("common.cancel")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(l10n("studio.bulk.apply")) {
-                        guard tagFields.allSatisfy({ $0.commitToSave() }) else { return }
-                        let changes = changes
-                        dismiss()
-                        Task { await model.bulkUpdate(changes) }
-                    }
-                    .disabled(changes.isEmpty && !tagFields.contains(where: \.hasTags))
-                    .accessibilityIdentifier("bulk-apply")
+            .sheetActions(cancelIdentifier: "bulk-cancel") {
+                Button(l10n("studio.bulk.apply")) {
+                    guard tagFields.allSatisfy({ $0.commitToSave() }) else { return }
+                    let changes = changes
+                    dismiss()
+                    Task { await model.bulkUpdate(changes) }
                 }
+                .disabled(changes.isEmpty && !tagFields.contains(where: \.hasTags))
+                .accessibilityIdentifier("bulk-apply")
             }
         }
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
@@ -311,16 +289,13 @@ struct BulkScheduleView: View {
             .scrollContentBackground(.hidden)
             .fanousPage()
             .navigationTitle(l10n("studio.content.bulkSchedule"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(l10n("common.cancel")) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(l10n("studio.bulk.apply")) {
-                        let (start, minutes) = (start, intervalHours * 60)
-                        dismiss()
-                        Task { await model.bulkSchedule(startAt: start, intervalMinutes: minutes) }
-                    }
-                    .accessibilityIdentifier("bulk-schedule-apply")
+            .sheetActions(cancelIdentifier: "bulk-schedule-cancel") {
+                Button(l10n("studio.bulk.apply")) {
+                    let (start, minutes) = (start, intervalHours * 60)
+                    dismiss()
+                    Task { await model.bulkSchedule(startAt: start, intervalMinutes: minutes) }
                 }
+                .accessibilityIdentifier("bulk-schedule-apply")
             }
         }
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
