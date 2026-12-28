@@ -221,6 +221,17 @@ struct DashboardTests {
         #expect(model.rewrittenComments.isEmpty)
     }
 
+    @Test func onlyAChangedTextIsWholeFromTheStart() {
+        func comment(publicText: String?) -> HeldComment {
+            HeldComment(
+                id: "c", text: "New", targetTitle: "Video", authorName: "Yusuf", createdAt: Date(timeIntervalSince1970: 0),
+                kind: .video, targetID: "v", authorUserID: "u", publicText: publicText)
+        }
+        #expect(!HeldCommentRow.startsWhole(comment(publicText: nil), isRewritten: false))
+        #expect(HeldCommentRow.startsWhole(comment(publicText: "Old"), isRewritten: false))
+        #expect(HeldCommentRow.startsWhole(comment(publicText: nil), isRewritten: true))
+    }
+
     @Test func rejectedBlockAndReportLeaveCommentsAvailableForRetry() async throws {
         let services = failing(content: .offline, comments: nil, commentWrite: { throw CoreError.forbidden })
         let model = DashboardModel(accountID: accountID, channel: owner, services: services)
