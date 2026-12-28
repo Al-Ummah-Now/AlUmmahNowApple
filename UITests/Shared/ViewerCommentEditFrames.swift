@@ -24,6 +24,8 @@
                     ? app.textViews["comment-editor-field"].firstMatch : app.textFields["comment-editor-field"].firstMatch
                 activate(field)
                 field.typeText(language == "ar" ? " درس نافع." : " A useful lesson.")
+                XCTAssertTrue(
+                    (field.value as? String ?? "").hasSuffix(language == "ar" ? " درس نافع." : " A useful lesson."))
                 activate(app.buttons["comment-editor-send"].firstMatch)
                 let waits = app.descendants(matching: .any)["comment-edit-held-c-own"].firstMatch
                 XCTAssertTrue(waits.waitForExistence(timeout: 10), app.debugDescription)
