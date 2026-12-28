@@ -1,138 +1,258 @@
 import AUNCoreBridge
 import Foundation
 
+/// A piece on its way, so that leaving the app can swap it for a bigger one.
+struct UploadPiece: Sendable {
+    var offset: Int64
+    var size: Int64
+    var task: Task<Int64, any Error>
+}
+
+/// A piece that did not arrive whole: what the server has next says whether it keeps such pieces.
+struct UploadCut: Sendable {
+    var offset: Int64
+    var size: Int64
+    /// What had left this device.
+    var sent: Int64
+    var away: Bool
+    /// Cut by the app itself, so it says nothing about the line.
+    var swapped: Bool
+}
+
 extension UploadQueue {
+    private static let keepsKey = "AUNStudioServerKeepsPieces"
+
+    /// Whether the server was seen to keep the bytes of a piece that was cut.
+    var serverKeepsPieces: Bool { defaults.bool(forKey: Self.keepsKey) }
+
     /// The TUS upload URL and how much the server has: the saved upload, the reused one, or a new one.
     private func locate(_ id: UUID, endpoint: URL, headers: [String: String], canRefresh: Bool = true) async throws -> (
         URL, Int64
     ) {
-        guard let job = job(id), var ticket = job.ticket else { throw CancellationError() }
-        let transfer = self.transfer
-        var location = job.uploadURL
-        if let reused = ticket.tusUploadID, !SafeInput.isSafePathSegment(reused) { throw CoreError.invalid("tusUploadId") }
-        if location == nil, let reused = ticket.tusUploadID, ticket.tusUploadFileSize.map({ $0 == job.fileSize }) ?? true {
-            location = endpoint.appending(path: reused)
-        }
-        if let known = location {
-            do {
-                return (
-                    known, try await guardedByStall(limit: stallLimit) { try await transfer.offset(of: known, headers: headers) }
-                )
-            } catch CoreError.notFound {
-                try checkHeld(id)
-                // The proxy session expired: ask for a new one and start a new TUS upload.
-                ticket = try await studio.resumeUpload(
-                    videoID: ticket.videoID, channelID: job.channelID, accountID: job.accountID)
-                let fresh = ticket
-                update(id) {
-                    $0.ticket = fresh
-                    $0.uploadURL = nil
-                }
-
+        guard let job = job(id), let ticket = job.ticket else { throw CancellationError() }
+        if job.asksSession != true {
+            guard let known = try job.uploadURL ?? Self.earlierUpload(ticket, of: job, at: endpoint) else {
+                return try await create(id, endpoint: endpoint, headers: headers, canRefresh: canRefresh)
             }
+            if let offset = try await offset(of: known, headers: headers) { return (known, offset) }
+            try checkHeld(id)
         }
+        // The session ended, or the server closed the upload: ask for a new session. Its upload may still be there.
+        let fresh = try await reopen(id, videoID: ticket.videoID)
+        if let again = try Self.earlierUpload(fresh, of: job, at: endpoint),
+            let offset = try await offset(of: again, headers: headers)
+        {
+            update(id) { $0.uploadURL = again }
+            return (again, offset)
+        }
+        return try await create(id, endpoint: endpoint, headers: headers, canRefresh: canRefresh)
+    }
+
+    private static func earlierUpload(_ ticket: UploadTicket, of job: UploadJob, at endpoint: URL) throws -> URL? {
+        guard let id = ticket.tusUploadID else { return nil }
+        guard SafeInput.isSafePathSegment(id) else { throw CoreError.invalid("tusUploadId") }
+        // Another size is another file, which starts a new upload.
+        guard ticket.tusUploadFileSize.map({ $0 == job.fileSize }) ?? true else { return nil }
+        return endpoint.appending(path: id)
+    }
+
+    /// What the server has, or nil when it does not know the upload.
+    private func offset(of url: URL, headers: [String: String]) async throws -> Int64? {
+        let transfer = self.transfer
+        do {
+            return try await guardedByStall(limit: stallLimit) { try await transfer.offset(of: url, headers: headers) }
+        } catch CoreError.notFound {
+            return nil
+        }
+    }
+
+    private func reopen(_ id: UUID, videoID: String) async throws -> UploadTicket {
+        guard let job = job(id) else { throw CancellationError() }
+        let fresh = try await studio.resumeUpload(videoID: videoID, channelID: job.channelID, accountID: job.accountID)
+        update(id) {
+            $0.ticket = fresh
+            $0.asksSession = nil
+            $0.uploadURL = nil
+        }
+        setFinishBy(id, fresh.finishBy)
+        return fresh
+    }
+
+    private func create(_ id: UUID, endpoint: URL, headers: [String: String], canRefresh: Bool) async throws -> (URL, Int64) {
+        guard let job = job(id), let ticket = job.ticket else { throw CancellationError() }
+        let transfer = self.transfer
         let size = job.fileSize
         let metadata = [
             "tusSessionId": ticket.tusSessionID, "videoId": ticket.videoID, "filename": job.fileName,
             "filetype": job.mimeType,
         ]
-        let created: URL
         do {
-            created = try await guardedByStall(limit: stallLimit) {
+            let created = try await guardedByStall(limit: stallLimit) {
                 try await transfer.create(endpoint: endpoint, headers: headers, size: size, metadata: metadata)
             }
+            update(id) { $0.uploadURL = created }
+            return (created, 0)
         } catch CoreError.notFound {
-            update(id) {
-                if job.reuploadVideoID != nil { $0.ticket = nil }
-                $0.uploadURL = nil
-            }
-            guard canRefresh else { throw CoreError.notFound }
+            // A session made a moment ago may not be known everywhere yet: later, not never.
+            guard canRefresh else { throw CoreError.http(status: 503) }
             try checkHeld(id)
-            let fresh = try await studio.resumeUpload(videoID: ticket.videoID, channelID: job.channelID, accountID: job.accountID)
-            update(id) { $0.ticket = fresh }
+            _ = try await reopen(id, videoID: ticket.videoID)
             return try await locate(id, endpoint: endpoint, headers: headers, canRefresh: false)
         }
-        update(id) { $0.uploadURL = created }
-        return (created, 0)
     }
 
-    /// The upload endpoint and the token of the job's own account, under the stall guard.
+    /// The upload endpoint and a token of the job's own account that is still good, under the stall guard.
     private func endpoint(for id: UUID) async throws -> (url: URL, headers: [String: String]) {
         guard let job = job(id), signedInAccounts.contains(job.accountID) else { throw CancellationError() }
         let studio = self.studio
         return try await guardedByStall(limit: stallLimit) { try await studio.tusEndpoint() }
     }
 
-    /// Sends the bytes the server does not have yet, one chunk file at a time.
+    /// Sends the bytes the server does not have yet, one piece at a time. Any trouble is thrown: `run` waits and calls this
+    /// again, which asks the server where it is.
     func sendBytes(_ id: UUID, file: URL) async throws {
-        guard let job = job(id), let ticket = job.ticket else { return }
-        let transfer = self.transfer
+        try await takeOverEarlierPiece(id)
+        guard let size = job(id)?.fileSize else { return }
         var (endpoint, headers) = try await self.endpoint(for: id)
-        let (location, start) = try await locate(id, endpoint: endpoint, headers: headers)
-        var offset = start
-        update(id) { $0.offset = offset }
-
-        let chunkSize = Int64(max(1 << 20, min(self.job(id)?.ticket?.chunkSize ?? ticket.chunkSize, 90 << 20)))
-        let handle = try FileHandle(forReadingFrom: file)
-        defer { try? handle.close() }
-        let chunkFile = FileManager.default.temporaryDirectory.appending(path: "studio-chunk-\(id.uuidString)")
-        defer { try? FileManager.default.removeItem(at: chunkFile) }
-        var attempts = 0
-        var stalls = 0
-        while offset < job.fileSize {
-            try Task.checkCancellation()
-            try handle.seek(toOffset: UInt64(offset))
-            let data = try handle.read(upToCount: Int(min(chunkSize, job.fileSize - offset))) ?? Data()
-            guard !data.isEmpty else { throw CoreError.upload("file ended early") }
-            try data.write(to: chunkFile, options: .atomic)
+        var (location, offset) = try await locate(id, endpoint: endpoint, headers: headers)
+        has(id, offset)
+        while offset < size {
+            try checkHeld(id)
+            try checkTurn(id)
+            guard let job = job(id), let ticket = job.ticket else { throw CancellationError() }
+            try UploadFileProblem.check(file, for: job)
+            let most = line.pace.piece(recommended: ticket.chunkSize, away: line.isAway, serverKeeps: serverKeepsPieces)
+            let count = min(most, size - offset)
+            let piece = try await pieces.write(id, from: file, offset: offset, count: count)
+            defer { pieces.remove(piece) }
+            line.backgroundTime.renew()
             do {
-                let start = offset
-                let activity = UploadActivity()
-                let sendHeaders = headers
-                offset = try await guardedByStall(limit: stallLimit, activity: activity) { [weak self] in
-                    try await transfer.send(chunk: chunkFile, to: location, offset: start, headers: sendHeaders) {
-                        [weak self] sent in
-                        activity.touch()
-                        Task { @MainActor in self?.update(id, save: false) { $0.inFlight = sent } }
-                    }
+                let end = try await send(id, piece, to: location, bytes: offset..<offset + count, headers: headers)
+                has(id, end)
+                // The server has less than before: it lost something. It is right, and the upload stays the same one; the
+                // short pause keeps the two from going round in circles.
+                guard end > offset else { throw CoreError.http(status: 409) }
+                offset = end
+            } catch  where line.swapping.remove(id) != nil && !Task.isCancelled {
+                (location, offset) = try await locate(id, endpoint: endpoint, headers: headers)
+                has(id, offset)
+            } catch CoreError.notFound {
+                // Gone, or closed before it was complete (410): the next try opens it again.
+                update(id) { $0.asksSession = true }
+                throw CoreError.http(status: 503)
+            }
+            // The token of a long upload ends on the way: every piece has one that is still good.
+            if offset < size { (endpoint, headers) = try await self.endpoint(for: id) }
+        }
+    }
+
+    /// iOS goes on sending a piece while the app is closed. After a new start it is waited for, not sent again beside it.
+    private func takeOverEarlierPiece(_ id: UUID) async throws {
+        guard let job = job(id), let url = job.uploadURL else { return }
+        let transfer = self.transfer
+        let activity = UploadActivity()
+        do {
+            try await guardedByStall(limit: stallLimit * 2, activity: activity) { [weak self] in
+                try await transfer.takeOver(url) { sent in
+                    activity.touch()
+                    Task { @MainActor in self?.isSending(id, sent) }
                 }
-                attempts = 0
-                stalls = 0
-                update(id) {
-                    $0.offset = offset
-                    $0.inFlight = 0
+            }
+        } catch is UploadStalled {}
+        try checkHeld(id)
+        pieces.removeAll(of: id)
+    }
+
+    /// How long a piece may be quiet. What has left this device can still be in its own buffers, half a megabyte at most, so
+    /// a slow line may take longer to answer, and a line that is not known yet longest.
+    private var quietLimit: Duration {
+        guard let speed = line.pace.bytesPerSecond, speed > 0 else { return stallLimit * 2 }
+        return min(stallLimit * 2, max(stallLimit * 3 / 4, stallLimit / 3 + .seconds(524_288 / speed)))
+    }
+
+    private func send(
+        _ id: UUID, _ piece: URL, to location: URL, bytes: Range<Int64>, headers: [String: String]
+    ) async throws -> Int64 {
+        let (offset, size) = (bytes.lowerBound, bytes.upperBound - bytes.lowerBound)
+        let transfer = self.transfer
+        let activity = UploadActivity()
+        let sent = SentBytes()
+        let away = line.isAway
+        let began = ContinuousClock.now
+        let limit = quietLimit
+        let task = Task { [weak self] in
+            try await guardedByStall(limit: limit, activity: activity) {
+                try await transfer.send(chunk: piece, to: location, offset: offset, headers: headers) { count in
+                    activity.touch()
+                    sent.value = count
+                    Task { @MainActor in self?.isSending(id, count) }
                 }
-            } catch let error as CoreError where error == .signInRequired && attempts == 0 {
-                attempts += 1
-                (endpoint, headers) = try await self.endpoint(for: id)
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch let error as CoreError where error == .cancelled || error.refusal != nil {
-                throw error
-            } catch is UploadStalled {
-                // Nothing moved for the whole limit: ask the server where it is and send the chunk again, once.
-                stalls += 1
-                guard stalls <= Self.stallRetries else { throw UploadStalled() }
-                (endpoint, headers) = try await self.endpoint(for: id)
-                let current = headers
-                // The chunk may have landed before the silence: take the server's offset, and save it. An offset that
-                // stalls too, or a session that is gone (404), ends the job here; Retry opens the upload again.
-                offset = try await guardedByStall(limit: stallLimit) { try await transfer.offset(of: location, headers: current) }
-                update(id) {
-                    $0.offset = offset
-                    $0.inFlight = 0
-                }
-            } catch {
-                attempts += 1
-                guard attempts <= 4 else { throw error }
-                try await Task.sleep(for: .seconds(Double(attempts * attempts)))
-                (endpoint, headers) = try await self.endpoint(for: id)
-                let current = headers
-                offset =
-                    (try? await guardedByStall(limit: stallLimit) { try await transfer.offset(of: location, headers: current) })
-                    ?? offset
-                update(id) { $0.inFlight = 0 }
             }
         }
+        line.sending[id] = UploadPiece(offset: offset, size: size, task: task)
+        defer { line.sending[id] = nil }
+        do {
+            let end = try await withTaskCancellationHandler {
+                try await task.value
+            } onCancel: {
+                task.cancel()
+            }
+            // While the app sleeps, the time also counts how long iOS let the piece wait.
+            if !away, !line.isAway {
+                let couldShare = line.pace.isSlow == false
+                line.arrived(end - offset, in: (ContinuousClock.now - began) / .seconds(1), sharing: line.sending.count)
+                if !couldShare, line.pace.isSlow == false { kick() }
+            }
+            return end
+        } catch {
+            line.cuts[id] = UploadCut(
+                offset: offset, size: size, sent: sent.value, away: away, swapped: line.swapping.contains(id))
+            throw error
+        }
+    }
+
+    /// What the server has now.
+    private func has(_ id: UUID, _ offset: Int64) {
+        guard let job = job(id) else { return }
+        if let cut = line.cuts.removeValue(forKey: id) { learn(from: cut, offset) }
+        let hasMore = offset > job.offset
+        // The server got something: pauses begin small again.
+        if hasMore { line.tries[id] = nil }
+        line.setWait(id, nil)
+        let before = job.savedFraction
+        update(id) {
+            $0.offset = offset
+            $0.inFlight = 0
+            $0.reached = max(offset, $0.reached ?? 0)
+        }
+        guard let now = self.job(id) else { return }
+        if now.savedFraction > before { line.goingOn.remove(id) }
+        if hasMore, offset < now.fileSize { askFinishByIfOld(id) }
+    }
+
+    private func learn(from cut: UploadCut, _ offset: Int64) {
+        if offset > cut.offset {
+            if offset < cut.offset + cut.size { defaults.set(true, forKey: Self.keepsKey) }
+            return
+        }
+        // Little may still have been in this device's own buffers, so that proves nothing.
+        if cut.sent > 1 << 20 { defaults.set(false, forKey: Self.keepsKey) }
+        if !cut.swapped { line.pace.lost(away: cut.away) }
+    }
+
+    private func isSending(_ id: UUID, _ bytes: Int64) {
+        guard let job = job(id), job.state == .uploading, tasks[id] != nil else { return }
+        update(id, save: false) { $0.inFlight = bytes }
+        if !line.isOffline { line.setWait(id, nil) }
+        line.moved(id, job.offset + bytes, of: job.fileSize)
+    }
+}
+
+private final class SentBytes: @unchecked Sendable {
+    private let lock = NSLock()
+    private var bytes: Int64 = 0
+    var value: Int64 {
+        get { lock.withLock { bytes } }
+        set { lock.withLock { bytes = newValue } }
     }
 }

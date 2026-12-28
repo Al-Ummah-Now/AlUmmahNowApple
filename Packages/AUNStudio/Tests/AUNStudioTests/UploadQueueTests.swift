@@ -181,8 +181,15 @@ struct UploadQueueTests {
             settings: settings, channelID: "c1", accountID: account)
     }
 
+    /// A queue that finds a quiet line within 150 ms and pauses for no more than a moment.
+    private func quick(_ transfer: StallingTransfer) -> UploadQueue {
+        UploadQueue(
+            studio: RecordingStudio(), transfer: transfer, store: store(), stallLimit: .milliseconds(150),
+            timing: UploadTiming.live.faster(50))
+    }
+
     private func waitUntilIdle(_ queue: UploadQueue) async throws {
-        for _ in 0..<200 {
+        for _ in 0..<500 {
             if !queue.jobs.contains(where: { $0.state == .waiting || $0.isActive }) { return }
             try await Task.sleep(for: .milliseconds(20))
         }
@@ -259,7 +266,7 @@ struct UploadQueueTests {
     }
 
     @Test func aRefusalFailsTheJobAndRetryContinues() async throws {
-        let studio = RecordingStudio(refuseInitiate: .http(status: 429))
+        let studio = RecordingStudio(refuseInitiate: .refused(Refusal(code: Refusal.uploadLimit)))
         let queue = UploadQueue(studio: studio, transfer: FixtureTUSTransfer(delay: .zero), store: store())
         queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 10), title: "Two")])
@@ -298,20 +305,23 @@ struct UploadQueueTests {
 
     // MARK: A transfer that goes quiet (Apple #105)
 
-    @Test func aChunkThatNeverMovesStopsTheJobWithRetryAfterOneAskAgain() async throws {
+    /// The upload waits, and goes on from what the server has once pieces arrive again.
+    @Test func aChunkThatNeverMovesMakesTheUploadWaitAndNeverEndsIt() async throws {
         let transfer = StallingTransfer(hangingSends: .max)
-        let queue = UploadQueue(studio: RecordingStudio(), transfer: transfer, store: store(), stallLimit: .milliseconds(150))
+        let queue = quick(transfer)
         queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 10), title: "Stuck")])
-        try await waitUntilIdle(queue)
-        #expect(queue.jobs[0].state == .failed)
-        #expect(queue.jobs[0].failure == "studio.upload.error.stalled")
-        #expect(transfer.sends == 2, "the chunk is sent, and asked for again once")
-        // Retry carries on from where it stopped, with the upload the server already has
+        let id = queue.jobs[0].id
+        for _ in 0..<500 where transfer.sends < 5 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(transfer.sends >= 5)
+        #expect(queue.jobs[0].state == .uploading)
+        #expect(queue.jobs[0].failure == nil)
+        for _ in 0..<500 where queue.line.waits[id] == nil { try await Task.sleep(for: .milliseconds(1)) }
+        #expect(queue.line.waits[id] == .internet)
         transfer.hangingSends = 0
-        queue.resume(queue.jobs[0].id)
         try await waitUntilIdle(queue)
         #expect(queue.jobs[0].state == .done)
+        #expect(queue.line.waits.isEmpty)
         #expect(transfer.creates == 1)
     }
 
@@ -336,20 +346,23 @@ struct UploadQueueTests {
         #expect(transfer.sends == 1)
     }
 
-    @Test func aCreateThatNeverAnswersStopsTheJobToo() async throws {
+    @Test func aCreateThatNeverAnswersWaitsToo() async throws {
         let transfer = StallingTransfer(hangingSends: 0, hangingCreate: true)
-        let queue = UploadQueue(studio: RecordingStudio(), transfer: transfer, store: store(), stallLimit: .milliseconds(150))
+        let queue = quick(transfer)
         queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 10), title: "NoCreate")])
-        try await waitUntilIdle(queue)
-        #expect(queue.jobs[0].state == .failed)
-        #expect(queue.jobs[0].failure == "studio.upload.error.stalled")
+        for _ in 0..<500 where transfer.creates < 3 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(transfer.creates >= 3)
+        #expect(queue.jobs[0].failure == nil)
         #expect(transfer.sends == 0)
+        queue.pause(queue.jobs[0].id)
+        try await waitUntilIdle(queue)
+        #expect(queue.jobs[0].state == .paused)
     }
 
     @Test func aStalledChunkThatLandedContinuesFromTheServersOffsetAndSavesIt() async throws {
-        // 2.5 MB is three chunks. The first reaches the server and its answer is lost: the second must start where the
-        // server is (1 MiB), not where the queue was, and the saved offset follows.
+        // The first piece reaches the server and its answer is lost: the second must start where the server is
+        // (256 KiB), not where the queue was, and the saved offset follows.
         let transfer = StallingTransfer(hangingSends: 1, landsBeforeHanging: true)
         let queue = UploadQueue(studio: RecordingStudio(), transfer: transfer, store: store(), stallLimit: .milliseconds(150))
         // What the queue had saved at the moment the second chunk was about to go: the recovery has saved the server's offset
@@ -360,40 +373,39 @@ struct UploadQueueTests {
         queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 2_500_000), title: "Landed")])
         try await waitUntilIdle(queue)
-        #expect(savedBeforeSecondChunk.value == 1 << 20, "the offset is saved when the stall is recovered, before chunk 2 runs")
+        #expect(savedBeforeSecondChunk.value == 256 << 10, "the offset is saved when the stall is recovered, before chunk 2 runs")
         #expect(queue.jobs[0].state == .done)
-        #expect(transfer.sentOffsets == [0, 1 << 20, 2 << 20], "no chunk is sent twice and none is skipped")
+        // Once a piece arrived the line is known: the next ones are as big as the server recommends (1 MiB).
+        #expect(transfer.sentOffsets == [0, 256 << 10, 512 << 10, 1536 << 10], "no chunk is sent twice and none is skipped")
         #expect(queue.jobs[0].offset == 2_500_000)
     }
 
-    @Test func anOffsetThatStallsTooEndsTheJobWithoutAnotherChunk() async throws {
+    @Test func aServerThatDoesNotSayWhereItIsGetsNoOtherChunk() async throws {
         let transfer = StallingTransfer(hangingSends: .max)
         transfer.offsetAnswer = .hangs
-        let queue = UploadQueue(studio: RecordingStudio(), transfer: transfer, store: store(), stallLimit: .milliseconds(150))
+        let queue = quick(transfer)
         queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 10), title: "OffsetStuck")])
-        try await waitUntilIdle(queue)
-        #expect(queue.jobs[0].state == .failed)
-        #expect(queue.jobs[0].failure == "studio.upload.error.stalled")
+        for _ in 0..<200 where transfer.sends == 0 { try await Task.sleep(for: .milliseconds(20)) }
+        try await Task.sleep(for: .seconds(1))
+        #expect(queue.jobs[0].failure == nil)
         #expect(transfer.sends == 1, "the chunk is not sent again to a server that does not answer")
+        transfer.offsetAnswer = .server
+        transfer.hangingSends = 0
+        try await waitUntilIdle(queue)
+        #expect(queue.jobs[0].state == .done)
     }
 
-    @Test func aSessionThatIsGoneAfterAStallEndsTheJobAndRetryOpensANewOne() async throws {
+    @Test func aSessionThatIsGoneAfterAStallIsOpenedAgain() async throws {
         let transfer = StallingTransfer(hangingSends: 1)
-        // The offset question after the stall, and the one Retry asks first, both find the session gone (404)
-        transfer.goneAnswers = 2
-        let queue = UploadQueue(studio: RecordingStudio(), transfer: transfer, store: store(), stallLimit: .milliseconds(150))
+        transfer.goneAnswers = 1
+        let queue = quick(transfer)
         queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 10), title: "Gone")])
         try await waitUntilIdle(queue)
-        #expect(queue.jobs[0].state == .failed)
-        #expect(transfer.sends == 1)
-        #expect(transfer.creates == 1)
-        queue.resume(queue.jobs[0].id)
-        try await waitUntilIdle(queue)
         #expect(queue.jobs[0].state == .done)
-        #expect(transfer.creates == 2, "Retry met the 404, asked for a new session and created a new upload")
-        #expect(transfer.goneAnswers == 0, "both 404s were met")
+        #expect(transfer.creates == 2, "the 404 led to a new session and a new upload of the same video")
+        #expect(transfer.goneAnswers == 0)
     }
 
     @Test func pausingWhileAChunkIsStalledPausesTheJobInsteadOfFailingIt() async throws {
@@ -425,20 +437,6 @@ struct UploadQueueTests {
         for _ in 0..<50 where transfer.sends < 2 { try await Task.sleep(for: .milliseconds(20)) }
         #expect(transfer.sends >= 2, "back on its own account the job runs again")
         queue.pause(queue.jobs[0].id)
-    }
-
-    @Test func theStalledMessageIsAFailureTextInBothLanguages() throws {
-        #expect(UploadQueue.failureKey(UploadStalled()) == "studio.upload.error.stalled")
-        // The text is in both languages' strings files, and says the upload stopped (the live test looks for it)
-        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "AUNDesign/Sources/AUNDesign/Resources")
-        for language in ["en", "ar"] {
-            let text = try String(contentsOf: resources.appending(path: "\(language).lproj/Localizable.strings"), encoding: .utf8)
-            let line = try #require(
-                text.split(separator: "\n").first { $0.hasPrefix("\"studio.upload.error.stalled\"") }, "\(language)")
-            #expect(line.hasSuffix(";"))
-        }
     }
 
     @Test func persistedPurgeTombstoneRetriesOnRelaunchAndDeletesNewlyStagedCopies() async throws {

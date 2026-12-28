@@ -87,6 +87,8 @@ struct UploadPauseTests {
             store: UploadStore(url: FileManager.default.temporaryDirectory.appending(path: "q-\(UUID().uuidString).json")),
             maxParallel: maxParallel, preEncoder: encoder, encoderName: "Studio test",
             holdDefaults: holds ?? UserDefaults(suiteName: "hold-\(UUID().uuidString)"))
+        // A line that is known to be good takes as many uploads at once as allowed.
+        queue.line.pace.arrived(8 << 20, in: 1)
         queue.setSignedInAccounts(["a1"])
         return queue
     }

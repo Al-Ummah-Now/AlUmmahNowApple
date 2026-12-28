@@ -14,17 +14,17 @@ struct UploadAgainAction: View {
         if let job = ReuploadModel.activeJob(for: video.id, accountID: session.account?.id, in: session.uploads.jobs),
             job.state != .failed
         {
+            let status = session.uploadStatus(job, l10n)
             Button(action: open) {
                 VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-                    Text(status(job))
-                        .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
-                    ProgressView(value: job.fraction).progressViewStyle(.linear).tint(Fanous.primary).accessibilityHidden(true)
+                    UploadStatusText(status: status)
+                    UploadBar(fraction: job.fraction, bar: status.bar).accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(l10n("studio.reupload.action"))
-            .accessibilityValue(status(job))
+            .accessibilityValue([status.line, status.more].compactMap(\.self).joined(separator: " "))
             .accessibilityIdentifier("upload-again-progress-\(video.id)")
 
         } else {
@@ -41,14 +41,6 @@ struct UploadAgainAction: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private func status(_ job: UploadJob) -> String {
-        switch job.state {
-        case .paused: l10n("studio.upload.state.paused")
-        case .waiting, .preparing: l10n("studio.reupload.preparing")
-        default: l10n("studio.reupload.uploading", DisplayFormat.percent(job.fraction, l10n.language))
         }
     }
 

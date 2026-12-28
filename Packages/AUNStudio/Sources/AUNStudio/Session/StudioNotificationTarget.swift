@@ -34,6 +34,8 @@ struct StudioNotificationTarget: Equatable {
         case ("studio", _): return studio(Array(segments.dropFirst()), key: key)
         // The upload's own notifications point at the watch page and at the site's editor.
         case ("video", 2...3) where key == "uploadReady" || key == "uploadFailed": return .video(segments[1])
+        // An upload that needs the person: the page with the queue.
+        case ("upload", 1): return .section(StudioLink(section: .upload))
         case ("settings", 2) where segments[1] == "channel-invites": return .invitations
         case ("settings", 4) where segments[1] == "channel" && segments[3] == "team":
             return .section(StudioLink(channelID: segments[2], section: .permissions))
@@ -145,6 +147,7 @@ extension StudioSession {
         case .analytics: showsAnalytics
         case .live: showsLive
         case .permissions: showsPermissions
+        case .upload: showsUpload
         }
     }
 }

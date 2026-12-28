@@ -103,16 +103,16 @@ final class LiveQAUploadTests: StudioLiveQATestCase {
         XCTAssertTrue(send.isHittable, "The upload button stayed out of reach after scrolling.")
         XCTAssertTrue(send.isEnabled, "The upload button was disabled.")
         send.tap()
-        let done = app.staticTexts.matching(
-            NSPredicate(format: "label == %@", "Uploaded. Processing starts on the server."))
-        let failed = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "upload stopped"))
+        let states = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'upload-state-'"))
+        let done = states.matching(NSPredicate(format: "value CONTAINS %@", "Uploaded. We’re getting the video ready."))
+        // An upload that ended for a reason has a button to try again or to choose the video.
+        let failed = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'upload-resume-' OR identifier BEGINSWITH 'upload-choose-'"))
         let deadline = Date().addingTimeInterval(240)
         while done.count < 1, failed.count < 1, Date() < deadline { sleep(2) }
         keep("upload-queue-en")
-        // What the queue said when it did not finish: "Uploading, 0%" is a request that never got going
-        let rows = app.staticTexts.allElementsBoundByIndex.map(\.label).filter {
-            $0.contains("%") || $0.localizedCaseInsensitiveContains("upload")
-        }
+        // What the queue said when it did not finish: "0% uploaded" is a request that never got going
+        let rows = states.allElementsBoundByIndex.map { $0.value as? String ?? "" }
         XCTAssertEqual(done.count, 1, "the upload did not finish; the queue says: \(rows)")
     }
 

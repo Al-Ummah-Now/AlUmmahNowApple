@@ -4,27 +4,39 @@ import SwiftUI
 
 struct UploadJobRow: View {
     @Environment(\.l10n) private var l10n
+    @Environment(\.dynamicTypeSize) private var typeSize
     let job: UploadJob
     let session: StudioSession
     private var queue: UploadQueue { session.uploads }
     @State private var needsSignIn = false
     let isTermsGateOpen: Bool
+    /// Brings the Terms at the top of the page into view.
+    var readTerms: () -> Void = {}
 
     var body: some View {
+        let status = session.uploadStatus(job, l10n)
+        // The largest text puts the name, the words and the buttons under each other, so nothing is cut.
+        let isStacked = typeSize.isAccessibilitySize
         VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(job.title).fanousFont(.body).foregroundStyle(Fanous.textPrimary).lineLimit(2)
-                Spacer(minLength: FanousScale.spacingSm)
-                actions
+            if isStacked {
+                title(status)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    title(status)
+                    Spacer(minLength: FanousScale.spacingSm)
+                    actions(status)
+                }
             }
-            ProgressView(value: job.fraction)
-                .accessibilityLabel(l10n("studio.upload.progress", job.title))
-                .accessibilityValue(DisplayFormat.percent(job.fraction, l10n.language))
-            Text(status).fanousFont(.caption)
-                .foregroundStyle(job.state == .failed ? Fanous.errorText : Fanous.textSecondary)
+            UploadBar(fraction: job.fraction, bar: status.bar).accessibilityHidden(true)
+            UploadStatusText(status: status).accessibilityHidden(true)
             invitations
             if let preEncode = job.preEncode { PreEncodeRow(job: job, state: preEncode, queue: queue) }
+            if isStacked { actions(status) }
+            if let action = status.action {
+                mainButton(action).frame(maxWidth: .infinity, alignment: isStacked ? .leading : .trailing)
+            }
         }
+        .padding(.vertical, FanousScale.spacingXxs)
         .accessibilityElement(children: .contain)
         .uploadSignInPrompt($needsSignIn, session: session)
         .accessibilityIdentifier("upload-job-\(job.index)")
@@ -52,62 +64,76 @@ struct UploadJobRow: View {
             .accessibilityIdentifier("upload-invitations-\(job.index)")
     }
 
+    /// Reads the name, the state and what is saved as one. A new percentage is not read aloud by itself.
+    private func title(_ status: UploadStatus) -> some View {
+        Text(job.title).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+            .accessibilityLabel(job.title)
+            .accessibilityValue([status.line, status.more].compactMap(\.self).joined(separator: " "))
+            .accessibilityIdentifier("upload-state-\(job.index)")
+    }
+
     static func isPausedForTerms(_ job: UploadJob) -> Bool {
         job.state == .paused && job.failure == UploadQueue.termsRequiredKey
     }
 
-    static func pausedStatusKey(for job: UploadJob) -> String {
-        if UploadQueue.isHeld(job) { return UploadQueue.heldKey }
-        return isPausedForTerms(job) ? "studio.upload.state.waitingForTerms" : "studio.upload.state.paused"
-    }
-
     static func showsResumeAction(for job: UploadJob, isTermsGateOpen: Bool) -> Bool {
-        guard job.state == .paused || job.state == .failed else { return false }
+        guard job.state == .paused, job.failure != UploadQueue.accountStateKey else { return false }
         return !(isPausedForTerms(job) && isTermsGateOpen)
     }
 
-    private var status: String {
-        switch job.state {
-        case .waiting: l10n("studio.upload.state.waiting")
-        case .preparing: l10n("studio.upload.state.preparing")
-        case .uploading:
-            l10n(
-                "studio.upload.state.uploading",
-                DisplayFormat.percent(job.fraction, l10n.language))
-        case .finishing:
-            l10n(job.preEncode == .running ? "studio.upload.preEncode.waiting" : "studio.upload.state.finishing")
-        case .paused: l10n(Self.pausedStatusKey(for: job))
-        case .failed: l10n(job.failure ?? "studio.upload.error.generic")
-        case .done:
-            job.scheduleDate.map {
-                l10n("studio.upload.state.scheduled", DisplayFormat.dateTime($0, l10n.language))
-            } ?? l10n("studio.upload.state.done")
-        }
-    }
-
-    @ViewBuilder private var actions: some View {
-        HStack(spacing: FanousScale.spacingSm) {
+    @ViewBuilder private func actions(_ status: UploadStatus) -> some View {
+        HStack(spacing: FanousScale.spacingMd) {
             switch job.state {
             case .preparing, .uploading, .waiting:
-                Button(l10n("studio.upload.pause")) { queue.pause(job.id) }
-                    .accessibilityIdentifier("upload-pause-\(job.index)")
+                if status.action == .signIn {
+                    removeButton
+                } else {
+                    Button(l10n("studio.upload.pause")) { queue.pause(job.id) }
+                        .accessibilityIdentifier("upload-pause-\(job.index)")
+                }
             case .paused, .failed:
                 if Self.showsResumeAction(for: job, isTermsGateOpen: isTermsGateOpen) {
-                    Button(l10n(job.state == .failed ? "common.retry" : "studio.upload.resume")) {
-                        Task {
-                            needsSignIn =
-                                await !session.resumeUpload(job) && session.account?.id == job.accountID && !session.accountBusy
-                        }
-                    }
-                    .accessibilityIdentifier("upload-resume-\(job.index)")
+                    Button(l10n("studio.upload.resume"), action: resume)
+                        .accessibilityIdentifier("upload-resume-\(job.index)")
                 }
-                Button(l10n("studio.upload.remove")) { queue.remove(job.id) }
-                    .accessibilityIdentifier("upload-remove-\(job.index)")
+                removeButton
             case .finishing, .done:
                 EmptyView()
             }
         }
         .buttonStyle(.borderless)
-        .fanousFont(.caption)
+        .fanousFont(.label)
+        .fixedSize()
+    }
+
+    private var removeButton: some View {
+        Button(l10n("studio.upload.remove")) { queue.remove(job.id) }
+            .accessibilityIdentifier("upload-remove-\(job.index)")
+    }
+
+    @ViewBuilder private func mainButton(_ action: UploadStatus.Action) -> some View {
+        switch action {
+        case .signIn:
+            Button(l10n("studio.upload.signIn")) { Task { await session.signIn() } }
+                .buttonStyle(FanousButtonStyle(.primary))
+                .disabled(session.accountBusy)
+                .accessibilityIdentifier("upload-sign-in-\(job.index)")
+        case .chooseVideo: ChooseVideoButton(job: job, queue: queue)
+        case .tryAgain:
+            Button(l10n("common.retry"), action: resume)
+                .buttonStyle(FanousButtonStyle(.primary))
+                .accessibilityIdentifier("upload-resume-\(job.index)")
+        case .readTerms:
+            Button(l10n("studio.upload.readTerms"), action: readTerms)
+                .buttonStyle(FanousButtonStyle(.primary))
+                .accessibilityIdentifier("upload-terms-\(job.index)")
+        }
+    }
+
+    private func resume() {
+        Task {
+            needsSignIn = await !session.resumeUpload(job) && session.account?.id == job.accountID && !session.accountBusy
+        }
     }
 }

@@ -296,25 +296,17 @@ struct ReuploadView: View {
         let job = model.job
         card("reupload-progress") {
             if let job { nameText(job.fileName) }
-            switch job?.state {
-            case .done?:
-                Text(l10n("studio.reupload.done")).fanousFont(.body).foregroundStyle(Fanous.successText)
-            case .paused?:
-                Text(l10n(job?.failure ?? "studio.upload.state.paused")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
-            case .failed?:
-                Text(l10n(job?.failure ?? "studio.reupload.failed")).fanousFont(.body).foregroundStyle(Fanous.errorText)
-            case .waiting?, .preparing?, nil:
-                Text(l10n("studio.reupload.preparing")).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
-                ProgressView().progressViewStyle(.linear).tint(Fanous.primary).accessibilityHidden(true)
-            default:
-                let fraction = job?.fraction ?? 0
-                Text(l10n("studio.reupload.uploading", DisplayFormat.percent(fraction, l10n.language)))
-                    .fanousFont(.body).foregroundStyle(Fanous.textPrimary)
-                    .accessibilityHidden(true)
-                ProgressView(value: fraction).progressViewStyle(.linear).tint(Fanous.primary)
+            if let job {
+                let status = session.uploadStatus(job, l10n)
+                UploadStatusText(status: status, role: .body)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("reupload-state")
+                UploadBar(fraction: job.fraction, bar: status.bar)
                     .accessibilityLabel(l10n("studio.reupload.title"))
-                    .accessibilityValue(DisplayFormat.percent(fraction, l10n.language))
+                    .accessibilityValue(DisplayFormat.percent(job.savedFraction, l10n.language))
                     .accessibilityIdentifier("reupload-upload-percent")
+            } else {
+                Text(l10n("studio.reupload.preparing")).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
             }
             if job?.state != .done && job?.state != .failed && job?.state != .paused {
                 Text(l10n("studio.reupload.background")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)

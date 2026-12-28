@@ -1,0 +1,151 @@
+import AUNCoreBridge
+import Foundation
+import Testing
+
+@testable import AUNStudio
+
+/// What went wrong with uploads on a slow or broken line (spec "Uploads that work on very slow internet").
+@MainActor
+@Suite(.timeLimit(.minutes(3)))
+struct SlowUploadFaultTests {
+    private func queue(_ studio: LineStudio, _ transfer: any TUSTransferring, stall: Duration = .seconds(60)) -> UploadQueue {
+        let queue = UploadQueue(studio: studio, transfer: transfer, store: SlowUploads.store(), stallLimit: stall)
+        queue.setSignedInAccounts(["a1"])
+        return queue
+    }
+
+    /// U6
+    @Test func sixDropsInARowDoNotEndAnUpload() async throws {
+        let transfer = ScriptedTransfer { piece, _ in
+            if piece.number <= 6 { throw URLError(.networkConnectionLost) }
+        }
+        let queue = queue(LineStudio(), transfer)
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: 1000))])
+        try await settled(queue)
+        #expect(queue.jobs[0].state == .done, "\(queue.jobs[0].failure ?? "")")
+        #expect(transfer.creates == 1)
+    }
+
+    /// U6
+    @Test func threeSilentPiecesDoNotEndAnUpload() async throws {
+        let transfer = ScriptedTransfer { piece, _ in
+            if piece.number <= 3 { try await Task.sleep(for: .seconds(60)) }
+        }
+        let queue = queue(LineStudio(), transfer, stall: .milliseconds(100))
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: 1000))])
+        try await settled(queue)
+        #expect(queue.jobs[0].state == .done, "\(queue.jobs[0].failure ?? "")")
+    }
+
+    /// U8
+    @Test func theFirstRequestIsAskedAgainAndNeverMakesASecondVideo() async throws {
+        let studio = LineStudio()
+        await studio.fail("initiate", with: [URLError(.timedOut), CoreError.http(status: 503)])
+        let queue = queue(studio, ScriptedTransfer())
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: 1000))])
+        try await settled(queue)
+        #expect(queue.jobs[0].state == .done, "\(queue.jobs[0].failure ?? "")")
+        let bodies = try await studio.initiations.map {
+            try JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) as? [String: Any]
+        }
+        let marks = bodies.map { body in
+            (body?["fingerprint"] as? [String: Any]).map { "\($0["name"]!)\($0["lastModified"]!)\($0["hash"]!)" }
+        }
+        #expect(marks.allSatisfy { $0 != nil }, "the server cannot tell a repeat from a new video")
+        #expect(Set(marks).count == 1)
+    }
+
+    /// U8
+    @Test(arguments: ["language", "playlists", "complete", "schedule", "token"])
+    func everyOtherStepIsAskedAgain(_ step: String) async throws {
+        let studio = LineStudio()
+        await studio.fail(step, with: [CoreError.offline, CoreError.http(status: 429)])
+        let queue = queue(studio, ScriptedTransfer())
+        let settings = UploadSettings(language: .ar, playlistIDs: ["p1"], scheduleAt: Date().addingTimeInterval(3600))
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: 1000), settings: settings)])
+        try await settled(queue)
+        #expect(queue.jobs[0].state == .done, "\(queue.jobs[0].failure ?? "")")
+        #expect(await studio.initiations.count == 1)
+    }
+
+    /// U1, U3: 3 MB at 128 kbit/s
+    @Test func aPieceOnASlowLineIsNotTheWholeFile() async throws {
+        let server = try SlowLineServer(.slowAndBroken.faster(10), keepsCutPieces: false)
+        defer { server.stop() }
+        let source = try SlowUploads.file(bytes: 3_000_000)
+        let original = try Data(contentsOf: source)
+        let queue = queue(LineStudio(endpoint: server.endpoint), TUSTransfer(chunkConfiguration: .ephemeral))
+        queue.enqueue([SlowUploads.job(source)])
+        try await settled(queue, within: .seconds(120))
+        #expect(queue.jobs[0].state == .done, "\(queue.jobs[0].failure ?? "still \(queue.jobs[0].state)")")
+        #expect(SlowUploads.hash(server.stored) == SlowUploads.hash(original))
+        #expect(server.pieces.max() ?? 0 <= 1 << 20)
+        #expect(server.creates == 1)
+    }
+
+    /// U12: two files at 256 KB a second
+    @Test func oneUploadAtATimeOnASlowLine() async throws {
+        let transfer = ScriptedTransfer { piece, progress in
+            progress(piece.size / 2)
+            try await Task.sleep(for: .seconds(min(20, Double(piece.size) / 100_000)))
+        }
+        let queue = queue(LineStudio(), transfer)
+        queue.enqueue([
+            SlowUploads.job(try SlowUploads.file(bytes: 1_000_000), title: "One"),
+            SlowUploads.job(try SlowUploads.file(bytes: 1_000_000), title: "Two"),
+        ])
+        try await settled(queue)
+        #expect(queue.jobs.map(\.state) == [.done, .done])
+        #expect(transfer.mostAtOnce == 1)
+    }
+
+    /// U17
+    @Test func thePercentageNeverGoesBack() async throws {
+        let transfer = ScriptedTransfer { piece, progress in
+            progress(piece.size * 3 / 4)
+            try await Task.sleep(for: .milliseconds(100))
+            if piece.number == 1 { throw URLError(.networkConnectionLost) }
+        }
+        let queue = queue(LineStudio(), transfer)
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: 1000))])
+        var highest = 0.0
+        var wentBack = false
+        while queue.jobs[0].state != .done, queue.jobs[0].state != .failed {
+            wentBack = wentBack || queue.jobs[0].fraction < highest
+            highest = max(highest, queue.jobs[0].fraction)
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        highest = max(highest, queue.jobs[0].fraction)
+        #expect(highest == 1)
+        #expect(!wentBack)
+    }
+
+    /// U10, U11: pieces are sent by iOS while the app is closed, when the temporary folder may be emptied.
+    @Test func aPieceIsNotKeptInTheTemporaryFolder() async throws {
+        let transfer = ScriptedTransfer()
+        let home = URL.applicationSupportDirectory.appending(path: "slow-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let store = UploadStore(url: home.appending(path: "uploads.json"))
+        let queue = UploadQueue(studio: LineStudio(), transfer: transfer, store: store)
+        queue.setSignedInAccounts(["a1"])
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: 1000))])
+        try await settled(queue)
+        let folder = try #require(transfer.pieces.first?.file.deletingLastPathComponent().standardizedFileURL.path)
+        #expect(!folder.hasPrefix(FileManager.default.temporaryDirectory.standardizedFileURL.path))
+    }
+
+    /// U10: an app update gives the app's folder another path.
+    @Test func theCopyIsFoundAfterTheAppsFolderMoved() async throws {
+        let store = SlowUploads.store()
+        let copy = store.copies.appending(path: "one/clip.mp4")
+        try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: SlowUploads.file(bytes: 1000), to: copy)
+        var job = SlowUploads.job(copy)
+        job.file = URL(filePath: "/var/mobile/OLD/Library/Application Support/Studio/Uploads/one/clip.mp4")
+        store.save([job])
+        let queue = UploadQueue(studio: LineStudio(), transfer: ScriptedTransfer(), store: store)
+        queue.setSignedInAccounts(["a1"])
+        try await settled(queue)
+        #expect(queue.jobs[0].state == .done, "\(queue.jobs[0].failure ?? "")")
+    }
+}

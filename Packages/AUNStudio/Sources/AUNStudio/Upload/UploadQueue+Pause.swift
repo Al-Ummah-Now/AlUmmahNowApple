@@ -5,7 +5,7 @@ extension UploadQueue {
     // MARK: Pause new uploads, pause everything now
 
     /// The failure key of an upload that waits for "Resume uploads".
-    static let heldKey = "studio.upload.state.held"
+    nonisolated static let heldKey = "studio.upload.state.held"
 
     static func isHeld(_ job: UploadJob) -> Bool { job.state == .paused && job.failure == heldKey }
 
@@ -87,6 +87,14 @@ extension UploadQueue {
             return stalled
         #else
             return encoder
+        #endif
+    }
+
+    /// Fixtures have a good line, and neither the network nor the app's place on the screen matters to them.
+    func useFixtureLine() {
+        line.pace.arrived(8 << 20, in: 1)
+        #if DEBUG
+            if let shown = ShownUploads.fromLaunchArguments { show(shown) }
         #endif
     }
 

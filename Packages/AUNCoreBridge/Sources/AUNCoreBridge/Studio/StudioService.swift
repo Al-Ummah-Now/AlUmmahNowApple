@@ -20,6 +20,8 @@ public protocol StudioServicing: Sendable {
     /// A new TUS session for an unfinished upload (`GET /api/videos/upload/resume/:id`).
     func resumeUpload(videoID: String, channelID: String) async throws -> UploadTicket
     func resumeUpload(videoID: String, channelID: String, accountID: String?) async throws -> UploadTicket
+    /// The last day to finish an unfinished upload (`GET /api/videos/:id/upload-status`).
+    func uploadFinishBy(videoID: String, channelID: String, accountID: String?) async throws -> UploadFinishBy
     func completeUpload(videoID: String, fileSize: Int64, channelID: String) async throws
     func completeUpload(videoID: String, fileSize: Int64, channelID: String, accountID: String?) async throws
     /// The TUS endpoint and the headers every TUS request needs (a fresh bearer token).
@@ -251,6 +253,13 @@ public struct NativeStudioService: StudioServicing {
         try await client.send(
             .get, "/api/videos/upload/resume/\(try Self.checkedSegment(videoID))", channelID: channelID, accountID: accountID,
             as: ResultEnvelope<UploadTicket>.self
+        ).result
+    }
+
+    public func uploadFinishBy(videoID: String, channelID: String, accountID: String?) async throws -> UploadFinishBy {
+        try await client.send(
+            .get, "/api/videos/\(try Self.checkedSegment(videoID))/upload-status", channelID: channelID, accountID: accountID,
+            as: ResultEnvelope<UploadFinishBy>.self
         ).result
     }
 

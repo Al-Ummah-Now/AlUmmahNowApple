@@ -1,4 +1,5 @@
 import AUNCoreBridge
+import AUNDesign
 import Foundation
 import Testing
 
@@ -237,11 +238,14 @@ struct CreatorTermsUploadTests {
         var job = try TermsTest.job()
         job.state = .paused
         job.failure = UploadQueue.termsRequiredKey
-        #expect(UploadJobRow.pausedStatusKey(for: job) == "studio.upload.state.waitingForTerms")
+        let l10n = L10n(.en)
+        let waiting = UploadStatus(job, .init(isTermsGateOpen: true), l10n)
+        #expect(waiting.line == l10n("studio.upload.state.waitingForTerms"))
+        #expect(waiting.action == .readTerms)
         #expect(!UploadJobRow.showsResumeAction(for: job, isTermsGateOpen: true))
         #expect(UploadJobRow.showsResumeAction(for: job, isTermsGateOpen: false))
         job.failure = nil
-        #expect(UploadJobRow.pausedStatusKey(for: job) == "studio.upload.state.paused")
+        #expect(UploadStatus(job, .init(), l10n).line == l10n("studio.upload.state.paused"))
         #expect(UploadJobRow.showsResumeAction(for: job, isTermsGateOpen: true))
     }
 }
