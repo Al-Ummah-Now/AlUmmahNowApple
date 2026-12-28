@@ -85,6 +85,28 @@ final class MacViewerTests: XCTestCase {
         }
     }
 
+    /// Space and the arrows belong to the comment being written, not to the player behind it.
+    @MainActor
+    func testACommentKeepsItsSpaces() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AUNUseFixtures", "YES", "-AUNLanguage", "en", "-ApplePersistenceIgnoreState", "YES",
+            "-AUNFixtureSignedIn", "YES", "-AUNOpenVideo", "fixture-4",
+        ]
+        app.launch()
+        let open = app.buttons["watch-comments"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 30), app.debugDescription)
+        open.click()
+        let field = app.descendants(matching: .any)["comment-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 20), app.debugDescription)
+        field.click()
+        field.typeText("A useful lesson")
+        XCTAssertEqual(field.value as? String, "A useful lesson")
+        app.typeKey(.leftArrow, modifierFlags: [])
+        app.typeText("s ")
+        XCTAssertEqual(field.value as? String, "A useful lessos n")
+    }
+
     @MainActor
     func testVideoOpensInItsOwnWindow() {
         let app = launch("en")

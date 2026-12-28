@@ -152,6 +152,7 @@
                 .focusable()
                 .focusEffectDisabled()
                 .onKeyPress(.space) {
+                    if Self.isTyping { return .ignored }
                     model.player.togglePlayback()
                     return .handled
                 }
@@ -161,7 +162,12 @@
         }
 
         #if os(macOS)
+            /// The page also hears the keys of a comment being written, in its sheets too: there Space and the arrows
+            /// belong to the text.
+            private static var isTyping: Bool { NSApp.keyWindow?.firstResponder is NSTextView }
+
             private func skip(isRightArrow: Bool) -> KeyPress.Result {
+                if Self.isTyping { return .ignored }
                 model.player.skip(by: SkipKey.delta(isRightArrow: isRightArrow))
                 return .handled
             }
