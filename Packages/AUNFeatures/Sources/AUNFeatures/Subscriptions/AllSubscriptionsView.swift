@@ -430,6 +430,11 @@ private struct SubscriptionNotice: View {
     #endif
     let model: AllSubscriptionsModel
 
+    /// Ten seconds. A UI test on a loaded machine can take longer than that to look for it.
+    private static var stay: Duration {
+        .seconds(UserDefaults.standard.bool(forKey: "AUNUseFixtures") ? 60 : 10)
+    }
+
     var body: some View {
         if let undo = model.undoable {
             bar(l10n("viewer.subscriptions.unsubscribed", undo.channel.displayName(l10n.language))) {
@@ -447,7 +452,7 @@ private struct SubscriptionNotice: View {
                     undoFocused = true
                 #endif
                 repeat {
-                    do { try await Task.sleep(for: .seconds(10)) } catch { return }
+                    do { try await Task.sleep(for: Self.stay) } catch { return }
                 } while isHeld
                 model.closeUndo()
             }
