@@ -333,6 +333,20 @@ class ScanLiveQATests(unittest.TestCase):
                 run.assert_not_called()
             self.assertFalse(report.exists())
 
+    def test_an_unreadable_first_try_does_not_block_the_second(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in ("first", "second"):
+                (root / f"Results/LiveQAManageTests-{name}.xcresult").mkdir(parents=True)
+            report = root / "report.json"
+            summary = dict(totalTestCount=1, passedTests=1, failedTests=0, skippedTests=0)
+            with patch.object(scanner, "result_json", side_effect=[ValueError, summary]):
+                scanner.main(root, report, PASSWORD)
+            data = json.loads(report.read_text())
+            self.assertEqual(data["passedTests"], 1)
+            self.assertEqual(data["stepOutcome"], "success")
+            self.assertTrue(data["incompleteResults"])
+
     def test_blocked_message_names_only_the_error_class(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
