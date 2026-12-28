@@ -54,6 +54,9 @@ struct TagField: View {
         // A form's row offers the height it had before. With less than they need, views with a least height take only
         // that, and large text in them lies over what follows.
         .fixedSize(horizontal: false, vertical: true)
+        #if os(iOS)
+            .background { RowHeight() }
+        #endif
         .onChange(of: model.text) { _, text in model.write(text) }
         .onChange(of: isFocused) { _, focused in
             if !focused { model.commit() }
