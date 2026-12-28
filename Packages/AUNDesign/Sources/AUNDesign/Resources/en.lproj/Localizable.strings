@@ -286,7 +286,7 @@
 "studio.tags.channel" = "Your channel’s tags";
 "studio.tags.more" = "Suggestions";
 "studio.tags.from.video" = "From this video";
-"studio.tags.from.text" = "From the title and description";
+"studio.tags.from.stream" = "From the title and description";
 "studio.tags.otherLanguage" = "In the other language";
 "studio.tags.looking" = "Looking for more tags…";
 "studio.tags.addAll" = "Add all (%@)";

@@ -11,12 +11,17 @@ final class StudioTagBoxTests: XCTestCase {
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     @MainActor
-    private func launch(_ language: String, theme: String = "dark", tags: String = "normal") -> XCUIApplication {
+    private func launch(
+        _ language: String, theme: String = "dark", tags: String = "normal", largestText: Bool = false
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "YES", "-AUNSampleVideos", "1", "-AUNLanguage", language,
             "-AUNTheme", theme, "-AUNFixtureTags", tags, "-ApplePersistenceIgnoreState", "YES",
         ]
+        if largestText {
+            app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        }
         app.launch()
         return app
     }
@@ -114,6 +119,7 @@ final class StudioTagBoxTests: XCTestCase {
             for language in ["en", "ar"] {
                 editorFrames(language, theme)
                 formFrames(language, theme)
+                fullFrames(language, theme)
             }
         }
     }
@@ -151,6 +157,32 @@ final class StudioTagBoxTests: XCTestCase {
         box.typeText(Self.tooLong)
         XCTAssertTrue(part(app, "edit-tags-problem").waitForExistence(timeout: 10))
         keep("5-too-long-\(suffix)")
+        app.terminate()
+    }
+
+    /// As many tags as there can be and two more, and the largest text.
+    @MainActor
+    private func fullFrames(_ language: String, _ theme: String) {
+        let suffix = "\(language)-\(theme)"
+        let lesson = language == "ar" ? "درس" : "Lesson"
+        var app = launch(language, theme: theme)
+        openVideo(app, language)
+        var box = field(app, "edit-tags")
+        box.tap()
+        box.typeText((1...32).map { "\(lesson) \($0)" }.joined(separator: ",") + ",")
+        XCTAssertTrue(part(app, "edit-tags-problem").waitForExistence(timeout: 10))
+        keep("11-many-tags-\(suffix)")
+        app.terminate()
+
+        app = launch(language, theme: theme, largestText: true)
+        openVideo(app, language)
+        box = field(app, "edit-tags")
+        XCTAssertTrue(part(app, "edit-tags-found").waitForExistence(timeout: 15))
+        keep("12-largest-text-\(suffix)")
+        box.tap()
+        box.typeText("Prayer,\(Self.longest),")
+        XCTAssertTrue(part(app, "edit-tags-other", "صلاة").waitForExistence(timeout: 10))
+        keep("13-largest-text-tags-\(suffix)")
         app.terminate()
     }
 

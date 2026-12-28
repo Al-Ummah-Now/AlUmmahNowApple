@@ -137,7 +137,7 @@ public enum TagRules {
 
     public static func isHash(_ scalar: Unicode.Scalar) -> Bool { scalar == "#" || scalar == "＃" }
 
-    static func isSeparator(_ scalar: Unicode.Scalar) -> Bool {
+    public static func isSeparator(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar {
         case ",", "،", ";", "؛", "\t", "\n", "\r", "\u{2028}", "\u{2029}": true
         default: false

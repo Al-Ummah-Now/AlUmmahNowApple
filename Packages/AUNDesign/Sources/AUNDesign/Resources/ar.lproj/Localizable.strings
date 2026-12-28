@@ -286,7 +286,7 @@
 "studio.tags.channel" = "وسوم قناتك";
 "studio.tags.more" = "اقتراحات";
 "studio.tags.from.video" = "من هذا المرئي";
-"studio.tags.from.text" = "من العنوان والوصف";
+"studio.tags.from.stream" = "من العنوان والوصف";
 "studio.tags.otherLanguage" = "باللغة الأخرى";
 "studio.tags.looking" = "جارٍ البحث عن وسوم أخرى…";
 "studio.tags.addAll" = "إضافة الكل (%@)";
