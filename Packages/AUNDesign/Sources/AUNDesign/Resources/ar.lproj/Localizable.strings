@@ -1294,7 +1294,7 @@
 "notifications.item.videoCommentHeld" = "تعليق بانتظار موافقتك";
 "notifications.item.videoCommentHeld.msg" = "تعليق على مرئيك «%@» بانتظار موافقتك";
 "notifications.item.commentEditHeld" = "تعليق معدّل بانتظار موافقتك";
-"notifications.item.commentEditHeld.msg" = "عُدّل تعليق في قناة %@، والنص الجديد بانتظار موافقتك";
+"notifications.item.commentEditHeld.msg" = "عُدّل تعليق لدى %@، والنص الجديد بانتظار موافقتك";
 "notifications.item.newSubscriber" = "مشترك جديد";
 "notifications.item.newSubscriber.msg" = "لدى %@ مشترك جديد";
 "notifications.item.uploadReady" = "المرئي جاهز";
