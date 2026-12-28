@@ -16,6 +16,7 @@ struct TagField: View {
     enum Subject: String { case video, stream }
 
     @Environment(\.l10n) private var l10n
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Bindable var model: TagFieldModel
     let label: String
     let identifier: String
@@ -185,16 +186,15 @@ struct TagField: View {
                 if addsAll {
                     let count = DisplayFormat.number(suggestions.count, l10n.language)
                     let all = link(l10n("studio.tags.addAll", count), "\(id)-all") { model.pick(suggestions) }
-                    // With large text the two do not fit on one line.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: FanousScale.spacingSm) {
-                            heading
-                            all
-                        }
-                        VStack(alignment: .leading, spacing: 0) {
-                            heading
-                            all
-                        }
+                    // With the large sizes the two do not fit on one line. By the size, not ViewThatFits: that kept the
+                    // height of one line for the two it showed, and "Add all" lay on the first suggestion.
+                    let line =
+                        typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+                        : AnyLayout(HStackLayout(spacing: FanousScale.spacingSm))
+                    line {
+                        heading
+                        all.layoutPriority(1)
                     }
                     .frame(minHeight: TagChipSize.height)
                 } else {
