@@ -35,8 +35,6 @@ final class TagFieldModel {
     private(set) var focusRequests = 0
     /// The last tags added together, to be read out.
     private(set) var lastAdded: (count: Int, tags: [String]) = (0, [])
-    /// The field has been used: the channel's tags show from then on.
-    private(set) var isOpened = false
     /// Tags found in the video are still being looked for.
     private(set) var isLooking = false
 
@@ -209,7 +207,7 @@ final class TagFieldModel {
 
     /// The channel's tags, then the glossary's.
     var matchingSuggestions: [TagSuggestion] {
-        guard isOpened, !isTyping || !query.isEmpty else { return [] }
+        guard !isTyping || !query.isEmpty else { return [] }
         let known = Set((tags + counterparts.map(\.tag) + videoSuggestions.map(\.tag)).map(TagRules.key))
         // Until the server has answered for these letters, the ones it gave before are filtered here.
         let pool = matchedQuery == query ? matches : (matches + (popular ?? [])).filter(isMatch)
@@ -237,8 +235,6 @@ final class TagFieldModel {
 
     // MARK: Asking the server
 
-    func open() { isOpened = true }
-
     func use(_ source: TagSource) {
         if let old = self.source?.id, old != source.id {
             forgetSuggestions()
@@ -250,12 +246,13 @@ final class TagFieldModel {
         self.source = source
     }
 
-    /// What the search below depends on; nil while there is nothing to search.
-    var searchKey: String? { isOpened ? query : nil }
+    /// What the search below depends on. Empty: the most used tags.
+    var searchKey: String { query }
 
     /// The channel's and glossary's tags for what is typed, after a pause in typing.
     func search() async {
-        guard let source, let query = searchKey, offersMatches, query != matchedQuery else { return }
+        let query = searchKey
+        guard let source, offersMatches, query != matchedQuery else { return }
         if query.isEmpty, let popular {
             (matches, matchedQuery) = (popular, "")
             return

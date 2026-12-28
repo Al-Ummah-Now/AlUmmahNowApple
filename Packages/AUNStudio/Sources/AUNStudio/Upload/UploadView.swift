@@ -430,7 +430,7 @@ private struct SetForAllSection: View {
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("upload-visibility")
-            TagField(model: composer.tags, label: l10n("studio.upload.tags"), identifier: "upload-tags", subject: .upload)
+            TagField(model: composer.tags, label: l10n("studio.upload.tags"), identifier: "upload-tags", subject: .text)
         } header: {
             FormHeader(l10n(composer.files.count > 1 ? "studio.upload.setForAll" : "studio.upload.details"))
         } footer: {

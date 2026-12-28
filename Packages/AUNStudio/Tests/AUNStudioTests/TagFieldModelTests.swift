@@ -144,9 +144,6 @@ struct TagFieldModelTests {
         let service = FakeTags()
         let model = field(service, tags: ["Fiqh"])
         await model.search()
-        #expect(model.matchingSuggestions.isEmpty, "the field was not used yet")
-        model.open()
-        await model.search()
         #expect(model.matchingSuggestions.map(\.tag) == ["Prayer"], "never one that is on the item")
         type("pra", in: model)
         #expect(model.matchingSuggestions.map(\.tag) == ["Prayer"], "filtered before the server answers")
@@ -159,7 +156,6 @@ struct TagFieldModelTests {
 
     @Test func removingOffersOnlyTheChannelsTags() async {
         let model = field(onlyChannelTags: true)
-        model.open()
         await model.search()
         #expect(model.matchingSuggestions.map(\.tag) == ["fiqh"])
     }
@@ -256,7 +252,6 @@ struct TagFieldModelTests {
     @Test func aServerWithoutTheRoutesIsAskedOnceAndTheFieldWorks() async {
         let service = FakeTags(refusal: .notFound)
         let model = field(service)
-        model.open()
         await model.search()
         await model.look(in: TagContext(title: "One", description: ""))
         write("fiqh,", in: model)

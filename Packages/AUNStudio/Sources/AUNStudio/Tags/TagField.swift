@@ -13,7 +13,11 @@ struct TagField: View {
     }
 
     /// The heading over what was found in the item itself.
-    enum Subject: String { case video, upload, stream }
+    enum Subject: String {
+        case video
+        /// Not a video yet, or a live stream: there are only its words.
+        case text
+    }
 
     @Environment(\.l10n) private var l10n
     @Bindable var model: TagFieldModel
@@ -37,15 +41,10 @@ struct TagField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
             Text(label).fanousFont(.caption).foregroundStyle(Fanous.textSecondary).accessibilityHidden(true)
-            if !model.tags.isEmpty {
-                FlowLayout {
-                    ForEach(model.tags, id: \.self) { tag in
-                        TagChip(tag: tag, identifier: identifier) { model.remove(tag) }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            switch look {
+            case .row: box
+            case .boxed: box.liveField()
             }
-            box
             ForEach(TagFieldText.messages(model.problems, l10n), id: \.self) { message in
                 Text(message).fanousFont(.caption).foregroundStyle(Fanous.errorText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -53,12 +52,12 @@ struct TagField: View {
             }
             counterparts
             found
-            group(l10n("studio.tags.more"), id: "more", model.matchingSuggestions)
+            more
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onChange(of: model.text) { old, new in model.textChanged(from: old, to: new) }
         .onChange(of: isFocused) { _, focused in
-            if focused { model.open() } else { model.commit() }
+            if !focused { model.commit() }
         }
         .onChange(of: model.focusRequests) { _, _ in
             isFocused = true
@@ -75,28 +74,52 @@ struct TagField: View {
 
     // MARK: The box
 
+    private var prompt: String { l10n(model.tags.isEmpty ? "studio.upload.tagsHint" : "studio.tags.prompt") }
+
+    private var box: some View {
+        TagBoxLayout {
+            ForEach(model.tags, id: \.self) { tag in
+                TagChip(tag: tag, identifier: identifier) { model.remove(tag) }
+            }
+            field.frame(minHeight: model.tags.isEmpty ? nil : TagChipSize.height)
+            measured.lineLimit(1).fixedSize().hidden().accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // A tap between the chips goes to the text, as in any text field.
+        .background {
+            Color.clear.contentShape(Rectangle()).onTapGesture { isFocused = true }.accessibilityHidden(true)
+        }
+    }
+
+    /// The text in the box, or its prompt, for the layout to see where it fits.
+    @ViewBuilder private var measured: some View {
+        let text = Text(verbatim: model.text.isEmpty ? prompt : model.text)
+        switch look {
+        case .row: text
+        case .boxed: text.fanousFont(.body)
+        }
+    }
+
     /// It grows with its text, so a tag that is too long can be read and shortened. One line would also lose the line
     /// breaks of a pasted list.
-    private var box: some View {
-        let field = TextField(
-            fieldTitle, text: $model.text, prompt: fanousPrompt(l10n("studio.upload.tagsHint")), axis: .vertical
-        )
-        .lineLimit(1...5)
-        .autocorrectionDisabled()
-        .focused($isFocused)
-        .submitLabel(.done)
-        .onSubmit { model.commit() }
-        // Return is a tag's end before it is the form's Save.
-        .onKeyPress(.return) {
-            guard !model.text.isEmpty else { return .ignored }
-            model.commit()
-            return .handled
-        }
-        .onKeyPress(keys: [.delete, KeyEquivalent("\u{7F}")], phases: .down) { _ in
-            guard model.text.isEmpty, !model.tags.isEmpty else { return .ignored }
-            model.removeLast()
-            return .handled
-        }
+    private var field: some View {
+        let field = TextField(fieldTitle, text: $model.text, prompt: fanousPrompt(prompt), axis: .vertical)
+            .lineLimit(1...5)
+            .autocorrectionDisabled()
+            .focused($isFocused)
+            .submitLabel(.done)
+            .onSubmit { model.commit() }
+            // Return is a tag's end before it is the form's Save.
+            .onKeyPress(.return) {
+                guard !model.text.isEmpty else { return .ignored }
+                model.commit()
+                return .handled
+            }
+            .onKeyPress(keys: [.delete, KeyEquivalent("\u{7F}")], phases: .down) { _ in
+                guard model.text.isEmpty, !model.tags.isEmpty else { return .ignored }
+                model.removeLast()
+                return .handled
+            }
         return Group {
             switch look {
             case .row: field.modifier(UploadFieldAlignment())
@@ -104,7 +127,6 @@ struct TagField: View {
                 field.textFieldStyle(.plain)
                     .fanousFieldFont(.body, severalLines: true).foregroundStyle(Fanous.part(\.formInputText))
                     .fanousFieldAlignment()
-                    .liveField()
             }
         }
         #if os(macOS)
@@ -138,6 +160,13 @@ struct TagField: View {
         }
     }
 
+    /// The channel's most used tags; while typing, those of the channel and the glossary that match.
+    @ViewBuilder private var more: some View {
+        let offered = model.matchingSuggestions
+        let isChannels = offered.allSatisfy { $0.source == .channel }
+        group(l10n(isChannels ? "studio.tags.channel" : "studio.tags.more"), id: "more", offered)
+    }
+
     @ViewBuilder private func group(
         _ title: String, id: String, _ suggestions: [TagSuggestion], hidden: Int = 0, addsAll: Bool = false
     ) -> some View {
@@ -153,6 +182,7 @@ struct TagField: View {
                         }
                     }
                 }
+                .frame(minHeight: TagChipSize.height)
                 FlowLayout {
                     ForEach(suggestions.dropLast(hidden), id: \.tag) { suggestion in
                         TagSuggestionChip(

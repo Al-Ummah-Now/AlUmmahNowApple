@@ -60,7 +60,8 @@ actor FixtureTagStore {
         guard mode != .off else { throw CoreError.notFound }
         let key = TagRules.key(query)
         let all = try Self.read(Self.known, as: TagSuggestionList.self).suggestions
-        return Array(all.filter { key.isEmpty || TagRules.key($0.tag).contains(key) }.prefix(limit))
+        // Nothing typed: the channel's own, most used first.
+        return Array(all.filter { key.isEmpty ? $0.source == .channel : TagRules.key($0.tag).contains(key) }.prefix(limit))
     }
 
     /// The first answer has the quick matches; asked again, it is complete. Without a video there are no captions.

@@ -282,11 +282,12 @@
 "studio.upload.visibility" = "Visibility";
 "studio.upload.tags" = "Tags";
 "studio.upload.tagsHint" = "Separate tags with commas";
+"studio.tags.prompt" = "Add a tag";
+"studio.tags.channel" = "Your channel’s tags";
 "studio.tags.more" = "Suggestions";
 "studio.tags.from.video" = "From this video";
-"studio.tags.from.upload" = "From the title and description";
-"studio.tags.from.stream" = "From this live stream";
-"studio.tags.otherLanguage" = "The same in the other language";
+"studio.tags.from.text" = "From the title and description";
+"studio.tags.otherLanguage" = "In the other language";
 "studio.tags.looking" = "Looking for more tags…";
 "studio.tags.addAll" = "Add all (%@)";
 "studio.tags.showMore" = "Show %@ more";
