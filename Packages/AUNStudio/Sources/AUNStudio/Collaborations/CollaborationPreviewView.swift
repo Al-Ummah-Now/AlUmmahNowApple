@@ -72,6 +72,8 @@ struct CollaborationPreviewView: View {
                 .frame(maxWidth: .infinity)
             }
             .fanousPage()
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("collab-preview")
             .navigationTitle(l10n("studio.collab.preview"))
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
@@ -92,7 +94,6 @@ struct CollaborationPreviewView: View {
         #endif
         .task { await open() }
         .onDisappear { player.stop() }
-        .accessibilityIdentifier("collab-preview")
     }
 
     @ViewBuilder private var screen: some View {

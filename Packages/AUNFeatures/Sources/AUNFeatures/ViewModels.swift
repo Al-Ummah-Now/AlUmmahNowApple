@@ -100,6 +100,7 @@ public final class WatchViewModel {
             player.load(
                 PlaybackItem(
                     url: url, title: video.displayTitle(language), subtitle: video.creditLine(language),
+                    isCredited: !video.collaborators.isEmpty,
                     resolutions: video.availableResolutions, subtitles: loadedTracks, chapters: loadedChapters,
                     resumeID: video.isLive || !resume ? nil : video.id),
                 autoplay: autoplay)

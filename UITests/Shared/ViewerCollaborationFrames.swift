@@ -69,7 +69,7 @@ enum ViewerCollaborationFrames {
     private static func watch(_ frames: Frames) {
         let app = openWatch(frames, three)
         #if os(tvOS)
-            showBar(app)
+            showBar(app, forPicture: true)
             frames.shoot(app, 1, "watch")
         #else
             reveal(app, "watch-credit-open")
@@ -99,7 +99,7 @@ enum ViewerCollaborationFrames {
     private static func twoChannels(_ frames: Frames) {
         let app = openWatch(frames, two)
         #if os(tvOS)
-            showBar(app)
+            showBar(app, forPicture: true)
         #else
             reveal(app, "watch-credit-open")
         #endif
@@ -181,7 +181,7 @@ enum ViewerCollaborationFrames {
     private static func switchedOff(_ frames: Frames) {
         let app = openWatch(frames, three, ["-AUNFixtureSignedIn", "YES"])
         #if os(tvOS)
-            showBar(app)
+            showBar(app, forPicture: true)
         #else
             waitFor(app, "watch-channel-link")
             reveal(app, "watch-channel-link")
@@ -239,11 +239,13 @@ enum ViewerCollaborationFrames {
 
     #if os(tvOS)
         /// The player's own bar, with the names under the title and the credit's button.
-        private static func showBar(_ app: XCUIApplication) {
+        /// It fades while the video plays: paused, it stays for its picture.
+        private static func showBar(_ app: XCUIApplication, forPicture: Bool = false) {
             XCTAssertTrue(app.otherElements["player"].waitForExistence(timeout: 30), app.debugDescription)
             let report = app.cells["tv-report-video"]
             for _ in 0..<3 where !report.exists { XCUIRemote.shared.press(.up) }
             XCTAssertTrue(report.waitForExistence(timeout: 20), app.debugDescription)
+            if forPicture { XCUIRemote.shared.press(.playPause) }
         }
 
         private static func openFromPlayer(_ app: XCUIApplication) {
