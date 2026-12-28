@@ -1,7 +1,7 @@
 import XCTest
 
 /// A video's caption versions on iPhone and iPad, opened from its edit page: the list, the editor of one version, the
-/// translation of one, runs among the versions, and a server that has no versions yet.
+/// translation of one, publishing and deleting one, runs among the versions, and a server that has no versions yet.
 extension StoreScreenshots {
     @MainActor
     func testCaptionFrames() throws {
@@ -30,8 +30,18 @@ extension StoreScreenshots {
 
                 reveal("version-more-ar-3", in: app, down: true).tap()
                 shoot(124, "version-menu", waitingFor: "version-more-ar-3")
-                // Outside the menu, which closes it.
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
+                closeMenu(in: app, showing: language == "ar" ? "نسخ المعرّف" : "Copy ID")
+
+                reveal("version-more-ar-4", in: app, down: true).tap()
+                let delete = app.buttons[language == "ar" ? "حذف" : "Delete"].firstMatch
+                XCTAssertTrue(delete.waitForExistence(timeout: 10))
+                delete.tap()
+                shoot(129, "delete", waitingFor: "confirm-action")
+                part("confirm-cancel", in: app).tap()
+                XCTAssertTrue(part("confirm-action", in: app).waitForNonExistence(timeout: 10))
+
+                reveal("version-publish-ar-4", in: app, down: true).tap()
+                shoot(130, "published", waitingFor: "version-unpublish-ar-4")
 
                 reveal("version-open-ar-3", in: app, down: true).tap()
                 shoot(125, "editor", waitingFor: "cue-c1")
@@ -67,20 +77,42 @@ extension StoreScreenshots {
         return app
     }
 
+    /// Asked by its kind where that is known. Among elements of any kind, XCTest reads and logs every one of them until it
+    /// meets the ID; on a long page and a busy runner that alone passed its 30 seconds, with the page complete.
     @MainActor
     private func part(_ id: String, in app: XCUIApplication) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: id).firstMatch
+        let buttons = [
+            "edit-captions", "captions-show-all-", "captions-transcribe-", "captions-translate", "translate-", "confirm-",
+            "version-more-", "version-open-", "version-publish-", "version-unpublish-", "version-retry-",
+        ]
+        let kind: XCUIElement.ElementType =
+            if id.hasPrefix("video-") { .staticText } else if buttons.contains(where: id.hasPrefix) { .button } else { .any }
+        return app.descendants(matching: kind).matching(identifier: id).firstMatch
     }
 
-    /// Scrolls the page until all of `id` is on screen, clear of the bars.
+    /// Taps beside an open menu until it is gone. A tap on the status bar does not always close one.
+    @MainActor
+    private func closeMenu(in app: XCUIApplication, showing item: String) {
+        let open = app.buttons[item].firstMatch
+        for _ in 0..<3 where open.exists {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5)).tap()
+            _ = open.waitForNonExistence(timeout: 5)
+        }
+        XCTAssertFalse(open.exists, "the menu is closed")
+    }
+
+    /// Scrolls the page until all of `id` is on screen, clear of the bars, or the page has no further to go.
     @MainActor
     @discardableResult
     private func reveal(_ id: String, in app: XCUIApplication, down: Bool = false) -> XCUIElement {
         let target = part(id, in: app)
         let frame = app.frame
         let room = frame.inset(by: UIEdgeInsets(top: 130, left: 0, bottom: 110, right: 0))
+        var last: CGRect?
         for step in 0..<24 {
-            if target.exists, target.isHittable, room.minY <= target.frame.minY, target.frame.maxY <= room.maxY { break }
+            let now = target.exists && target.isHittable ? target.frame : nil
+            if let now, now == last || (room.minY <= now.minY && now.maxY <= room.maxY) { break }
+            last = now
             // A lazy list has no element until its row is near, so go the way asked first, then back.
             let above = target.exists ? target.frame.midY < room.midY : (down != (step >= 12))
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: above ? 0.4 : 0.65))

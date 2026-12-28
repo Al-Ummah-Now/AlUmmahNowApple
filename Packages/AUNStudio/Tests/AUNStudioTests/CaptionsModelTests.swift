@@ -224,7 +224,43 @@ struct CaptionsModelTests {
         #expect(english.state == .inProgress)
         #expect(CaptionWords.step(model.job(of: english), L10n(.en)).contains("Translating"))
         #expect(visible(CaptionWords.source(english, L10n(.en))) == "From Version 4 · Arabic")
-        #expect(visible(CaptionWords.source(english, L10n(.ar))) == "من النسخة ٤ · العربية")
+        #expect(visible(CaptionWords.source(english, L10n(.ar))) == "من النسخة ٤، العربية")
+    }
+
+    /// In words: "٩/٢" can be read either way round.
+    @Test func howFarARunIsIsSaidInWords() {
+        func step(_ status: CaptionJob.Status, _ language: AppLanguage) -> String? {
+            visible(
+                CaptionWords.step(
+                    CaptionJob(id: "job", language: "ar", status: status, progress: .init(done: 2, total: 9)), L10n(language)))
+        }
+        #expect(step(.transcribing, .en) == "Transcribing: 2 of 9")
+        #expect(step(.translating, .en) == "Translating: 2 of 9")
+        #expect(step(.transcribing, .ar) == "جارٍ التفريغ: ٢ من ٩")
+        #expect(step(.translating, .ar) == "جارٍ الترجمة: ٢ من ٩")
+    }
+
+    @Test func whatViewersSeeIsSaidInWords() {
+        let draft = CaptionVersion(id: "draft:ar", number: 0, language: "ar", kind: .device, published: true)
+        let version = CaptionVersion(id: "cv_3", number: 3, language: "ar", kind: .device, published: true)
+        let hidden = CaptionVersion(id: "cv_4", number: 4, language: "ar", kind: .device)
+        func seen(_ version: CaptionVersion, _ language: AppLanguage) -> String? {
+            visible(CaptionWords.viewersSee(CaptionLanguageGroup(language: "ar", versions: [version]), L10n(language)))
+        }
+        #expect(seen(version, .en) == "Viewers see Version 3")
+        #expect(seen(hidden, .en) == "Viewers don't see captions in this language")
+        #expect(visible(CaptionWords.titleWithLanguage(version, L10n(.en))) == "Arabic · Version 3")
+        #expect(visible(CaptionWords.titleWithLanguage(version, L10n(.ar))) == "العربية، النسخة ٣")
+        // Without the mark an Arabic line made of parts is laid out from the left.
+        #expect(CaptionWords.titleWithLanguage(version, L10n(.ar)).hasPrefix("\u{200F}"))
+        #expect(draft.isDraft)
+        #expect(seen(draft, .en) == "Viewers see captions in this language")
+        #expect(seen(draft, .ar) == "يرى المشاهدون ترجمة بهذه اللغة")
+        let key = "studio.captions.quranPending"
+        #expect(visible(DisplayFormat.counted(1, key, L10n(.en))) == "1 Quran suggestion to check")
+        #expect(visible(DisplayFormat.counted(2, key, L10n(.en))) == "2 Quran suggestions to check")
+        #expect(visible(DisplayFormat.counted(1, key, L10n(.ar))) == "اقتراح واحد من القرآن بحاجة إلى مراجعة")
+        #expect(visible(DisplayFormat.counted(3, key, L10n(.ar))) == "٣ اقتراحات من القرآن بحاجة إلى مراجعة")
     }
 
     private func visible(_ text: String?) -> String? {
@@ -366,6 +402,10 @@ struct CaptionsModelTests {
         #expect(CaptionsModel.message(for: CoreError.conflict("claim_pending"))?.key == "studio.error.captions.pending")
         #expect(
             CaptionsModel.message(for: CoreError.conflict("version_published"))?.key == "studio.error.captions.published")
+        for code in ["version_in_progress", "version_not_ready"] {
+            #expect(CaptionsModel.message(for: CoreError.conflict(code))?.key == "studio.error.captions.notReady")
+        }
+        #expect(CaptionsModel.message(for: CoreError.invalid("draft_empty"))?.key == "studio.error.captions.empty")
         #expect(CaptionsModel.message(for: CoreError.notFound)?.key == "studio.error.captions.gone")
         #expect(CaptionsModel.message(for: CoreError.http(status: 402))?.key == "studio.error.captions.minutes")
         #expect(CaptionsModel.message(for: CoreError.offline)?.key == "studio.error.offline")

@@ -200,6 +200,11 @@ public struct CaptionJob: Identifiable, Hashable, Sendable, Decodable {
     public struct Progress: Hashable, Sendable, Decodable {
         public var done: Int
         public var total: Int
+
+        public init(done: Int, total: Int) {
+            self.done = done
+            self.total = total
+        }
     }
 
     public var id: String
