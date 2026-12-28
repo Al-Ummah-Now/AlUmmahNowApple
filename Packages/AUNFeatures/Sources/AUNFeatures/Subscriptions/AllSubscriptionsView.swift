@@ -45,7 +45,7 @@ private struct AllSubscriptionsPage: View {
     var body: some View {
         ScrollViewReader { scroll in
             ScrollView {
-                VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
+                VStack(alignment: .leading, spacing: max(toolSpacing, FanousScale.spacingLg)) {
                     #if os(tvOS)
                         TVPageTitle(l10n("viewer.subscriptions.all"))
                     #endif
@@ -460,6 +460,8 @@ private struct SubscriptionNotice: View {
         }
     }
 
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 14, style: .continuous) }
+
     /// The remote is on Undo.
     private var isHeld: Bool {
         #if os(tvOS)
@@ -477,8 +479,15 @@ private struct SubscriptionNotice: View {
                 .accessibilityIdentifier("subscriptions-notice")
             action()
         }
-        .padding(FanousScale.spacingMd)
-        .fanousMaterial(.raised) { .rounded($0.md) }
+        #if os(tvOS)
+            .padding(.horizontal, FanousScale.spacingXxl)
+            .padding(.vertical, FanousScale.spacingXl)
+        #else
+            .padding(FanousScale.spacingMd)
+        #endif
+        // The page's own colour with an accent edge: a card's colour would be lost among the cards under it.
+        .background { shape.fill(Fanous.background).shadow(color: .black.opacity(0.35), radius: 14, y: 4) }
+        .overlay { shape.strokeBorder(Fanous.accent, lineWidth: 1.5) }
         .padding(FanousScale.spacingLg)
         #if os(tvOS)
             .frame(maxWidth: 1200)

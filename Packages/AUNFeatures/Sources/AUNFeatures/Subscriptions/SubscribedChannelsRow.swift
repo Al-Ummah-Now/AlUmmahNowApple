@@ -37,7 +37,9 @@ struct SubscribedChannelsRow<Channel: View, All: View>: View {
                 if model.phase == .failed {
                     failure.padding(.horizontal, inset)
                 } else {
-                    SubscribedChannelsScroller(inset: inset, ids: model.channels.map(\.id)) { items }
+                    SubscribedChannelsScroller(
+                        inset: inset, ids: model.channels.map(\.id), isLoading: model.phase == .loading
+                    ) { items }
                 }
             }
             .accessibilityElement(children: .contain)
@@ -272,6 +274,7 @@ private struct SubscribedChannelButtonStyle: ButtonStyle {
 private struct SubscribedChannelsScroller<Items: View>: View {
     let inset: CGFloat
     let ids: [String]
+    let isLoading: Bool
     @ViewBuilder let items: () -> Items
 
     var body: some View {
@@ -286,14 +289,21 @@ private struct SubscribedChannelsScroller<Items: View>: View {
     }
 
     private var strip: some View {
-        LazyHStack(alignment: .top, spacing: RowMetrics.spacing) { items() }
-            #if !os(tvOS)
+        Group {
+            // The few waiting circles are laid out at once: a lazy row guesses its width, and in Arabic began past its start.
+            if isLoading {
+                HStack(alignment: .top, spacing: RowMetrics.spacing) { items() }
+            } else {
+                LazyHStack(alignment: .top, spacing: RowMetrics.spacing) { items() }
+            }
+        }
+        #if !os(tvOS)
                 .scrollTargetLayout()
-            #endif
-            .padding(.horizontal, max(FanousScale.spacingSm, inset - (RowMetrics.item - RowMetrics.avatar) / 2))
-            .padding(.bottom, FanousScale.spacingSm)
-            // A lazy row is as tall as the space it is offered; its cells are all of one height.
-            .fixedSize(horizontal: false, vertical: true)
+        #endif
+        .padding(.horizontal, max(FanousScale.spacingSm, inset - (RowMetrics.item - RowMetrics.avatar) / 2))
+        .padding(.bottom, FanousScale.spacingSm)
+        // A lazy row is as tall as the space it is offered; its cells are all of one height.
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
