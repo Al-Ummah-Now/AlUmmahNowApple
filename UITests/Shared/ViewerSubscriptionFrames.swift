@@ -100,7 +100,7 @@ enum ViewerSubscriptionFrames {
         let last = app.buttons["subscribed-channels-all"].firstMatch
         #if os(tvOS)
             _ = moveOntoRow(app)
-            for _ in 0..<24 where !last.hasFocus { XCUIRemote.shared.press(app.isArabic ? .left : .right) }
+            for _ in 0..<24 where !(last.exists && last.hasFocus) { XCUIRemote.shared.press(app.isArabic ? .left : .right) }
             XCTAssertTrue(last.hasFocus, app.debugDescription)
         #elseif os(macOS)
             let next = app.buttons["subscribed-channels-next"].firstMatch
