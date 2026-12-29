@@ -56,6 +56,7 @@ final class SlowLineServer: @unchecked Sendable {
     }
     private var writer = 0
     private var nextFree = Date.distantPast
+    private var overslept = 0.0
     private var random: UInt64 = 0x9E37_79B9_7F4A_7C15
     /// Requests need one of these tokens; none: every request is let in.
     var tokens: Set<String> {
@@ -133,11 +134,13 @@ final class SlowLineServer: @unchecked Sendable {
     private func carry(_ bytes: Int) {
         let time = Double(bytes) * 8 / line.bitsPerSecond / line.scale
         let until = lock.withLock { () -> Date in
-            // A thread that slept a little too long catches up, or the line would be slower than it says.
-            nextFree = max(nextFree, Date().addingTimeInterval(-0.25)).addingTimeInterval(time)
+            nextFree = max(nextFree, Date().addingTimeInterval(-overslept)).addingTimeInterval(time)
             return nextFree
         }
         Thread.sleep(forTimeInterval: max(0, until.timeIntervalSinceNow))
+        // A thread that slept a little too long catches up, or the line would be slower than it says. A line on which nothing
+        // was sent has nothing to catch up: it would take the next piece at once, and look much faster than it is.
+        lock.withLock { overslept = min(0.25, max(0, -until.timeIntervalSinceNow)) }
     }
 
     private func cutTime() -> Double? {
