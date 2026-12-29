@@ -28,14 +28,13 @@ struct UploadPublishTimeTests {
     private func job(in seconds: TimeInterval, inviting: Bool = true) throws -> UploadJob {
         var settings = UploadSettings()
         settings.scheduleAt = Date().addingTimeInterval(seconds)
-        if inviting {
-            settings.collaborators = [.init(channel: .init(id: "b", name: "B")), .init(channel: .init(id: "x", name: "X"))]
-        }
+        if inviting { settings.collaborators = ["b", "x"].map { .init(channel: .init(id: $0, name: $0)) } }
         return SlowUploads.job(try SlowUploads.file(bytes: 1000), settings: settings)
     }
 
-    /// Past, or closer than the server allows, with channels to invite and without. The same after a new start of the app.
-    @Test(arguments: [-3600.0, 240], [true, false])
+    /// Past, closer than the server allows, or still ahead by this device's clock, which is a month
+    /// behind; with channels to invite and without. The same after a new start of the app.
+    @Test(arguments: [-3600, 240, 2_592_000] as [TimeInterval], [true, false])
     func aPassedTimeEndsTheUploadAndAsksForANewOne(_ seconds: TimeInterval, inviting: Bool) async throws {
         let service = CollaborationsStub()
         await service.onSchedule([Self.refused])
@@ -84,12 +83,12 @@ struct UploadPublishTimeTests {
         #expect(await service.invited == ["b", "x"])
     }
 
-    /// The same code for another reason: more than a year ahead. It keeps its own words.
-    @Test func anotherDateTheServerDoesNotTakeIsNotCalledPassed() async throws {
+    /// The same code for another reason: about a year ahead, or more. It keeps its own words.
+    @Test(arguments: [364.0, 400]) func aDateTooFarAheadIsNotCalledPassed(_ days: Double) async throws {
         let service = CollaborationsStub()
         await service.onSchedule([Self.refused])
         let queue = queue(service, SlowUploads.store())
-        queue.enqueue([try job(in: 400 * 86_400)])
+        queue.enqueue([try job(in: days * 86_400)])
         try await settled(queue, within: .seconds(20))
         #expect(queue.jobs[0].state == .failed)
         #expect(queue.jobs[0].failure == "studio.upload.error.invalid")
@@ -107,8 +106,6 @@ struct UploadPublishTimeTests {
         let (id, l10n) = (queue.jobs[0].id, L10n(.en))
         let date = Date().addingTimeInterval(7200)
         let tooSoon = "Pick a publish time at least 10 minutes from now."
-        #expect(await queue.choosePublishTime(Date().addingTimeInterval(60), for: id, l10n) == tooSoon)
-        #expect(await service.schedules == 1, "nothing is asked for a time that cannot be")
         #expect(await queue.choosePublishTime(date, for: id, l10n) == l10n("studio.error.offline"))
         #expect(await queue.choosePublishTime(date, for: id, l10n) == tooSoon)
         #expect(queue.jobs[0].needsPublishTime)
