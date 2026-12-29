@@ -186,7 +186,7 @@ private struct OpensSystemNotifications: ViewModifier {
                 guard let id = item.id else { return }
                 Task {
                     let counts = try? await session.services.notifications.setRead(true, ids: [id])
-                    if let counts { window.readBadge = counts }
+                    if let counts { window.badge = counts }
                 }
             }
     }

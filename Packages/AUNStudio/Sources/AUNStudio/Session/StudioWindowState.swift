@@ -15,12 +15,12 @@ final class StudioWindowState {
     var linkSerial = 0
     /// The team page, the invitations or the leave dialog open over Studio.
     var teamSheet: TeamSheet?
-    /// The bell's list and the accounts, open over Studio. A bell whose list is open closes it when this turns false.
+    /// The bell's list and the accounts, open over Studio.
     var inboxOpen = false
     var accountsShown = false
     var accountsBinding: Binding<Bool> { Binding(get: { self.accountsShown }, set: { self.accountsShown = $0 }) }
-    /// The count after a system notification was read, for the bells.
-    var readBadge: NotificationBadge?
+    /// What the bells count: every tab has one.
+    var badge = NotificationBadge()
     /// The live stream a notification asked for, until the Live page opened it.
     var linkedStream: LinkedStream?
 
