@@ -69,7 +69,6 @@
 "studio.upload.add" = "Add videos";
 "studio.upload.start" = "Start upload";
 "studio.upload.empty" = "Drop video files here, or add them.";
-"studio.upload.signIn" = "Sign in to upload.";
 "studio.status.waiting" = "Waiting";
 "studio.status.running" = "In progress";
 "studio.status.done" = "Done";

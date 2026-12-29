@@ -69,7 +69,6 @@
 "studio.upload.add" = "إضافة مرئيات";
 "studio.upload.start" = "بدء الرفع";
 "studio.upload.empty" = "أفلت ملفات المرئيات هنا أو أضفها.";
-"studio.upload.signIn" = "سجّل الدخول للرفع.";
 "studio.status.waiting" = "في الانتظار";
 "studio.status.running" = "قيد التنفيذ";
 "studio.status.done" = "اكتمل";
