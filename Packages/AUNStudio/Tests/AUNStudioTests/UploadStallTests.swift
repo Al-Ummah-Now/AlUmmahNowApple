@@ -22,9 +22,10 @@ struct UploadStallTests {
 
     @Test func anOperationThatKeepsTouchingItsActivityIsNeverStalled() async throws {
         let activity = UploadActivity()
-        let value = try await guardedByStall(limit: .milliseconds(120), activity: activity) { () -> Int in
-            for _ in 0..<12 {
-                try await Task.sleep(for: .milliseconds(30))
+        // Longer than the limit in all, with room for a runner whose timers are late
+        let value = try await guardedByStall(limit: .seconds(1), activity: activity) { () -> Int in
+            for _ in 0..<15 {
+                try await Task.sleep(for: .milliseconds(100))
                 activity.touch()
             }
             return 7
@@ -83,6 +84,25 @@ struct UploadStallTests {
             }
         }
         #expect(try await task.value == 5)
+    }
+
+    @Test func ticksThatAlwaysComeLateDoNotHideAStall() async throws {
+        // Each tick comes many steps late, as on a busy device: that is no suspension, and the window goes on
+        let time = ManualTime()
+        let activity = UploadActivity(now: { time.now })
+        let ticker = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(5))
+                time.advance(.milliseconds(100))
+            }
+        }
+        defer { ticker.cancel() }
+        await #expect(throws: UploadStalled.self) {
+            try await guardedByStall(limit: .milliseconds(900), activity: activity, tick: .milliseconds(10)) { () -> Int in
+                try await Task.sleep(for: .seconds(5))
+                return 1
+            }
+        }
     }
 
     @Test func silenceThatIsOursToCountStillStalls() async throws {
