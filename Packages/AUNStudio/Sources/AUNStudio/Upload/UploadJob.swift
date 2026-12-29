@@ -64,6 +64,8 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
     /// Upload this file again into this existing (failed) video instead of creating a new one: its session comes from
     /// `upload/resume/{id}`, never from initiate, as Desktop and the web do; the video keeps its details.
     public var reuploadVideoID: String?
+    /// The file name the server has for that video, to know its file by when this device has no hash of it.
+    var reuploadFileName: String?
     /// The most bytes the server was known to have. What is shown never goes back below it.
     var reached: Int64?
     /// The last day to finish, as the server said it last; nil when nothing is removed (`UploadDay`).
