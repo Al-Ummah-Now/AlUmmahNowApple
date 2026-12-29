@@ -64,6 +64,10 @@ struct UploadPace: Sendable {
 
     init(timing: UploadTiming = .live) { self.timing = timing }
 
+    /// The answer to a file's last byte can take a minute and more, because the server puts the whole file together first.
+    /// Only on a line known to be slow is that silence more likely a dead connection.
+    var isKnownSlow: Bool { bytesPerSecond.map { $0 < timing.slowLine } ?? false }
+
     /// The line broke after it was up for `seconds`.
     mutating func broke(after seconds: Double) {
         let up = min(seconds, timing.steady)

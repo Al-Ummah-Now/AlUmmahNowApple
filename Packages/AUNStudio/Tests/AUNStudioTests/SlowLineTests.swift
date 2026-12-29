@@ -126,6 +126,24 @@ struct SlowLineTests {
         #expect(try await transfer.offset(of: url, headers: [:]) == 400_000)
     }
 
+    /// The system ends a silent piece, or begins it again in the background, sooner than the server has put a file together.
+    @Test func theSystemWaitsLongerForTheLastAnswer() async throws {
+        let server = try SlowLineServer(.none, keepsCutPieces: true)
+        defer { server.stop() }
+        server.lastAnswer = 4
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 1
+        let transfer = TUSTransfer(chunkConfiguration: configuration)
+        let file = try SlowUploads.file(bytes: 100_000)
+        let first = try await transfer.create(endpoint: server.endpoint, headers: [:], size: 100_000, metadata: [:])
+        await #expect(throws: URLError.self) {
+            try await transfer.send(chunk: file, to: first, offset: 0, headers: [:]) { _ in }
+        }
+        let second = try await transfer.create(endpoint: server.endpoint, headers: [:], size: 100_000, metadata: [:])
+        #expect(try await transfer.sendLast(chunk: file, to: second, offset: 0, headers: [:]) { _ in } == 100_000)
+        #expect(server.pieces == [100_000, 100_000], "each was sent once")
+    }
+
     // MARK: Over the main repository's slow-line proxy
 
     /// One line of the proxy: `scripts/ci.sh` starts them, each before its own port of this computer.

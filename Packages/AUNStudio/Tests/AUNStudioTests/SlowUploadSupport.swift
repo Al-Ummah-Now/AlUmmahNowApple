@@ -108,12 +108,15 @@ final class ScriptedTransfer: TUSTransferring, @unchecked Sendable {
         var size: Int64
         var file: URL
         var url: URL
+        /// Sent as the file's last piece, for whose answer the system waits longer.
+        var isLast = false
     }
 
     var onOrphanCompletion: (@Sendable () -> Void)?
     private let lock = NSLock()
     private var _pieces: [Piece] = []
     private var _creates = 0
+    private var lastPieces: Set<URL> = []
     private var _latest: (url: URL, size: Int64)?
     private var _refused = 0
     /// Making a new upload fails while this is set.
@@ -161,12 +164,20 @@ final class ScriptedTransfer: TUSTransferring, @unchecked Sendable {
         if isUnreachable { throw URLError(.notConnectedToInternet) }
         return lock.withLock { stored[url] ?? 0 }
     }
+    func sendLast(
+        chunk file: URL, to url: URL, offset: Int64, headers: [String: String], progress: @escaping @Sendable (Int64) -> Void
+    ) async throws -> Int64 {
+        lock.withLock { _ = lastPieces.insert(file) }
+        return try await send(chunk: file, to: url, offset: offset, headers: headers, progress: progress)
+    }
     func send(
         chunk file: URL, to url: URL, offset: Int64, headers: [String: String], progress: @escaping @Sendable (Int64) -> Void
     ) async throws -> Int64 {
         let size = ((try? FileManager.default.attributesOfItem(atPath: file.path)[.size]) as? NSNumber)?.int64Value ?? 0
         let piece = lock.withLock { () -> Piece in
-            let piece = Piece(number: _pieces.count + 1, offset: offset, size: size, file: file, url: url)
+            let piece = Piece(
+                number: _pieces.count + 1, offset: offset, size: size, file: file, url: url,
+                isLast: lastPieces.remove(file) != nil)
             _pieces.append(piece)
             _running += 1
             _mostAtOnce = max(_mostAtOnce, _running)

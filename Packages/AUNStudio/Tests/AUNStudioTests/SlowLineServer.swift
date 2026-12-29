@@ -48,6 +48,12 @@ final class SlowLineServer: @unchecked Sendable {
     private var _pieces: [Int] = []
     private var _tokens: Set<String> = []
     private var _down = false
+    private var _lastAnswer = 0.0
+    /// Seconds the server takes to answer once it has the whole file.
+    var lastAnswer: Double {
+        get { lock.withLock { _lastAnswer } }
+        set { lock.withLock { _lastAnswer = newValue } }
+    }
     private var writer = 0
     private var nextFree = Date.distantPast
     private var random: UInt64 = 0x9E37_79B9_7F4A_7C15
@@ -215,6 +221,7 @@ final class SlowLineServer: @unchecked Sendable {
             if !keepsCutPieces, writer == mine, _stored.count == offset { _stored.append(piece) }
             return _stored.count
         }
+        if end == lock.withLock({ _length }) { Thread.sleep(forTimeInterval: lastAnswer) }
         return answer(connection, 204, ["Upload-Offset": String(end)])
     }
 
