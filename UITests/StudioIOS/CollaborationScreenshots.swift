@@ -205,9 +205,10 @@ private struct CollaborationFrames {
         #endif
     }
 
-    /// A phone's form has not built a row that lies under its lower edge: this brings it in. Nothing moves where it is there.
+    /// A phone's form has not built a row that lies under its lower edge: this brings it in. Nothing moves where it is in view.
     func build(_ app: XCUIApplication, _ identifier: String) {
-        if !element(app, identifier).waitForExistence(timeout: 8) { reveal(app, identifier) }
+        _ = element(app, identifier).waitForExistence(timeout: 8)
+        if !element(app, identifier).exists || !isInView(app, identifier) { reveal(app, identifier) }
     }
 
     /// Scrolls the page down until the control is there and can be pressed; a form builds its rows as they come.

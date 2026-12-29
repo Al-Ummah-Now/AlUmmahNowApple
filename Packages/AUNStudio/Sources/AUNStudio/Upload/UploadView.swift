@@ -76,8 +76,10 @@ struct UploadView: View {
                         if needed { scroll.scrollTo(Self.gateRow, anchor: .top) }
                     }
                 }
+                .scrollsToCollaborators()
                 if twoColumns {
                     Form { setForAll }.formStyle(.grouped).scrollContentBackground(.hidden)
+                        .scrollsToCollaborators()
                         .frame(width: min(520, proxy.size.width * 0.45))
                 }
             }
