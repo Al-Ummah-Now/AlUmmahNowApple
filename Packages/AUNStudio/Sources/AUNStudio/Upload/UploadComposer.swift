@@ -141,8 +141,9 @@ public final class UploadComposer {
         }
     }
 
+    /// The time offered first: a full hour, 30 to 90 minutes ahead, so there is time left to save it.
     public static func earliestSchedule(from now: Date = Date()) -> Date {
-        let start = now.addingTimeInterval(60 * 60)
+        let start = now.addingTimeInterval(90 * 60)
         let hour = Calendar.current.dateInterval(of: .hour, for: start)?.start ?? start
         return hour
     }

@@ -96,6 +96,15 @@ struct UploadPublishTimeTests {
         #expect(await service.invited.isEmpty)
     }
 
+    /// Also when the form is opened just before a full hour.
+    @Test(arguments: [0, 20, 29, 30, 31, 55, 59]) func theOfferedTimeIsNeverTooClose(_ minute: Int) throws {
+        let hour = try #require(Calendar.current.dateInterval(of: .hour, for: Date())).start
+        let now = hour.addingTimeInterval(Double(minute) * 60 + 30)
+        let offered = UploadComposer.earliestSchedule(from: now)
+        #expect((30 * 60...90 * 60).contains(offered.timeIntervalSince(now)))
+        #expect(Calendar.current.component(.minute, from: offered) == 0)
+    }
+
     @Test func aNewTimeIsSetFromTheRow() async throws {
         let service = CollaborationsStub()
         await service.onSchedule([Self.refused, { throw CoreError.offline }, Self.refused])
