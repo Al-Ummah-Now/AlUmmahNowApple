@@ -96,16 +96,19 @@ public struct FanousMenuButton: View {
         @Environment(\.fanousMenuChoice) private var choice
     #endif
     private let title: String
+    private let detail: String?
     private let symbol: String?
     private let isSelected: Bool
     private let role: ButtonRole?
     private let action: @MainActor () -> Void
 
+    /// `detail` is what is chosen now, for a row that leads to a choice.
     public init(
-        _ title: String, symbol: String? = nil, isSelected: Bool = false, role: ButtonRole? = nil,
+        _ title: String, detail: String? = nil, symbol: String? = nil, isSelected: Bool = false, role: ButtonRole? = nil,
         action: @escaping @MainActor () -> Void
     ) {
         self.title = title
+        self.detail = detail
         self.symbol = isSelected ? "checkmark" : symbol
         self.isSelected = isSelected
         self.role = role
@@ -117,13 +120,14 @@ public struct FanousMenuButton: View {
             Button(role: role) {
                 choice { _ in action() }
             } label: {
-                SettingsPopoverRow(title, symbol: symbol)
+                SettingsPopoverRow(title, detail: detail, symbol: symbol)
                     .foregroundStyle(role == .destructive ? Fanous.errorText : Fanous.textPrimary)
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityHint(role == .destructive ? l10n("menu.destructive.hint") : "")
         #else
+            let title = detail.map { "\(title): \($0)" } ?? title
             Button(role: role, action: action) {
                 if let symbol { Label(title, systemImage: symbol) } else { Text(title) }
             }

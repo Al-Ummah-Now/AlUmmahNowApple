@@ -25,7 +25,7 @@ public struct StudioRootView: View {
             switch session.phase {
             case .loading: ThemeLoader().frame(maxWidth: .infinity, maxHeight: .infinity).fanousPage()
             case .signedOut: SignInView(session: session)
-            case .signedIn: StudioShell(session: session).teamSheets(session: session)
+            case .signedIn: StudioShell(session: session).teamSheets(session: session).themeAndLanguageSheet()
             }
         }
         .passkeyDialog(session: session)
