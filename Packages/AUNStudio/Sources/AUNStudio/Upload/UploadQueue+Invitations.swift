@@ -4,20 +4,28 @@ import Foundation
 
 extension UploadQueue {
     /// Invites the channels picked on the form, once the video exists. The upload is done whatever comes of it: the row
-    /// says what did not work and offers it again.
+    /// says what did not work and offers it again. A save replaces the whole list, so the channels on it by then stay as
+    /// they are: named on the website meanwhile, or invited by a try whose answer was lost.
     func inviteCollaborators(_ id: UUID, videoID: String?) async {
         guard let job = job(id), let videoID, job.reuploadVideoID == nil, !job.settings.collaborators.isEmpty,
             job.invitations == nil, let service = studio as? any CollaborationsServicing
         else { return }
         let picked = job.settings.collaborators
-        let wanted = picked.map { CollaboratorChange(channelId: $0.channel.id, analytics: $0.analytics) }
         // A video that has just arrived may not be in the server's index yet.
         for attempt in 0..<Self.invitationAttempts {
             do {
                 if attempt > 0 { try await Task.sleep(for: invitationDelay * attempt) }
                 let list = try await service.collaborators(of: .video(videoID), accountID: job.accountID)
+                let open = list.collaborators.filter(\.state.isOpen)
+                    .map { CollaboratorChange(channelId: $0.channel.id, analytics: $0.analytics) }
+                let missing = picked.filter { pick in !open.contains { $0.channelId == pick.channel.id } }
+                    .map { CollaboratorChange(channelId: $0.channel.id, analytics: $0.analytics) }
+                guard !missing.isEmpty else {
+                    update(id) { $0.invitations = .sent(refused: []) }
+                    return
+                }
                 let answer = try await service.saveCollaborators(
-                    wanted, revision: list.revision, of: .video(videoID), accountID: job.accountID)
+                    open + missing, revision: list.revision, of: .video(videoID), accountID: job.accountID)
                 let refused = Set((answer.refused ?? []).map(\.channelId))
                 update(id) {
                     $0.invitations = .sent(refused: picked.map(\.channel).filter { refused.contains($0.id) })
