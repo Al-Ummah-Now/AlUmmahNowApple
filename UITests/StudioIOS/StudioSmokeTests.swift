@@ -186,8 +186,9 @@ final class StudioSignInTests: XCTestCase {
             app.buttons["upload-resume-0"].exists,
             "Resume must stay hidden while the job is paused under the open Creator Terms gate")
         XCTAssertTrue(app.buttons["upload-remove-0"].exists)
-        XCTAssertTrue(
-            app.staticTexts["Waiting for Creator Terms agreement"].waitForExistence(timeout: 5),
+        XCTAssertEqual(
+            app.descendants(matching: .any)["upload-state-0"].firstMatch.value as? String,
+            "Agree to the Creator Terms to start this upload.",
             "Paused row under the gate must explain it waits for Creator Terms agreement")
         for _ in 0..<4 where !toggle.isHittable {
             app.swipeDown()
