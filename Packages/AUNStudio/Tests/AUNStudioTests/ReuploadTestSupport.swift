@@ -13,9 +13,9 @@ actor ReuploadStudio: StudioServicing {
     func setHoldReport(_ held: Bool) { holdReport = held }
     var completed = false
     func markCompleted() { completed = true }
-    let earlier: (id: String, size: Int64)?
+    let earlier: (id: String, size: Int64?)?
 
-    init(earlier: (id: String, size: Int64)? = nil) { self.earlier = earlier }
+    init(earlier: (id: String, size: Int64?)? = nil) { self.earlier = earlier }
 
     func channels() async throws -> [StudioChannel] { FixtureStudioService.channels }
     func playlists(channelID: String) async throws -> [StudioPlaylist] { [] }

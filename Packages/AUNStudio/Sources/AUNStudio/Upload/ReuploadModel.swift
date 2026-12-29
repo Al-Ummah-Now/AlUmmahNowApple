@@ -106,6 +106,7 @@ public final class ReuploadModel {
             title: title.isEmpty ? video.displayTitle(language) : title, settings: settings, channelID: channelID,
             accountID: accountID)
         job.reuploadVideoID = video.id
+        job.reuploadFileName = video.originalFilename
         queue.enqueue([job])
         jobID = job.id
         // The queue owns the copy now.

@@ -111,6 +111,7 @@ extension UploadQueue {
     @discardableResult
     func removeJobs(of accountID: String) -> Bool {
         guard (try? store.read()) != nil else { return false }
+        files.forget(account: accountID)
         let protected = Set((jobs.filter { $0.accountID != accountID } + removingJobs.values).map { $0.file.standardizedFileURL })
         let readers = Set(jobs.filter { tasks[$0.id] != nil || preEncodeTasks[$0.id] != nil }.map { $0.file.standardizedFileURL })
         var clean = true

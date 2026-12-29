@@ -25,24 +25,31 @@ extension UploadQueue {
     /// Whether the server was seen to keep the bytes of a piece that was cut.
     var serverKeepsPieces: Bool { defaults.bool(forKey: Self.keepsKey) }
 
+    /// Which file each upload on the server is of.
+    var files: UploadFileMemory { UploadFileMemory(defaults: defaults) }
+
     /// The TUS upload URL and how much the server has: the saved upload, the reused one, or a new one.
     private func locate(_ id: UUID, endpoint: URL, headers: [String: String], canRefresh: Bool = true) async throws -> (
         URL, Int64
     ) {
         guard let job = job(id), let ticket = job.ticket else { throw CancellationError() }
         if job.asksSession != true {
-            guard let known = try job.uploadURL ?? Self.earlierUpload(ticket, of: job, at: endpoint) else {
+            guard let known = try job.uploadURL ?? earlierUpload(ticket, of: job, at: endpoint) else {
                 return try await create(id, endpoint: endpoint, headers: headers, canRefresh: canRefresh)
             }
-            if let offset = try await offset(of: known, headers: headers) { return (known, offset) }
+            if let offset = try await offset(of: known, headers: headers) {
+                files.keep(job.fileHash, of: known.lastPathComponent, account: job.accountID)
+                return (known, offset)
+            }
             try checkHeld(id)
         }
         // The session ended, or the server closed the upload: ask for a new session. Its upload may still be there.
         let fresh = try await reopen(id, videoID: ticket.videoID)
-        if let again = try Self.earlierUpload(fresh, of: job, at: endpoint),
+        if let again = try earlierUpload(fresh, of: job, at: endpoint),
             let offset = try await offset(of: again, headers: headers)
         {
             update(id) { $0.uploadURL = again }
+            files.keep(job.fileHash, of: again.lastPathComponent, account: job.accountID)
             return (again, offset)
         }
         return try await create(id, endpoint: endpoint, headers: headers, canRefresh: canRefresh)
@@ -61,11 +68,18 @@ extension UploadQueue {
         }
     }
 
-    private static func earlierUpload(_ ticket: UploadTicket, of job: UploadJob, at endpoint: URL) throws -> URL? {
+    /// The upload the server still has, when it holds this same file: the bytes of two files never go into one upload.
+    private func earlierUpload(_ ticket: UploadTicket, of job: UploadJob, at endpoint: URL) throws -> URL? {
         guard job.startsOver != true, let id = ticket.tusUploadID else { return nil }
         guard SafeInput.isSafePathSegment(id) else { throw CoreError.invalid("tusUploadId") }
-        // Another size is another file, which starts a new upload.
-        guard ticket.tusUploadFileSize.map({ $0 == job.fileSize }) ?? true else { return nil }
+        let size = ticket.tusUploadFileSize
+        guard size == job.fileSize || (size == nil && job.reuploadVideoID == nil) else { return nil }
+        if let hash = files.hash(of: id) {
+            guard hash == job.fileHash else { return nil }
+        } else if job.reuploadVideoID != nil {
+            // Sent from another device, or before hashes were kept: only its size and name can tell.
+            guard job.reuploadFileName == job.fileName else { return nil }
+        }
         return endpoint.appending(path: id)
     }
 
@@ -106,6 +120,7 @@ extension UploadQueue {
             let created = try await guardedByStall(limit: stallLimit) {
                 try await transfer.create(endpoint: endpoint, headers: headers, size: size, metadata: metadata)
             }
+            files.keep(job.fileHash, of: created.lastPathComponent, account: job.accountID)
             update(id) {
                 $0.uploadURL = created
                 $0.startsOver = nil

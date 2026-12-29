@@ -95,18 +95,6 @@ struct ReuploadFlowTests {
         #expect(transfer.log.contains("create:v1"))
     }
 
-    @Test func anEarlierUploadOfTheSameSizeIsContinued() async throws {
-        let studio = ReuploadStudio(earlier: ("old", 1000))
-        let transfer = RecordingTransfer()
-        let queue = queue(studio, transfer)
-        let model = ReuploadModel(video: reuploadVideo("x"), channelID: "c1", accountID: "a1", language: .en, queue: queue)
-        model.picked(PickedVideo.make(file: try file(), ownsFile: false))
-        model.upload(language: .en)
-        try await settle(queue)
-        #expect(transfer.log.first == "offset:old")
-        #expect(!transfer.log.contains { $0.hasPrefix("create") })
-    }
-
     @Test func retryReopensAfterReportingFailure() async throws {
         let studio = ReuploadStudio()
         let queue = queue(studio)
@@ -160,6 +148,7 @@ struct ReuploadFlowTests {
             batchID: UUID(), index: 0, file: url, ownsFile: true, fileSize: 1000,
             mimeType: "video/mp4", title: "Friday khutbah", settings: UploadSettings(), channelID: "c1", accountID: "a1")
         job.reuploadVideoID = "v1"
+        job.reuploadFileName = url.lastPathComponent
         return job
     }
 
