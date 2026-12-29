@@ -78,6 +78,10 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
     /// The server has the upload of another file, and this one has none of its own yet: what the server still has is not gone
     /// on with, whatever its size.
     var startsOver: Bool?
+    /// The publish time passed before the video was there: it is private until a new one is chosen.
+    var timePassed: Bool?
+    /// The new one, in place of the form's.
+    var publishAt: Date?
 
     public init(
         batchID: UUID, index: Int, file: URL, bookmark: Data? = nil, ownsFile: Bool, fileSize: Int64, mimeType: String,
@@ -109,7 +113,10 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
     /// `fraction` in whole percents, rounded down: 100% is a promise.
     public var savedFraction: Double { (fraction * 100).rounded(.down) / 100 }
     public var isActive: Bool { [.preparing, .uploading, .finishing].contains(state) }
-    public var scheduleDate: Date? { settings.scheduleDate(at: index) }
+    public var scheduleDate: Date? { publishAt ?? settings.scheduleDate(at: index) }
+    var needsPublishTime: Bool { timePassed == true }
+    /// Uploaded, and nothing left to do for the person.
+    var isFinished: Bool { state == .done && !needsPublishTime }
 
     // swiftlint:disable display_format
     /// Upload position within the batch, so playlists keep the batch's order.

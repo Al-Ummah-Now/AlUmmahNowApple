@@ -339,6 +339,7 @@ public final class UploadQueue {
         termsResumes[id] = nil
         line.forget(id)
         notices?.forget(id)
+        if let done = self.job(id), done.needsPublishTime { notices?.needsPublishTime(done) }
         deleteUnreferencedCopy(job, excluding: job.id)
     }
 
@@ -501,20 +502,6 @@ extension UploadQueue {
         }
         kick()
         return ready.count == paused.count
-    }
-
-    /// The publish time, when the batch is scheduled (once).
-    func publish(_ id: UUID, videoID: String?) async throws {
-        guard let job = job(id), let videoID, let date = job.scheduleDate, !job.scheduled else { return }
-        try checkHeld(id)
-        do {
-            try await studio.schedule(
-                videoID: videoID, at: date, timeZone: .current, channelID: job.channelID, accountID: job.accountID)
-        } catch let error as CoreError where Refusal.publishIsSet.contains(error.refusal?.code ?? "") {
-            // An earlier try arrived and its answer did not, or it was set on the website: what is there now stays.
-            AUNLog.studio.info("Upload \(id, privacy: .public): its publishing is set already: \(error)")
-        }
-        update(id) { $0.scheduled = true }
     }
 
     func handleRunFailure(_ error: Error, for job: UploadJob) {

@@ -32,7 +32,7 @@ struct UploadQueueSection: View {
                 HStack {
                     FormHeader(l10n("studio.upload.queue"))
                     Spacer()
-                    if jobs.contains(where: { $0.state == .done }) {
+                    if jobs.contains(where: \.isFinished) {
                         Button(l10n("studio.upload.clearDone")) { queue.clearFinished(for: accountID) }
                             .buttonStyle(.borderless)
                             .accessibilityIdentifier("upload-clear-done")
