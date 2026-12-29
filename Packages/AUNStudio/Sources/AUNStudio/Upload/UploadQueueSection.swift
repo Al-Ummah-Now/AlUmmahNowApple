@@ -49,7 +49,7 @@ struct UploadQueueSection: View {
     /// "Pause new uploads" ⇄ "Resume uploads", and "Pause everything now" (the same controls as web and desktop Studio).
     @ViewBuilder private func holdControls(_ queue: UploadQueue, accountID: String) -> some View {
         let hold = queue.uploadHold(for: accountID)
-        HStack(spacing: FanousScale.spacingSm) {
+        HStack(spacing: FanousScale.spacingLg) {
             if hold == .off {
                 Button(l10n("studio.upload.pauseNew"), systemImage: "pause.circle") { queue.pauseNewUploads(for: accountID) }
                     .help(l10n("studio.upload.pauseNew.help"))
