@@ -14,8 +14,15 @@ actor ReuploadStudio: StudioServicing {
     var completed = false
     func markCompleted() { completed = true }
     let earlier: (id: String, size: Int64?)?
+    private let name: String?
+    private let hash: String?
 
-    init(earlier: (id: String, size: Int64?)? = nil) { self.earlier = earlier }
+    /// `name` and `hash`: what the server says of the earlier upload's file.
+    init(earlier: (id: String, size: Int64?)? = nil, name: String? = "khutbah.mp4", hash: String? = nil) {
+        self.earlier = earlier
+        self.name = name
+        self.hash = hash
+    }
 
     func channels() async throws -> [StudioChannel] { FixtureStudioService.channels }
     func playlists(channelID: String) async throws -> [StudioPlaylist] { [] }
@@ -26,9 +33,13 @@ actor ReuploadStudio: StudioServicing {
     func resumeUpload(videoID: String, channelID: String) async throws -> UploadTicket {
         calls.append("resume:\(videoID)")
         if completed { throw UploadAlreadyCompleted() }
-        return UploadTicket(
+        var ticket = UploadTicket(
             videoID: videoID, tusSessionID: "s2", chunkSize: 1 << 20, tusUploadID: earlier?.id,
             tusUploadFileSize: earlier?.size)
+        guard earlier != nil else { return ticket }
+        ticket.tusUploadFileName = name
+        ticket.tusUploadFileHash = hash
+        return ticket
     }
     func reportUploadFailure(videoID: String, reason: String, channelID: String, accountID: String?) async throws {
         reportReasons.append(reason)

@@ -56,9 +56,14 @@ actor LineStudio: StudioServicing {
     func resumeUpload(videoID: String, channelID: String) async throws -> UploadTicket {
         try answer("resume")
         let earlier = server?.latest
-        return UploadTicket(
+        var ticket = UploadTicket(
             videoID: videoID, tusSessionID: "s2", chunkSize: recommended, tusUploadID: earlier?.url.lastPathComponent,
             tusUploadFileSize: earlier?.size)
+        if server?.namesFiles == true {
+            ticket.tusUploadFileName = server?.metadata["filename"]
+            ticket.tusUploadFileHash = server?.metadata["filehash"]
+        }
+        return ticket
     }
     func completeUpload(videoID: String, fileSize: Int64, channelID: String) async throws { try answer("complete") }
     func tusEndpoint() async throws -> (url: URL, headers: [String: String]) {
@@ -119,6 +124,10 @@ final class ScriptedTransfer: TUSTransferring, @unchecked Sendable {
     private var lastPieces: Set<URL> = []
     private var _latest: (url: URL, size: Int64)?
     private var _refused = 0
+    private var _metadata: [String: String] = [:]
+    /// What came with the upload made last. A server that `namesFiles` says it when asked for the upload.
+    var metadata: [String: String] { lock.withLock { _metadata } }
+    var namesFiles = false
     /// Making a new upload fails while this is set.
     var refusesCreate = false
     /// How many were refused.
@@ -157,6 +166,7 @@ final class ScriptedTransfer: TUSTransferring, @unchecked Sendable {
             _creates += 1
             let url = endpoint.appending(path: "upload-\(_creates)")
             _latest = (url, size)
+            _metadata = metadata
             return url
         }
     }

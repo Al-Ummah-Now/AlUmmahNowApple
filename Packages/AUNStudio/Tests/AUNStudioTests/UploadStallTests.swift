@@ -3,30 +3,56 @@ import Testing
 
 @testable import AUNStudio
 
+@Suite(.timeLimit(.minutes(1)))
 struct UploadStallTests {
     @Test func returnsTheResultOfAnOperationThatFinishes() async throws {
         let value = try await guardedByStall(limit: .seconds(5)) { 41 + 1 }
         #expect(value == 42)
     }
 
+    /// A clock that moves only when it is asked, `step` each time: how fast the machine is makes no difference
+    private func steps(of step: Duration) -> UploadActivity {
+        let time = ManualTime()
+        return UploadActivity(now: {
+            time.advance(step)
+            return time.now
+        })
+    }
+
+    /// Never ends by itself, and does not notice that it is cancelled, as a call into Core
+    private struct Endless: Sendable {
+        private let task: Task<Void, Never>
+        private let end: AsyncStream<Void>.Continuation
+        init() {
+            let (gate, end) = AsyncStream<Void>.makeStream()
+            self.end = end
+            task = Task { for await _ in gate {} }
+        }
+        func run() async -> Int {
+            await task.value
+            return 1
+        }
+        func finish() { end.finish() }
+    }
+
     @Test func throwsStalledWhenNothingShowsLifeForTheLimit() async throws {
-        let started = ContinuousClock.now
         await #expect(throws: UploadStalled.self) {
-            try await guardedByStall(limit: .milliseconds(120)) { () -> Int in
-                try await Task.sleep(for: .seconds(30))
-                return 1
+            try await guardedByStall(limit: .milliseconds(120), activity: steps(of: .milliseconds(30)), tick: .milliseconds(1)) {
+                () -> Int in
+                while true { try await Task.sleep(for: .seconds(60)) }
             }
         }
-        #expect(ContinuousClock.now - started < .seconds(5))
     }
 
     @Test func anOperationThatKeepsTouchingItsActivityIsNeverStalled() async throws {
-        let activity = UploadActivity()
-        // Longer than the limit in all, with room for a runner whose timers are late
-        let value = try await guardedByStall(limit: .seconds(1), activity: activity) { () -> Int in
+        let time = ManualTime()
+        let activity = UploadActivity(now: { time.now })
+        let value = try await guardedByStall(limit: .milliseconds(120), activity: activity, tick: .milliseconds(1)) {
+            () -> Int in
             for _ in 0..<15 {
-                try await Task.sleep(for: .milliseconds(100))
+                time.advance(.milliseconds(100))
                 activity.touch()
+                try await Task.sleep(for: .milliseconds(5))
             }
             return 7
         }
@@ -34,15 +60,14 @@ struct UploadStallTests {
     }
 
     @Test func anOperationThatIgnoresCancellationIsStillAbandonedAtTheLimit() async throws {
-        // A call into Core cannot be cancelled: the caller must not wait for it
-        let started = ContinuousClock.now
+        // The caller must not wait for it: it goes on until the test ends it
+        let endless = Endless()
+        defer { endless.finish() }
         await #expect(throws: UploadStalled.self) {
-            try await guardedByStall(limit: .milliseconds(120)) { () -> Int in
-                await Task { try? await Task.sleep(for: .seconds(3)) }.value
-                return 1
+            try await guardedByStall(limit: .milliseconds(120), activity: steps(of: .milliseconds(30)), tick: .milliseconds(1)) {
+                await endless.run()
             }
         }
-        #expect(ContinuousClock.now - started < .seconds(2))
     }
 
     @Test func cancellingTheCallerCancelsTheOperationAndThrowsCancellation() async throws {
@@ -87,20 +112,13 @@ struct UploadStallTests {
     }
 
     @Test func ticksThatAlwaysComeLateDoNotHideAStall() async throws {
-        // Each tick comes many steps late, as on a busy device: that is no suspension, and the window goes on
-        let time = ManualTime()
-        let activity = UploadActivity(now: { time.now })
-        let ticker = Task {
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(5))
-                time.advance(.milliseconds(100))
-            }
-        }
-        defer { ticker.cancel() }
+        // Each tick of 10 ms comes after 100 ms, as on a busy device: that is no suspension, and the window goes on
+        let endless = Endless()
+        defer { endless.finish() }
         await #expect(throws: UploadStalled.self) {
-            try await guardedByStall(limit: .milliseconds(900), activity: activity, tick: .milliseconds(10)) { () -> Int in
-                try await Task.sleep(for: .seconds(5))
-                return 1
+            try await guardedByStall(limit: .milliseconds(900), activity: steps(of: .milliseconds(100)), tick: .milliseconds(10))
+            {
+                await endless.run()
             }
         }
     }

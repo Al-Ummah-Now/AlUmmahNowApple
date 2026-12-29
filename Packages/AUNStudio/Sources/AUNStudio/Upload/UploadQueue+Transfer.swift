@@ -34,22 +34,22 @@ extension UploadQueue {
     ) {
         guard let job = job(id), let ticket = job.ticket else { throw CancellationError() }
         if job.asksSession != true {
-            guard let known = try job.uploadURL ?? earlierUpload(ticket, of: job, at: endpoint) else {
+            // The server found the video of an initiate by this file's own fingerprint.
+            let isFound = job.reuploadVideoID == nil
+            guard let known = try job.uploadURL ?? earlierUpload(ticket, of: job, at: endpoint, isFound: isFound) else {
                 return try await create(id, endpoint: endpoint, headers: headers, canRefresh: canRefresh)
             }
             if let offset = try await offset(of: known, headers: headers) {
-                files.keep(job.fileHash, of: known.lastPathComponent, account: job.accountID)
+                files.keep(job.uploadedFile, of: known.lastPathComponent, account: job.accountID)
                 return (known, offset)
             }
             try checkHeld(id)
         }
         // The session ended, or the server closed the upload: ask for a new session. Its upload may still be there.
-        let fresh = try await reopen(id, videoID: ticket.videoID)
-        if let again = try earlierUpload(fresh, of: job, at: endpoint),
+        if let again = try await reopen(id, videoID: ticket.videoID, endpoint: endpoint),
             let offset = try await offset(of: again, headers: headers)
         {
-            update(id) { $0.uploadURL = again }
-            files.keep(job.fileHash, of: again.lastPathComponent, account: job.accountID)
+            files.keep(job.uploadedFile, of: again.lastPathComponent, account: job.accountID)
             return (again, offset)
         }
         return try await create(id, endpoint: endpoint, headers: headers, canRefresh: canRefresh)
@@ -68,22 +68,25 @@ extension UploadQueue {
         }
     }
 
-    /// The upload the server still has, when it holds this same file: the bytes of two files never go into one upload.
-    private func earlierUpload(_ ticket: UploadTicket, of job: UploadJob, at endpoint: URL) throws -> URL? {
+    /// The upload the server still has, when it is of this same file: the bytes of two files never go into one upload.
+    private func earlierUpload(_ ticket: UploadTicket, of job: UploadJob, at endpoint: URL, isFound: Bool) throws -> URL? {
         guard job.startsOver != true, let id = ticket.tusUploadID else { return nil }
         guard SafeInput.isSafePathSegment(id) else { throw CoreError.invalid("tusUploadId") }
-        guard holds(id, size: ticket.tusUploadFileSize, theFileOf: job) else {
-            if job.reuploadVideoID != nil { update(job.id) { $0.startsOver = true } }
+        guard Self.isSame(job.uploadedFile, as: ticket, kept: files.file(of: id), isFound: isFound) else {
+            update(job.id) { $0.startsOver = true }
             return nil
         }
         return endpoint.appending(path: id)
     }
 
-    private func holds(_ upload: String, size: Int64?, theFileOf job: UploadJob) -> Bool {
-        guard size == job.fileSize || (size == nil && job.reuploadVideoID == nil) else { return false }
-        if let hash = files.hash(of: upload) { return hash == job.fileHash }
-        // Sent from another device, or before hashes were kept: only its size and name can tell.
-        return job.reuploadVideoID == nil || job.reuploadFileName == job.fileName
+    /// The website's rule (`same-upload.ts`): the size, then the content where both hashes are known, else the name. What
+    /// the server says comes before what this device `kept`. Nothing known is not the same, unless the server found the
+    /// upload by this file's fingerprint and keeps no names.
+    static func isSame(_ file: UploadedFile, as ticket: UploadTicket, kept: UploadedFile?, isFound: Bool) -> Bool {
+        guard [ticket.tusUploadFileSize, kept?.size].allSatisfy({ $0 == nil || $0 == file.size }) else { return false }
+        if let hash = file.hash, let known = ticket.tusUploadFileHash ?? kept?.hash { return hash == known }
+        let isNamed = ticket.tusUploadFileName != nil || ticket.tusUploadFileHash != nil
+        return isFound && !isNamed || (ticket.tusUploadFileName ?? kept?.name) == file.name
     }
 
     /// What the server has, or nil when it does not know the upload.
@@ -99,7 +102,8 @@ extension UploadQueue {
         }
     }
 
-    private func reopen(_ id: UUID, videoID: String) async throws -> UploadTicket {
+    /// Asks for a new session. Returns where the upload goes on, or nil when it needs a new one.
+    private func reopen(_ id: UUID, videoID: String, endpoint: URL) async throws -> URL? {
         guard let job = job(id) else { throw CancellationError() }
         let fresh = try await studio.resumeUpload(videoID: videoID, channelID: job.channelID, accountID: job.accountID)
         update(id) {
@@ -108,22 +112,27 @@ extension UploadQueue {
             $0.uploadURL = nil
         }
         setFinishBy(id, fresh.finishBy)
-        return fresh
+        // The upload this job had all along is its own; one the server names besides has to be of the same file.
+        let own = job.uploadURL.flatMap { $0.lastPathComponent == fresh.tusUploadID ? $0 : nil }
+        let again = try own ?? earlierUpload(fresh, of: job, at: endpoint, isFound: false)
+        update(id) { $0.uploadURL = again }
+        return again
     }
 
     private func create(_ id: UUID, endpoint: URL, headers: [String: String], canRefresh: Bool) async throws -> (URL, Int64) {
         guard let job = job(id), let ticket = job.ticket else { throw CancellationError() }
         let transfer = self.transfer
         let size = job.fileSize
-        let metadata = [
-            "tusSessionId": ticket.tusSessionID, "videoId": ticket.videoID, "filename": job.fileName,
+        var metadata = [
+            "tusSessionId": ticket.tusSessionID, "videoId": ticket.videoID, "filename": job.sentName,
             "filetype": job.mimeType,
         ]
+        metadata["filehash"] = job.fileHash
         do {
-            let created = try await guardedByStall(limit: stallLimit) {
+            let created = try await guardedByStall(limit: stallLimit) { [metadata] in
                 try await transfer.create(endpoint: endpoint, headers: headers, size: size, metadata: metadata)
             }
-            files.keep(job.fileHash, of: created.lastPathComponent, account: job.accountID)
+            files.keep(job.uploadedFile, of: created.lastPathComponent, account: job.accountID)
             update(id) {
                 $0.uploadURL = created
                 $0.startsOver = nil
@@ -133,7 +142,7 @@ extension UploadQueue {
             // A session made a moment ago may not be known everywhere yet: later, not never.
             guard canRefresh else { throw CoreError.http(status: 503) }
             try checkHeld(id)
-            _ = try await reopen(id, videoID: ticket.videoID)
+            _ = try await reopen(id, videoID: ticket.videoID, endpoint: endpoint)
             return try await locate(id, endpoint: endpoint, headers: headers, canRefresh: false)
         }
     }
