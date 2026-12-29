@@ -11,6 +11,16 @@ struct VideoCardContent: View {
     var lifted = false
     /// Off where the page puts its own meta line under the card (Up next, whose channel name is a link).
     var showsMeta = true
+    /// On Apple TV, the live cards' text size, for a row that mixes the two kinds.
+    var matchesLiveCards = false
+
+    private func role(_ base: FanousTextRole) -> FanousTextRole {
+        #if os(tvOS)
+            matchesLiveCards ? .tvBody : base
+        #else
+            base
+        #endif
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -23,17 +33,17 @@ struct VideoCardContent: View {
             VStack(alignment: .leading, spacing: 3) {
                 if dynamicTypeSize.isAccessibilitySize {
                     Text(video.displayTitle(l10n.language))
-                        .fanousFont(.label)
+                        .fanousFont(role(.label))
                         .fontWeight(.semibold)
                         .foregroundStyle(Fanous.part(\.cardVideoTitle))
                         .multilineTextAlignment(.leading)
                 } else {
                     Text(video.displayTitle(l10n.language))
-                        .fanousFont(.label)
+                        .fanousFont(role(.label))
                         .fontWeight(.semibold)
                         .foregroundStyle(Fanous.part(\.cardVideoTitle))
                         .multilineTextAlignment(.leading)
-                        .fanousLineBox(.label, lines: 2)
+                        .fanousLineBox(role(.label), lines: 2)
                 }
                 if showsMeta { metadata }
             }
@@ -55,7 +65,7 @@ struct VideoCardContent: View {
         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
-        .fanousFont(.caption)
+        .fanousFont(role(.caption))
         .foregroundStyle(Fanous.part(\.cardVideoMeta))
     }
 }

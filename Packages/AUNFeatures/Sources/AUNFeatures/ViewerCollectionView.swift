@@ -526,7 +526,8 @@ extension ViewerCollectionView {
         ViewerPosterGrid {
             ForEach(items) { item in
                 switch item {
-                case .video(let entry): ViewerPosterButton(video: entry.video) { openVideo(entry.id) }
+                case .video(let entry):
+                    ViewerPosterButton(video: entry.video, matchesLiveCards: true) { openVideo(entry.id) }
                 case .stream(let stream): LiveStreamButton(stream: stream, showsChannel: true) { openLive(stream) }
                 }
             }
