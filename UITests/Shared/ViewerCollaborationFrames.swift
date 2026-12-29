@@ -64,9 +64,9 @@ enum ViewerCollaborationFrames {
         frames.launch(["-AUNOpenVideo", id, "-AUNWatchWindowHeight", "800"] + extra)
     }
 
-    private static func openList(_ app: XCUIApplication) {
+    private static func openList(_ app: XCUIApplication, paused: Bool = false) {
         #if os(tvOS)
-            openFromPlayer(app)
+            openFromPlayer(app, paused: paused)
         #else
             reveal(app, "watch-credit-open")
             press(app, "watch-credit-open")
@@ -88,7 +88,7 @@ enum ViewerCollaborationFrames {
             waitFor(app, "watch-credit-subscribe")
             frames.shoot(app, 1, "watch")
         #endif
-        openList(app)
+        openList(app, paused: true)
         waitFor(app, "credited-subscribe-fixture-hadith-families")
         frames.shoot(app, 2, "list")
         guard frames.theme == "dark" else { return app.terminate() }
@@ -261,15 +261,18 @@ enum ViewerCollaborationFrames {
             if forPicture { XCUIRemote.shared.press(.playPause) }
         }
 
-        private static func openFromPlayer(_ app: XCUIApplication) {
-            showBar(app)
+        /// A playing video puts its bar away while a slow machine still moves the focus: the video is paused first.
+        private static func openFromPlayer(_ app: XCUIApplication, paused: Bool) {
             let credit = app.cells["watch-credit-open"]
-            XCTAssertTrue(credit.waitForExistence(timeout: 20), app.debugDescription)
-            for _ in 0..<2 where !credit.hasFocus { XCUIRemote.shared.press(.up) }
-            for _ in 0..<6 where !credit.hasFocus { XCUIRemote.shared.press(.left) }
-            for _ in 0..<8 where !credit.hasFocus { XCUIRemote.shared.press(.right) }
-            XCTAssertTrue(credit.hasFocus, app.debugDescription)
-            XCUIRemote.shared.press(.select)
+            for round in 0..<3 {
+                showBar(app, forPicture: !paused && round == 0)
+                XCTAssertTrue(credit.waitForExistence(timeout: 20), app.debugDescription)
+                for _ in 0..<2 where !(credit.exists && credit.hasFocus) { XCUIRemote.shared.press(.up) }
+                for _ in 0..<6 where !(credit.exists && credit.hasFocus) { XCUIRemote.shared.press(.left) }
+                for _ in 0..<8 where !(credit.exists && credit.hasFocus) { XCUIRemote.shared.press(.right) }
+                if credit.exists, credit.hasFocus { return XCUIRemote.shared.press(.select) }
+            }
+            XCTFail("watch-credit-open has no focus\n\(app.debugDescription)")
         }
     #endif
 }

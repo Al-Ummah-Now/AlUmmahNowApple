@@ -49,7 +49,11 @@ extension StoreScreenshots {
     private func openVideo(_ frames: CollaborationFrames, _ app: XCUIApplication) {
         #if os(macOS)
             frames.wait(app, "content-card-fixture-content-1")
-            frames.element(app, "content-card-fixture-content-1").doubleClick()
+            // A window still drawing its cards can miss the click
+            for _ in 0..<4 where !frames.element(app, "edit-title").exists {
+                frames.element(app, "content-card-fixture-content-1").doubleClick()
+                _ = frames.element(app, "edit-title").waitForExistence(timeout: 15)
+            }
             frames.wait(app, "edit-title")
         #else
             frames.press(app, "edit-fixture-content-1")
@@ -214,7 +218,13 @@ private struct CollaborationFrames {
     }
 
     func type(_ app: XCUIApplication, _ identifier: String, _ text: String) {
-        press(app, identifier)
-        element(app, identifier).typeText(text)
+        let field = element(app, identifier)
+        let focused = NSPredicate(format: "hasKeyboardFocus == true")
+        for _ in 0..<4 {
+            press(app, identifier)
+            let ready = XCTNSPredicateExpectation(predicate: focused, object: field)
+            if XCTWaiter.wait(for: [ready], timeout: 6) == .completed { break }
+        }
+        field.typeText(text)
     }
 }
