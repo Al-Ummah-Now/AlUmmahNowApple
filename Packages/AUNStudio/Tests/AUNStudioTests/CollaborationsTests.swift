@@ -302,6 +302,40 @@ struct CollaborationsTests {
         await queue.inviteAgain(id)
         #expect(queue.jobs.first?.invitations == .sent(refused: []))
     }
+
+    /// A save replaces the whole list: what is on it by then goes back with it, and nothing goes when nobody is missing.
+    @Test func aChannelAddedMeanwhileStaysAndASecondRunSendsNothing() async throws {
+        let service = CollaborationsStub(
+            list: .init(
+                revision: "r7",
+                collaborators: [
+                    .init(id: "1", channel: channel("w"), state: .accepted, analytics: true),
+                    .init(id: "2", channel: channel("x"), state: .waiting),
+                    .init(id: "3", channel: channel("z"), state: .declined),
+                ]))
+        await service.loseAnswers(1)
+        let (queue, _) = try await upload(service)
+        #expect(queue.jobs.first?.invitations == .sent(refused: []))
+        #expect(
+            await service.saves == [
+                .init(
+                    changes: [
+                        .init(channelId: "w", analytics: true), .init(channelId: "x", analytics: false),
+                        .init(channelId: "b", analytics: true),
+                    ], revision: "r7")
+            ])
+        #expect(await service.reads == 2)
+    }
+
+    @Test func aListSavedDuringTheInvitationIsReadAgain() async throws {
+        let service = CollaborationsStub()
+        await service.changeOnSave(
+            .init(revision: "r9", collaborators: [.init(id: "1", channel: channel("w"), state: .waiting)]))
+        let (queue, _) = try await upload(service)
+        #expect(queue.jobs.first?.invitations == .sent(refused: []))
+        #expect(await service.saves.map(\.revision) == ["r0", "r9"])
+        #expect(await service.saves.last?.changes.map(\.channelId) == ["w", "b", "x"])
+    }
 }
 
 /// The server's collaborations in memory: a save needs the revision it was read at.
@@ -321,6 +355,8 @@ private actor CollaborationsStub: StudioServicing, CollaborationsServicing {
     private var settings = CollaborationSettings(refusedChannels: [.init(id: "y", name: "Y")])
     private var error: CoreError?
     private var answerError: CoreError?
+    private var lostAnswers = 0
+    private var meanwhile: CollaboratorList?
 
     init(
         list: CollaboratorList = .init(revision: "r0"), rows: [Collaboration] = [], refuses: Set<String> = [],
@@ -332,6 +368,10 @@ private actor CollaborationsStub: StudioServicing, CollaborationsServicing {
     func fail(_ error: CoreError?) { self.error = error }
     func failAnswers(_ error: CoreError) { answerError = error }
     func change(_ list: CollaboratorList) { self.list = list }
+    /// The next saves work, but nobody hears of it.
+    func loseAnswers(_ count: Int) { lostAnswers = count }
+    /// Somebody else saves this list just before the next save.
+    func changeOnSave(_ list: CollaboratorList) { meanwhile = list }
     func close(_ id: String) { rows = rows.map { row in with(row) { if $0.id == id { $0.state = .cancelled } } } }
     private func with(_ row: Collaboration, _ edit: (inout Collaboration) -> Void) -> Collaboration {
         var row = row
@@ -350,6 +390,10 @@ private actor CollaborationsStub: StudioServicing, CollaborationsServicing {
     ) async throws -> CollaboratorList {
         try check()
         saves.append(.init(changes: channels, revision: revision))
+        if let meanwhile {
+            list = meanwhile
+            self.meanwhile = nil
+        }
         guard revision == list.revision else { throw CoreError.refused(Refusal(code: Refusal.collaborationChangedElsewhere)) }
         let before = list.collaborators
         list.collaborators = channels.filter { !refuses.contains($0.channelId) }.map { change in
@@ -361,6 +405,10 @@ private actor CollaborationsStub: StudioServicing, CollaborationsServicing {
             return entry
         }
         list.revision += "+"
+        if lostAnswers > 0 {
+            lostAnswers -= 1
+            throw CoreError.http(status: 503)
+        }
         var answer = list
         answer.refused = channels.map(\.channelId).filter(refuses.contains).map(CollaboratorList.Refused.init)
         return answer
