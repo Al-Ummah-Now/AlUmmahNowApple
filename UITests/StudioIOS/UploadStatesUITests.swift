@@ -131,10 +131,10 @@ final class UploadStatesUITests: XCTestCase {
             let words = language == "ar" ? "الرفع" : "upload"
             let banner = system.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", words))
             XCTAssertTrue(banner.firstMatch.waitForExistence(timeout: 20))
-            Thread.sleep(forTimeInterval: 5)
-            // Notification Centre, with all three.
-            let top = system.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.002))
-            top.press(forDuration: 0.1, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)))
+            // Notification Centre, with all three, once the banners are gone: a drag that starts on one moves only it.
+            Thread.sleep(forTimeInterval: 25)
+            let top = system.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.002))
+            top.press(forDuration: 0.1, thenDragTo: system.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.8)))
             Thread.sleep(forTimeInterval: 2)
             keep("notifications-\(language)")
             XCUIDevice.shared.press(.home)

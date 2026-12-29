@@ -73,7 +73,16 @@ extension XCUIApplication {
     /// The upload form, through the Create tab. Where live streams are off for the account, the tab is Upload itself.
     @MainActor
     func openUpload(_ language: String) {
-        openStudioTab(named: language == "ar" ? "إنشاء" : "Create", language == "ar" ? "رفع" : "Upload")
+        let names = language == "ar" ? ["إنشاء", "رفع"] : ["Create", "Upload"]
+        // While videos upload the tab has their number, and on iPad that number is part of its name.
+        let counted = buttons.matching(
+            NSPredicate(format: "label MATCHES %@", "(.*\\P{L})?(\(names.joined(separator: "|")))(\\P{L}.*)?")
+        ).firstMatch
+        let plain = names.flatMap { [tabBars.buttons[$0], buttons[$0].firstMatch] }
+        for _ in 0..<20 where !plain.contains(where: \.exists) && !counted.exists {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        }
+        if !plain.contains(where: \.exists), counted.exists { counted.tap() } else { openStudioTab(named: names[0], names[1]) }
         let card = buttons["create-upload"].firstMatch
         if card.waitForExistence(timeout: 5) { card.tap() }
     }
