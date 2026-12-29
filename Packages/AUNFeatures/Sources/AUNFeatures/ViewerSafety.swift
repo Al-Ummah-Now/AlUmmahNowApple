@@ -267,6 +267,17 @@ public final class ViewerBlockStore {
         }
     }
 
+    /// A channel's Home sections that have something to show: the server's own word for empty is not relied on.
+    func filterSections(_ sections: [ViewerChannelSection], hidesPosts: Bool = false) -> [ViewerChannelSection] {
+        sections.filter { section in
+            guard section.isEmpty != true, let content = section.populatedContent else { return false }
+            if section.isCollaborations { return !filterCollaborations(section.collaborations).isEmpty }
+            let entries = [content.videos, content.playlists, content.channels].contains { $0?.isEmpty == false }
+            return entries || content.playlist != nil || content.spotlight?.trailer != nil || content.spotlight?.returning != nil
+                || !filterLiveStreams(content.streams ?? []).isEmpty || (!hidesPosts && content.posts?.isEmpty == false)
+        }
+    }
+
     /// Lists leave out what credits a channel the viewer blocked. The item's own page still opens from a link.
     private func creditsBlocked(_ channels: [VideoCollaborator]) -> Bool {
         channels.contains { isChannelBlocked(id: $0.id, name: $0.name) }
@@ -558,3 +569,19 @@ struct BlockedChannelCard: View {
         }
     }
 #endif
+
+extension ViewerChannelSection {
+    /// The creator's title, or the type's own words; the page's title for a type this app does not know.
+    func heading(_ l10n: L10n, fallback: String) -> String {
+        if let custom = title?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty, custom != type + " section" {
+            return custom
+        }
+        switch type {
+        case "channel_spotlight", "featured_videos", "recent_uploads", "popular_uploads", "shorts", "live_streams",
+            "liked_videos", "single_playlist", "multiple_playlists", "created_playlists", "featured_channels",
+            "subscribed_channels", "community_posts", "collaborations":
+            return l10n("viewer.channelSection." + titleKey)
+        default: return fallback
+        }
+    }
+}
