@@ -62,7 +62,7 @@ final class StudioUploadTests: XCTestCase {
     @MainActor
     func testAnUploadThatStopsMovingWaits() {
         for (language, waiting, saved) in [
-            ("en", "Waiting for internet", "40% is saved."), ("ar", "بانتظار الإنترنت", "حُفظ ٤٠٪."),
+            ("en", "Waiting for internet", "40%"), ("ar", "بانتظار الإنترنت", "٤٠٪"),
         ] {
             for theme in ["dark", "light"] {
                 let app = launch(

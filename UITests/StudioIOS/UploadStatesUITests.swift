@@ -45,7 +45,8 @@ final class UploadStatesUITests: XCTestCase {
     private func says(_ app: XCUIApplication, _ index: Int) -> String {
         let state = element(app, "upload-state-\(index)")
         XCTAssertTrue(state.waitForExistence(timeout: 20))
-        return state.value as? String ?? ""
+        // Without the marks that keep a number's direction in Arabic.
+        return (state.value as? String ?? "").filter { !["\u{2068}", "\u{2069}"].contains($0) }
     }
 
     @MainActor
