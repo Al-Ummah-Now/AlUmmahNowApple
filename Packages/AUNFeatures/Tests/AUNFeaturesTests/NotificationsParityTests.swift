@@ -56,7 +56,7 @@ struct NotificationsParityTests {
             let en = NotificationsSheetView.localizedTitle(for: entry, l10n: L10n(.en))
             let ar = NotificationsSheetView.localizedTitle(for: entry, l10n: L10n(.ar))
             #expect(en.contains("Guest") && en.contains("Title") && !en.contains("%"), "\(en)")
-            #expect(ar.contains("الضيف") && ar.contains("العنوان") && !ar.contains("%"), "\(ar)")
+            #expect(ar.contains("الضيف") && ar.contains("«العنوان»") && !ar.contains("%"), "\(ar)")
         }
 
         @MainActor
