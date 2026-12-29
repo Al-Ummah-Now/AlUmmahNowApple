@@ -14,6 +14,7 @@ final class UploadActivity: @unchecked Sendable {
     let now: @Sendable () -> Duration
     private let lock = NSLock()
     private var last: Duration
+    private var patience = Duration.zero
 
     init(now: @escaping @Sendable () -> Duration = UploadActivity.systemNow) {
         self.now = now
@@ -23,6 +24,10 @@ final class UploadActivity: @unchecked Sendable {
     func touch() { touch(at: now()) }
 
     func touch(at current: Duration) { lock.withLock { last = current } }
+
+    /// From now on silence may last this long, when that is longer than the step's own limit.
+    func allowSilence(of duration: Duration) { lock.withLock { patience = duration } }
+    var allowedSilence: Duration { lock.withLock { patience } }
 
     var idle: Duration { idle(at: now()) }
 
@@ -112,7 +117,7 @@ func guardedByStall<T: Sendable>(
                         // window again from here.
                         if current - lastTick > step * 3 { activity.touch(at: current) }
                         lastTick = current
-                        if activity.idle(at: current) > limit {
+                        if activity.idle(at: current) > max(limit, activity.allowedSilence) {
                             race.finish(.failure(UploadStalled()))
                             return
                         }

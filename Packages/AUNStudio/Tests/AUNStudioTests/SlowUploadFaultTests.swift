@@ -47,6 +47,36 @@ struct SlowUploadFaultTests {
         #expect(await studio.initiations.count == 1)
     }
 
+    /// The server has the last byte and answers only after a while, because it puts the whole file together first. The piece is
+    /// not sent again, that wait is not the speed of the line, and the next upload begins with a full piece.
+    @Test(arguments: [false, true]) func aLateLastAnswerIsWaitedFor(_ away: Bool) async throws {
+        let whole: Int64 = 1_500_000
+        let transfer = ScriptedTransfer { piece, progress in
+            progress(piece.size)
+            if piece.url.lastPathComponent == "upload-1", piece.offset + piece.size == whole {
+                try await Task.sleep(for: .seconds(4))
+            }
+        }
+        let queue = queue(LineStudio(), transfer, stall: .seconds(2))
+        // Pieces of 64 KB, 256 KB and 1 MB show a fast line; the rest of the file is the last piece.
+        if away { queue.line.pace.arrived(4 << 20, in: 1) }
+        queue.line.isAway = away
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: Int(whole)))])
+        try await settled(queue, within: .seconds(30))
+        #expect(queue.jobs[0].state == .done)
+        let first = transfer.pieces
+        #expect(first.reduce(0) { $0 + $1.size } == whole, "every byte went once: \(first.map(\.size))")
+        #expect(first.last?.isLast == away)
+        #expect(first.dropLast().allSatisfy { !$0.isLast })
+        #expect(queue.line.pace.isSlow == false)
+        #expect(queue.line.pace.upTime == nil, "the line did not break")
+
+        queue.line.isAway = false
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: 6_000_000))])
+        try await settled(queue, within: .seconds(30))
+        #expect(transfer.pieces[first.count].size >= (away ? 256 << 10 : 4 << 20), "\(transfer.pieces.map(\.size))")
+    }
+
     /// U6
     @Test func threeSilentPiecesDoNotEndAnUpload() async throws {
         let transfer = ScriptedTransfer { piece, _ in

@@ -173,7 +173,8 @@ extension UploadQueue {
         let transfer = self.transfer
         let activity = UploadActivity()
         do {
-            try await guardedByStall(limit: stallLimit * 2, activity: activity) { [weak self] in
+            // It may be the last one, whose answer takes long (`lastAnswerLimit`).
+            try await guardedByStall(limit: lastAnswerLimit, activity: activity) { [weak self] in
                 try await transfer.takeOver(url) { sent in
                     activity.touch()
                     Task { @MainActor in self?.isSending(id, sent) }
@@ -183,6 +184,9 @@ extension UploadQueue {
         try checkHeld(id)
         pieces.removeAll(of: id)
     }
+
+    /// How long the server may be quiet once it has the last byte of a file: it answers when the whole file is put together.
+    private var lastAnswerLimit: Duration { stallLimit * 3 }
 
     /// How long a piece may be quiet. What has left this device can still be in its own buffers, half a megabyte at most, so
     /// a slow line may take longer to answer, and a line that is not known yet longest.
@@ -201,18 +205,25 @@ extension UploadQueue {
         let away = line.isAway
         let began = ContinuousClock.now
         let limit = quietLimit
+        let waitsForTheFile = bytes.upperBound >= job(id)?.fileSize ?? .max && !line.pace.isKnownSlow
+        let lastAnswerLimit = self.lastAnswerLimit
         let task = Task { [weak self] in
             try await guardedByStall(limit: limit, activity: activity) {
                 let onSent: @Sendable (Int64) -> Void = { count in
                     activity.touch()
                     sent.value = count
+                    if waitsForTheFile, count >= size { activity.allowSilence(of: lastAnswerLimit) }
                     Task { @MainActor in self?.isSending(id, count) }
                 }
                 // With the app open all pieces share one open connection, the one that also asks for the offset.
-                return away
-                    ? try await transfer.send(chunk: piece, to: location, offset: offset, headers: headers, progress: onSent)
-                    : try await transfer.sendInFront(
+                guard away else {
+                    return try await transfer.sendInFront(
                         chunk: piece, to: location, offset: offset, headers: headers, progress: onSent)
+                }
+                return waitsForTheFile
+                    ? try await transfer.sendLast(
+                        chunk: piece, to: location, offset: offset, headers: headers, progress: onSent)
+                    : try await transfer.send(chunk: piece, to: location, offset: offset, headers: headers, progress: onSent)
             }
         }
         line.sending[id] = UploadPiece(offset: offset, size: size, task: task)
@@ -223,8 +234,9 @@ extension UploadQueue {
             } onCancel: {
                 task.cancel()
             }
-            // While the app sleeps, the time also counts how long iOS let the piece wait.
-            if !away, !line.isAway {
+            // While the app sleeps, the time also counts how long iOS let the piece wait; and the last piece's is mostly the
+            // server putting the file together.
+            if !away, !line.isAway, !waitsForTheFile {
                 let couldShare = line.pace.isSlow == false
                 line.arrived(end - offset, in: (ContinuousClock.now - began) / .seconds(1), sharing: line.sending.count)
                 if !couldShare, line.pace.isSlow == false { kick() }

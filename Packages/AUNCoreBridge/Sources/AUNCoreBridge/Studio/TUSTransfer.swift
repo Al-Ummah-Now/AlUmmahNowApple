@@ -9,6 +9,12 @@ public protocol TUSTransferring: AnyObject, Sendable {
         chunk file: URL, to url: URL, offset: Int64, headers: [String: String],
         progress: @escaping @Sendable (Int64) -> Void
     ) async throws -> Int64
+    /// The last piece of a file, sent while the app is away. The server answers once it has put the whole file together, which
+    /// can take minutes, and the system must not begin the piece again meanwhile.
+    func sendLast(
+        chunk file: URL, to url: URL, offset: Int64, headers: [String: String],
+        progress: @escaping @Sendable (Int64) -> Void
+    ) async throws -> Int64
     /// The app is on the screen and sends many small pieces, so they share one open connection. A piece sent this way ends
     /// when the app sleeps.
     func sendInFront(
@@ -27,6 +33,12 @@ extension TUSTransferring {
     public func takeOver(_ url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws {}
     public func doneForNow() {}
     public func leaveConnections() {}
+    public func sendLast(
+        chunk file: URL, to url: URL, offset: Int64, headers: [String: String],
+        progress: @escaping @Sendable (Int64) -> Void
+    ) async throws -> Int64 {
+        try await send(chunk: file, to: url, offset: offset, headers: headers, progress: progress)
+    }
     public func sendInFront(
         chunk file: URL, to url: URL, offset: Int64, headers: [String: String],
         progress: @escaping @Sendable (Int64) -> Void
@@ -224,6 +236,18 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
         try await send(try piece(for: url, offset: offset, headers: headers), file, over: chunks, onProgress)
     }
 
+    /// Longer than the queue ever waits for an answer: the queue decides when a piece is lost, not the system.
+    private static let longestAnswer: TimeInterval = 300
+
+    public func sendLast(
+        chunk file: URL, to url: URL, offset: Int64, headers: [String: String],
+        progress onProgress: @escaping @Sendable (Int64) -> Void
+    ) async throws -> Int64 {
+        var request = try piece(for: url, offset: offset, headers: headers)
+        request.timeoutInterval = Self.longestAnswer
+        return try await send(request, file, over: chunks, onProgress)
+    }
+
     public func leaveConnections() { control.flush {} }
 
     public func sendInFront(
@@ -231,7 +255,7 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
         progress onProgress: @escaping @Sendable (Int64) -> Void
     ) async throws -> Int64 {
         var request = try piece(for: url, offset: offset, headers: headers)
-        request.timeoutInterval = 120
+        request.timeoutInterval = Self.longestAnswer
         return try await send(request, file, over: control, onProgress)
     }
 
