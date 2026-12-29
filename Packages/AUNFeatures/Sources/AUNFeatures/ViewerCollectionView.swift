@@ -265,15 +265,6 @@ struct ViewerCollectionView: View {
 
     private func shown(_ streams: [LiveStream]) -> [LiveStream] { ViewerBlockStore.shared.filterLiveStreams(streams) }
 
-    /// The creator's sections with something in them for this viewer.
-    private var shownSections: [ViewerChannelSection] {
-        #if os(iOS) || os(macOS)
-            ViewerBlockStore.shared.filterSections(sections, hidesPosts: actions?.isHidden(.community) == true)
-        #else
-            ViewerBlockStore.shared.filterSections(sections)
-        #endif
-    }
-
     private var hasLiveTab: Bool {
         guard let live else { return false }
         return !shown(live.onAir + live.upcoming + live.past).isEmpty
@@ -505,6 +496,15 @@ extension ViewerCollectionView {
     }
 
     /// The channel's name, for a page opened by id (a link or the watch page) without a title.
+    /// The creator's sections with something in them for this viewer.
+    private var shownSections: [ViewerChannelSection] {
+        #if os(iOS) || os(macOS)
+            ViewerBlockStore.shared.filterSections(sections, hidesPosts: actions?.isHidden(.community) == true)
+        #else
+            ViewerBlockStore.shared.filterSections(sections)
+        #endif
+    }
+
     private var channelName: String {
         guard let profile else { return "" }
         return profile.nameLocalized?.value(for: l10n.language, fallback: profile.name ?? "") ?? profile.name ?? ""
