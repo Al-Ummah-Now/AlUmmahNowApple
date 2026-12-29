@@ -48,20 +48,25 @@ struct CollaboratorStateChip: View {
     }
 
     var body: some View {
-        Label(l10n("studio.collab.states.\(state.rawValue)"), systemImage: icon)
-            .fanousFont(.caption).fontWeight(.medium)
-            .foregroundStyle(tint ?? (state == .new ? AnyShapeStyle(Fanous.textPrimary) : AnyShapeStyle(Fanous.textSecondary)))
-            .lineLimit(1)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background {
-                if let tint {
-                    Capsule().fill(tint.opacity(0.16))
-                } else {
-                    Capsule().strokeBorder(Fanous.outline, lineWidth: 1)
-                }
+        // Not a Label: a form on iPhone and iPad gives a label's icon a column of its own, and the word had no room left.
+        HStack(spacing: FanousScale.spacingXs) {
+            Image(systemName: icon).accessibilityHidden(true)
+            Text(l10n("studio.collab.states.\(state.rawValue)"))
+        }
+        .fanousFont(.caption).fontWeight(.medium)
+        .foregroundStyle(tint ?? (state == .new ? AnyShapeStyle(Fanous.textPrimary) : AnyShapeStyle(Fanous.textSecondary)))
+        .lineLimit(1)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background {
+            if let tint {
+                Capsule().fill(tint.opacity(0.16))
+            } else {
+                Capsule().strokeBorder(Fanous.outline, lineWidth: 1)
             }
-            .accessibilityIdentifier("collab-state-\(state.rawValue)")
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("collab-state-\(state.rawValue)")
     }
 }
 
