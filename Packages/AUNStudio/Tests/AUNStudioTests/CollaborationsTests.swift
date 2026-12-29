@@ -95,6 +95,7 @@ struct CollaborationsTests {
         #expect(model.rows.first?.id == "x")
         #expect(model.rows.first?.state == .refused)
         #expect(model.notice?.key == "studio.collab.notInvited")
+        #expect(model.problems == 1)
         #expect(model.changes.map(\.channelId) == ["b", "c"])
         #expect(!model.hasChanges)
     }
@@ -109,6 +110,7 @@ struct CollaborationsTests {
         #expect(model.rows.map(\.id) == ["z"])
         #expect(model.notice?.isError == true)
         #expect(!model.hasChanges)
+        #expect(model.problems == 1)
     }
 
     @Test func aFailedSaveKeepsTheChanges() async {
@@ -119,6 +121,7 @@ struct CollaborationsTests {
         #expect(await model.save() == .failed("studio.collab.actionFailed"))
         #expect(model.rows.map(\.id) == ["b", "d"])
         #expect(model.hasChanges)
+        #expect(model.problems == 1)
     }
 
     @Test func theFieldIsHiddenWhileTheFeatureIsOffAndSaysWhenItCannotBeRead() async {
