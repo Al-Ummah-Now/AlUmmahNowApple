@@ -19,7 +19,9 @@ import Testing
     }
 
     /// Without the marks that set the direction of Arabic numbers.
-    private func plain(_ text: String) -> String { text.filter { !["\u{2068}", "\u{2069}"].contains($0) } }
+    private func plain(_ text: String) -> String {
+        text.filter { !["\u{061C}", "\u{200E}", "\u{200F}", "\u{2068}", "\u{2069}"].contains($0) }
+    }
 
     private func words(_ job: UploadJob, _ around: UploadStatus.Around = .init(), _ language: AppLanguage = .en) -> [String] {
         let status = UploadStatus(job, around, L10n(language))
@@ -286,6 +288,7 @@ struct UploadPaceTests {
 
     @Test func pausesGrowToFiveMinutes() {
         #expect((0..<12).map { UploadTiming.live.pause(after: $0) } == [1, 2, 4, 8, 16, 32, 64, 128, 256, 300, 300, 300])
+        #expect((0..<7).map { UploadTiming.live.pause(after: $0, unreached: true) } == [1, 2, 4, 8, 16, 30, 30])
     }
 
     @Test func theTimeLeftCountsDownAndDoesNotJump() {

@@ -12,6 +12,9 @@ struct UploadTiming: Sendable {
     var slowPiece: Double = 4
     var firstPause: Double = 1
     var longestPause: Double = 300
+    /// The longest one with the app open while no connection comes about. Such a try costs next to nothing and never reaches
+    /// the server, and a line that comes back for a minute is not slept through.
+    var longestUnreached: Double = 30
     /// An upload that pauses longer than this lets another one start.
     var longPause: Double = 30
     /// The line is called slow, and good again, after this long.
@@ -29,12 +32,14 @@ struct UploadTiming: Sendable {
         UploadTiming(
             piece: piece / scale, awayPiece: awayPiece / scale, slowLine: slowLine * scale, slowPiece: slowPiece / scale,
             firstPause: firstPause / scale,
-            longestPause: longestPause / scale, longPause: longPause / scale, tellAfter: tellAfter / scale,
+            longestPause: longestPause / scale, longestUnreached: longestUnreached / scale, longPause: longPause / scale, tellAfter: tellAfter / scale,
             steady: steady / scale)
     }
 
     /// 1 s, 2 s, 4 s … up to the longest pause.
-    func pause(after tries: Int) -> Double { min(longestPause, firstPause * pow(2, Double(min(tries, 20)))) }
+    func pause(after tries: Int, unreached: Bool = false) -> Double {
+        min(unreached ? longestUnreached : longestPause, firstPause * pow(2, Double(min(tries, 20))))
+    }
 }
 
 /// How fast the line is, and from that how big the next piece may be.

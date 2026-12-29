@@ -207,11 +207,13 @@ struct UploadBar: View {
 struct UploadStatusText: View {
     let status: UploadStatus
     var role = FanousTextRole.caption
+    /// Grows with the text, or a large icon would touch the words.
+    @ScaledMetric(relativeTo: .caption) private var iconWidth = 20.0
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
             if let symbol = status.symbol {
-                Image(systemName: symbol).fanousFont(role).foregroundStyle(color).frame(width: 20).accessibilityHidden(true)
+                Image(systemName: symbol).fanousFont(role).foregroundStyle(color).frame(width: iconWidth).accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: FanousScale.spacingXxs) {
                 Text(status.line).foregroundStyle(color)

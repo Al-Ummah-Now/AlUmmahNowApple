@@ -40,7 +40,7 @@ extension UploadQueue {
             if reason == .signIn, tries == 2, let job = job(id) { notices?.needsSignIn(job) }
         }
         update(id) { $0.inFlight = 0 }
-        let seconds = line.timing.pause(after: tries) * .random(in: 0.8...1)
+        let seconds = line.timing.pause(after: tries, unreached: reason == .internet && !line.isAway) * .random(in: 0.8...1)
         let nap = Task { _ = try? await Task.sleep(for: .seconds(seconds)) }
         line.naps[id] = nap
         if seconds > line.timing.longPause, !line.isOffline, line.longRests.count < maxParallel {
