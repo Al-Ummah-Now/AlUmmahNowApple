@@ -213,7 +213,8 @@ struct UploadStatusText: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
             if let symbol = status.symbol {
-                Image(systemName: symbol).fanousFont(role).foregroundStyle(color).frame(width: iconWidth).accessibilityHidden(true)
+                Image(systemName: symbol).fanousFont(role).foregroundStyle(color).frame(width: iconWidth).accessibilityHidden(
+                    true)
             }
             VStack(alignment: .leading, spacing: FanousScale.spacingXxs) {
                 Text(status.line).foregroundStyle(color)

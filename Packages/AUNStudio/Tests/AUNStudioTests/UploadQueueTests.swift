@@ -380,7 +380,9 @@ struct UploadQueueTests {
         #expect(savedBeforeSecondChunk.value == 64 << 10, "the offset is saved when the stall is recovered, before chunk 2 runs")
         #expect(queue.jobs[0].state == .done)
         // Pieces that arrive make the next four times as big, up to what the server recommends (1 MiB).
-        #expect(transfer.sentOffsets == [0, 64 << 10, 128 << 10, 384 << 10, 1408 << 10, 2432 << 10], "no chunk is sent twice and none is skipped")
+        #expect(
+            transfer.sentOffsets == [0, 64 << 10, 128 << 10, 384 << 10, 1408 << 10, 2432 << 10],
+            "no chunk is sent twice and none is skipped")
         #expect(queue.jobs[0].offset == 2_500_000)
     }
 
