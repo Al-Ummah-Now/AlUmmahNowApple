@@ -21,11 +21,12 @@ struct ViewerPosterGrid<Content: View>: View {
 
 struct ViewerPosterButton: View {
     let video: Video
+    var matchesLiveCards = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            VideoCardContent(video: video).tvCardInset()
+            VideoCardContent(video: video, matchesLiveCards: matchesLiveCards).tvCardInset()
         }
         #if os(tvOS)
             .buttonStyle(.card)
