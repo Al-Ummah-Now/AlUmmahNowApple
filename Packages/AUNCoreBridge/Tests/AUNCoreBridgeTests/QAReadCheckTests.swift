@@ -506,6 +506,13 @@ extension QAReadCheckTests {
                     try await studio.collaborations(view, channelID: channel, cursor: nil, accountID: nil).items
                 } ?? []
         }
+        if let shared = rows.first(where: \.opensAnalytics) {
+            await read("NativeStudioService.collaborationAnalytics") {
+                try await studio.collaborationAnalytics(id: shared.id, period: period, accountID: nil)
+            }
+        } else {
+            await reads.leaveOut("NativeStudioService.collaborationAnalytics")
+        }
         guard let row = rows.first(where: { $0.item != nil }) else {
             for name in ["collaboration", "collaborationPreview", "collaborationCaption"] {
                 await reads.leaveOut("NativeStudioService.\(name)")
