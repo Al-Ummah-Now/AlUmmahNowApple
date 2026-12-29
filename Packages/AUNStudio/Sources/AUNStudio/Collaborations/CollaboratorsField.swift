@@ -147,7 +147,7 @@ struct CollaboratorsField: View {
         } label: {
             HStack(spacing: FanousScale.spacingMd) {
                 CollaboratorIdentity(channel: channel, isFaded: isAdded)
-                Spacer(minLength: FanousScale.spacingSm)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 if isAdded {
                     Text(l10n("studio.collab.alreadyAdded")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                 } else {
@@ -211,6 +211,7 @@ struct CollaboratorIdentity: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(DisplayFormat.isolate(name)).fanousFont(.body).fontWeight(.medium).foregroundStyle(Fanous.textPrimary)
                     .lineLimit(3).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let handle = channel.handle {
                     // Isolated left to right, so the @ stays in front in Arabic.
                     Text(verbatim: "\u{2066}@\(handle)\u{2069}").fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
@@ -274,7 +275,7 @@ private struct CollaboratorRowView: View {
             HStack(spacing: FanousScale.spacingSm) {
                 handle
                 CollaboratorIdentity(channel: row.channel, isFaded: !row.state.holdsPlace)
-                Spacer(minLength: 0)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 menu
             }
             // The chip and the switch wrap as two items, each whole: together they were measured short and cut.

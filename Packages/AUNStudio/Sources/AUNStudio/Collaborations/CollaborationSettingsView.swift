@@ -155,8 +155,7 @@ struct CollaborationSettingsView: View {
             }
             ForEach(model.refused) { channel in
                 HStack(spacing: FanousScale.spacingSm) {
-                    CollaboratorIdentity(channel: channel).layoutPriority(-1)
-                    Spacer(minLength: 0)
+                    CollaboratorIdentity(channel: channel).frame(maxWidth: .infinity, alignment: .leading)
                     if model.allowed.contains(channel.id) {
                         Text(l10n("studio.collab.settings.allowed")).fanousFont(.caption)
                             .foregroundStyle(Fanous.textSecondary)
