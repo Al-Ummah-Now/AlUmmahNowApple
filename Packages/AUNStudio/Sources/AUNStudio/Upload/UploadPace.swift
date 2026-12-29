@@ -32,7 +32,8 @@ struct UploadTiming: Sendable {
         UploadTiming(
             piece: piece / scale, awayPiece: awayPiece / scale, slowLine: slowLine * scale, slowPiece: slowPiece / scale,
             firstPause: firstPause / scale,
-            longestPause: longestPause / scale, longestUnreached: longestUnreached / scale, longPause: longPause / scale, tellAfter: tellAfter / scale,
+            longestPause: longestPause / scale, longestUnreached: longestUnreached / scale, longPause: longPause / scale,
+            tellAfter: tellAfter / scale,
             steady: steady / scale)
     }
 
