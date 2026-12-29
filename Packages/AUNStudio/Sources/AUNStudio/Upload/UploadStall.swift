@@ -1,7 +1,7 @@
 import Foundation
 
 /// A step of an upload that gave no sign of life for too long: the request was sent and nothing came back, or a
-/// chunk stopped moving. The job stops with a message and Retry instead of sitting at "Uploading, 0%" (Apple #105).
+/// chunk stopped moving. The upload waits and asks the server where it is, instead of sitting still (Apple #105).
 struct UploadStalled: Error, Equatable {}
 
 /// When a step last showed life, on a clock that stops while the device sleeps (`SuspendingClock`). A chunk touches it
