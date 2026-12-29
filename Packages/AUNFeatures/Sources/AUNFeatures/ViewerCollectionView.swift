@@ -103,7 +103,7 @@ struct ViewerCollectionView: View {
                     ProgressView()
                 } else if failed {
                     Button(l10n("common.retry")) { attempt += 1 }
-                } else if !playlist && sections.isEmpty {
+                } else if !playlist && shownSections.isEmpty {
                     if homeShelves.values.allSatisfy(\.isEmpty) {
                         Text(l10n("viewer.channel.emptyShelf"))
                     }
@@ -170,13 +170,14 @@ struct ViewerCollectionView: View {
                         #endif
                     }
                 }
-                ForEach(tab == "home" ? sections : []) { section in
-                    if let content = section.populatedContent, section.isEmpty != true {
+                ForEach(tab == "home" ? shownSections : []) { section in
+                    if let content = section.populatedContent {
                         if section.isCollaborations {
-                            let items = ViewerBlockStore.shared.filterCollaborations(section.collaborations)
-                            if !items.isEmpty { Section(sectionTitle(section)) { collaborations(items) } }
+                            Section(section.heading(l10n, fallback: title)) {
+                                collaborations(ViewerBlockStore.shared.filterCollaborations(section.collaborations))
+                            }
                         } else {
-                            Section(sectionTitle(section)) {
+                            Section(section.heading(l10n, fallback: title)) {
                                 videoButtons([content.spotlight?.trailer ?? content.spotlight?.returning].compactMap { $0 })
                                 videoButtons(content.videos ?? [])
                                     #if os(tvOS)
@@ -211,6 +212,10 @@ struct ViewerCollectionView: View {
         .task(id: live?.onAir.map(\.id)) {
             if let live, live.hasReadOnAir { await liveChanged(live.onAir.map(\.id)) }
         }
+        // The viewer blocked the last channel the sections had something of
+        .task(id: shownSections.isEmpty) {
+            if shownSections.isEmpty, !sections.isEmpty, homeShelves.isEmpty, !loading { try? await loadChannelHomeShelves() }
+        }
         .onChange(of: hasLiveTab) { _, has in
             if !has, tab == "live" { selectTab("home") }
         }
@@ -239,10 +244,8 @@ struct ViewerCollectionView: View {
                 async let channel = service.channelProfile(id: id)
                 async let layout = try? service.channelSections(id: id)
                 profile = try await channel
-                sections = await (layout ?? []).filter {
-                    $0.isEmpty != true && $0.populatedContent != nil && !($0.isCollaborations && $0.collaborations.isEmpty)
-                }
-                if sections.isEmpty { try await loadChannelHomeShelves() }
+                sections = await layout ?? []
+                if shownSections.isEmpty { try await loadChannelHomeShelves() }
             }
         } catch { if !Task.isCancelled { failed = !isThere } }
         loading = false
@@ -261,6 +264,15 @@ struct ViewerCollectionView: View {
     }
 
     private func shown(_ streams: [LiveStream]) -> [LiveStream] { ViewerBlockStore.shared.filterLiveStreams(streams) }
+
+    /// The creator's sections with something in them for this viewer.
+    private var shownSections: [ViewerChannelSection] {
+        #if os(iOS) || os(macOS)
+            ViewerBlockStore.shared.filterSections(sections, hidesPosts: actions?.isHidden(.community) == true)
+        #else
+            ViewerBlockStore.shared.filterSections(sections)
+        #endif
+    }
 
     private var hasLiveTab: Bool {
         guard let live else { return false }
@@ -496,21 +508,6 @@ extension ViewerCollectionView {
     private var channelName: String {
         guard let profile else { return "" }
         return profile.nameLocalized?.value(for: l10n.language, fallback: profile.name ?? "") ?? profile.name ?? ""
-    }
-
-    private func sectionTitle(_ section: ViewerChannelSection) -> String {
-        if let custom = section.title?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty,
-            custom != section.type + " section"
-        {
-            return custom
-        }
-        switch section.type {
-        case "channel_spotlight", "featured_videos", "recent_uploads", "popular_uploads", "shorts", "live_streams",
-            "liked_videos", "single_playlist", "multiple_playlists", "created_playlists", "featured_channels",
-            "subscribed_channels", "community_posts", "collaborations":
-            return l10n("viewer.channelSection." + section.titleKey)
-        default: return title
-        }
     }
 
     @ViewBuilder private func videoButtons(_ entries: [ViewerCollectionEntry]) -> some View {
