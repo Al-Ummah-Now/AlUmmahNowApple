@@ -182,7 +182,10 @@ enum ViewerCollaborationFrames {
             press(app, "notifications-bell")
             waitFor(app, "notification-fixture-collaboration")
             frames.shoot(app, 12, "notice")
-            for _ in 0..<8 where !isShown(app, "notifications-collaborations-toggle") { scroll(app) }
+            let toggle = "notifications-collaborations-toggle"
+            // From a point on the iPad's sheet, which ends above the page's own; once more brings its explanation too
+            for _ in 0..<8 where !(isShown(app, toggle) && element(app, toggle).isHittable) { scroll(app, from: 0.6) }
+            scroll(app, from: 0.6)
             waitFor(app, "notifications-collaborations-toggle")
             frames.shoot(app, 13, "notice-setting")
             app.terminate()
@@ -236,14 +239,14 @@ enum ViewerCollaborationFrames {
         #endif
     }
 
-    private static func scroll(_ app: XCUIApplication) {
+    private static func scroll(_ app: XCUIApplication, from height: CGFloat = 0.8) {
         #if os(tvOS)
             XCUIRemote.shared.press(.down)
         #elseif os(macOS)
             app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.7))
                 .scroll(byDeltaX: 0, deltaY: -260)
         #else
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: height))
             start.press(
                 forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)), withVelocity: .slow,
                 thenHoldForDuration: 0.2)
