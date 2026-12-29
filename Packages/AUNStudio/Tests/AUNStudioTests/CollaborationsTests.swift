@@ -356,6 +356,8 @@ actor CollaborationsStub: StudioServicing, CollaborationsServicing {
     private(set) var invited: [String] = []
     private var readSteps: [Step] = []
     private var saveSteps: [Step] = []
+    private var scheduleSteps: [Step] = []
+    private(set) var schedules = 0
     private var list: CollaboratorList
     private var rows: [Collaboration]
     private let refuses: Set<String>
@@ -378,6 +380,8 @@ actor CollaborationsStub: StudioServicing, CollaborationsServicing {
     func beforeReads(_ steps: [Step]) { readSteps = steps }
     /// One step for each save, when it is stored and its answer is on the way.
     func afterSaves(_ steps: [Step]) { saveSteps = steps }
+    /// What each request for a publish time comes to; none works.
+    func onSchedule(_ steps: [Step]) { scheduleSteps = steps }
     func mark(_ channelID: String, _ state: CollaborationState) {
         for index in list.collaborators.indices where list.collaborators[index].channel.id == channelID {
             list.collaborators[index].state = state
@@ -513,7 +517,10 @@ actor CollaborationsStub: StudioServicing, CollaborationsServicing {
     }
     func setLanguage(_ language: VideoLanguage, videoID: String, channelID: String) async throws {}
     func addToPlaylists(_ playlistIDs: [String], videoID: String, orderKey: String, channelID: String) async throws {}
-    func schedule(videoID: String, at date: Date, timeZone: TimeZone, channelID: String) async throws {}
+    func schedule(videoID: String, at date: Date, timeZone: TimeZone, channelID: String) async throws {
+        schedules += 1
+        if !scheduleSteps.isEmpty { try await scheduleSteps.removeFirst()() }
+    }
 }
 
 /// The queue and the models never call these.

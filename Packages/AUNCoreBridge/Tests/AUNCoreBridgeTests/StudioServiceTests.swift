@@ -92,6 +92,26 @@ struct StudioServiceTests {
         }
     }
 
+    /// Known by `code`: `error` is a sentence there, and may be one for the others too.
+    @Test(arguments: ["SCH004", "SCH005", "premiere_scheduled", "job_in_progress"])
+    func aPublishTimesConflictIsKnownByItsCode(_ code: String) async {
+        for error in ["Video is already scheduled for publication. Cancel existing schedule first.", code] {
+            await #expect(throws: CoreError.refused(Refusal(code: code))) {
+                try await service { _ in (409, [:], Data(#"{"success":false,"error":"\#(error)","code":"\#(code)"}"#.utf8)) }
+                    .schedule(videoID: "v", at: .now, timeZone: .gmt, channelID: "c")
+            }
+        }
+    }
+
+    @Test func everyUploadRequestKnowsAVideoThatIsBeingChanged() async {
+        let service = service { _ in (409, [:], Data(#"{"error":"Try later","code":"job_in_progress"}"#.utf8)) }
+        let busy = CoreError.refused(Refusal(code: Refusal.jobInProgress))
+        await #expect(throws: busy) { try await service.resumeUpload(videoID: "v", channelID: "c") }
+        await #expect(throws: busy) { try await service.completeUpload(videoID: "v", fileSize: 1, channelID: "c") }
+        await #expect(throws: busy) { try await service.setLanguage(.ar, videoID: "v", channelID: "c") }
+        await #expect(throws: busy) { try await service.addToPlaylists(["p"], videoID: "v", orderKey: "1", channelID: "c") }
+    }
+
     @Test func createRecognizesDisabledUploads() async {
         let control = StubURLProtocol.session { _ in (404, [:], Data(#"{"code":"feature_off"}"#.utf8)) }
         let transfer = TUSTransfer(chunkConfiguration: .ephemeral, control: control)

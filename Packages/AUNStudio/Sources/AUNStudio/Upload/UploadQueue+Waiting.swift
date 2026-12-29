@@ -17,13 +17,13 @@ extension UploadQueue {
             let final: [URLError.Code] = [.badURL, .unsupportedURL, .appTransportSecurityRequiresSecureConnection]
             return final.contains(error.code) ? nil : .internet
         }
-        // The original comes from somewhere else: waiting never lets it in.
-        if case .conflict("import_reupload", _)? = error as? CoreError { return nil }
+        // The only 409 of these requests that ends by itself. The bytes have their own (`sendBytes`), as `http(409)`.
+        if (error as? CoreError)?.refusal?.code == Refusal.jobInProgress { return .server }
         return switch error as? CoreError {
         case .offline: .internet
         case .signInRequired: .signIn
         case .http(let status): status >= 500 || [408, 409, 423, 425, 429].contains(status) ? .server : nil
-        case .decoding, .conflict: .server
+        case .decoding: .server
         case .upload(let what): ["untrusted Location", "invalid metadata key"].contains(what) ? nil : .server
         default: nil
         }
