@@ -47,6 +47,40 @@ struct SlowUploadFaultTests {
         #expect(await studio.initiations.count == 1)
     }
 
+    /// 409 for a piece. The place was wrong, or the file is complete: the server's own count ends it, without a new session.
+    @Test(arguments: [Int64(40_000), 100_000]) func aRefusedPlaceIsAskedFor(_ stored: Int64) async throws {
+        let studio = LineStudio()
+        let transfer = ScriptedTransfer { piece, _ in
+            if piece.number == 1 { throw CoreError.http(status: 409) }
+        }
+        transfer.onLost = { _ in stored }
+        let queue = queue(studio, transfer, scale: 20)
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: 100_000))])
+        try await settled(queue, within: .seconds(20))
+        #expect(queue.jobs[0].state == .done, "\(queue.jobs[0].failure ?? "")")
+        #expect(transfer.pieces.dropFirst().first?.offset == (stored < 100_000 ? stored : nil))
+        #expect(await studio.calls.filter { $0 == "resume" }.isEmpty)
+        #expect(transfer.creates == 1)
+    }
+
+    /// The video was finished by another upload. This one's own count stays where it was, or it cannot be made at all: the
+    /// server says that the video is complete when it is asked for a session, and that ends the upload.
+    @Test(arguments: [false, true]) func aVideoFinishedElsewhereEndsInDone(_ atCreate: Bool) async throws {
+        let studio = LineStudio()
+        await studio.fail("resume", with: [UploadAlreadyCompleted()])
+        let transfer = ScriptedTransfer { piece, _ in
+            if piece.number > 1 { throw CoreError.http(status: 409) }
+        }
+        transfer.createIsConflict = atCreate
+        let queue = queue(studio, transfer, scale: 20)
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: 300_000))])
+        try await settled(queue, within: .seconds(20))
+        #expect(queue.jobs[0].state == .done, "\(queue.jobs[0].failure ?? "")")
+        #expect(transfer.pieces.count == (atCreate ? 0 : 3))
+        #expect(await studio.calls.filter { $0 == "resume" }.count == 1)
+        #expect(await studio.initiations.count == 1)
+    }
+
     /// The server has the last byte and answers only after a while, because it puts the whole file together first. The piece is
     /// not sent again, that wait is not the speed of the line, and the next upload begins with a full piece.
     @Test(arguments: [false, true]) func aLateLastAnswerIsWaitedFor(_ away: Bool) async throws {

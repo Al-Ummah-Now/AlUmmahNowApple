@@ -130,6 +130,8 @@ final class ScriptedTransfer: TUSTransferring, @unchecked Sendable {
     var namesFiles = false
     /// Making a new upload fails while this is set.
     var refusesCreate = false
+    /// The server says that the video has its file already.
+    var createIsConflict = false
     /// How many were refused.
     var refused: Int { lock.withLock { _refused } }
     /// The upload made last, and the size of its file.
@@ -162,6 +164,7 @@ final class ScriptedTransfer: TUSTransferring, @unchecked Sendable {
             lock.withLock { _refused += 1 }
             throw URLError(.cannotConnectToHost)
         }
+        if createIsConflict { throw CoreError.http(status: 409) }
         return lock.withLock {
             _creates += 1
             let url = endpoint.appending(path: "upload-\(_creates)")

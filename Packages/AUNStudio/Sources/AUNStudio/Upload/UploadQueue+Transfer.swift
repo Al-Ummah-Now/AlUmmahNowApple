@@ -138,6 +138,10 @@ extension UploadQueue {
                 $0.startsOver = nil
             }
             return (created, 0)
+        } catch CoreError.http(status: 409) {
+            // The video has its file already. Asked for a session, the server says so.
+            update(id) { $0.asksSession = true }
+            throw CoreError.http(status: 409)
         } catch CoreError.notFound {
             // A session made a moment ago may not be known everywhere yet: later, not never.
             guard canRefresh else { throw CoreError.http(status: 503) }
@@ -188,6 +192,11 @@ extension UploadQueue {
                 // Gone, or closed before it was complete (410): the next try opens it again.
                 update(id) { $0.asksSession = true }
                 throw CoreError.http(status: 503)
+            } catch CoreError.http(status: 409) {
+                // Mostly the place was wrong, and the next try asks for the right one. Refused twice at the same place, it is
+                // about the upload: the video was finished by another one, which the server says when asked for a session.
+                if line.refusedAt.updateValue(offset, forKey: id) == offset { update(id) { $0.asksSession = true } }
+                throw CoreError.http(status: 409)
             }
             // The token of a long upload ends on the way: every piece has one that is still good.
             if offset < size { (endpoint, headers) = try await self.endpoint(for: id) }

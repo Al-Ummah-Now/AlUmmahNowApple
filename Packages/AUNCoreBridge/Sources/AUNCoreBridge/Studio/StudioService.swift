@@ -2,6 +2,14 @@ import Foundation
 
 public struct UploadAlreadyCompleted: Error, Equatable { public init() {} }
 
+/// The 409s of an upload's requests, known by the server's `code`: its `error` can be a sentence.
+extension Refusal {
+    /// Something else is changing the video at this moment; the same request works a little later.
+    public static let jobInProgress = "job_in_progress"
+    /// The video has its publish time, is public already, or waits for its premiere.
+    public static let publishIsSet: Set<String> = ["SCH004", "SCH005", "premiere_scheduled"]
+}
+
 /// Creator Studio calls to api-videos, the same routes the web Studio uses. Every call acts as the active account.
 public protocol StudioServicing: Sendable {
     /// Channels the person owns or helps run, owned first (`GET /api/channels/access`).
@@ -241,7 +249,7 @@ public struct NativeStudioService: StudioServicing {
     public func initiateUpload(_ upload: UploadInitiation, channelID: String, accountID: String?) async throws -> UploadTicket {
         try await client.send(
             .post, "/api/videos/upload/initiate", channelID: channelID, body: upload, accountID: accountID,
-            as: ResultEnvelope<UploadTicket>.self
+            refusals: [Refusal.jobInProgress], as: ResultEnvelope<UploadTicket>.self
         ).result
     }
 
@@ -252,7 +260,7 @@ public struct NativeStudioService: StudioServicing {
     public func resumeUpload(videoID: String, channelID: String, accountID: String?) async throws -> UploadTicket {
         try await client.send(
             .get, "/api/videos/upload/resume/\(try Self.checkedSegment(videoID))", channelID: channelID, accountID: accountID,
-            as: ResultEnvelope<UploadTicket>.self
+            refusals: [Refusal.jobInProgress], as: ResultEnvelope<UploadTicket>.self
         ).result
     }
 
@@ -295,7 +303,7 @@ public struct NativeStudioService: StudioServicing {
     public func completeUpload(videoID: String, fileSize: Int64, channelID: String, accountID: String?) async throws {
         try await client.sendRaw(
             .post, "/api/videos/upload/complete", channelID: channelID,
-            body: Complete(videoId: videoID, fileSize: fileSize), accountID: accountID)
+            body: Complete(videoId: videoID, fileSize: fileSize), accountID: accountID, refusals: [Refusal.jobInProgress])
     }
 
     public func tusEndpoint() async throws -> (url: URL, headers: [String: String]) {
@@ -310,7 +318,7 @@ public struct NativeStudioService: StudioServicing {
     public func setLanguage(_ language: VideoLanguage, videoID: String, channelID: String, accountID: String?) async throws {
         try await client.sendRaw(
             .put, "/api/videos/\(try Self.checkedSegment(videoID))", channelID: channelID,
-            body: ["language": language.rawValue], accountID: accountID)
+            body: ["language": language.rawValue], accountID: accountID, refusals: [Refusal.jobInProgress])
     }
 
     private struct PlaylistAdds: Encodable {
@@ -329,7 +337,8 @@ public struct NativeStudioService: StudioServicing {
         guard !playlistIDs.isEmpty else { return }
         try await client.sendRaw(
             .post, "/api/playlists/upload-adds", channelID: channelID,
-            body: PlaylistAdds(videoId: videoID, playlistIds: playlistIDs, orderKey: orderKey), accountID: accountID)
+            body: PlaylistAdds(videoId: videoID, playlistIds: playlistIDs, orderKey: orderKey), accountID: accountID,
+            refusals: [Refusal.jobInProgress])
     }
 
     private struct Schedule: Encodable {
@@ -344,7 +353,8 @@ public struct NativeStudioService: StudioServicing {
     public func schedule(videoID: String, at date: Date, timeZone: TimeZone, channelID: String, accountID: String?) async throws {
         try await client.sendRaw(
             .post, "/api/videos/\(try Self.checkedSegment(videoID))/schedule", channelID: channelID,
-            body: Schedule(scheduledPublishDate: date, timezone: timeZone.identifier), accountID: accountID)
+            body: Schedule(scheduledPublishDate: date, timezone: timeZone.identifier), accountID: accountID,
+            refusals: Refusal.publishIsSet.union([Refusal.jobInProgress]))
     }
 
     // MARK: Content

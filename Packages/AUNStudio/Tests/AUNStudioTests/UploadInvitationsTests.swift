@@ -24,8 +24,9 @@ struct UploadInvitationsTests {
         return queue
     }
 
-    private func job() throws -> UploadJob {
+    private func job(at date: Date? = nil) throws -> UploadJob {
         var settings = UploadSettings()
+        settings.scheduleAt = date
         settings.collaborators = [.init(channel: channel("b"), analytics: true), .init(channel: channel("x"))]
         return SlowUploads.job(try SlowUploads.file(bytes: 300_000), settings: settings)
     }
@@ -106,6 +107,28 @@ struct UploadInvitationsTests {
         try await settled(queue, within: .seconds(20))
         #expect(queue.jobs[0].invitations == .sent(refused: []))
         #expect(await service.invited == ["b", "x"])
+    }
+
+    /// The server took the publish time, its answer was lost, and the next try is a conflict: the time that is there stays,
+    /// the upload is done, its copy of the file is gone, and each channel is invited once.
+    @Test(arguments: Refusal.publishIsSet.sorted()) func aPublishTimeThatIsSetAlreadyEndsTheUpload(_ code: String) async throws {
+        let service = CollaborationsStub()
+        await service.onSchedule([
+            { throw URLError(.networkConnectionLost) }, { throw CoreError.refused(Refusal(code: Refusal.jobInProgress)) },
+            { throw CoreError.refused(Refusal(code: code)) },
+        ])
+        let transfer = ScriptedTransfer()
+        let queue = queue(service, transfer, SlowUploads.store())
+        let job = try job(at: Date().addingTimeInterval(86_400))
+        queue.enqueue([job])
+        try await settled(queue, within: .seconds(20))
+        #expect(queue.jobs[0].state == .done, "\(queue.jobs[0].failure ?? "")")
+        #expect(queue.jobs[0].scheduled)
+        #expect(await service.schedules == 3)
+        #expect(queue.jobs[0].invitations == .sent(refused: []))
+        #expect(await service.invited == ["b", "x"])
+        #expect(transfer.pieces.map(\.size).reduce(0, +) == 300_000)
+        #expect(!FileManager.default.fileExists(atPath: job.file.path))
     }
 
     /// Asked again by hand without internet, or with the app closed meanwhile: the row still offers it.

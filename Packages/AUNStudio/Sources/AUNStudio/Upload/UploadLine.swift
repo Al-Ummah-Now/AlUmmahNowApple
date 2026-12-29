@@ -32,6 +32,8 @@ final class UploadLine {
     @ObservationIgnored var cuts: [UUID: UploadCut] = [:]
     /// When each upload's last day was asked for.
     @ObservationIgnored var finishByAsked: [UUID: Date] = [:]
+    /// Where the server last refused a piece with 409.
+    @ObservationIgnored var refusedAt: [UUID: Int64] = [:]
     @ObservationIgnored private var clocks: [UUID: UploadTimeLeft] = [:]
     @ObservationIgnored private var otherSince: Double?
     @ObservationIgnored let backgroundTime = UploadBackgroundTime()
@@ -107,6 +109,7 @@ final class UploadLine {
         tries[id] = nil
         cuts[id] = nil
         finishByAsked[id] = nil
+        refusedAt[id] = nil
     }
 
     /// A piece arrived. The minute after which slow is said began with the piece that showed it.

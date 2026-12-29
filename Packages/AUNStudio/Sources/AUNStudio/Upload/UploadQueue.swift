@@ -507,8 +507,13 @@ extension UploadQueue {
     func publish(_ id: UUID, videoID: String?) async throws {
         guard let job = job(id), let videoID, let date = job.scheduleDate, !job.scheduled else { return }
         try checkHeld(id)
-        try await studio.schedule(
-            videoID: videoID, at: date, timeZone: .current, channelID: job.channelID, accountID: job.accountID)
+        do {
+            try await studio.schedule(
+                videoID: videoID, at: date, timeZone: .current, channelID: job.channelID, accountID: job.accountID)
+        } catch let error as CoreError where Refusal.publishIsSet.contains(error.refusal?.code ?? "") {
+            // An earlier try arrived and its answer did not, or it was set on the website: what is there now stays.
+            AUNLog.studio.info("Upload \(id, privacy: .public): its publishing is set already: \(error)")
+        }
         update(id) { $0.scheduled = true }
     }
 

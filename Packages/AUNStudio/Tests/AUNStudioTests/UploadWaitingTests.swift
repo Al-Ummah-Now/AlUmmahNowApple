@@ -96,12 +96,16 @@ struct UploadWaitingTests {
 
     /// A refusal is told, with the time; what waiting cannot mend does not wait.
     @Test func onlyARealReasonEndsAnUpload() {
-        for error in [CoreError.http(status: 500), .http(status: 429), .offline, .signInRequired, .decoding] {
+        for error in [
+            CoreError.http(status: 500), .http(status: 429), .offline, .signInRequired, .decoding,
+            .refused(Refusal(code: Refusal.jobInProgress)),
+        ] {
             #expect(UploadQueue.wait(for: error) != nil, "\(error)")
         }
         for error in [
             CoreError.notFound, .forbidden, .invalid("x"), .refused(Refusal(code: Refusal.uploadLimit)), .featureOff,
-            .http(status: 413), .conflict("import_reupload"),
+            .http(status: 413), .conflict("import_reupload"), .conflict("This video is already here"),
+            .refused(Refusal(code: "SCH004")),
         ] {
             #expect(UploadQueue.wait(for: error) == nil, "\(error)")
         }
