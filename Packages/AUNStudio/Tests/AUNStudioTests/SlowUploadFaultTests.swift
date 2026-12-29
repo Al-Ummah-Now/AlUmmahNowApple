@@ -12,7 +12,7 @@ struct SlowUploadFaultTests {
         -> UploadQueue
     {
         let queue = UploadQueue(
-            studio: studio, transfer: transfer, store: SlowUploads.store(), stallLimit: stall,
+            studio: studio, transfer: transfer, store: SlowUploads.store(), stallLimit: stall, defaults: SlowUploads.defaults(),
             timing: UploadTiming.live.faster(scale))
         queue.setSignedInAccounts(["a1"])
         return queue

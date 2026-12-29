@@ -70,10 +70,27 @@ struct UploadWaitingTests {
         try await until { !transfer.pieces.isEmpty && queue.line.sending[id] != nil }
         queue.appLeaves()
         try await settled(queue, within: .seconds(5))
-        #expect(transfer.pieces.map(\.size).prefix(2) == [256 << 10, 1 << 20])
+        #expect(transfer.pieces.map(\.size).prefix(2) == [64 << 10, 256 << 10])
         #expect(transfer.pieces[1].offset == 0)
         queue.appReturns()
         #expect(!queue.line.isAway)
+    }
+
+    /// Without internet a sleeping app still leaves a piece with iOS, which waits for the network and then wakes the app.
+    @Test func theSleepingAppLeavesAPieceWithTheSystem() async throws {
+        let transfer = ScriptedTransfer { piece, _ in
+            if piece.number == 2 { throw URLError(.networkConnectionLost) }
+            if piece.number == 3 { try await Task.sleep(for: .seconds(60)) }
+        }
+        let queue = queue(transfer)
+        queue.appLeaves()
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: 1_000_000))])
+        try await until { transfer.pieces.count == 2 }
+        transfer.isUnreachable = true
+        try await until { transfer.pieces.count == 3 }
+        #expect(transfer.pieces[2].offset == transfer.pieces[1].offset)
+        #expect(transfer.pieces[2].size < transfer.pieces[1].size)
+        #expect(transfer.creates == 1)
     }
 
     /// A refusal is told, with the time; what waiting cannot mend does not wait.

@@ -9,6 +9,14 @@ public protocol TUSTransferring: AnyObject, Sendable {
         chunk file: URL, to url: URL, offset: Int64, headers: [String: String],
         progress: @escaping @Sendable (Int64) -> Void
     ) async throws -> Int64
+    /// The app is on the screen and sends many small pieces, so they share one open connection. A piece sent this way ends
+    /// when the app sleeps.
+    func sendInFront(
+        chunk file: URL, to url: URL, offset: Int64, headers: [String: String],
+        progress: @escaping @Sendable (Int64) -> Void
+    ) async throws -> Int64
+    /// The line broke: what comes next gets a new connection.
+    func leaveConnections()
     /// Waits for a piece of the upload at `url` that the system is still sending from before the app was closed.
     func takeOver(_ url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws
     /// Nothing more is sent for now, so the system may let the app sleep.
@@ -18,6 +26,13 @@ public protocol TUSTransferring: AnyObject, Sendable {
 extension TUSTransferring {
     public func takeOver(_ url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws {}
     public func doneForNow() {}
+    public func leaveConnections() {}
+    public func sendInFront(
+        chunk file: URL, to url: URL, offset: Int64, headers: [String: String],
+        progress: @escaping @Sendable (Int64) -> Void
+    ) async throws -> Int64 {
+        try await send(chunk: file, to: url, offset: offset, headers: headers, progress: progress)
+    }
 }
 
 /// Accepts every chunk after a short pause, for UI tests and previews. With `stalls` two fifths of a file arrive and
@@ -76,8 +91,9 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
     private let control: URLSession
     private(set) var chunks: URLSession!
     private let lock = NSLock()
-    private var waiting: [Int: CheckedContinuation<HTTPURLResponse, any Error>] = [:]
-    private var progress: [Int: @Sendable (Int64) -> Void] = [:]
+    // By the task itself: two sessions can both have a task number 1.
+    private var waiting: [ObjectIdentifier: CheckedContinuation<HTTPURLResponse, any Error>] = [:]
+    private var progress: [ObjectIdentifier: @Sendable (Int64) -> Void] = [:]
     private var finishEvents: (@Sendable () -> Void)?
     /// The system has told everything that happened while the app slept.
     private var eventsAreTold = false
@@ -97,6 +113,9 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
             let configuration = URLSessionConfiguration.background(withIdentifier: backgroundIdentifier)
             configuration.sessionSendsLaunchEvents = true
             configuration.isDiscretionary = false
+            // iOS begins a piece that breaks again by itself, for up to a week. One that never gets through comes back to
+            // the queue, which makes the next one smaller.
+            configuration.timeoutIntervalForResource = 1800
         #else
             let configuration = URLSessionConfiguration.default
         #endif
@@ -202,12 +221,34 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
         chunk file: URL, to url: URL, offset: Int64, headers: [String: String],
         progress onProgress: @escaping @Sendable (Int64) -> Void
     ) async throws -> Int64 {
+        try await send(try piece(for: url, offset: offset, headers: headers), file, over: chunks, onProgress)
+    }
+
+    public func leaveConnections() { control.flush {} }
+
+    public func sendInFront(
+        chunk file: URL, to url: URL, offset: Int64, headers: [String: String],
+        progress onProgress: @escaping @Sendable (Int64) -> Void
+    ) async throws -> Int64 {
+        var request = try piece(for: url, offset: offset, headers: headers)
+        request.timeoutInterval = 120
+        return try await send(request, file, over: control, onProgress)
+    }
+
+    private func piece(for url: URL, offset: Int64, headers: [String: String]) throws -> URLRequest {
         guard SafeInput.isSafeNetworkURL(url) else { throw CoreError.forbidden }
         var request = request(url, "PATCH", headers)
         request.setValue(String(offset), forHTTPHeaderField: "Upload-Offset")
         request.setValue("application/offset+octet-stream", forHTTPHeaderField: "Content-Type")
-        let task = chunks.uploadTask(with: request, fromFile: file)
-        task.taskDescription = url.absoluteString
+        return request
+    }
+
+    private func send(
+        _ request: URLRequest, _ file: URL, over session: URLSession, _ onProgress: @escaping @Sendable (Int64) -> Void
+    ) async throws -> Int64 {
+        let task = session.uploadTask(with: request, fromFile: file)
+        task.taskDescription = request.url?.absoluteString
+        if session !== chunks { task.delegate = self }
         let http = try Self.check(try await answer(to: task, progress: onProgress))
         guard let next = http.value(forHTTPHeaderField: "Upload-Offset").flatMap(Int64.init) else {
             throw CoreError.upload("no Upload-Offset")
@@ -223,8 +264,8 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
             return try await withTaskCancellationHandler {
                 try await withCheckedThrowingContinuation { continuation in
                     lock.withLock {
-                        waiting[task.taskIdentifier] = continuation
-                        progress[task.taskIdentifier] = onProgress
+                        waiting[ObjectIdentifier(task)] = continuation
+                        progress[ObjectIdentifier(task)] = onProgress
                     }
                     task.resume()
                     letSleep()
@@ -245,7 +286,7 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
             $0.taskDescription == url.absoluteString && ($0.state == .running || $0.state == .suspended)
         }
         for task in earlier {
-            let isWaitedFor = lock.withLock { waiting[task.taskIdentifier] != nil }
+            let isWaitedFor = lock.withLock { waiting[ObjectIdentifier(task)] != nil }
             // How it ended does not matter: the server is asked what it has.
             if !isWaitedFor { _ = try? await answer(to: task, progress: progress) }
             try Task.checkCancellation()
@@ -256,7 +297,7 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
         _ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent: Int64,
         totalBytesExpectedToSend: Int64
     ) {
-        let handler = lock.withLock { progress[task.taskIdentifier] }
+        let handler = lock.withLock { progress[ObjectIdentifier(task)] }
         handler?(totalBytesSent)
     }
 
@@ -268,8 +309,8 @@ public final class TUSTransfer: NSObject, TUSTransferring, URLSessionTaskDelegat
     @discardableResult
     private func finish(_ task: URLSessionTask, error: (any Error)?) -> Bool {
         let continuation = lock.withLock {
-            progress[task.taskIdentifier] = nil
-            return waiting.removeValue(forKey: task.taskIdentifier)
+            progress[ObjectIdentifier(task)] = nil
+            return waiting.removeValue(forKey: ObjectIdentifier(task))
         }
         guard let continuation else { return false }
         if let error {

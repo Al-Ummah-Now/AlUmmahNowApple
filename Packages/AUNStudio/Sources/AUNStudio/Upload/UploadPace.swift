@@ -2,8 +2,10 @@ import Foundation
 
 /// The times an upload keeps to. Tests run them faster.
 struct UploadTiming: Sendable {
-    /// How long sending one piece should take: a break loses no more than this.
-    var piece: Double = 25
+    /// How long sending one piece takes at most with the app open: a break loses no more than this.
+    var piece: Double = 10
+    /// The same while the app is away. Larger, because iOS makes every new piece wait and has to wake the app for it.
+    var awayPiece: Double = 25
     /// Below this many bytes a second (2 Mbit/s) uploads go one at a time.
     var slowLine: Double = 250_000
     /// A line is only called slow after a piece took this long: a small piece says more about the delay than the speed.
@@ -14,13 +16,21 @@ struct UploadTiming: Sendable {
     var longPause: Double = 30
     /// The line is called slow, and good again, after this long.
     var tellAfter: Double = 60
+    /// A line that stayed up this long is not one that breaks.
+    var steady: Double = 300
+    /// On a line that breaks a piece takes at most this part of the time between two breaks: about half a piece is lost
+    /// with each break.
+    var share: Double = 12
+    var awayShare: Double = 5
 
     static let live = UploadTiming()
 
     func faster(_ scale: Double) -> UploadTiming {
         UploadTiming(
-            piece: piece / scale, slowLine: slowLine * scale, slowPiece: slowPiece / scale, firstPause: firstPause / scale,
-            longestPause: longestPause / scale, longPause: longPause / scale, tellAfter: tellAfter / scale)
+            piece: piece / scale, awayPiece: awayPiece / scale, slowLine: slowLine * scale, slowPiece: slowPiece / scale,
+            firstPause: firstPause / scale,
+            longestPause: longestPause / scale, longPause: longPause / scale, tellAfter: tellAfter / scale,
+            steady: steady / scale)
     }
 
     /// 1 s, 2 s, 4 s … up to the longest pause.
@@ -29,7 +39,8 @@ struct UploadTiming: Sendable {
 
 /// How fast the line is, and from that how big the next piece may be.
 struct UploadPace: Sendable {
-    static let smallest: Int64 = 256 << 10
+    /// The least a piece has when the server names no other number.
+    static let smallest: Int64 = 64 << 10
     /// The most one request may carry, whatever the server recommends.
     static let largest: Int64 = 90 << 20
 
@@ -38,10 +49,30 @@ struct UploadPace: Sendable {
     /// Nil until the line has shown what it is.
     private(set) var isSlow: Bool?
     private var size = UploadPace.smallest
-    /// How many times a normal piece one is while the app is away and the server may lose a cut piece.
-    private var awayFactor: Int64 = 4
+    /// What one upload gets of the line, in bytes a second.
+    private var ownSpeed: Double?
+    /// How long the line stays up between two breaks; nil when it does not break.
+    private(set) var upTime: Double?
+    /// How many pieces in a row were lost while the app is away.
+    private var lostAway = 0
 
     init(timing: UploadTiming = .live) { self.timing = timing }
+
+    /// The line broke after it was up for `seconds`.
+    mutating func broke(after seconds: Double) {
+        let up = min(seconds, timing.steady)
+        let known = upTime.map { ($0 + up) / 2 } ?? up
+        upTime = known < timing.steady ? known : nil
+    }
+
+    /// The line is up for `seconds` now and has not broken: pieces grow again.
+    mutating func isUp(for seconds: Double) {
+        guard let known = upTime, seconds > known else { return }
+        upTime = seconds < timing.steady ? seconds : nil
+    }
+
+    /// What an earlier run of the app knew of the line to this server.
+    mutating func remember(upTime: Double?) { self.upTime = upTime.flatMap { $0 > 0 && $0 < timing.steady ? $0 : nil } }
 
     /// Steps of two, so that pieces after each other are often the same size and stay few.
     static func step(below bytes: Double) -> Int64 {
@@ -58,7 +89,7 @@ struct UploadPace: Sendable {
         bytesPerSecond = bytesPerSecond.map { ($0 + line) / 2 } ?? line
         // A piece much smaller than the last says little about a bigger one, so the size moves four times at most.
         size = min(max(Self.step(below: own * timing.piece), max(Self.smallest, size / 4)), size * 4)
-        awayFactor = 4
+        ownSpeed = ownSpeed.map { ($0 + own) / 2 } ?? own
         if line >= timing.slowLine * 1.5 {
             isSlow = false
         } else if line < timing.slowLine, seconds >= timing.slowPiece {
@@ -68,27 +99,41 @@ struct UploadPace: Sendable {
 
     /// A piece was cut and nothing of it was kept.
     mutating func lost(away: Bool) {
-        if away, awayFactor > 1 {
-            awayFactor /= 2
-        } else {
-            size = max(Self.smallest, size / 2)
-        }
+        if away { lostAway += 1 } else { size = max(Self.smallest, size / 2) }
     }
+
+    /// The server got something from the app that is away, or the app is back.
+    mutating func gotThroughAway() { lostAway = 0 }
 
     /// Wi-Fi to mobile data or back: what is known of the other line does not count.
     mutating func lineChanged() {
         bytesPerSecond = nil
+        ownSpeed = nil
         isSlow = nil
         size = min(size, 1 << 20)
     }
 
-    /// `away`: iOS sends the piece while the app sleeps, and every new piece needs the app woken, later each time. So it
-    /// is as big as it can be: all the server recommends once it is known to keep a cut piece, else a few times a
-    /// normal one.
-    func piece(recommended: Int, away: Bool, serverKeeps: Bool) -> Int64 {
-        let most = max(Self.smallest, min(Int64(recommended), Self.largest))
-        guard away else { return min(size, most) }
-        return serverKeeps ? most : min(size * awayFactor, most)
+    /// With the app open a piece takes ten seconds of sending at most, and on a line that breaks a twelfth of the time
+    /// between two breaks. `away`: iOS sends it while the app sleeps, so it is larger, and all the server recommends once
+    /// that is known to keep a cut piece; each one that is lost makes the next a quarter, down to the least.
+    func piece(recommended: Int, least: Int? = nil, away: Bool, serverKeeps: Bool) -> Int64 {
+        let most = min(max(1, Int64(recommended)), Self.largest)
+        let least = min(most, max(1, Int64(least ?? Int(Self.smallest))))
+        let wanted: Int64
+        if !away {
+            wanted = min(size, part(of: timing.piece, timing.share) ?? size)
+        } else if serverKeeps {
+            wanted = most
+        } else {
+            wanted = part(of: timing.awayPiece, timing.awayShare) ?? size * 4
+        }
+        return max(least, min(most, away ? wanted >> min(40, 2 * Int64(lostAway)) : wanted))
+    }
+
+    /// What goes in `seconds`, or in that share of the time between two breaks when it is less.
+    private func part(of seconds: Double, _ share: Double) -> Int64? {
+        guard let ownSpeed else { return upTime == nil ? nil : Self.smallest }
+        return Self.step(below: ownSpeed * min(seconds, (upTime ?? .infinity) / share))
     }
 }
 

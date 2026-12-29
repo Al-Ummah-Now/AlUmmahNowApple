@@ -106,6 +106,8 @@ final class ScriptedTransfer: TUSTransferring, @unchecked Sendable {
     private var _running = 0
     private var _mostAtOnce = 0
     private var stored: [URL: Int64] = [:]
+    /// No internet for the question where the upload is.
+    var isUnreachable = false
     /// A piece that is sent while the server loses something is answered with what is left.
     var answersLess = false
     let onSend: @Sendable (Piece, @Sendable (Int64) -> Void) async throws -> Void
@@ -124,7 +126,10 @@ final class ScriptedTransfer: TUSTransferring, @unchecked Sendable {
     func create(endpoint: URL, headers: [String: String], size: Int64, metadata: [String: String]) async throws -> URL {
         endpoint.appending(path: "upload-\(lock.withLock { () -> Int in _creates += 1; return _creates })")
     }
-    func offset(of url: URL, headers: [String: String]) async throws -> Int64 { lock.withLock { stored[url] ?? 0 } }
+    func offset(of url: URL, headers: [String: String]) async throws -> Int64 {
+        if isUnreachable { throw URLError(.notConnectedToInternet) }
+        return lock.withLock { stored[url] ?? 0 }
+    }
     func send(
         chunk file: URL, to url: URL, offset: Int64, headers: [String: String], progress: @escaping @Sendable (Int64) -> Void
     ) async throws -> Int64 {
@@ -152,6 +157,9 @@ enum SlowUploads {
         let home = FileManager.default.temporaryDirectory.appending(path: "slow-\(UUID().uuidString)")
         return UploadStore(url: home.appending(path: "uploads.json"))
     }
+
+    /// Its own memory of the line, so no test learns from another one's breaks.
+    static func defaults() -> UserDefaults { UserDefaults(suiteName: "slow-\(UUID().uuidString)") ?? .standard }
 
     /// A file whose bytes are all different places apart, so a piece at the wrong place changes the hash.
     static func file(bytes: Int) throws -> URL {
