@@ -20,7 +20,7 @@ final class WatchChannelUITests: XCTestCase {
             app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Al Ummah Now")).firstMatch.exists,
             "no English channel name on the Arabic page")
         XCTAssertTrue(app.staticTexts["watch-channel-subscribers"].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["اشتراك"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["اشترك"].firstMatch.waitForExistence(timeout: 10))
         link.tap()
         XCTAssertTrue(
             app.buttons["viewer-channel-tab-home"].firstMatch.waitForExistence(timeout: 20), app.debugDescription)

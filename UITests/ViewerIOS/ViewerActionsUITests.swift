@@ -186,7 +186,7 @@ final class ViewerActionsUITests: XCTestCase {
         // Right to left: Like starts the buttons on the right, before Save. (On iPad the buttons share the channel's
         // row, after the channel, so they are not on the window's right half.)
         XCTAssertGreaterThan(like.frame.midX, element(app, "watch-save").frame.midX)
-        XCTAssertEqual(app.buttons["watch-subscribe"].label, "اشتراك")
+        XCTAssertEqual(app.buttons["watch-subscribe"].label, "اشترك")
 
         // A guest is asked to sign in, and the like goes on.
         like.tap()
