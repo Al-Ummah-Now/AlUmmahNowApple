@@ -46,32 +46,38 @@ struct UploadQueueSection: View {
         }
     }
 
-    /// "Pause new uploads" ⇄ "Resume uploads", and "Pause everything now" (the same controls as web and desktop Studio).
-    @ViewBuilder private func holdControls(_ queue: UploadQueue, accountID: String) -> some View {
-        let hold = queue.uploadHold(for: accountID)
-        HStack(spacing: FanousScale.spacingLg) {
-            if hold == .off {
-                Button(l10n("studio.upload.pauseNew"), systemImage: "pause.circle") { queue.pauseNewUploads(for: accountID) }
-                    .help(l10n("studio.upload.pauseNew.help"))
-                    .accessibilityHint(l10n("studio.upload.pauseNew.help"))
-                    .accessibilityIdentifier("upload-pause-new")
-            } else {
-                Button(l10n("studio.upload.resumeAll"), systemImage: "play.circle") { queue.resumeUploads(for: accountID) }
-                    .help(l10n("studio.upload.resumeAll.help"))
-                    .accessibilityHint(l10n("studio.upload.resumeAll.help"))
-                    .accessibilityIdentifier("upload-resume-all")
-            }
-            if hold != .everything {
-                Button(l10n("studio.upload.pauseAll"), systemImage: "stop.circle") { queue.pauseEverythingNow(for: accountID) }
-                    .help(l10n("studio.upload.pauseAll.help"))
-                    .accessibilityHint(l10n("studio.upload.pauseAll.help"))
-                    .accessibilityIdentifier("upload-pause-all")
-            }
-            Spacer(minLength: 0)
+    /// "Pause new uploads" ⇄ "Resume uploads", and "Pause everything now" (the same controls as web and desktop Studio):
+    /// side by side, or below each other where large text leaves no room.
+    private func holdControls(_ queue: UploadQueue, accountID: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: FanousScale.spacingLg) { holdButtons(queue, accountID: accountID) }
+            VStack(alignment: .leading, spacing: FanousScale.spacingMd) { holdButtons(queue, accountID: accountID) }
         }
         .buttonStyle(.borderless)
         .labelStyle(HoldLabelStyle())
         .fanousFont(.caption)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private func holdButtons(_ queue: UploadQueue, accountID: String) -> some View {
+        let hold = queue.uploadHold(for: accountID)
+        if hold == .off {
+            Button(l10n("studio.upload.pauseNew"), systemImage: "pause.circle") { queue.pauseNewUploads(for: accountID) }
+                .help(l10n("studio.upload.pauseNew.help"))
+                .accessibilityHint(l10n("studio.upload.pauseNew.help"))
+                .accessibilityIdentifier("upload-pause-new")
+        } else {
+            Button(l10n("studio.upload.resumeAll"), systemImage: "play.circle") { queue.resumeUploads(for: accountID) }
+                .help(l10n("studio.upload.resumeAll.help"))
+                .accessibilityHint(l10n("studio.upload.resumeAll.help"))
+                .accessibilityIdentifier("upload-resume-all")
+        }
+        if hold != .everything {
+            Button(l10n("studio.upload.pauseAll"), systemImage: "stop.circle") { queue.pauseEverythingNow(for: accountID) }
+                .help(l10n("studio.upload.pauseAll.help"))
+                .accessibilityHint(l10n("studio.upload.pauseAll.help"))
+                .accessibilityIdentifier("upload-pause-all")
+        }
     }
 
     /// While paused: what waits, and what still runs and will finish (or what happened to what ran).
