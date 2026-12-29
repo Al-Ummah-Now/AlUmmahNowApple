@@ -98,8 +98,8 @@ struct UploadJobRow: View {
                         .accessibilityIdentifier("upload-resume-\(job.index)")
                 }
                 removeButton
-            case .finishing, .done:
-                EmptyView()
+            case .done where job.needsPublishTime: removeButton
+            case .finishing, .done: EmptyView()
             }
         }
         .buttonStyle(.borderless)
@@ -120,6 +120,7 @@ struct UploadJobRow: View {
                 .disabled(session.accountBusy)
                 .accessibilityIdentifier("upload-sign-in-\(job.index)")
         case .chooseVideo: ChooseVideoButton(job: job, queue: queue)
+        case .chooseTime: ChooseTimeButton(job: job, queue: queue)
         case .tryAgain:
             Button(l10n("common.retry"), action: resume)
                 .buttonStyle(FanousButtonStyle(.primary))

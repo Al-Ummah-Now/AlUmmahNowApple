@@ -35,6 +35,10 @@ final class UploadNotices {
         return Text(title: title, subtitle: job.title, body: l10n(job.failure ?? "studio.upload.error.invalid"))
     }
 
+    static func publishTime(_ job: UploadJob, _ l10n: L10n) -> Text {
+        Text(title: job.title, body: l10n("studio.upload.state.timePassed"))
+    }
+
     static func removal(_ job: UploadJob, by day: UploadDay, _ l10n: L10n) -> Text {
         Text(
             title: l10n("studio.upload.notice.expires", day.text(l10n)),
@@ -52,6 +56,9 @@ final class UploadNotices {
             forget(job.id)
             tell(.stopped, job, Self.stop(job, isPad: UIDevice.current.userInterfaceIdiom == .pad, l10n))
         }
+
+        /// The video is up, and does not publish by itself any more.
+        func needsPublishTime(_ job: UploadJob) { tell(.stopped, job, Self.publishTime(job, l10n)) }
 
         /// Sets the notice two days before the last day of each unfinished upload; none where the server names no day.
         func plan(for jobs: [UploadJob]) {
@@ -103,6 +110,7 @@ final class UploadNotices {
     #else
         func needsSignIn(_ job: UploadJob) {}
         func stopped(_ job: UploadJob) {}
+        func needsPublishTime(_ job: UploadJob) {}
         func plan(for jobs: [UploadJob]) {}
         func forget(_ job: UUID) {}
     #endif

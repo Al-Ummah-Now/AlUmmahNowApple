@@ -13,7 +13,7 @@ struct UploadStatus: Equatable {
         case done
     }
 
-    enum Action: Equatable { case signIn, chooseVideo, tryAgain, readTerms }
+    enum Action: Equatable { case signIn, chooseVideo, tryAgain, readTerms, chooseTime }
 
     /// The bar: gold while bytes go, grey while they are only kept.
     enum Bar: Equatable { case none, moving, saved }
@@ -89,6 +89,9 @@ private struct Words {
 
     var status: UploadStatus {
         switch job.state {
+        case .done where job.needsPublishTime:
+            return UploadStatus(
+                l10n("studio.upload.state.timePassed"), symbol: "calendar.badge.clock", tone: .needsPerson, action: .chooseTime)
         case .done:
             let date = job.scheduleDate.map { DisplayFormat.dateTime($0, l10n.language) }
             return UploadStatus(

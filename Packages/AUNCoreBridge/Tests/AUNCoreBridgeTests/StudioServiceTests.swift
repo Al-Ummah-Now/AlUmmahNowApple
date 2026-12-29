@@ -103,6 +103,14 @@ struct StudioServiceTests {
         }
     }
 
+    @Test func aPublishTimeTheServerDoesNotTakeIsKnownByItsCode() async {
+        await #expect(throws: CoreError.refused(Refusal(code: Refusal.badPublishTime))) {
+            try await service { _ in
+                (400, [:], Data(#"{"error":"Scheduled date must be at least 5 minutes in the future","code":"SCH001"}"#.utf8))
+            }.schedule(videoID: "v", at: .now, timeZone: .gmt, channelID: "c")
+        }
+    }
+
     @Test func everyUploadRequestKnowsAVideoThatIsBeingChanged() async {
         let service = service { _ in (409, [:], Data(#"{"error":"Try later","code":"job_in_progress"}"#.utf8)) }
         let busy = CoreError.refused(Refusal(code: Refusal.jobInProgress))

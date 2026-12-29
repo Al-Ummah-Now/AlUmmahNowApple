@@ -336,6 +336,8 @@
 "studio.upload.state.paused" = "متوقف مؤقتًا";
 "studio.upload.state.done" = "اكتمل الرفع. نجهّز المرئي الآن.";
 "studio.upload.state.scheduled" = "اكتمل الرفع، ويُنشر في %@.";
+"studio.upload.state.timePassed" = "مضى وقت النشر. اختر وقتًا جديدًا.";
+"studio.upload.chooseTime" = "اختيار وقت";
 "studio.upload.pause" = "إيقاف مؤقت";
 "studio.upload.resume" = "استئناف";
 "studio.upload.remove" = "إزالة";

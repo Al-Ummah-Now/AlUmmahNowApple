@@ -8,6 +8,8 @@ extension Refusal {
     public static let jobInProgress = "job_in_progress"
     /// The video has its publish time, is public already, or waits for its premiere.
     public static let publishIsSet: Set<String> = ["SCH004", "SCH005", "premiere_scheduled"]
+    /// The server does not take this publish time (400): it is past or less than 5 minutes ahead, or wrong in another way.
+    public static let badPublishTime = "SCH001"
 }
 
 /// Creator Studio calls to api-videos, the same routes the web Studio uses. Every call acts as the active account.
@@ -354,7 +356,7 @@ public struct NativeStudioService: StudioServicing {
         try await client.sendRaw(
             .post, "/api/videos/\(try Self.checkedSegment(videoID))/schedule", channelID: channelID,
             body: Schedule(scheduledPublishDate: date, timezone: timeZone.identifier), accountID: accountID,
-            refusals: Refusal.publishIsSet.union([Refusal.jobInProgress]))
+            refusals: Refusal.publishIsSet.union([Refusal.jobInProgress, Refusal.badPublishTime]))
     }
 
     // MARK: Content

@@ -336,6 +336,8 @@
 "studio.upload.state.paused" = "Paused";
 "studio.upload.state.done" = "Uploaded. We’re getting the video ready.";
 "studio.upload.state.scheduled" = "Uploaded. Publishes %@.";
+"studio.upload.state.timePassed" = "The publish time has passed. Choose a new one.";
+"studio.upload.chooseTime" = "Choose a time";
 "studio.upload.pause" = "Pause";
 "studio.upload.resume" = "Resume";
 "studio.upload.remove" = "Remove";

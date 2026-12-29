@@ -9,9 +9,9 @@
     #endif
 
     /// Uploads that stand in one state, for UI tests and review pictures: `-AUNFixtureUploads slow` (or `offline`,
-    /// `needsYou`, `goingOn`, `good`, `notices`). Fixtures only. Nothing of them runs.
+    /// `needsYou`, `goingOn`, `good`, `notices`, `timePassed`). Fixtures only. Nothing of them runs.
     enum ShownUploads: String {
-        case slow, offline, needsYou, goingOn, good, notices
+        case slow, offline, needsYou, goingOn, good, notices, timePassed
 
         static var fromLaunchArguments: ShownUploads? {
             UserDefaults.standard.string(forKey: "AUNFixtureUploads").flatMap(ShownUploads.init)
@@ -39,7 +39,7 @@
 
         func show(_ shown: ShownUploads) {
             // A held account's uploads never start.
-            heldAccounts.insert(FixtureAccountService.creator.id)
+            if shown != .timePassed { heldAccounts.insert(FixtureAccountService.creator.id) }
             switch shown {
             case .slow:
                 line.showSlow()
@@ -68,6 +68,12 @@
                 add(.tafsir, .waiting)
                 add(.reminders, .done)
             case .notices: showNotices()
+            case .timePassed:
+                add(.khutbah, .done) {
+                    $0.settings.scheduleAt = Date().addingTimeInterval(-3600)
+                    $0.timePassed = true
+                }
+                add(.reminders, .done)
             }
         }
 

@@ -114,7 +114,7 @@ extension UploadQueue {
     }
 
     public func clearFinished(for accountID: String) {
-        for job in jobs where job.accountID == accountID && job.state == .done { remove(job.id) }
+        for job in jobs where job.accountID == accountID && job.isFinished { remove(job.id) }
     }
 }
 
