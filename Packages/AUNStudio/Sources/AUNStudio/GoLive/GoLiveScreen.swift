@@ -367,6 +367,7 @@
                     .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .scrollsToCollaborators()
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 LiveEndedButtons(session: session, channelID: model.channelID) { dismiss() }
                     .frame(maxWidth: 680).padding(FanousScale.spacingLg)

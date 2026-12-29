@@ -37,6 +37,7 @@
                     }
                     .padding(FanousScale.spacingXl)
                 }
+                .scrollsToCollaborators()
             }
             .fanousPage()
             .task(id: window.linkSerial) {

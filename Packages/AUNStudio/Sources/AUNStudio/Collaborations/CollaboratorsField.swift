@@ -13,6 +13,8 @@ import SwiftUI
 /// its order. Nothing is sent before the page's own Save.
 struct CollaboratorsField: View {
     @Environment(\.l10n) private var l10n
+    @Environment(\.collaboratorsScroll) private var scroll
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var model: CollaboratorsModel
     /// A video made for kids names its channels without links.
     var isForKids = false
@@ -21,7 +23,7 @@ struct CollaboratorsField: View {
 
     var body: some View {
         Section {
-            heading.id(ObjectIdentifier(model))
+            heading.id(CollaboratorsAnchor.field(ObjectIdentifier(model)))
             switch model.phase {
             case .loading: TeamLoading(text: l10n("common.loading"))
             case .failed: TeamLoadFailure(key: "studio.collab.loadFailed") { Task { await model.load() } }
@@ -111,6 +113,16 @@ struct CollaboratorsField: View {
             .frame(minHeight: 44)
             .background(Fanous.part(\.formInputBg), in: FanousShape.rounded(10))
             .task(id: model.query) { await model.find() }
+            .id(CollaboratorsAnchor.search(ObjectIdentifier(model)))
+            #if os(iOS)
+                // The keyboard covers what is under the field it was opened for: the answer needs that room.
+                .onChange(of: model.search) { _, search in
+                    guard search != .idle, search != .searching else { return }
+                    withAnimation(reduceMotion ? nil : .default) {
+                        scroll?.scrollTo(CollaboratorsAnchor.search(ObjectIdentifier(model)), anchor: .top)
+                    }
+                }
+            #endif
             switch model.search {
             case .idle: EmptyView()
             case .searching: TeamLoading(text: l10n("common.loading"))
@@ -151,22 +163,37 @@ struct CollaboratorsField: View {
     }
 }
 
+/// Where a page scrolls to for its Collaborators field.
+private enum CollaboratorsAnchor: Hashable {
+    case field(ObjectIdentifier)
+    case search(ObjectIdentifier)
+}
+
+extension EnvironmentValues {
+    /// Scrolls the page that holds a Collaborators field.
+    @Entry fileprivate var collaboratorsScroll: ScrollViewProxy?
+}
+
 extension View {
-    /// For a form with a Collaborators field: a save that left something to look at scrolls to the field and is read out.
+    /// For the scroll view or form around a Collaborators field, so that what the field answers comes into view.
+    func scrollsToCollaborators() -> some View {
+        ScrollViewReader { page in environment(\.collaboratorsScroll, page) }
+    }
+
+    /// For the page with the Save: one that left something to look at scrolls to the field and is read out.
     func showsProblems(of model: CollaboratorsModel?) -> some View { modifier(CollaboratorProblems(model: model)) }
 }
 
 private struct CollaboratorProblems: ViewModifier {
     @Environment(\.l10n) private var l10n
+    @Environment(\.collaboratorsScroll) private var scroll
     let model: CollaboratorsModel?
 
     func body(content: Content) -> some View {
-        ScrollViewReader { form in
-            content.onChange(of: model?.problems) { _, _ in
-                guard let model, let notice = model.notice, notice.isError else { return }
-                form.scrollTo(ObjectIdentifier(model), anchor: .top)
-                AccessibilityNotification.Announcement(l10n(notice.key)).post()
-            }
+        content.onChange(of: model?.problems) { _, _ in
+            guard let model, let notice = model.notice, notice.isError else { return }
+            scroll?.scrollTo(CollaboratorsAnchor.field(ObjectIdentifier(model)), anchor: .top)
+            AccessibilityNotification.Announcement(l10n(notice.key)).post()
         }
     }
 }
@@ -183,7 +210,7 @@ struct CollaboratorIdentity: View {
             AvatarView(name: name, url: channel.avatarURL, size: 40).opacity(isFaded ? 0.6 : 1)
             VStack(alignment: .leading, spacing: 0) {
                 Text(DisplayFormat.isolate(name)).fanousFont(.body).fontWeight(.medium).foregroundStyle(Fanous.textPrimary)
-                    .lineLimit(1)
+                    .lineLimit(2).multilineTextAlignment(.leading)
                 if let handle = channel.handle {
                     // Isolated left to right, so the @ stays in front in Arabic.
                     Text(verbatim: "\u{2066}@\(handle)\u{2069}").fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
@@ -363,6 +390,7 @@ struct RecordingCollaborators: View {
                 .disabled(!model.hasChanges || saving)
                 .accessibilityIdentifier("collab-save")
             }
+            .showsProblems(of: model)
             .task { await model.load() }
         }
     }

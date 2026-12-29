@@ -142,6 +142,7 @@ struct VideoEditView: View {
             .fanousPage()
             .tagSuggestions(tags, from: model.tagSource, for: tagContext)
             .showsProblems(of: collaborators)
+            .scrollsToCollaborators()
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 .safeAreaInset(edge: .top, spacing: 0) { heading }
