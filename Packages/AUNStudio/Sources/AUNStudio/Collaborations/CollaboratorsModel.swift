@@ -55,6 +55,8 @@ final class CollaboratorsModel {
     private(set) var search = Search.idle
     /// What a save or a copied link did, as an L10n key.
     var notice: (key: String, isError: Bool)?
+    /// Counts the saves that need another look, so that the page brings the field into view with its message.
+    private(set) var problems = 0
     var query = ""
 
     /// Nil on the upload form, where the video does not exist yet.
@@ -206,10 +208,12 @@ final class CollaboratorsModel {
             take(answer)
             guard answer.refused?.isEmpty == false else { return .done }
             notice = ("studio.collab.notInvited", true)
+            problems += 1
             return .someRefused
         } catch {
             let key = Self.message(error)
             notice = (key, true)
+            problems += 1
             // Somebody saved another list meanwhile: that one is shown, so nothing of theirs is lost.
             if (error as? CoreError)?.refusal?.code == Refusal.collaborationChangedElsewhere { await load() }
             return .failed(key)

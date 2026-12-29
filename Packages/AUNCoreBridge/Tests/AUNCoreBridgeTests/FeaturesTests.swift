@@ -89,7 +89,8 @@ struct FeaturesTests {
     }
 
     @Test func fixturesSwitchFeaturesOffForUITests() async throws {
-        #expect(try await FixtureStudioService().features(channelID: nil) == .all)
+        // Collaborations stay off until a launch asks for them, as the server's switch does.
+        #expect(try await FixtureStudioService().features(channelID: nil) == UserFeatures.all.with(.collaborations, false))
         let invitation = try await FixtureStudioService(accountState: .invitation).features(channelID: nil)
         #expect(!invitation.isOn(.upload) && !invitation.isOn(.createChannel) && invitation.isOn(.bulkSchedule))
         let off = FixtureStudioService(featuresOff: ["bulkSchedule", "analytics"])

@@ -21,7 +21,7 @@ struct CollaboratorsField: View {
 
     var body: some View {
         Section {
-            heading
+            heading.id(ObjectIdentifier(model))
             switch model.phase {
             case .loading: TeamLoading(text: l10n("common.loading"))
             case .failed: TeamLoadFailure(key: "studio.collab.loadFailed") { Task { await model.load() } }
@@ -148,6 +148,26 @@ struct CollaboratorsField: View {
         .buttonStyle(.plain)
         .disabled(isAdded)
         .accessibilityIdentifier("collab-found-\(channel.id)")
+    }
+}
+
+extension View {
+    /// For a form with a Collaborators field: a save that left something to look at scrolls to the field and is read out.
+    func showsProblems(of model: CollaboratorsModel?) -> some View { modifier(CollaboratorProblems(model: model)) }
+}
+
+private struct CollaboratorProblems: ViewModifier {
+    @Environment(\.l10n) private var l10n
+    let model: CollaboratorsModel?
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { form in
+            content.onChange(of: model?.problems) { _, _ in
+                guard let model, let notice = model.notice, notice.isError else { return }
+                form.scrollTo(ObjectIdentifier(model), anchor: .top)
+                AccessibilityNotification.Announcement(l10n(notice.key)).post()
+            }
+        }
     }
 }
 

@@ -90,8 +90,10 @@ extension StoreScreenshots {
         let app = openContent(frames)
         openVideo(frames, app)
         frames.reveal(app, "collab-search")
+        frames.build(app, "collab-row-fixture-study-circle")
         frames.shoot(app, 84, "field", waitingFor: "collab-row-fixture-study-circle")
         frames.type(app, "collab-search", frames.language == "ar" ? "أسئلة" : "Community")
+        frames.build(app, "collab-found-fixture-community")
         frames.shoot(app, 85, "search", waitingFor: "collab-found-fixture-community")
         frames.press(app, "collab-found-fixture-community")
         frames.press(app, "edit-save")
@@ -111,7 +113,9 @@ extension StoreScreenshots {
         #endif
         frames.reveal(app, "collab-search")
         frames.type(app, "collab-search", frames.language == "ar" ? "السيرة" : "Seerah")
+        frames.build(app, "collab-found-fixture-seerah")
         frames.press(app, "collab-found-fixture-seerah")
+        frames.build(app, "collab-row-fixture-seerah")
         frames.shoot(app, 87, "upload", waitingFor: "collab-row-fixture-seerah")
         app.terminate()
     }
@@ -199,6 +203,11 @@ private struct CollaborationFrames {
         #else
             target.tap()
         #endif
+    }
+
+    /// A phone's form has not built a row that lies under its lower edge: this brings it in. Nothing moves where it is there.
+    func build(_ app: XCUIApplication, _ identifier: String) {
+        if !element(app, identifier).waitForExistence(timeout: 8) { reveal(app, identifier) }
     }
 
     /// Scrolls the page down until the control is there and can be pressed; a form builds its rows as they come.

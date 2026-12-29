@@ -64,7 +64,7 @@ private struct CreditedChannelRow: View {
             ChannelAvatar(url: channel.avatarURL, name: channel.name, size: Self.picture).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(channel.name).liveFont(.label).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3)
                     .multilineTextAlignment(.leading)
                 if !isPlain, let count = channel.subscribers {
                     Text(DisplayFormat.subscribers(count, l10n)).liveFont(.caption).foregroundStyle(Fanous.textSecondary)
