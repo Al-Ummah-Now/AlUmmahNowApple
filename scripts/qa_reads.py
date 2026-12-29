@@ -58,7 +58,7 @@ NOT_CHECKED = {
     "part of deleting the account": {"AccountDeletion": "*", "DeletionDevice": "*", "NativeDeletionService": "*"},
     "part of a passkey sign-in, which needs a device": {"NativePasskeyService": "*"},
     "answers with a stream key, which stays out of CI": {"NativeStudioService": "encoderIngest liveIngest"},
-    "only for an upload that is under way": {"NativeStudioService": "resumeUpload"},
+    "only for an upload that is under way": {"NativeStudioService": "resumeUpload uploadFinishBy"},
     "asks no server": {"NativeStudioService": "tusEndpoint", "NativeCatalogService": "ownsChannel", "StoreInstallSource": "*"},
     "a file as it is, with no fields to read": {"NativeReviewService": "audio media", "NativeStudioService": "downloadCaptionVersion"},
     "asked by NativeAdminDecisions.list and .detail": {
