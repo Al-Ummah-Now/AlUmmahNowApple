@@ -32,6 +32,8 @@
     struct WatchChannelRow<Controls: View>: View {
         @Environment(\.l10n) private var l10n
         @Environment(\.viewerSubscriptionSession) private var session
+        /// The watch page's, which lays this row out one way or another around an open list.
+        @Environment(CreditedChannelsModel.self) private var credit: CreditedChannelsModel?
         @State private var profile: ViewerChannelProfile?
         @State private var count: Int?
         let video: Video
@@ -65,6 +67,8 @@
             let credits = video.credits(l10n.language)
             if credits.isEmpty {
                 single
+            } else if credit != nil {
+                CreditedChannelsLine(canFollow: canFollow && collections != nil)
             } else {
                 CreditedChannelsRow(
                     channels: credits, item: .video(video.id), namesOnly: video.madeForKids, service: collections,

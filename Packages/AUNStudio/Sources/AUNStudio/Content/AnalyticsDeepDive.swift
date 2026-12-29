@@ -97,16 +97,29 @@ struct VideoDeepDiveView: View {
     @Environment(\.l10n) private var l10n
     let services: StudioServices
     let video: VideoStats
-    let period: AnalyticsPeriod
+    /// Reads a joined video's numbers, which its own channel shares. The page then has the period's choice itself.
+    private let shared: (@MainActor (DateInterval) async throws -> SharedVideoAnalytics)?
+    @State private var period: AnalyticsPeriod
     @State private var stats: VideoStats?
     @State private var retention: RetentionCurve?
     @State private var failed = false
     @State private var export: CSVExport?
     @State private var message: StudioMessage?
 
+    init(
+        services: StudioServices, video: VideoStats, period: AnalyticsPeriod,
+        shared: (@MainActor (DateInterval) async throws -> SharedVideoAnalytics)? = nil
+    ) {
+        self.services = services
+        self.video = video
+        self.shared = shared
+        _period = State(initialValue: period)
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
+                if shared != nil { AnalyticsPeriodPicker(period: $period) }
                 if let stats {
                     HStack {
                         Spacer()
@@ -141,7 +154,7 @@ struct VideoDeepDiveView: View {
         }
         .fanousPage()
         .navigationTitle(video.displayTitle(l10n.language))
-        .task { await load() }
+        .task(id: period) { await load() }
         .csvExporter($export) { error in
             AUNLog.studio.error("Saving the CSV failed: \(error)")
             message = ("studio.analytics.export.failed", [])
@@ -153,6 +166,12 @@ struct VideoDeepDiveView: View {
     private func load() async {
         let current = period.periods().current
         do {
+            if let shared {
+                let answer = try await retryingRebuild { try await shared(current) }
+                try Task.checkCancellation()
+                (stats, retention, failed) = (answer.stats, answer.retention, false)
+                return
+            }
             async let numbers = retryingRebuild { try await services.studio.videoStats(videoID: video.videoID, period: current) }
             async let curve = retryingRebuild { try await services.insights.retention(videoID: video.videoID, period: current) }
             stats = try await numbers
@@ -160,7 +179,10 @@ struct VideoDeepDiveView: View {
             failed = false
         } catch is CancellationError {
         } catch {
+            guard !Task.isCancelled else { return }
             AUNLog.studio.error("Video analytics failed: \(error)")
+            // Another period's numbers are not left under the one just chosen
+            if shared != nil { stats = nil }
             failed = stats == nil
         }
     }

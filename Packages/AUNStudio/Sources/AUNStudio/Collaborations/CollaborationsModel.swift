@@ -46,6 +46,10 @@ final class CollaborationsModel {
 
     var hasMore: Bool { cursor != nil }
 
+    func analytics(_ row: Collaboration, _ period: DateInterval) async throws -> SharedVideoAnalytics {
+        try await service.collaborationAnalytics(id: row.id, period: period, accountID: accountID)
+    }
+
     func show(_ view: CollaborationView) async {
         guard view != self.view else { return }
         self.view = view

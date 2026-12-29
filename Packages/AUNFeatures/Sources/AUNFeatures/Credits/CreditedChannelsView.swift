@@ -210,25 +210,61 @@ private struct CreditedChannelRows: View {
         }
     }
 
-    /// The channel row of an item that credits other channels: their pictures, the owner's name with "and B" or "and 3
-    /// more" under it, and one Subscribe. Both open the list, where each channel has its own.
-    struct CreditedChannelsRow: View {
-        @Environment(\.l10n) private var l10n
-        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Holds the channels of an item and the list they open, for the row inside `content`. A page that lays the row out
+    /// one way or another puts this around both: the list stays open, and what was read stays, when the layout changes.
+    struct CreditedChannelsHost<Content: View>: View {
         @Environment(\.viewerSubscriptionSession) private var session
         @Environment(\.openViewerDestination) private var openDestination
         @State private var model: CreditedChannelsModel
-        @State private var showing = false
         private let canFollow: Bool
+        private let content: Content
 
         init(
             channels: [CreditedChannel], item: CreditedItem, namesOnly: Bool, service: (any ViewerCollectionsServing)?,
-            canFollow: Bool = true
+            canFollow: Bool = true, @ViewBuilder content: () -> Content
         ) {
             _model = State(
                 initialValue: CreditedChannelsModel(channels: channels, item: item, namesOnly: namesOnly, service: service))
             self.canFollow = canFollow && service != nil
+            self.content = content()
         }
+
+        var body: some View {
+            content
+                .environment(model)
+                .task(id: session.generation) { await model.reload() }
+                .sheet(isPresented: Bindable(model).isListOpen) {
+                    CreditedChannelsSheet(
+                        model: model, canFollow: canFollow,
+                        open: openDestination.map { destination in { destination(.channel($0.id)) } })
+                }
+        }
+    }
+
+    /// The row with its own host, where nothing above it changes the layout.
+    struct CreditedChannelsRow: View {
+        let channels: [CreditedChannel]
+        let item: CreditedItem
+        let namesOnly: Bool
+        let service: (any ViewerCollectionsServing)?
+        var canFollow = true
+
+        var body: some View {
+            CreditedChannelsHost(
+                channels: channels, item: item, namesOnly: namesOnly, service: service, canFollow: canFollow
+            ) {
+                CreditedChannelsLine(canFollow: canFollow && service != nil)
+            }
+        }
+    }
+
+    /// The channel row of an item that credits other channels: their pictures, the owner's name with "and B" or "and 3
+    /// more" under it, and one Subscribe. Both open the list, where each channel has its own.
+    struct CreditedChannelsLine: View {
+        @Environment(\.l10n) private var l10n
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+        @Environment(CreditedChannelsModel.self) private var model
+        let canFollow: Bool
 
         private var others: Int { model.channels.count - 1 }
 
@@ -250,12 +286,6 @@ private struct CreditedChannelRows: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("watch-credit")
-            .task(id: session.generation) { await model.reload() }
-            .sheet(isPresented: $showing) {
-                CreditedChannelsSheet(
-                    model: model, canFollow: canFollow,
-                    open: openDestination.map { destination in { destination(.channel($0.id)) } })
-            }
         }
 
         private var stacked: some View {
@@ -267,7 +297,7 @@ private struct CreditedChannelRows: View {
 
         private var names: some View {
             Button {
-                showing = true
+                model.isListOpen = true
             } label: {
                 HStack(spacing: 10) {
                     ChannelStack(channels: model.channels, size: 36)
@@ -305,7 +335,7 @@ private struct CreditedChannelRows: View {
             if canFollow, !model.namesOnly {
                 let all = model.followsAll { ViewerOwnershipStore.shared.ownership.ownsChannel($0.id) }
                 Button {
-                    showing = true
+                    model.isListOpen = true
                 } label: {
                     HStack(spacing: 6) {
                         if all { Image(systemName: "bell") }

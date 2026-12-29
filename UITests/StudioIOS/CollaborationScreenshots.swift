@@ -121,6 +121,9 @@ extension StoreScreenshots {
         let app = openCollaborations(frames)
         frames.press(app, "collab-view-joined")
         frames.shoot(app, 88, "joined", waitingFor: "collaboration-fixture-joined-1")
+        frames.press(app, "collab-analytics-fixture-joined-1")
+        frames.shoot(app, 96, "analytics", waitingFor: "video-retention")
+        frames.press(app, "collab-analytics-done")
         frames.press(app, "collab-leave-fixture-joined-1")
         frames.shoot(app, 89, "leave", waitingFor: "confirm-action")
         frames.press(app, "confirm-action")
@@ -200,8 +203,20 @@ private struct CollaborationFrames {
     /// Scrolls the page down until the control is there and can be pressed; a form builds its rows as they come.
     func reveal(_ app: XCUIApplication, _ identifier: String) {
         _ = element(app, identifier).waitForExistence(timeout: 5)
-        for _ in 0..<12 where !(element(app, identifier).exists && element(app, identifier).isHittable) { scroll(app) }
+        for _ in 0..<12 where !(element(app, identifier).exists && isInView(app, identifier)) { scroll(app) }
         XCTAssertTrue(element(app, identifier).isHittable, "\(identifier)\n\(app.debugDescription)")
+    }
+
+    /// The Mac calls a control under a sheet's buttons hittable; a click there lands on the buttons.
+    private func isInView(_ app: XCUIApplication, _ identifier: String) -> Bool {
+        let target = element(app, identifier)
+        guard target.isHittable else { return false }
+        #if os(macOS)
+            let page = app.scrollViews.containing(NSPredicate(format: "identifier == %@", identifier)).allElementsBoundByIndex
+            return page.allSatisfy { $0.frame.contains(target.frame) }
+        #else
+            return true
+        #endif
     }
 
     func scroll(_ app: XCUIApplication) {
@@ -210,7 +225,8 @@ private struct CollaborationFrames {
             app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.6))
                 .scroll(byDeltaX: 0, deltaY: -240)
         #else
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+            // With the keyboard up, an iPad's card ends above the middle's lower third
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
             start.press(
                 forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -260)), withVelocity: .slow,
                 thenHoldForDuration: 0.2)

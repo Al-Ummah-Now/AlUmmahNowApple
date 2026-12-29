@@ -43,6 +43,19 @@
         }
 
         var body: some View {
+            let credits = video.credits(l10n.language)
+            if credits.isEmpty {
+                page
+            } else {
+                CreditedChannelsHost(
+                    channels: credits, item: .video(video.id), namesOnly: video.madeForKids, service: collections,
+                    canFollow: !actions.isHidden(.subscribe)
+                ) { page }
+                .id(video.id)
+            }
+        }
+
+        private var page: some View {
             Group {
                 if isWide {
                     // On one row only where the channel keeps its own row's width: beside the iPad's sidebar the

@@ -26,6 +26,19 @@ struct CollaborationsTests {
             .init(id: "4", channel: .init(id: "e", name: "E"), state: .removed),
         ])
 
+    @Test func asksForAJoinedVideosAnalyticsWithTheAccountOfThePage() async throws {
+        let row = Collaboration(
+            id: "7", state: .accepted, channel: channel("a"), ownerChannel: channel("b"), item: .init(id: "v", title: "V"),
+            analytics: true)
+        let service = CollaborationsStub(rows: [row])
+        let model = CollaborationsModel(channelID: "a", accountID: "me", service: service)
+        let shared = try await model.analytics(row, DateInterval(start: .distantPast, duration: 60))
+        #expect(shared.stats.videoID == "v-7")
+        #expect(shared.stats.title == "me")
+        await service.fail(.refused(Refusal(code: "forbidden")))
+        await #expect(throws: CoreError.self) { try await model.analytics(row, DateInterval(start: .distantPast, duration: 60)) }
+    }
+
     // MARK: The field
 
     @Test func showsTheListAndSavesItInItsNewOrder() async {
@@ -388,6 +401,12 @@ private actor CollaborationsStub: StudioServicing, CollaborationsServicing {
             answers.append("\(id) withdraw")
         }
         return rows[index]
+    }
+    func collaborationAnalytics(
+        id: String, period: DateInterval, accountID: String?
+    ) async throws -> SharedVideoAnalytics {
+        try check()
+        return .init(stats: .init(videoID: "v-\(id)", title: accountID ?? "", views: 10))
     }
     func collaborationPreview(id: String, accountID: String?) async throws -> CollaborationPreview {
         try check()
