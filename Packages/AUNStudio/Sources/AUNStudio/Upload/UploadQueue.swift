@@ -221,6 +221,7 @@ public final class UploadQueue {
         termsResumes[id] = nil
         line.tries[id] = nil
         line.setWait(id, nil)
+        line.wrongFile.remove(id)
         if let job = job(id), uploadHold(for: job.accountID) != .off { letGo.insert(id) }
         update(id) {
             if $0.state == .failed, $0.reuploadVideoID != nil {

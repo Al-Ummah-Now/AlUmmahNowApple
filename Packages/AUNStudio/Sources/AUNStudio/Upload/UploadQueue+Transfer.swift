@@ -72,15 +72,18 @@ extension UploadQueue {
     private func earlierUpload(_ ticket: UploadTicket, of job: UploadJob, at endpoint: URL) throws -> URL? {
         guard job.startsOver != true, let id = ticket.tusUploadID else { return nil }
         guard SafeInput.isSafePathSegment(id) else { throw CoreError.invalid("tusUploadId") }
-        let size = ticket.tusUploadFileSize
-        guard size == job.fileSize || (size == nil && job.reuploadVideoID == nil) else { return nil }
-        if let hash = files.hash(of: id) {
-            guard hash == job.fileHash else { return nil }
-        } else if job.reuploadVideoID != nil {
-            // Sent from another device, or before hashes were kept: only its size and name can tell.
-            guard job.reuploadFileName == job.fileName else { return nil }
+        guard holds(id, size: ticket.tusUploadFileSize, theFileOf: job) else {
+            if job.reuploadVideoID != nil { update(job.id) { $0.startsOver = true } }
+            return nil
         }
         return endpoint.appending(path: id)
+    }
+
+    private func holds(_ upload: String, size: Int64?, theFileOf job: UploadJob) -> Bool {
+        guard size == job.fileSize || (size == nil && job.reuploadVideoID == nil) else { return false }
+        if let hash = files.hash(of: upload) { return hash == job.fileHash }
+        // Sent from another device, or before hashes were kept: only its size and name can tell.
+        return job.reuploadVideoID == nil || job.reuploadFileName == job.fileName
     }
 
     /// What the server has, or nil when it does not know the upload.

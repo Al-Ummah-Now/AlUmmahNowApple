@@ -31,6 +31,8 @@ struct UploadStatus: Equatable {
         var left: UploadTimeLeft.Shown?
         var isSlow = false
         var isGoingOn = false
+        /// Another file than the upload's own was chosen last.
+        var isWrongFile = false
         /// The job's account has to sign in again.
         var isSignedOut = false
         var isTermsGateOpen = false
@@ -131,7 +133,8 @@ private struct Words {
         switch key {
         case UploadQueue.fileGoneKey:
             return UploadStatus(
-                reason, more: l10n("studio.upload.error.gone.do"), symbol: "doc.questionmark", tone: .ended,
+                reason, more: l10n(around.isWrongFile ? "studio.upload.error.gone.same" : "studio.upload.error.gone.do"),
+                symbol: "doc.questionmark", tone: .ended,
                 action: .chooseVideo)
         case UploadQueue.tooLargeKey:
             return UploadStatus(
@@ -177,7 +180,8 @@ extension UploadQueue {
             job,
             UploadStatus.Around(
                 wait: line.waits[job.id], left: line.timeLeft[job.id], isSlow: line.isSlow,
-                isGoingOn: line.goingOn.contains(job.id), isSignedOut: isSignedOut, isTermsGateOpen: isTermsGateOpen), l10n)
+                isGoingOn: line.goingOn.contains(job.id), isWrongFile: line.wrongFile.contains(job.id), isSignedOut: isSignedOut,
+                isTermsGateOpen: isTermsGateOpen), l10n)
     }
 }
 

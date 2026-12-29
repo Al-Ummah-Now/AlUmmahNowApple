@@ -13,6 +13,8 @@ final class UploadLine {
     private(set) var isSlow = false
     /// Uploads that go on from an earlier run of the app and have not got further yet.
     var goingOn: Set<UUID> = []
+    /// Uploads whose file is gone and for which another file was chosen, which was not taken.
+    var wrongFile: Set<UUID> = []
 
     // MARK: Behind it
 
@@ -101,6 +103,7 @@ final class UploadLine {
         stopped(id)
         setWait(id, nil)
         goingOn.remove(id)
+        wrongFile.remove(id)
         tries[id] = nil
         cuts[id] = nil
         finishByAsked[id] = nil
