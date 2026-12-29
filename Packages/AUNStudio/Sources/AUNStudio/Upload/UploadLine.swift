@@ -33,11 +33,53 @@ final class UploadLine {
     @ObservationIgnored private var clocks: [UUID: UploadTimeLeft] = [:]
     @ObservationIgnored private var otherSince: Double?
     @ObservationIgnored let backgroundTime = UploadBackgroundTime()
+    @ObservationIgnored private let memory: UploadLineMemory
+    @ObservationIgnored private var server: String?
+    /// Since when the line is up, and when the server last answered.
+    @ObservationIgnored private var up: (since: Double, last: Double)?
 
-    init(timing: UploadTiming) {
+    init(timing: UploadTiming, defaults: UserDefaults = .standard) {
         self.timing = timing
+        memory = UploadLineMemory(defaults: defaults)
         pace = UploadPace(timing: timing)
     }
+
+    // MARK: How long the line stays up
+
+    func goes(to server: String?) {
+        guard let server, server != self.server else { return }
+        self.server = server
+        pace.remember(upTime: memory.upTime(to: server))
+    }
+
+    /// The server answered.
+    func answered(at now: Double = ProcessInfo.processInfo.systemUptime) {
+        // While the app sleeps nobody sees the breaks that iOS mends.
+        guard !isAway else { return }
+        let since = up?.since ?? now
+        up = (since, now)
+        pace.isUp(for: now - since)
+        save()
+    }
+
+    /// The connection broke. `quiet`: it just stopped, so it was up until the last answer.
+    func broke(quiet: Bool, at now: Double = ProcessInfo.processInfo.systemUptime) {
+        guard let up, !isAway else { return }
+        self.up = nil
+        // A connection that broke at once says that the line is still down, not how long it stays up.
+        let seconds = (quiet ? up.last : now) - up.since
+        guard seconds > 0 else { return }
+        pace.broke(after: seconds)
+        save()
+    }
+
+    /// The app left the screen or came back: the time it sleeps is not known to be up.
+    func forgetSince() {
+        up = nil
+        pace.gotThroughAway()
+    }
+
+    private func save() { if let server { memory.keep(pace.upTime, to: server) } }
 
     func setWait(_ id: UUID, _ wait: UploadWait?) { if waits[id] != wait { waits[id] = wait } }
 
@@ -93,4 +135,19 @@ final class UploadLine {
         }
         func showSlow() { isSlow = true }
     #endif
+}
+
+/// How long the line to each server stays up between breaks, kept for the next start of the app.
+struct UploadLineMemory {
+    private static let key = "AUNStudioUploadLineUpTime"
+    let defaults: UserDefaults
+
+    func upTime(to server: String) -> Double? { (defaults.dictionary(forKey: Self.key) as? [String: Double])?[server] }
+
+    func keep(_ upTime: Double?, to server: String) {
+        guard self.upTime(to: server) != upTime else { return }
+        var all = defaults.dictionary(forKey: Self.key) as? [String: Double] ?? [:]
+        all[server] = upTime
+        defaults.set(all, forKey: Self.key)
+    }
 }

@@ -285,6 +285,8 @@ public struct UploadTicket: Hashable, Sendable, Codable {
     public var videoID: String
     public var tusSessionID: String
     public var chunkSize: Int
+    /// The least a piece should have on a slow or broken line; nil from a server that does not say.
+    public var minChunkSize: Int?
     /// Set when the server reuses an earlier unfinished upload: resume at `/api/videos/tus/<id>`.
     public var tusUploadID: String?
     /// The size of that earlier upload's file (resume only): another size is another file, which starts a new upload.
@@ -308,6 +310,7 @@ public struct UploadTicket: Hashable, Sendable, Codable {
         case tusUploadID = "tusUploadId"
         case tusUploadFileSize
         case chunkSize
+        case minChunkSize
         case finishBy
     }
 }

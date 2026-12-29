@@ -48,6 +48,19 @@ extension UploadQueue {
         return try await create(id, endpoint: endpoint, headers: headers, canRefresh: canRefresh)
     }
 
+    /// Where the upload is. A sleeping app is only woken for a piece on its way, so without internet one is handed to iOS
+    /// all the same, at the place known last: iOS waits for the network, and the server refuses a wrong place.
+    private func place(_ id: UUID, endpoint: URL, headers: [String: String]) async throws -> (URL, Int64) {
+        do {
+            return try await locate(id, endpoint: endpoint, headers: headers)
+        } catch {
+            guard line.isAway, Self.wait(for: error) == .internet, !Task.isCancelled, let job = job(id),
+                job.asksSession != true, let url = job.uploadURL, job.offset < job.fileSize
+            else { throw error }
+            return (url, job.offset)
+        }
+    }
+
     private static func earlierUpload(_ ticket: UploadTicket, of job: UploadJob, at endpoint: URL) throws -> URL? {
         guard let id = ticket.tusUploadID else { return nil }
         guard SafeInput.isSafePathSegment(id) else { throw CoreError.invalid("tusUploadId") }
@@ -63,6 +76,9 @@ extension UploadQueue {
             return try await guardedByStall(limit: stallLimit) { try await transfer.offset(of: url, headers: headers) }
         } catch CoreError.notFound {
             return nil
+        } catch let error as UploadStalled {
+            transfer.leaveConnections()
+            throw error
         }
     }
 
@@ -114,14 +130,16 @@ extension UploadQueue {
         try await takeOverEarlierPiece(id)
         guard let size = job(id)?.fileSize else { return }
         var (endpoint, headers) = try await self.endpoint(for: id)
-        var (location, offset) = try await locate(id, endpoint: endpoint, headers: headers)
+        line.goes(to: endpoint.host())
+        var (location, offset) = try await place(id, endpoint: endpoint, headers: headers)
         has(id, offset)
         while offset < size {
             try checkHeld(id)
             try checkTurn(id)
             guard let job = job(id), let ticket = job.ticket else { throw CancellationError() }
             try UploadFileProblem.check(file, for: job)
-            let most = line.pace.piece(recommended: ticket.chunkSize, away: line.isAway, serverKeeps: serverKeepsPieces)
+            let most = line.pace.piece(
+                recommended: ticket.chunkSize, least: ticket.minChunkSize, away: line.isAway, serverKeeps: serverKeepsPieces)
             let count = min(most, size - offset)
             let piece = try await pieces.write(id, from: file, offset: offset, count: count)
             defer { pieces.remove(piece) }
@@ -182,11 +200,16 @@ extension UploadQueue {
         let limit = quietLimit
         let task = Task { [weak self] in
             try await guardedByStall(limit: limit, activity: activity) {
-                try await transfer.send(chunk: piece, to: location, offset: offset, headers: headers) { count in
+                let onSent: @Sendable (Int64) -> Void = { count in
                     activity.touch()
                     sent.value = count
                     Task { @MainActor in self?.isSending(id, count) }
                 }
+                // With the app open all pieces share one open connection, the one that also asks for the offset.
+                return away
+                    ? try await transfer.send(chunk: piece, to: location, offset: offset, headers: headers, progress: onSent)
+                    : try await transfer.sendInFront(
+                        chunk: piece, to: location, offset: offset, headers: headers, progress: onSent)
             }
         }
         line.sending[id] = UploadPiece(offset: offset, size: size, task: task)
@@ -205,19 +228,31 @@ extension UploadQueue {
             }
             return end
         } catch {
-            line.cuts[id] = UploadCut(
-                offset: offset, size: size, sent: sent.value, away: away, swapped: line.swapping.contains(id))
+            let swapped = line.swapping.contains(id)
+            line.cuts[id] = UploadCut(offset: offset, size: size, sent: sent.value, away: away, swapped: swapped)
+            if !swapped, !Task.isCancelled { lineBroke(error) }
             throw error
         }
+    }
+
+    /// The connection broke or fell silent. The next request gets a new one: on a dead one it would wait in vain.
+    private func lineBroke(_ error: any Error) {
+        guard error is UploadStalled || error is URLError else { return }
+        line.broke(quiet: error is UploadStalled)
+        transfer.leaveConnections()
     }
 
     /// What the server has now.
     private func has(_ id: UUID, _ offset: Int64) {
         guard let job = job(id) else { return }
+        line.answered()
         if let cut = line.cuts.removeValue(forKey: id) { learn(from: cut, offset) }
         let hasMore = offset > job.offset
         // The server got something: pauses begin small again.
-        if hasMore { line.tries[id] = nil }
+        if hasMore {
+            line.tries[id] = nil
+            line.pace.gotThroughAway()
+        }
         line.setWait(id, nil)
         let before = job.savedFraction
         update(id) {
@@ -236,7 +271,7 @@ extension UploadQueue {
             return
         }
         // Little may still have been in this device's own buffers, so that proves nothing.
-        if cut.sent > 1 << 20 { defaults.set(false, forKey: Self.keepsKey) }
+        if cut.sent > 1 << 20 || (cut.away && !cut.swapped) { defaults.set(false, forKey: Self.keepsKey) }
         if !cut.swapped { line.pace.lost(away: cut.away) }
     }
 

@@ -103,7 +103,7 @@ public final class UploadQueue {
         stallLimit: Duration = .seconds(60), defaults: UserDefaults = .standard, holdDefaults: UserDefaults? = nil,
         timing: UploadTiming = .live, notices: UploadNotices? = nil
     ) {
-        line = UploadLine(timing: timing)
+        line = UploadLine(timing: timing, defaults: defaults)
         pieces = UploadPieces(beside: store)
         self.notices = notices
         self.holdDefaults = holdDefaults ?? defaults

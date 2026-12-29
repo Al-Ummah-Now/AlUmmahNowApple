@@ -70,6 +70,7 @@ extension UploadQueue {
         let wasOffline = line.isOffline
         line.isOffline = !isOnline
         guard isOnline else {
+            line.broke(quiet: false)
             for id in tasks.keys { line.setWait(id, .internet) }
             return
         }
@@ -81,13 +82,14 @@ extension UploadQueue {
     }
 
     /// The app is about to leave the screen. A piece that starts now is sent at once; one that starts later, while the app
-    /// is away, waits until iOS finds the time right. So a small piece makes place for a big one.
+    /// is away, waits until iOS finds the time right. The one on its way ends with the app's own connection, so it makes
+    /// place for a larger one that iOS sends. A last piece is let finish in the half minute iOS gives.
     func appLeaves() {
         line.isAway = true
+        line.forgetSince()
         for (id, piece) in line.sending {
-            guard let job = job(id), let ticket = job.ticket, piece.offset + piece.size < job.fileSize else { continue }
-            let next = line.pace.piece(recommended: ticket.chunkSize, away: true, serverKeeps: serverKeepsPieces)
-            if min(next, job.fileSize - piece.offset) > piece.size { swapPiece(of: id) }
+            guard let job = job(id), piece.offset + piece.size < job.fileSize else { continue }
+            swapPiece(of: id)
         }
         notices?.plan(for: jobs)
     }
@@ -101,6 +103,7 @@ extension UploadQueue {
 
     func appReturns() {
         line.isAway = false
+        line.forgetSince()
         goOn()
         askFinishByOfResting()
     }

@@ -172,40 +172,116 @@ import Testing
 struct UploadPaceTests {
     private let recommended = 64 << 20
 
-    @Test func aPieceTakesAbout25SecondsOnEveryLine() {
-        // 64 kbit/s, 128 kbit/s, 1 Mbit/s, 50 Mbit/s
-        for (speed, size) in [(8_000.0, 256 << 10), (16_000, 256 << 10), (125_000, 2 << 20), (6_250_000, 64 << 20)] {
-            var pace = UploadPace()
-            for _ in 0..<8 {
-                let piece = pace.piece(recommended: recommended, away: false, serverKeeps: false)
-                pace.arrived(piece, in: Double(piece) / speed)
-            }
-            #expect(pace.piece(recommended: recommended, away: false, serverKeeps: false) == Int64(size), "\(speed)")
+    private func pace(at speed: Double) -> UploadPace {
+        var pace = UploadPace()
+        for _ in 0..<12 {
+            let piece = pace.piece(recommended: recommended, away: false, serverKeeps: false)
+            pace.arrived(piece, in: Double(piece) / speed)
+        }
+        return pace
+    }
+
+    @Test func aPieceTakesTenSecondsAtMostOnEveryLine() {
+        // 64 kbit/s, 128 kbit/s, 1 Mbit/s, 50 Mbit/s; the size with the app open, and away
+        for (speed, front, away) in [
+            (8_000.0, 64 << 10, 128 << 10), (16_000, 128 << 10, 256 << 10), (125_000, 1 << 20, 2 << 20),
+            (6_250_000, 32 << 20, 64 << 20),
+        ] {
+            let pace = pace(at: speed)
+            #expect(pace.piece(recommended: recommended, away: false, serverKeeps: false) == Int64(front), "\(speed)")
+            #expect(pace.piece(recommended: recommended, away: true, serverKeeps: false) == Int64(away), "\(speed)")
             #expect(pace.isSlow == (speed < 250_000))
         }
     }
 
-    @Test func aPieceIsNeverMoreThanTheServerRecommends() {
-        var pace = UploadPace()
-        for _ in 0..<10 { pace.arrived(64 << 20, in: 1) }
-        #expect(pace.piece(recommended: 5 << 20, away: false, serverKeeps: true) == 5 << 20)
-        #expect(pace.piece(recommended: 500 << 20, away: true, serverKeeps: true) == 90 << 20)
+    @Test func aPieceKeepsToTheServersNumbers() {
+        var fast = UploadPace()
+        for _ in 0..<10 { fast.arrived(64 << 20, in: 1) }
+        #expect(fast.piece(recommended: 5 << 20, away: false, serverKeeps: true) == 5 << 20)
+        #expect(fast.piece(recommended: 500 << 20, away: true, serverKeeps: true) == 90 << 20)
+        #expect(UploadPace().piece(recommended: recommended, away: false, serverKeeps: false) == 64 << 10)
+        #expect(UploadPace().piece(recommended: recommended, least: 200_000, away: false, serverKeeps: false) == 200_000)
+        #expect(UploadPace().piece(recommended: 1024, least: 200_000, away: false, serverKeeps: false) == 1024)
     }
 
     @Test func aBreakMakesTheNextPieceSmaller() {
-        var pace = UploadPace()
-        for _ in 0..<6 { pace.arrived(5 << 20, in: 25) }
+        var pace = pace(at: 209_716)
         let before = pace.piece(recommended: recommended, away: false, serverKeeps: false)
         pace.lost(away: false)
         #expect(pace.piece(recommended: recommended, away: false, serverKeeps: false) == before / 2)
         for _ in 0..<20 { pace.lost(away: false) }
-        #expect(pace.piece(recommended: recommended, away: false, serverKeeps: false) == 256 << 10)
+        #expect(pace.piece(recommended: recommended, away: false, serverKeeps: false) == 64 << 10)
     }
 
-    @Test func aPieceForTheClosedAppIsBig() {
-        let pace = UploadPace()
+    /// Finishing comes first while the app is away, so pieces are larger, but one that cannot get through gets smaller.
+    @Test func aPieceThatKeepsFailingWhileTheAppIsAwayShrinksToTheLeast() {
+        var pace = pace(at: 125_000)
+        var sizes: [Int64] = []
+        for _ in 0..<5 {
+            sizes.append(pace.piece(recommended: recommended, away: true, serverKeeps: false))
+            pace.lost(away: true)
+        }
+        #expect(sizes == [2 << 20, 512 << 10, 128 << 10, 64 << 10, 64 << 10])
+        #expect(pace.piece(recommended: recommended, away: false, serverKeeps: false) == 1 << 20)
+        pace.gotThroughAway()
+        #expect(pace.piece(recommended: recommended, away: true, serverKeeps: false) == 2 << 20)
         #expect(pace.piece(recommended: recommended, away: true, serverKeeps: true) == 64 << 20)
-        #expect(pace.piece(recommended: recommended, away: true, serverKeeps: false) == 1 << 20)
+    }
+
+    /// Pieces of a line that breaks: a twelfth of the time between two breaks, a fifth while the app is away.
+    @Test func onALineThatBreaksAPieceIsAPartOfTheTimeBetween() {
+        for (speed, up, front, away) in [
+            (8_000.0, 55.0, 64 << 10, 64 << 10), (16_000, 55, 64 << 10, 128 << 10), (125_000, 60, 512 << 10, 1 << 20),
+            (125_000, 250, 1 << 20, 2 << 20),
+        ] {
+            var pace = pace(at: speed)
+            pace.broke(after: up)
+            #expect(pace.piece(recommended: recommended, away: false, serverKeeps: false) == Int64(front), "\(speed)")
+            #expect(pace.piece(recommended: recommended, away: true, serverKeeps: false) == Int64(away), "\(speed)")
+        }
+    }
+
+    @Test func aSteadyLineGetsItsSizesBack() {
+        var pace = pace(at: 167_772)
+        let normal = pace.piece(recommended: recommended, away: false, serverKeeps: false)
+        pace.broke(after: 30)
+        pace.broke(after: 60)
+        #expect(pace.upTime == 45)
+        let small = pace.piece(recommended: recommended, away: false, serverKeeps: false)
+        #expect(small < normal)
+        pace.isUp(for: 40)
+        #expect(pace.upTime == 45)
+        pace.isUp(for: 200)
+        #expect(pace.piece(recommended: recommended, away: false, serverKeeps: false) > small)
+        pace.isUp(for: 300)
+        #expect(pace.upTime == nil)
+        #expect(pace.piece(recommended: recommended, away: false, serverKeeps: false) == normal)
+    }
+
+    /// The next start of the app begins with small pieces, for this server and no other.
+    @MainActor @Test func theTimeBetweenBreaksIsKeptForEachServer() throws {
+        let defaults = try #require(UserDefaults(suiteName: "line-\(UUID().uuidString)"))
+        let line = UploadLine(timing: .live, defaults: defaults)
+        line.goes(to: "a.example")
+        line.answered(at: 100)
+        line.answered(at: 140)
+        line.broke(quiet: true, at: 200)
+        #expect(line.pace.upTime == 40)
+        // Nothing got through since: that says nothing new.
+        line.broke(quiet: false, at: 210)
+        #expect(line.pace.upTime == 40)
+
+        let next = UploadLine(timing: .live, defaults: defaults)
+        next.goes(to: "b.example")
+        #expect(next.pace.piece(recommended: recommended, away: false, serverKeeps: false) == 64 << 10)
+        #expect(next.pace.upTime == nil)
+        next.goes(to: "a.example")
+        #expect(next.pace.upTime == 40)
+        #expect(next.pace.piece(recommended: recommended, away: false, serverKeeps: false) == 64 << 10)
+        next.answered(at: 1000)
+        next.answered(at: 1301)
+        #expect(UploadLine(timing: .live, defaults: defaults).pace.upTime == nil)
+        #expect((defaults.dictionary(forKey: "AUNStudioUploadLineUpTime") ?? [:]).isEmpty)
     }
 
     @Test func pausesGrowToFiveMinutes() {

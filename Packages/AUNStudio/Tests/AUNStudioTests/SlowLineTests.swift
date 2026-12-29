@@ -11,7 +11,8 @@ struct SlowLineTests {
     private func queue(_ studio: LineStudio, _ scale: Double, store: UploadStore = SlowUploads.store()) -> UploadQueue {
         let queue = UploadQueue(
             studio: studio, transfer: TUSTransfer(chunkConfiguration: .ephemeral, control: URLSession(configuration: .ephemeral)),
-            store: store, stallLimit: .seconds(60 / scale), timing: UploadTiming.live.faster(scale))
+            store: store, stallLimit: .seconds(60 / scale), defaults: SlowUploads.defaults(),
+            timing: UploadTiming.live.faster(scale))
         queue.setSignedInAccounts(["a1"])
         return queue
     }
@@ -35,8 +36,8 @@ struct SlowLineTests {
         try await settled(queue, within: .seconds(240))
         expectWhole(queue, server, original)
         #expect(server.cuts > 0, "the line broke")
-        // A server that drops a cut piece makes some of it go twice; how much depends on where the line breaks.
-        #expect(Double(server.bodyBytes) <= Double(original.count) * (keeps ? 1.15 : 1.6))
+        // Also a server that drops a cut piece: the pieces of a line that breaks are small.
+        #expect(Double(server.bodyBytes) <= Double(original.count) * 1.15)
     }
 
     /// U9: every piece is refused once its token has ended, and the upload goes on with a new one.
@@ -173,7 +174,7 @@ struct SlowLineTests {
         let after = try await stats(line)
         let sent = after.up - before.up
         let ratio = Double(sent) / Double(original.count)
-        #expect(ratio <= (keeps ? 1.15 : 1.6))
+        #expect(ratio <= 1.15)
         try report(
             "\(line.name) | \(megabytes) MB | \(keeps ? "keeps" : "drops") cut pieces | \(Int(time)) s | sent \(sent) bytes, "
                 + "\((ratio * 1000).rounded() / 1000) times | cuts \(after.cuts - before.cuts) | pieces \(server.pieces.count)")
