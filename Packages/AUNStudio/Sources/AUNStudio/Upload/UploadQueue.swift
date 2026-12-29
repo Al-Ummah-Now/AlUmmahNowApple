@@ -391,7 +391,7 @@ public final class UploadQueue {
         }
         let videoID = self.job(id)?.ticket?.videoID ?? job.reuploadVideoID ?? job.videoID
         try await publish(id, videoID: videoID)
-        await inviteCollaborators(id, videoID: videoID)
+        try await inviteCollaborators(id, videoID: videoID)
     }
 
     private func putBack(_ id: UUID) {
@@ -477,15 +477,6 @@ public final class UploadQueue {
             videoID: ticket.videoID, fileSize: job.fileSize, channelID: job.channelID, accountID: job.accountID)
         update(id) { $0.completed = true }
     }
-
-    /// The publish time, when the batch is scheduled (once).
-    private func publish(_ id: UUID, videoID: String?) async throws {
-        guard let job = job(id), let videoID, let date = job.scheduleDate, !job.scheduled else { return }
-        try checkHeld(id)
-        try await studio.schedule(
-            videoID: videoID, at: date, timeZone: .current, channelID: job.channelID, accountID: job.accountID)
-        update(id) { $0.scheduled = true }
-    }
 }
 
 extension UploadQueue {
@@ -510,6 +501,15 @@ extension UploadQueue {
         }
         kick()
         return ready.count == paused.count
+    }
+
+    /// The publish time, when the batch is scheduled (once).
+    func publish(_ id: UUID, videoID: String?) async throws {
+        guard let job = job(id), let videoID, let date = job.scheduleDate, !job.scheduled else { return }
+        try checkHeld(id)
+        try await studio.schedule(
+            videoID: videoID, at: date, timeZone: .current, channelID: job.channelID, accountID: job.accountID)
+        update(id) { $0.scheduled = true }
     }
 
     func handleRunFailure(_ error: Error, for job: UploadJob) {
