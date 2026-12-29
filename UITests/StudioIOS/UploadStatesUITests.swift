@@ -9,7 +9,9 @@ final class UploadStatesUITests: XCTestCase {
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     @MainActor
-    private func launch(_ language: String, _ state: String, theme: String = "dark", largest: Bool = false) -> XCUIApplication {
+    private func launch(_ language: String, _ state: String, theme: String = "dark", largest: Bool = false, opening: Bool = true)
+        -> XCUIApplication
+    {
         let app = XCUIApplication()
         app.launchArguments = [
             "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "YES", "-AUNLanguage", language, "-AUNTheme", theme,
@@ -20,7 +22,7 @@ final class UploadStatesUITests: XCTestCase {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }
         app.launch()
-        app.openUpload(language)
+        if opening { app.openUpload(language) }
         return app
     }
 
@@ -99,6 +101,21 @@ final class UploadStatesUITests: XCTestCase {
         XCTAssertTrue(read.waitForNonExistence(timeout: 10) || !read.isHittable, "the Terms are on the screen, above the list")
     }
 
+    @MainActor
+    func testButtonsStandBelowEachOtherInTheLargestText() {
+        // An iPad may have the room for both beside each other in any size.
+        for largest in isPad ? [false] : [false, true] {
+            let app = launch("en", "slow", largest: largest)
+            for (first, second) in [("upload-files", "upload-photos"), ("upload-pause-new", "upload-pause-all")] {
+                let (one, two) = (app.buttons[first], app.buttons[second])
+                reveal(two, in: app)
+                XCTAssertTrue(one.exists && two.exists)
+                XCTAssertEqual(two.frame.minY >= one.frame.maxY, largest, second)
+            }
+            app.terminate()
+        }
+    }
+
     /// Review frames: every state in both languages, each theme asked for, and the largest text.
     @MainActor
     func testReviewFrames() throws {
@@ -138,7 +155,8 @@ final class UploadStatesUITests: XCTestCase {
         }
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for language in ["en", "ar"] {
-            let app = launch(language, "notices")
+            // Nothing is tapped before the question is answered: XCTest would close it with "Don't Allow" to get at the app.
+            let app = launch(language, "notices", opening: false)
             // Asked once per install, by whichever language comes first.
             let allow = system.alerts.buttons.matching(NSPredicate(format: "label IN {'Allow', 'السماح'}")).firstMatch
             if allow.waitForExistence(timeout: 10) { allow.tap() }

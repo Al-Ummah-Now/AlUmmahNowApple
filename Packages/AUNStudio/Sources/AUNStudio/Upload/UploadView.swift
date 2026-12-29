@@ -197,40 +197,46 @@ struct UploadView: View {
 
     // MARK: Files
 
+    @ViewBuilder private var pickButtons: some View {
+        #if os(iOS)
+            if loadingPhotos { ProgressView().accessibilityLabel(l10n("common.loading")) }
+        #endif
+        Button {
+            filePick = composer.pickGeneration
+            importing = true
+        } label: {
+            Label(l10n("studio.upload.fromFiles"), systemImage: "folder")
+        }
+        #if os(iOS)
+            .buttonStyle(FanousButtonStyle(.secondary))
+        #else
+            .buttonStyle(FanousButtonStyle(.primary))
+        #endif
+        .accessibilityIdentifier("upload-files")
+        #if os(iOS)
+            Button {
+                photoPick = composer.pickGeneration
+                showingPhotos = true
+            } label: {
+                Label(l10n("studio.upload.fromPhotos"), systemImage: "photo.on.rectangle")
+            }
+            .buttonStyle(FanousButtonStyle(.primary))
+            .accessibilityIdentifier("upload-photos")
+        #endif
+    }
+
     private var filesSection: some View {
         Section {
             ForEach(composer.files) { file in
                 FileRow(composer: composer, id: file.id, channelName: session.channel?.displayName(l10n.language) ?? "")
             }
-            // The pick actions at the trailing end (owner rule); Photos is the gold one on iPhone and iPad.
-            HStack(spacing: FanousScale.spacingSm) {
-                Spacer(minLength: 0)
-                #if os(iOS)
-                    if loadingPhotos { ProgressView().accessibilityLabel(l10n("common.loading")) }
-                #endif
-                Button {
-                    filePick = composer.pickGeneration
-                    importing = true
-                } label: {
-                    Label(l10n("studio.upload.fromFiles"), systemImage: "folder")
-                }
-                #if os(iOS)
-                    .buttonStyle(FanousButtonStyle(.secondary))
-                #else
-                    .buttonStyle(FanousButtonStyle(.primary))
-                #endif
-                .accessibilityIdentifier("upload-files")
-                #if os(iOS)
-                    Button {
-                        photoPick = composer.pickGeneration
-                        showingPhotos = true
-                    } label: {
-                        Label(l10n("studio.upload.fromPhotos"), systemImage: "photo.on.rectangle")
-                    }
-                    .buttonStyle(FanousButtonStyle(.primary))
-                    .accessibilityIdentifier("upload-photos")
-                #endif
+            // The pick actions at the trailing end (owner rule); Photos is the gold one on iPhone and iPad. Below each other
+            // where large text leaves no room.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: FanousScale.spacingSm) { pickButtons }
+                VStack(alignment: .trailing, spacing: FanousScale.spacingMd) { pickButtons }
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         } header: {
             FormHeader(l10n("studio.upload.files"))
         } footer: {
