@@ -172,7 +172,8 @@ struct LiveSenderTests {
         let sender = try sender()
         await add(2, to: sender)
         let running = Task { await sender.run() }
-        #expect(await eventually { edge.segments.count == 2 })
+        // The second playlist goes once the sender has taken both segments off its queue.
+        #expect(await eventually { edge.requests.filter { $0 == "720/index.m3u8" }.count == 2 })
         edge.always(.none)
         for _ in 0..<20 {
             await sender.add(Data([1]), run: 0, duration: 2, date: Date(), bitrate: LiveFormat.maxBitrate)
