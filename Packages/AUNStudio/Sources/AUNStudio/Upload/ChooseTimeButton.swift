@@ -16,7 +16,7 @@ struct ChooseTimeButton: View {
     }
 }
 
-private struct PublishTimeView: View {
+struct PublishTimeView: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.dismiss) private var dismiss
     let job: UploadJob
@@ -33,9 +33,7 @@ private struct PublishTimeView: View {
                         l10n("studio.upload.publishAt"), selection: $date,
                         in: Date().addingTimeInterval(UploadComposer.minimumLead)...
                     )
-                    // A sheet on the Mac does not pass the window's language on to the date.
-                    .environment(\.locale, l10n.language.locale)
-                    .environment(\.calendar, DisplayFormat.gregorian)
+                    .dateFields(l10n)
                     .accessibilityIdentifier("upload-new-time")
                     if let problem {
                         Text(problem).fanousFont(.caption).foregroundStyle(Fanous.errorText)

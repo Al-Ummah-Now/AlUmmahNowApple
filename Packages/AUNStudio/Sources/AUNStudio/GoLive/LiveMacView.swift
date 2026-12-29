@@ -356,6 +356,7 @@
             Toggle(l10n("studio.live.field.start"), isOn: hasStart)
                 .toggleStyle(.switch).tint(Color(theme.parts.formSwitchOn))
                 .foregroundStyle(Fanous.textPrimary)
+                .accessibilityIdentifier("live-start")
             if model.draft.scheduledStart != nil {
                 DatePicker(
                     l10n("studio.live.field.start"),
@@ -364,7 +365,7 @@
                     in: Date.now...
                 )
                 .labelsHidden()
-                .environment(\.calendar, DisplayFormat.gregorian)
+                .dateFields(l10n)
             }
         }
 

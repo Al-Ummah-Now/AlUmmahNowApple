@@ -307,6 +307,7 @@ struct BulkScheduleView: View {
                         l10n("studio.upload.publishAt"), selection: $start,
                         in: Date().addingTimeInterval(UploadComposer.minimumLead)...
                     )
+                    .dateFields(l10n)
                     .accessibilityIdentifier("bulk-schedule-start")
                     Stepper(
                         DisplayFormat.counted(intervalHours, "studio.upload.interval", l10n),

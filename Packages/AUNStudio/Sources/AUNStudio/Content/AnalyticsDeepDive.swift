@@ -44,7 +44,7 @@ struct AnalyticsPeriodPicker: View {
                     )
                     .accessibilityIdentifier("analytics-to")
                 }
-                .environment(\.locale, l10n.language.locale)
+                .dateFields(l10n)
                 Text(l10n("studio.analytics.customHint")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
             }
         }

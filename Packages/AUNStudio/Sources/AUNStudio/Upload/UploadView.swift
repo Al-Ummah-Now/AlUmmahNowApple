@@ -524,7 +524,10 @@ private struct SetForAllSection: View {
                     selection: Binding(
                         get: { composer.settings.scheduleAt ?? UploadComposer.earliestSchedule() },
                         set: { composer.settings.scheduleAt = $0 }),
-                    in: Date().addingTimeInterval(UploadComposer.minimumLead)...)
+                    in: Date().addingTimeInterval(UploadComposer.minimumLead)...
+                )
+                .dateFields(l10n)
+                .accessibilityIdentifier("upload-publish-at")
                 if composer.files.count > 1 {
                     Stepper(
                         DisplayFormat.counted(composer.settings.scheduleIntervalMinutes / 60, "studio.upload.interval", l10n),
