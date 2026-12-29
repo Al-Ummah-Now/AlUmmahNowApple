@@ -146,6 +146,25 @@ public struct VideoStats: Hashable, Sendable, Decodable, Identifiable {
     }
 }
 
+/// The numbers of a video its channel shares with a channel credited on it, retention in the same answer
+/// (`GET /api/collaborations/:id/analytics`).
+public struct SharedVideoAnalytics: Hashable, Sendable, Decodable {
+    public var stats: VideoStats
+    public var retention: RetentionCurve?
+
+    public init(stats: VideoStats, retention: RetentionCurve? = nil) {
+        self.stats = stats
+        self.retention = retention
+    }
+
+    enum CodingKeys: String, CodingKey { case retention }
+
+    public init(from decoder: any Decoder) throws {
+        stats = try VideoStats(from: decoder)
+        retention = try? decoder.container(keyedBy: CodingKeys.self).decodeIfPresent(RetentionCurve.self, forKey: .retention)
+    }
+}
+
 /// A channel's numbers in a range (`GET /api/analytics/channels/:id`).
 public struct ChannelStats: Hashable, Sendable, Decodable {
     public var totalViews: Int

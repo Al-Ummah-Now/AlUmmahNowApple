@@ -523,7 +523,7 @@ public struct NativeStudioService: StudioServicing {
 
     // MARK: Analytics (raw objects, no envelope)
 
-    private func range(_ period: DateInterval) -> [URLQueryItem] {
+    func range(_ period: DateInterval) -> [URLQueryItem] {
         [
             URLQueryItem(name: "dateFrom", value: period.start.ISO8601Format()),
             URLQueryItem(name: "dateTo", value: period.end.ISO8601Format()),

@@ -12,6 +12,8 @@ final class CreditedChannelsModel {
     private(set) var channels: [CreditedChannel]
     private(set) var busy: Set<String> = []
     var failure: Failure?
+    /// "Channels in this video" is open.
+    var isListOpen = false
     /// Made for kids: names and pictures only.
     let namesOnly: Bool
 

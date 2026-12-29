@@ -86,13 +86,14 @@ struct ContentTabs: View {
 
 struct CollaborationsView: View {
     enum Sheet: Identifiable {
-        case preview(Collaboration), decline(Collaboration), leave(Collaboration)
+        case preview(Collaboration), decline(Collaboration), leave(Collaboration), analytics(Collaboration)
 
         var id: String {
             switch self {
             case .preview(let row): "preview-\(row.id)"
             case .decline(let row): "decline-\(row.id)"
             case .leave(let row): "leave-\(row.id)"
+            case .analytics(let row): "analytics-\(row.id)"
             }
         }
     }
@@ -149,6 +150,7 @@ struct CollaborationsView: View {
                         self.sheet = nil
                     }
                 case .decline(let row): DeclineCollaborationSheet(model: model, row: row)
+                case .analytics(let row): analytics(row)
                 case .leave(let row):
                     ConfirmSheet(
                         title: l10n("studio.collab.leaveTitle"),
@@ -164,6 +166,27 @@ struct CollaborationsView: View {
     }
 
     private func title(_ row: Collaboration) -> String { row.item?.displayTitle(l10n.language) ?? "" }
+
+    /// The page a video has in Analytics, with the numbers its channel shares.
+    private func analytics(_ row: Collaboration) -> some View {
+        NavigationStack {
+            VideoDeepDiveView(
+                services: session.services,
+                video: VideoStats(
+                    videoID: row.item?.id ?? row.id, title: row.item?.title ?? "", views: 0,
+                    titleLocalized: row.item?.titleLocalized),
+                period: .preset(.days28)
+            ) { [model] period in try await model.analytics(row, period) }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(l10n("common.dismiss")) { sheet = nil }.accessibilityIdentifier("collab-analytics-done")
+                }
+            }
+        }
+        #if os(macOS)
+            .frame(minWidth: 640, minHeight: 560)
+        #endif
+    }
 
     private func text(_ notice: CollaborationsModel.Notice) -> String {
         switch notice {
@@ -352,8 +375,22 @@ private struct CollaborationCard: View {
                 decline: { open = .decline(row) },
                 accept: { Task { await model.answer(row, .accept, title: title) } })
         } else {
-            HStack {
+            let line =
+                dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: FanousScale.spacingSm))
+                : AnyLayout(HStackLayout(spacing: FanousScale.spacingMd))
+            line {
                 if isWide { Spacer(minLength: 0) }
+                if row.opensAnalytics {
+                    Button {
+                        open = .analytics(row)
+                    } label: {
+                        Label(l10n("studio.collab.analytics"), systemImage: "chart.bar")
+                    }
+                    .buttonStyle(FanousButtonStyle(.secondary))
+                    .accessibilityLabel("\(l10n("studio.collab.analytics")), \(title)")
+                    .accessibilityIdentifier("collab-analytics-\(row.id)")
+                }
                 Button {
                     open = .leave(row)
                 } label: {

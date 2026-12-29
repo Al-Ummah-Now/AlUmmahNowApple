@@ -338,6 +338,13 @@ extension FixtureStudioService: CollaborationsServicing {
     public func collaborationPreview(id: String, accountID: String?) async throws -> CollaborationPreview {
         try await collaborationStore.preview(id)
     }
+    public func collaborationAnalytics(
+        id: String, period: DateInterval, accountID: String?
+    ) async throws -> SharedVideoAnalytics {
+        guard try await collaborationStore.one(id).opensAnalytics else { throw CoreError.refused(Refusal(code: "forbidden")) }
+        return SharedVideoAnalytics(
+            stats: Self.stats(FixtureLibrary.items[6], nil, period), retention: try await retention(videoID: id, period: period))
+    }
     public func collaborationCaption(_ caption: CollaborationPreview.Caption, accountID: String?) async throws -> String {
         "WEBVTT\n\n00:00:00.000 --> 00:01:00.000\nIn the name of Allah, the Most Merciful\n"
     }

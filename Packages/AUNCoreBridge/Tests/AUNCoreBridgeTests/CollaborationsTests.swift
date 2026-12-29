@@ -165,6 +165,59 @@ struct CollaborationsTests {
         #expect(declined.item == nil)
     }
 
+    @Test func readsTheAnalyticsAJoinedVideoShares() async throws {
+        let period = DateInterval(
+            start: try Date("2026-11-01T00:00:00Z", strategy: .iso8601), end: try Date("2026-11-03T00:00:00Z", strategy: .iso8601)
+        )
+        let shared = try await service { request in
+            #expect(request.url?.path() == "/api/collaborations/col_1/analytics")
+            let query = request.url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems } ?? []
+            #expect(query.map(\.name) == ["dateFrom", "dateTo"])
+            return answer(
+                #"""
+                {"success":true,"data":{"videoId":"v1","title":"Lesson","titleLocalized":{"ar":"درس"},"duration":61,
+                "dateCreated":"2026-10-01T00:00:00.000Z","views":100,"likes":7,"comments":3,"watchTime":300,"avgViewDuration":30,
+                "rangeViews":10,"rangeLikes":2,"rangeComments":1,
+                "recentMetrics":[{"date":"2026-11-01","views":6,"likes":1,"comments":1,"watchTime":180},
+                {"date":"2026-11-02","views":4,"likes":1,"comments":0,"watchTime":120}],
+                "traffic":{"totalViews":10,"sources":{"external":6},"surfaces":{},"devices":{},"countries":{},"languages":{}},
+                "retention":{"starts":10,"points":[{"bucket":0,"share":1},{"bucket":5,"share":0.8}]},
+                "totalsUpdatedAt":"2026-11-02T12:00:00.000Z"}}
+                """#)
+        }.collaborationAnalytics(id: "col_1", period: period, accountID: nil)
+        #expect(shared.stats.displayTitle(.ar) == "درس")
+        #expect(shared.stats.periodViews == 10)
+        #expect(shared.stats.views == 100)
+        #expect(shared.stats.periodLikes == 2)
+        #expect(shared.stats.periodComments == 1)
+        #expect(shared.stats.daily.map(\.views) == [6, 4])
+        #expect(shared.retention?.points?.count == 2)
+
+        let few = try await service { _ in
+            answer(#"{"success":true,"data":{"videoId":"v1","title":"Lesson","retention":{"starts":3,"points":null}}}"#)
+        }.collaborationAnalytics(id: "col_1", period: period, accountID: nil)
+        #expect(few.retention == RetentionCurve(starts: 3, points: nil))
+        #expect(few.stats.daily.isEmpty)
+    }
+
+    @Test func analyticsOpenOnlyForAJoinedVideoThatSharesThem() {
+        func row(
+            _ state: CollaborationState = .accepted, shares: Bool = true, may: Bool = true,
+            item: Collaboration.Item? = .init(id: "v", title: "V")
+        ) -> Bool {
+            let channel = CollaborationChannel(id: "b", name: "B")
+            return Collaboration(
+                id: "1", state: state, channel: channel, ownerChannel: channel, item: item, analytics: shares, canAnswer: may
+            ).opensAnalytics
+        }
+        #expect(row())
+        #expect(!row(.waiting))
+        #expect(!row(shares: false))
+        #expect(!row(may: false))
+        #expect(!row(item: nil))
+        #expect(!row(item: .init(kind: .stream, id: "s", title: "S")))
+    }
+
     @Test func readsThePreviewAndItsCaptions() async throws {
         let preview = try await service { request in
             #expect(request.url?.path() == "/api/collaborations/col_1/preview")

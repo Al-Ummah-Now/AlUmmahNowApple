@@ -172,6 +172,8 @@ public struct Collaboration: Identifiable, Hashable, Sendable, Decodable {
         self.expiresAt = expiresAt
     }
 
+    /// This person may open the video's analytics now. A recording has none.
+    public var opensAnalytics: Bool { state == .accepted && analytics && canAnswer && item?.kind == .video }
 }
 
 public enum CollaborationView: String, Sendable, CaseIterable { case invitations, joined }
@@ -290,6 +292,8 @@ public protocol CollaborationsServicing: Sendable {
     func collaboration(id: String, accountID: String?) async throws -> Collaboration
     func answerCollaboration(_ id: String, _ answer: CollaborationAnswer, accountID: String?) async throws -> Collaboration
     func collaborationPreview(id: String, accountID: String?) async throws -> CollaborationPreview
+    /// A joined video's numbers, while its channel shares them.
+    func collaborationAnalytics(id: String, period: DateInterval, accountID: String?) async throws -> SharedVideoAnalytics
     /// WebVTT.
     func collaborationCaption(_ caption: CollaborationPreview.Caption, accountID: String?) async throws -> String
 
@@ -401,6 +405,14 @@ extension NativeStudioService: CollaborationsServicing {
             as: CollaborationPreview.self)
     }
 
+    public func collaborationAnalytics(
+        id: String, period: DateInterval, accountID: String?
+    ) async throws -> SharedVideoAnalytics {
+        try await collaborate(
+            .get, "/api/collaborations/\(try Self.checkedSegment(id))/analytics", query: range(period), accountID: accountID,
+            as: SharedVideoAnalytics.self)
+    }
+
     public func collaborationCaption(_ caption: CollaborationPreview.Caption, accountID: String?) async throws -> String {
         let data = try await client.sendRaw(
             .get, caption.url, accountID: accountID, refusals: Refusal.collaborationCodes)
@@ -443,6 +455,9 @@ struct UnavailableCollaborations: CollaborationsServicing {
         _ id: String, _ answer: CollaborationAnswer, accountID: String?
     ) async throws -> Collaboration { throw CoreError.featureOff }
     func collaborationPreview(id: String, accountID: String?) async throws -> CollaborationPreview { throw CoreError.featureOff }
+    func collaborationAnalytics(
+        id: String, period: DateInterval, accountID: String?
+    ) async throws -> SharedVideoAnalytics { throw CoreError.featureOff }
     func collaborationCaption(_ caption: CollaborationPreview.Caption, accountID: String?) async throws -> String {
         throw CoreError.featureOff
     }
