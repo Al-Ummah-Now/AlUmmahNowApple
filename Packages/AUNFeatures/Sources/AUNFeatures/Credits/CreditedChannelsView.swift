@@ -264,6 +264,7 @@ private struct CreditedChannelRows: View {
         @Environment(\.l10n) private var l10n
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
         @Environment(CreditedChannelsModel.self) private var model
+        @Environment(\.keepsCreditNamesWhole) private var keepsNamesWhole
         let canFollow: Bool
 
         private var others: Int { model.channels.count - 1 }
@@ -276,7 +277,8 @@ private struct CreditedChannelRows: View {
                     // One row while the owner's name keeps a readable width beside the button
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: FanousScale.spacingMd) {
-                            names.frame(minWidth: 0, idealWidth: 190, maxWidth: .infinity, alignment: .leading)
+                            names.frame(
+                                minWidth: 0, idealWidth: keepsNamesWhole ? nil : 190, maxWidth: .infinity, alignment: .leading)
                             subscribe
                         }
                         stacked
@@ -436,3 +438,8 @@ private struct CreditedChannelRows: View {
         }
     }
 #endif
+
+extension EnvironmentValues {
+    /// Where a wider layout can take the row's place: the row then asks for the room its names need.
+    @Entry var keepsCreditNamesWhole = false
+}

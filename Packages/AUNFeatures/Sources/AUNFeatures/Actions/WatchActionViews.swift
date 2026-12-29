@@ -62,7 +62,7 @@
                     // column is too narrow, and the name, the count and Subscribe broke and truncated.
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: FanousScale.spacingMd) {
-                            channelRow
+                            channelRow.environment(\.keepsCreditNamesWhole, true)
                             buttons.fixedSize(horizontal: true, vertical: false)
                         }
                         stacked
