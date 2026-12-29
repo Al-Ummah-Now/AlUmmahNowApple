@@ -1,0 +1,87 @@
+import XCTest
+
+/// The viewer's language on iPhone, iPad and Mac: in the header's settings before sign-in, and one press from the
+/// account picture after it.
+final class ViewerLanguageTests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    @MainActor
+    private func launch(_ language: String?, signedIn: Bool) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments =
+            [
+                "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", signedIn ? "YES" : "NO", "-AUNTheme", "dark",
+                "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(en)",
+            ] + (language.map { ["-AUNLanguage", $0] } ?? [])
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    private func part(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    @MainActor
+    private func press(_ app: XCUIApplication, _ id: String) {
+        let element = part(app, id)
+        XCTAssertTrue(element.waitForExistence(timeout: 30), "\(id)\n\(app.debugDescription)")
+        #if os(macOS)
+            element.click()
+        #else
+            element.tap()
+        #endif
+    }
+
+    @MainActor
+    func testTheSettingsAreInTheHeaderBeforeSignIn() {
+        let app = launch("en", signedIn: false)
+        XCTAssertTrue(part(app, "sign-in").waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(part(app, "settings-menu").isHittable)
+    }
+
+    @MainActor
+    func testTheAccountSheetChangesTheLanguageAndTheDeviceKeepsIt() {
+        var app = launch("en", signedIn: true)
+        press(app, "account-button")
+        press(app, "account-theme-language")
+        press(app, "language-ar")
+        XCTAssertTrue(part(app, "theme-light").wait(for: \.label, toEqual: "فاتح", timeout: 10))
+        press(app, "theme-language-done")
+        XCTAssertTrue(part(app, "language-ar").waitForNonExistence(timeout: 10))
+        press(app, "account-done")
+        // The header keeps its buttons, now on the left, without a restart.
+        let account = part(app, "account-button")
+        XCTAssertTrue(account.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertLessThan(account.frame.midX, app.windows.firstMatch.frame.midX)
+        XCTAssertTrue(part(app, "settings-menu").exists, app.debugDescription)
+        app.terminate()
+
+        app = launch(nil, signedIn: true)
+        press(app, "account-button")
+        press(app, "account-theme-language")
+        XCTAssertTrue(part(app, "language-ar").waitForExistence(timeout: 15))
+        XCTAssertTrue(part(app, "language-ar").isSelected, "a restart keeps the language")
+        press(app, "language-en")
+        XCTAssertTrue(part(app, "theme-light").wait(for: \.label, toEqual: "Light", timeout: 10))
+    }
+
+    @MainActor
+    func testReviewFrames() throws {
+        guard ProcessInfo.processInfo.environment["AUN_FRAME_THEMES"] != nil else {
+            throw XCTSkip("Frames only when AUN_FRAME_THEMES is set.")
+        }
+        for language in ["en", "ar"] {
+            let app = StoreScreenshot.launch(language, "dark", extra: ["-AUNFixtureSignedIn", "YES"])
+            press(app, "account-button")
+            XCTAssertTrue(part(app, "account-theme-language").waitForExistence(timeout: 15))
+            StoreScreenshot.capture(
+                app, self, .init(language: language, theme: "dark", index: 1, name: "account"), checksEdges: false)
+            press(app, "account-theme-language")
+            XCTAssertTrue(part(app, "language-ar").waitForExistence(timeout: 15))
+            StoreScreenshot.capture(
+                app, self, .init(language: language, theme: "dark", index: 2, name: "theme-and-language"), checksEdges: false)
+            app.terminate()
+        }
+    }
+}

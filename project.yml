@@ -640,6 +640,7 @@ targets:
     sources:
       - path: UITests/ViewerIOS
         excludes: [__Snapshots__]
+      - UITests/ViewerMac/ViewerLanguageTests.swift
       - UITests/Diagnostics
       - UITests/Shared
     settings: {base: {GENERATE_INFOPLIST_FILE: YES, INFOPLIST_KEY_NSPrincipalClass: $(PRODUCT_MODULE_NAME).UprightStart, TEST_TARGET_NAME: ViewerIOS, TARGETED_DEVICE_FAMILY: "1,2"}}
@@ -662,6 +663,7 @@ targets:
     sources:
       - path: UITests/StudioIOS
         excludes: [__Snapshots__]
+      - UITests/StudioMac/StudioLanguageTests.swift
       - UITests/Diagnostics
       - UITests/Shared
     settings: {base: {GENERATE_INFOPLIST_FILE: YES, INFOPLIST_KEY_NSPrincipalClass: $(PRODUCT_MODULE_NAME).UprightStart, TEST_TARGET_NAME: StudioIOS, TARGETED_DEVICE_FAMILY: "1,2"}}
@@ -685,6 +687,7 @@ targets:
     sources:
       - path: UITests/AdminIOS
         excludes: [__Snapshots__]
+      - UITests/AdminMac/AdminLanguageTests.swift
       - UITests/Diagnostics
       - UITests/Shared/StoreScreenshot.swift
       - UITests/Shared/SheetEnd.swift

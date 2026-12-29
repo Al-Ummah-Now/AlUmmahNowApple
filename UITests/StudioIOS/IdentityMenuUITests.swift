@@ -8,7 +8,7 @@ final class IdentityMenuUITests: XCTestCase {
 
     private static let rows = [
         "channel-share", "channel-permissions", "channel-invitations", "channel-leave", "identity-help",
-        "identity-contact", "identity-privacy", "identity-terms", "accounts-manage",
+        "identity-contact", "identity-privacy", "identity-terms", "identity-theme-language", "accounts-manage",
     ]
 
     @MainActor

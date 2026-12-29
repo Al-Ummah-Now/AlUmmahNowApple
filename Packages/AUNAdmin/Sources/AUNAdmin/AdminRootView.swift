@@ -195,6 +195,7 @@ struct CardPage<Content: View>: View {
             .frame(maxWidth: .infinity)
         }
         .defaultScrollAnchor(.center)
+        .languageSwitchOnTop()
     }
 }
 

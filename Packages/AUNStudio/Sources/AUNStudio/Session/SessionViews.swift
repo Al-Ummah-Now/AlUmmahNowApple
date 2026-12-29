@@ -36,6 +36,7 @@ struct SignInView: View {
             .frame(maxWidth: .infinity)
         }
         .defaultScrollAnchor(.center)
+        .languageSwitchOnTop()
         .fanousPage()
         #if os(iOS)
             // The status bar draws light content everywhere (the header is dark in every theme); with no header on
@@ -216,7 +217,7 @@ struct AccountsView: View {
 
 /// The one identity control (owner rule: identity only in the navigation). Its label is the channel being acted as;
 /// it opens one menu: the signed-in person, every channel they may upload to with their role (the pick is remembered
-/// per account), then Accounts (switch, add, sign in again, sign out).
+/// per account), then the theme and language, and Accounts (switch, add, sign in again, sign out).
 struct IdentityMenu: View {
     @Environment(\.l10n) private var l10n
     let session: StudioSession
@@ -243,6 +244,7 @@ struct IdentityMenu: View {
                 StudioSupportLinksMenuItems(environment: session.environment)
             }
             FanousMenuSection {
+                ThemeAndLanguageMenuItem()
                 FanousMenuButton(l10n("studio.account.title"), symbol: "person.2") { showingAccounts = true }
                     .accessibilityIdentifier("accounts-manage")
             }

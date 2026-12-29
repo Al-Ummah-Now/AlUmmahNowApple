@@ -18,6 +18,8 @@ final class StudioWindowState {
     /// The bell's list and the accounts, open over Studio.
     var inboxOpen = false
     var accountsShown = false
+    /// The theme and language, opened from the identity menu.
+    var themeShown = false
     var accountsBinding: Binding<Bool> { Binding(get: { self.accountsShown }, set: { self.accountsShown = $0 }) }
     /// What the bells count: every tab has one.
     var badge = NotificationBadge()

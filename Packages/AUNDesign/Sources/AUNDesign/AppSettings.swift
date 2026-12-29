@@ -21,6 +21,9 @@ public enum AppTheme: String, CaseIterable, Sendable {
 public enum LanguageChoice: String, CaseIterable, Sendable {
     case device, en, ar
 
+    /// The choice that keeps the app in `language`.
+    public init(_ language: AppLanguage) { self = language == .ar ? .ar : .en }
+
     /// The language picked; nil for "Match device".
     public var language: AppLanguage? { AppLanguage(rawValue: rawValue) }
 
@@ -49,6 +52,8 @@ public final class AppSettings {
     public private(set) var deviceLanguage: AppLanguage
     /// The language the app shows and asks the server for.
     public var language: AppLanguage { languageChoice.language ?? deviceLanguage }
+    /// The language the app is not in, offered by name before sign-in.
+    public var otherLanguage: AppLanguage { language == .ar ? .en : .ar }
     public var theme: AppTheme {
         didSet {
             themeChosen = true

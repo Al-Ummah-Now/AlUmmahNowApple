@@ -132,8 +132,8 @@ extension StudioWindowState {
 
     /// One sheet cannot open over another, nor while it is closing.
     private func closeSheets() async {
-        guard inboxOpen || accountsShown || teamSheet != nil else { return }
-        (inboxOpen, accountsShown, teamSheet) = (false, false, nil)
+        guard inboxOpen || accountsShown || themeShown || teamSheet != nil else { return }
+        (inboxOpen, accountsShown, themeShown, teamSheet) = (false, false, false, nil)
         try? await Task.sleep(for: .milliseconds(700))
     }
 }

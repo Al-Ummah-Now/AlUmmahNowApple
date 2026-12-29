@@ -34,24 +34,43 @@
 
     /// A full-width row with the label at the leading edge and any accessory at the trailing edge.
     public struct SettingsPopoverRow: View {
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
         private let title: String
+        private let detail: String?
         private let symbol: String?
 
-        public init(_ title: String, symbol: String? = nil) {
+        public init(_ title: String, detail: String? = nil, symbol: String? = nil) {
             self.title = title
+            self.detail = detail
             self.symbol = symbol
         }
 
         public var body: some View {
             HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
-                Text(title).fanousFont(.body).multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
+                // One under the other where large text leaves no room beside it.
+                if let detail, dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 0) {
+                        name
+                        chosen(detail)
+                    }
+                    Spacer(minLength: 0)
+                } else {
+                    name
+                    Spacer(minLength: 0)
+                    if let detail { chosen(detail) }
+                }
                 if let symbol {
                     Image(systemName: symbol).accessibilityHidden(true)
                 }
             }
             .frame(minHeight: 44)
             .contentShape(Rectangle())
+        }
+
+        private var name: some View { Text(title).fanousFont(.body).multilineTextAlignment(.leading) }
+
+        private func chosen(_ detail: String) -> some View {
+            Text(detail).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
         }
     }
 

@@ -390,6 +390,19 @@ import Testing
         #expect(LanguageChoice.ar.title(device: .en, L10n(.en)) == "العربية")
     }
 
+    /// The switch before sign-in: always the language the app is not in, and picking it stores it for the device.
+    @MainActor @Test(arguments: [(["en-GB"], AppLanguage.ar), (["ar-EG"], .en)])
+    func offersTheOtherLanguage(_ preferred: [String], _ other: AppLanguage) throws {
+        let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
+        let settings = AppSettings(defaults: defaults, preferredLanguages: preferred)
+        #expect(settings.otherLanguage == other)
+        settings.languageChoice = LanguageChoice(other)
+        #expect(settings.language == other && settings.otherLanguage != other)
+        #expect(defaults.string(forKey: "AUNLanguage") == other.rawValue)
+        // Under its own name in both languages.
+        #expect(L10n(.en)("language.\(other.rawValue)") == L10n(.ar)("language.\(other.rawValue)"))
+    }
+
     @MainActor @Test func persistsLanguage() throws {
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
         let settings = AppSettings(defaults: defaults, preferredLanguages: ["en"])
