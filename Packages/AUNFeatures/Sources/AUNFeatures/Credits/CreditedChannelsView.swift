@@ -30,8 +30,8 @@ private struct CreditedChannelRow: View {
                 }
             } else {
                 HStack(spacing: FanousScale.spacingMd) {
-                    identity
-                    Spacer(minLength: 0)
+                    // No Spacer: beside one the name is offered only a part of the free width, and is cut
+                    identity.frame(maxWidth: .infinity, alignment: .leading)
                     action
                 }
             }
@@ -66,6 +66,7 @@ private struct CreditedChannelRow: View {
                 Text(channel.name).liveFont(.label).fontWeight(.semibold).foregroundStyle(Fanous.textPrimary)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3)
                     .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 if !isPlain, let count = channel.subscribers {
                     Text(DisplayFormat.subscribers(count, l10n)).liveFont(.caption).foregroundStyle(Fanous.textSecondary)
                         .lineLimit(1)
