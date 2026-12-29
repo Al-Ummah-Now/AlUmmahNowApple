@@ -83,7 +83,7 @@ struct UploadJobRow: View {
     }
 
     @ViewBuilder private func actions(_ status: UploadStatus) -> some View {
-        HStack(spacing: FanousScale.spacingMd) {
+        HStack(spacing: typeSize.isAccessibilitySize ? FanousScale.spacingXl : FanousScale.spacingMd) {
             switch job.state {
             case .preparing, .uploading, .waiting:
                 if status.action == .signIn {

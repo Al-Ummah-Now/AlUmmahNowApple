@@ -110,6 +110,8 @@ final class ScriptedTransfer: TUSTransferring, @unchecked Sendable {
     var isUnreachable = false
     /// A piece that is sent while the server loses something is answered with what is left.
     var answersLess = false
+    /// What the server has of a piece whose answer was lost.
+    var onLost: (@Sendable (Piece) -> Int64)?
     let onSend: @Sendable (Piece, @Sendable (Int64) -> Void) async throws -> Void
 
     init(onSend: @escaping @Sendable (Piece, @Sendable (Int64) -> Void) async throws -> Void = { _, _ in }) {
@@ -143,7 +145,12 @@ final class ScriptedTransfer: TUSTransferring, @unchecked Sendable {
         }
         defer { lock.withLock { _running -= 1 } }
         let before = lock.withLock { stored[url] ?? 0 }
-        try await onSend(piece, progress)
+        do {
+            try await onSend(piece, progress)
+        } catch {
+            if let onLost { lock.withLock { stored[url] = onLost(piece) } }
+            throw error
+        }
         return lock.withLock {
             if answersLess, let left = stored[url], left < before { return left }
             stored[url] = offset + size

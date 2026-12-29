@@ -70,6 +70,7 @@ struct UploadQueueSection: View {
             Spacer(minLength: 0)
         }
         .buttonStyle(.borderless)
+        .labelStyle(HoldLabelStyle())
         .fanousFont(.caption)
     }
 
@@ -95,12 +96,24 @@ struct UploadQueueSection: View {
     }
 }
 
+/// The icon right beside its words: a list otherwise gives icons a column of their own.
+private struct HoldLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: FanousScale.spacingXs) {
+            configuration.icon
+            configuration.title.multilineTextAlignment(.leading)
+        }
+    }
+}
+
 #if os(iOS)
     /// What the system does not allow, said once and before it matters: an app that is swiped away sends nothing more.
     private struct UploadSwipeNote: View {
         @Environment(\.l10n) private var l10n
         @AppStorage private var isRead: Bool
         private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+        /// Rounder than the list cuts its rows, which would take the outline off the corners.
+        private static let card = RoundedRectangle(cornerRadius: 30, style: .continuous)
 
         init(defaults: UserDefaults) {
             _isRead = AppStorage(wrappedValue: false, "AUNStudioUploadSwipeNoteRead", store: defaults)
@@ -124,8 +137,8 @@ struct UploadQueueSection: View {
                             .accessibilityIdentifier("upload-swipe-note-read")
                     }
                     .padding(FanousScale.spacingLg)
-                    .background(Fanous.surfaceRaised, in: RoundedRectangle(cornerRadius: 20))
-                    .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Fanous.accent, lineWidth: 1))
+                    .background(Fanous.surfaceRaised, in: Self.card)
+                    .overlay(Self.card.strokeBorder(Fanous.accent, lineWidth: 1))
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .accessibilityElement(children: .contain)

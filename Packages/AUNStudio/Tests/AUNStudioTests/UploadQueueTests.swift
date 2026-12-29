@@ -362,9 +362,13 @@ struct UploadQueueTests {
 
     @Test func aStalledChunkThatLandedContinuesFromTheServersOffsetAndSavesIt() async throws {
         // The first piece reaches the server and its answer is lost: the second must start where the server is
-        // (256 KiB), not where the queue was, and the saved offset follows.
+        // (64 KiB), not where the queue was, and the saved offset follows.
         let transfer = StallingTransfer(hangingSends: 1, landsBeforeHanging: true)
-        let queue = UploadQueue(studio: RecordingStudio(), transfer: transfer, store: store(), stallLimit: .milliseconds(150))
+        // How long this line stays up is left out of the sizes: it would depend on how busy the computer is.
+        var timing = UploadTiming.live
+        timing.steady = 0
+        let queue = UploadQueue(
+            studio: RecordingStudio(), transfer: transfer, store: store(), stallLimit: .milliseconds(150), timing: timing)
         // What the queue had saved at the moment the second chunk was about to go: the recovery has saved the server's offset
         let savedBeforeSecondChunk = Box<Int64?>(nil)
         transfer.beforeSend = { number in
@@ -373,10 +377,10 @@ struct UploadQueueTests {
         queue.setSignedInAccounts(["a1"])
         queue.enqueue([job(try file(bytes: 2_500_000), title: "Landed")])
         try await waitUntilIdle(queue)
-        #expect(savedBeforeSecondChunk.value == 256 << 10, "the offset is saved when the stall is recovered, before chunk 2 runs")
+        #expect(savedBeforeSecondChunk.value == 64 << 10, "the offset is saved when the stall is recovered, before chunk 2 runs")
         #expect(queue.jobs[0].state == .done)
-        // Once a piece arrived the line is known: the next ones are as big as the server recommends (1 MiB).
-        #expect(transfer.sentOffsets == [0, 256 << 10, 512 << 10, 1536 << 10], "no chunk is sent twice and none is skipped")
+        // Pieces that arrive make the next four times as big, up to what the server recommends (1 MiB).
+        #expect(transfer.sentOffsets == [0, 64 << 10, 128 << 10, 384 << 10, 1408 << 10, 2432 << 10], "no chunk is sent twice and none is skipped")
         #expect(queue.jobs[0].offset == 2_500_000)
     }
 

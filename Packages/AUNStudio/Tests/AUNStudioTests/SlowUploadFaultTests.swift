@@ -30,6 +30,23 @@ struct SlowUploadFaultTests {
         #expect(transfer.creates == 1)
     }
 
+    /// U7: the last piece arrived, its answer did not. The server answers with the whole length, or no longer knows a
+    /// finished upload (404) and says so when asked for a session: the upload is done, and nothing begins again.
+    @Test(arguments: [true, false]) func aLostLastAnswerEndsInDone(_ isKnown: Bool) async throws {
+        let studio = LineStudio()
+        await studio.fail("resume", with: [UploadAlreadyCompleted()])
+        let transfer = ScriptedTransfer { piece, _ in
+            throw piece.number == 1 ? URLError(.networkConnectionLost) : CoreError.notFound
+        }
+        if isKnown { transfer.onLost = { $0.offset + $0.size } }
+        let queue = queue(studio, transfer, scale: 20)
+        queue.enqueue([SlowUploads.job(try SlowUploads.file(bytes: 1000))])
+        try await settled(queue, within: .seconds(20))
+        #expect(queue.jobs[0].state == .done, "\(queue.jobs[0].failure ?? "")")
+        #expect(transfer.creates == 1)
+        #expect(await studio.initiations.count == 1)
+    }
+
     /// U6
     @Test func threeSilentPiecesDoNotEndAnUpload() async throws {
         let transfer = ScriptedTransfer { piece, _ in

@@ -180,11 +180,11 @@ struct UploadWaitingTests {
         queue.enqueue([SlowUploads.job(source)])
         try await settled(queue, within: .seconds(10))
         #expect(queue.jobs[0].failure == UploadQueue.fileGoneKey)
-        #expect(queue.jobs[0].offset == 256 << 10)
+        #expect(queue.jobs[0].offset == UploadPace.smallest)
         await queue.choose(try pick(same ? original : Data(original.reversed())), for: queue.jobs[0].id)
         try await settled(queue, within: .seconds(10))
         #expect(queue.jobs[0].state == .done)
-        #expect(transfer.pieces[1].offset == (same ? 256 << 10 : 0))
+        #expect(transfer.pieces[1].offset == (same ? UploadPace.smallest : 0))
         #expect(transfer.creates == (same ? 1 : 2))
         #expect(await studio.initiations.count == 1, "the video stays the same one")
     }

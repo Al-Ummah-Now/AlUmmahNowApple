@@ -5,7 +5,7 @@ import XCTest
 final class UploadStatesUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    private static let states = ["slow", "offline", "needsYou", "goingOn", "good"]
+    private static let states = ["slow", "offline", "needsYou", "terms", "goingOn", "good"]
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     @MainActor
@@ -13,8 +13,9 @@ final class UploadStatesUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = [
             "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "YES", "-AUNLanguage", language, "-AUNTheme", theme,
-            "-ApplePersistenceIgnoreState", "YES", "-AUNFixtureUploads", state,
+            "-ApplePersistenceIgnoreState", "YES", "-AUNFixtureUploads", state == "terms" ? "needsYou" : state,
         ]
+        if state == "terms" { app.launchArguments += ["-AUNFixtureTermsMode", "required"] }
         if largest {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         }
@@ -35,6 +36,8 @@ final class UploadStatesUITests: XCTestCase {
 
     @MainActor
     private func keep(_ name: String) {
+        // The page has slid in, and a swipe has come to rest.
+        Thread.sleep(forTimeInterval: 1.5)
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "frame_\(isPad ? "ipad" : "iphone")_\(name)"
         shot.lifetime = .keepAlways
@@ -46,7 +49,9 @@ final class UploadStatesUITests: XCTestCase {
         let state = element(app, "upload-state-\(index)")
         XCTAssertTrue(state.waitForExistence(timeout: 20))
         // Without the marks that keep a number's direction in Arabic.
-        return (state.value as? String ?? "").filter { !["\u{2068}", "\u{2069}"].contains($0) }
+        return (state.value as? String ?? "").filter {
+            !["\u{061C}", "\u{200E}", "\u{200F}", "\u{2068}", "\u{2069}"].contains($0)
+        }
     }
 
     @MainActor
@@ -84,6 +89,16 @@ final class UploadStatesUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Files"].firstMatch.waitForExistence(timeout: 10))
     }
 
+    @MainActor
+    func testAnUploadThatWaitsForTheTermsLeadsToThem() {
+        let app = launch("en", "terms")
+        let read = app.buttons["upload-terms-5"]
+        reveal(read, in: app)
+        XCTAssertEqual(says(app, 5), "Agree to the Creator Terms to start this upload.")
+        read.tap()
+        XCTAssertTrue(read.waitForNonExistence(timeout: 10) || !read.isHittable, "the Terms are on the screen, above the list")
+    }
+
     /// Review frames: every state in both languages, each theme asked for, and the largest text.
     @MainActor
     func testReviewFrames() throws {
@@ -95,10 +110,10 @@ final class UploadStatesUITests: XCTestCase {
                 for state in Self.states {
                     let app = launch(language, state, theme: theme)
                     XCTAssertTrue(element(app, "upload-state-0").waitForExistence(timeout: 20))
-                    let last = state == "needsYou" ? 5 : state == "offline" ? 1 : 2
+                    let last = ["needsYou", "terms"].contains(state) ? 5 : state == "offline" ? 1 : 2
                     if state == "needsYou" { keep("\(state)-top-\(language)-\(theme)") }
                     reveal(element(app, "upload-state-\(last)"), in: app)
-                    if state == "needsYou" { app.swipeUp() }
+                    if last == 5 { app.swipeUp() }
                     keep("\(state)-\(language)-\(theme)")
                     app.terminate()
                 }
