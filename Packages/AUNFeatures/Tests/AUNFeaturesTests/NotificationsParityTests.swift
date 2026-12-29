@@ -56,7 +56,9 @@ struct NotificationsParityTests {
             let en = NotificationsSheetView.localizedTitle(for: entry, l10n: L10n(.en))
             let ar = NotificationsSheetView.localizedTitle(for: entry, l10n: L10n(.ar))
             #expect(en.contains("Guest") && en.contains("Title") && !en.contains("%"), "\(en)")
-            #expect(ar.contains("الضيف") && ar.contains("«العنوان»") && !ar.contains("%"), "\(ar)")
+            // Each name stands between marks that keep its direction (U+2066 … U+2069).
+            let plain = String(String.UnicodeScalarView(ar.unicodeScalars.filter { !(0x2066...0x2069).contains($0.value) }))
+            #expect(plain.contains("الضيف") && plain.contains("«العنوان»") && !plain.contains("%"), "\(ar)")
         }
 
         @MainActor
