@@ -114,8 +114,9 @@ func guardedByStall<T: Sendable>(
                         let current = activity.now()
                         // The app was suspended (iOS keeps a background upload going while this process is frozen, so no
                         // callback reached it) or the device slept: the silence was ours, not the server's. Start the
-                        // window again from here.
-                        if current - lastTick > step * 3 { activity.touch(at: current) }
+                        // window again from here. Less than a second is a busy device: counted as silence like any other, or
+                        // on a device that is always late nothing would ever stall.
+                        if current - lastTick > max(step * 3, .seconds(1)) { activity.touch(at: current) }
                         lastTick = current
                         if activity.idle(at: current) > max(limit, activity.allowedSilence) {
                             race.finish(.failure(UploadStalled()))
