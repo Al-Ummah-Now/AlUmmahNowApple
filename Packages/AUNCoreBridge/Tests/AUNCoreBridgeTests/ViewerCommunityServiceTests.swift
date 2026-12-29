@@ -266,11 +266,13 @@ struct ViewerCommunityServiceTests {
         #expect(try await comments(Log()).edit("c1", text: " New ") == SavedCommentEdit(text: "New"))
     }
 
-    @Test func aPollsTextIsPlainAndAnotherPostsIsNot() {
-        let poll = CommunityPost(id: "p", channelID: "c", type: "poll", content: "Is 2 <x> 3 & 4?", channelName: "N")
-        #expect(poll.text == "Is 2 <x> 3 & 4?")
-        #expect(CommunityPost(id: "p", channelID: "c", type: "quiz", content: "&amp;", channelName: "N").text == "&amp;")
-        #expect(CommunityPost(id: "p", channelID: "c", content: "<p>A &amp; B</p>", channelName: "N").text == "A & B")
+    /// The website sends every kind of post as plain text: turning it back again would lose what the person typed.
+    @Test(arguments: ["article", "cards", "text", "image", "poll", "quiz", "video", "gif", "link"])
+    func aPostsTextIsShownAsTyped(type: String) throws {
+        let typed = "Is 2 <x> 3 & 4? &amp; <b>so</b>"
+        #expect(CommunityPost(id: "p", channelID: "c", type: type, content: typed, channelName: "N").text == typed)
+        let json = try JSONEncoder().encode(["id": "p", "type": type, "content": typed])
+        #expect(try JSONDecoder().decode(ViewerSectionPost.self, from: json).text == typed)
     }
 
     // MARK: Live chat

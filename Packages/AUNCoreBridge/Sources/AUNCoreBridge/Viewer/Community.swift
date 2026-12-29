@@ -57,8 +57,8 @@ public struct CommunityPost: Identifiable, Hashable, Sendable, Decodable {
         }
     }
 
-    /// `content` as it is read.
-    public var text: String { PostCommentText.shown(content, type: type, isPoll: poll != nil) }
+    /// `content` as it is read: plain text, where what looks like a tag is what the person typed.
+    public var text: String { content }
 
     public var id: String
     public var channelID: String
@@ -382,25 +382,6 @@ struct NativePostCommentsService: CommentsServicing {
     func setLiked(_ liked: Bool, commentID: String) async throws -> LikeResult {
         let body: Liked = try await http.send(liked ? "POST" : "DELETE", try path(commentID, "/like"))
         return LikeResult(isLiked: body.liked ?? liked, likesCount: body.totalLikes ?? 0)
-    }
-}
-
-/// A post's text is sanitized HTML where only links survive: shown as plain text. A comment, and the text of a poll or a
-/// quiz, is plain already: what looks like a tag there is what the person typed.
-public enum PostCommentText {
-    /// The text of a post of this kind.
-    static func shown(_ content: String, type: String?, isPoll: Bool) -> String {
-        isPoll || type == "poll" || type == "quiz" ? content : plain(content)
-    }
-
-    public static func plain(_ html: String) -> String {
-        guard html.contains("<") || html.contains("&") else { return html }
-        var text = html.replacingOccurrences(of: "<br\\s*/?>", with: "\n", options: .regularExpression)
-        text = text.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-        for (entity, value) in [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&nbsp;", " "), ("&amp;", "&")] {
-            text = text.replacingOccurrences(of: entity, with: value)
-        }
-        return text
     }
 }
 
