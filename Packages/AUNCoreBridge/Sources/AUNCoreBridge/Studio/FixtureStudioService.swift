@@ -249,6 +249,7 @@ public struct FixtureStudioService: StudioServicing {
 
     /// Every feature on for a creator; without a creator tier, uploads and channel creation are off.
     public func features(channelID: String?) async throws -> UserFeatures {
+        await FixtureLate.features.wait()
         var features = UserFeatures.all.with(.collaborations, FixtureCollaborations.isOn)
         if accountState == .invitation {
             features = features.with(.upload, false).with(.createChannel, false).with(.live, false)
@@ -347,6 +348,7 @@ public struct FixtureStudioService: StudioServicing {
     ]
 
     public func channels() async throws -> [StudioChannel] {
+        await FixtureLate.channels.wait()
         switch channelsMode {
         case .all: return Self.channels
         case .none, .nameTaken: return []

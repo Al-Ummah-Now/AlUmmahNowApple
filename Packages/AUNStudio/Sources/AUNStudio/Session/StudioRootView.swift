@@ -152,6 +152,7 @@ struct ChannelGate<Content: View>: View {
             tabs
                 .safeAreaInset(edge: .top, spacing: 0) { AccountStateBanner(session: session) }
                 .sheet(isPresented: window.accountsBinding) { AccountsView(session: session) }
+                .studioInbox(session: session)
                 .task(id: window.linkSerial) {
                     guard let section = window.linkedSection else { return }
                     if section == .permissions {
@@ -462,6 +463,7 @@ struct ChannelGate<Content: View>: View {
             .frame(minWidth: 960, minHeight: 520)
             .guardsLiveStream(of: session, confirmsEnd: $confirmsLiveEnd) { navigate(to: .live) }
             .sheet(isPresented: window.accountsBinding) { AccountsView(session: session) }
+            .studioInbox(session: session)
             .task(id: window.linkSerial) {
                 guard let linked = window.linkedSection else { return }
                 let target = Self.section(for: linked)
