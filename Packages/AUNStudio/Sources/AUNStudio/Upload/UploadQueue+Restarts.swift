@@ -55,11 +55,14 @@ extension UploadQueue {
         }
     }
 
-    /// "Choose the video": the same file goes on from what the server has, another one begins anew in the same video.
-    func choose(_ picked: PickedVideo, for id: UUID) async {
+    /// "Choose the video": the same file goes on from what the server has. Another one is not taken and changes nothing; it
+    /// can go into the video with "Upload again". Only a file that was too large to begin with gives way to another one.
+    /// False when the file was not taken for being another one.
+    @discardableResult
+    func choose(_ picked: PickedVideo, for id: UUID) async -> Bool {
         guard let job = job(id), tasks[id] == nil, job.state != .done else {
             if picked.ownsFile { try? FileManager.default.removeItem(at: picked.file) }
-            return
+            return true
         }
         let accessing = picked.file.startAccessingSecurityScopedResource()
         defer { if accessing { picked.file.stopAccessingSecurityScopedResource() } }
@@ -67,6 +70,11 @@ extension UploadQueue {
         // Uploads from before the hash was kept are known by their size and name.
         let isSame =
             picked.fileSize == job.fileSize && (job.fileHash.map { $0 == hash } ?? (picked.fileName == job.fileName))
+        guard isSame || (job.failure == Self.tooLargeKey && job.ticket == nil) else {
+            if picked.ownsFile { try? FileManager.default.removeItem(at: picked.file) }
+            line.wrongFile.insert(id)
+            return false
+        }
         let before = job
         update(id) {
             $0.file = picked.file
@@ -79,8 +87,6 @@ extension UploadQueue {
             $0.fileSize = picked.fileSize
             $0.mimeType = picked.mimeType
             $0.uploadURL = nil
-            $0.asksSession = $0.ticket == nil ? nil : true
-            $0.startsOver = true
             $0.offset = 0
             $0.reached = nil
             $0.preEncode = nil
@@ -91,6 +97,7 @@ extension UploadQueue {
         line.forget(id)
         if isSame, job.savedFraction > 0 { line.goingOn.insert(id) }
         resume(id)
+        return true
     }
 
     func deleteUnreferencedCopy(_ removed: UploadJob, excluding id: UUID? = nil) {

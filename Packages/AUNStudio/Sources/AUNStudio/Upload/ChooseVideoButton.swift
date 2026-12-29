@@ -6,7 +6,7 @@ import SwiftUI
     import PhotosUI
 #endif
 
-/// "Choose the video": the upload's file is gone, so it is picked again. The same file goes on from what is saved.
+/// "Choose the video": the upload's file is gone, so it is picked again. Only the same file is taken, and it goes on from what is saved.
 struct ChooseVideoButton: View {
     @Environment(\.l10n) private var l10n
     let job: UploadJob
@@ -68,7 +68,9 @@ struct ChooseVideoButton: View {
 
     private func use(_ outcome: UploadView.ImportOutcome) async {
         switch outcome {
-        case .file(let file): if let file { await queue.choose(file, for: job.id) }
+        case .file(let file):
+            guard let file, await !queue.choose(file, for: job.id) else { return }
+            AccessibilityNotification.Announcement(l10n("studio.upload.error.gone.same")).post()
         case .noRoom(let shortfall): noRoom = shortfall
         }
     }

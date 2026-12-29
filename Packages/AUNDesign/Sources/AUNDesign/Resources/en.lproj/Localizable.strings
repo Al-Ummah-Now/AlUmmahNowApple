@@ -355,6 +355,7 @@
 "studio.upload.state.expires" = "Finish it by %@, or it is removed.";
 "studio.upload.error.gone" = "The video file is no longer on this device.";
 "studio.upload.error.gone.do" = "Choose it again to finish the upload.";
+"studio.upload.error.gone.same" = "Choose the same video file to continue.";
 "studio.upload.error.deleted" = "This video was deleted, so its upload stopped.";
 "studio.upload.error.large" = "This video is too large for your channel.";
 "studio.upload.error.large.do" = "Choose a smaller file.";

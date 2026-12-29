@@ -355,6 +355,7 @@
 "studio.upload.state.expires" = "أكمله قبل نهاية %@، وإلا أُزيل.";
 "studio.upload.error.gone" = "لم يعد ملف المرئي موجودًا على هذا الجهاز.";
 "studio.upload.error.gone.do" = "اختره من جديد لإكمال الرفع.";
+"studio.upload.error.gone.same" = "اختر ملف المرئي نفسه للمتابعة.";
 "studio.upload.error.deleted" = "حُذف هذا المرئي، فتوقف رفعه.";
 "studio.upload.error.large" = "هذا المرئي أكبر مما تسمح به قناتك.";
 "studio.upload.error.large.do" = "اختر ملفًا أصغر.";

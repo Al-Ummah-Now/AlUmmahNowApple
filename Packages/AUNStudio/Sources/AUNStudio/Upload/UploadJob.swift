@@ -75,9 +75,9 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
     var fileModified: Date?
     /// When the channel can take videos again, after a refusal that said so.
     var retryAt: Date?
-    /// The next try asks for a new session: the last one ended, or another file was chosen.
+    /// The next try asks for a new session: the last one ended.
     var asksSession: Bool?
-    /// Another file was chosen and has no upload of its own yet. What the server still has is of the file before, so it is
+    /// "Upload again" got another file than the server has, and it has no upload of its own yet: what the server still has is
     /// not gone on with, whatever its size.
     var startsOver: Bool?
 
