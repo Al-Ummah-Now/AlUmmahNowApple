@@ -145,7 +145,8 @@ extension StoreScreenshots {
 
     @MainActor
     private func settings(_ frames: CollaborationFrames) {
-        let app = start(frames, ["-AUNOpenTeamSheet", "collaborations"])
+        let app = openCollaborations(frames)
+        frames.press(app, "collab-settings")
         frames.shoot(app, 93, "settings", waitingFor: "collab-audience-anyone")
         app.terminate()
     }

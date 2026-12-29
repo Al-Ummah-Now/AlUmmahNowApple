@@ -23,7 +23,6 @@ enum TeamSheet: Identifiable, Equatable {
         switch UserDefaults.standard.string(forKey: "AUNOpenTeamSheet") {
         case "permissions": session.showsPermissions ? .permissions : nil
         case "invitations": .invitations
-        case "collaborations": session.showsCollaborationSettings ? .collaborationSettings : nil
         case "leave": session.channel.map { .leave($0) }
         default: nil
         }

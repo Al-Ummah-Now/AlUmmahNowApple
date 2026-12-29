@@ -100,6 +100,10 @@ struct CollaboratorsField: View {
                     #if os(iOS)
                         .textInputAutocapitalization(.never)
                         .fanousFieldAlignment()
+                    #else
+                        // A Mac form writes a field's label beside it and its text at the far end
+                        .labelsHidden()
+                        .multilineTextAlignment(.leading)
                     #endif
                     .accessibilityIdentifier("collab-search")
             }
