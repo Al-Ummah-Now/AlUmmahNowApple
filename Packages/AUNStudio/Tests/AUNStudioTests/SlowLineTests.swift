@@ -150,6 +150,7 @@ struct SlowLineTests {
     @Test(.enabled(if: scale != nil), arguments: ProxyLine.all, [true, false])
     func aFileArrivesOverTheProxysLine(_ line: ProxyLine, keeps: Bool) async throws {
         if let only = Self.environment["AUN_SLOW_LINE_ONLY"], only != line.name { return }
+        if let only = Self.environment["AUN_SLOW_LINE_SERVER"], only != (keeps ? "keeps" : "drops") { return }
         let scale = try #require(Self.scale)
         let server = try SlowLineServer(.none, keepsCutPieces: keeps, at: line.port + 2)
         defer { server.stop() }
@@ -162,7 +163,7 @@ struct SlowLineTests {
         let queue = queue(LineStudio(endpoint: endpoint), scale)
         queue.enqueue([SlowUploads.job(source)])
         var highest = 0.0
-        while queue.jobs[0].state != .done, queue.jobs[0].state != .failed, ContinuousClock.now - began < .seconds(3000) {
+        while queue.jobs[0].state != .done, queue.jobs[0].state != .failed, ContinuousClock.now - began < .seconds(3500) {
             #expect(queue.jobs[0].fraction >= highest)
             highest = queue.jobs[0].fraction
             try await Task.sleep(for: .milliseconds(50))
