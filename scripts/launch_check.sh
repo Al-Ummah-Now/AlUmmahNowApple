@@ -49,6 +49,8 @@ stuck() { # udid what
   sleep 15
   if [[ -n "$(find "$REPORTS" -name "$SCHEME*.ips" -newer "$START" 2>/dev/null)" ]]; then crashed "$2"; fi
   echo "::warning title=$SCHEME simulator::simctl did not answer ($2) and the app left no crash report"
+  sim_evidence "$1" "$SCHEME, $2"
+  sim_evidence_logs "$1"
   bounded 120 xcrun simctl shutdown "$1" >/dev/null 2>&1 || true
   return 75
 }

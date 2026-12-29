@@ -242,8 +242,12 @@ jobs:
       - name: Boot the simulator with the test products ready
         if: matrix.scheme
         run: scripts/ci.sh boot ${{ matrix.job }}
-      - run: scripts/ci.sh ${{ matrix.job }}
+      - id: tests
+        run: scripts/ci.sh ${{ matrix.job }}
         timeout-minutes: 135
+        env:
+          # These jobs run on fixtures with no account. Never set this for live QA: the artifact is public.
+          AUN_SIM_EVIDENCE: ${{ github.workspace }}/build/simulator-evidence
       # A missing reference is recorded on this simulator and the test fails, but the second run (ui_test in
       # scripts/ci.sh) then finds the new file and passes: the job went green and the recording was lost. Fail on any
       # new or changed reference, so the upload below keeps it to commit.
@@ -258,8 +262,18 @@ jobs:
           fi
       # Upload limits keep a slow runner (snapshot uploads took 25 min on 2026-12-17) inside the job's limit, so the
       # job ends on its own and GitHub keeps its log.
+      # What a slow or stopped simulator showed, also when the job passed on its second try.
+      - name: Simulator evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        timeout-minutes: 8
+        with:
+          name: simulator-evidence-${{ matrix.job }}
+          path: build/simulator-evidence
+          if-no-files-found: ignore
+          retention-days: 14
       - uses: actions/upload-artifact@v4
-        if: failure() || cancelled()
+        if: failure() || cancelled() || steps.tests.outputs.failed_once == 'true'
         timeout-minutes: 8
         with:
           name: results-${{ matrix.job }}
