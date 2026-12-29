@@ -160,7 +160,7 @@ struct CollaboratorIdentity: View {
     var body: some View {
         let name = channel.displayName(l10n.language)
         HStack(spacing: FanousScale.spacingMd) {
-            AvatarView(name: name, url: channel.avatarURL, size: 40, ring: false).opacity(isFaded ? 0.6 : 1)
+            AvatarView(name: name, url: channel.avatarURL, size: 40).opacity(isFaded ? 0.6 : 1)
             VStack(alignment: .leading, spacing: 0) {
                 Text(DisplayFormat.isolate(name)).fanousFont(.body).fontWeight(.medium).foregroundStyle(Fanous.textPrimary)
                     .lineLimit(1)
@@ -178,9 +178,6 @@ struct CollaboratorIdentity: View {
 private struct CollaboratorRowView: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    #if os(iOS)
-        @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    #endif
     @Bindable var model: CollaboratorsModel
     let row: CollaboratorRow
     let remove: () -> Void
@@ -188,29 +185,16 @@ private struct CollaboratorRowView: View {
     private var name: String { row.channel.displayName(l10n.language) }
     private var index: Int? { model.rows.firstIndex { $0.id == row.id } }
 
-    /// One line where there is room for it.
-    private var isWide: Bool {
-        guard !dynamicTypeSize.isAccessibilitySize else { return false }
-        #if os(iOS)
-            return horizontalSizeClass == .regular
-        #else
-            return true
-        #endif
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-            HStack(spacing: FanousScale.spacingSm) {
-                handle
-                CollaboratorIdentity(channel: row.channel, isFaded: !row.state.holdsPlace).layoutPriority(-1)
-                Spacer(minLength: 0)
-                if isWide { HStack(spacing: FanousScale.spacingMd) { state }.fixedSize() }
-                menu
-            }
-            if !isWide {
-                // The chip and the switch wrap as two items, each whole: together they were measured short and cut.
-                FlowLayout(spacing: FanousScale.spacingMd, lineSpacing: FanousScale.spacingSm) { state }
-                    .padding(.leading, 24 + FanousScale.spacingSm)
+            if dynamicTypeSize.isAccessibilitySize {
+                twoLines
+            } else {
+                // By the room there is, not the size class: an iPad's upload page has two narrow columns.
+                ViewThatFits(in: .horizontal) {
+                    oneLine
+                    twoLines
+                }
             }
             if row.state == .refused || row.state.canInviteAgain {
                 Text(l10n("studio.collab.stateHelp.\(row.state.rawValue)")).fanousFont(.caption)
@@ -225,6 +209,31 @@ private struct CollaboratorRowView: View {
         .dropDestination(for: String.self) { ids, _ in ids.first.map { model.move($0, onto: row.id) } ?? false }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("collab-row-\(row.id)")
+    }
+
+    /// The name's ideal width is fixed, so every row of one page takes the same form whatever its name.
+    private var oneLine: some View {
+        HStack(spacing: FanousScale.spacingSm) {
+            handle
+            CollaboratorIdentity(channel: row.channel, isFaded: !row.state.holdsPlace)
+                .frame(minWidth: 240, idealWidth: 240, maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: FanousScale.spacingMd) { state }.fixedSize()
+            menu
+        }
+    }
+
+    private var twoLines: some View {
+        VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
+            HStack(spacing: FanousScale.spacingSm) {
+                handle
+                CollaboratorIdentity(channel: row.channel, isFaded: !row.state.holdsPlace)
+                Spacer(minLength: 0)
+                menu
+            }
+            // The chip and the switch wrap as two items, each whole: together they were measured short and cut.
+            FlowLayout(spacing: FanousScale.spacingMd, lineSpacing: FanousScale.spacingSm) { state }
+                .padding(.leading, 24 + FanousScale.spacingSm)
+        }
     }
 
     private var handle: some View {
