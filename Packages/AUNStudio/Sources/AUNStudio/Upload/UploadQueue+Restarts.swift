@@ -20,6 +20,10 @@ extension UploadQueue {
         job.inFlight = 0
         // A pre-encode cut short by a relaunch is not resumed: the server encodes that file.
         if job.preEncode == .running { job.preEncode = .skipped }
+        // The app was closed while it invited the channels again: the row offers it once more.
+        if job.state == .done, job.invitations == nil, job.reuploadVideoID == nil, !job.settings.collaborators.isEmpty {
+            job.invitations = .failed
+        }
         return job
     }
 

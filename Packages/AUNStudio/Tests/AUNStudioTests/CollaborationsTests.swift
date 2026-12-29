@@ -342,15 +342,20 @@ struct CollaborationsTests {
 }
 
 /// The server's collaborations in memory: a save needs the revision it was read at.
-private actor CollaborationsStub: StudioServicing, CollaborationsServicing {
+actor CollaborationsStub: StudioServicing, CollaborationsServicing {
     struct Save: Equatable {
         let changes: [CollaboratorChange]
         let revision: String
     }
+    typealias Step = @Sendable () async throws -> Void
     private(set) var saves: [Save] = []
     private(set) var answers: [String] = []
     private(set) var settingsSaves: [CollaborationSettingsChange] = []
     private(set) var reads = 0
+    /// Every invitation that went out, in order: a channel invited twice is here twice.
+    private(set) var invited: [String] = []
+    private var readSteps: [Step] = []
+    private var saveSteps: [Step] = []
     private var list: CollaboratorList
     private var rows: [Collaboration]
     private let refuses: Set<String>
@@ -369,6 +374,15 @@ private actor CollaborationsStub: StudioServicing, CollaborationsServicing {
     }
 
     func fail(_ error: CoreError?) { self.error = error }
+    /// One step for each read, before the list is given.
+    func beforeReads(_ steps: [Step]) { readSteps = steps }
+    /// One step for each save, when it is stored and its answer is on the way.
+    func afterSaves(_ steps: [Step]) { saveSteps = steps }
+    func mark(_ channelID: String, _ state: CollaborationState) {
+        for index in list.collaborators.indices where list.collaborators[index].channel.id == channelID {
+            list.collaborators[index].state = state
+        }
+    }
     func failAnswers(_ error: CoreError) { answerError = error }
     func change(_ list: CollaboratorList) { self.list = list }
     /// The next saves work, but nobody hears of it.
@@ -386,6 +400,7 @@ private actor CollaborationsStub: StudioServicing, CollaborationsServicing {
     func collaborators(of item: CreditedItem, accountID: String?) async throws -> CollaboratorList {
         reads += 1
         try check()
+        if !readSteps.isEmpty { try await readSteps.removeFirst()() }
         return list
     }
     func saveCollaborators(
@@ -407,7 +422,10 @@ private actor CollaborationsStub: StudioServicing, CollaborationsServicing {
             entry.analytics = change.analytics ?? entry.analytics
             return entry
         }
+        let kept = Set(before.filter(\.state.isOpen).map(\.channel.id))
+        invited += list.collaborators.map(\.channel.id).filter { !kept.contains($0) }
         list.revision += "+"
+        if !saveSteps.isEmpty { try await saveSteps.removeFirst()() }
         if lostAnswers > 0 {
             lostAnswers -= 1
             throw CoreError.http(status: 503)
