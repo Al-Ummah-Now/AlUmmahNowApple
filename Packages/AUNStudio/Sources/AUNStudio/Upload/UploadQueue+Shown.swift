@@ -104,7 +104,7 @@
                 let notices = UploadNotices()
                 Task {
                     _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-                    while UIApplication.shared.applicationState != .background { try await Task.sleep(for: .milliseconds(200)) }
+                    while UIApplication.shared.applicationState != .background { try? await Task.sleep(for: .milliseconds(200)) }
                     line.backgroundTime.renew()
                     if let job = job(signIn) { notices.needsSignIn(job) }
                     if let job = job(gone) { notices.stopped(job) }
