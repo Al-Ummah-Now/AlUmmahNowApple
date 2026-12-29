@@ -32,9 +32,9 @@ import Testing
         #expect(words(moving, .init(left: .minutes(12))) == ["42% uploaded, about 12 minutes left"])
         #expect(
             words(moving, .init(left: .hours(3), isSlow: true)) == [
-                "42% uploaded, about 3 hours left", "Your internet is slow. The upload is still going.",
+                "42% uploaded, about 3 hours left", "Your internet is slow. Your video is still uploading.",
             ])
-        #expect(words(moving, .init(isGoingOn: true)) == ["Going on from 42%"])
+        #expect(words(moving, .init(isGoingOn: true)) == ["Continuing from 42%"])
         #expect(words(moving, .init(left: .minutes(12)), .ar) == ["رُفع ٤٢٪، بقي نحو ١٢ دقيقة"])
         #expect(words(moving, .init(left: .hours(3)), .ar) == ["رُفع ٤٢٪، بقي نحو ٣ ساعات"])
         #expect(words(moving, .init(left: .minutes(2)), .ar) == ["رُفع ٤٢٪، بقي نحو دقيقتين"])
@@ -43,7 +43,7 @@ import Testing
     @Test func aLostConnectionIsNoErrorAndSaysNothingIsLost() {
         for wait in [UploadWait.internet, .server] {
             let status = UploadStatus(job(.uploading, saved: 42), .init(wait: wait), L10n(.en))
-            #expect(status.line == "Waiting for internet. Your upload goes on by itself.")
+            #expect(status.line == "Waiting for internet. Your upload will continue on its own.")
             #expect(status.more == "42% is saved.")
             #expect(status.tone == .plain)
             #expect(status.action == nil)
@@ -52,7 +52,7 @@ import Testing
         #expect(
             words(job(.uploading, saved: 42), .init(wait: .internet), .ar)
                 == ["بانتظار الإنترنت. سيُكمل الرفع تلقائيًا.", "حُفظ ٤٢٪."])
-        #expect(words(job(.preparing), .init(wait: .internet)) == ["Waiting for internet. Your upload goes on by itself."])
+        #expect(words(job(.preparing), .init(wait: .internet)) == ["Waiting for internet. Your upload will continue on its own."])
     }
 
     @Test func aWaitingUploadSaysWhy() {
@@ -162,7 +162,7 @@ import Testing
             UploadNotices.removal(saved, by: day, L10n(.en))
                 == .init(
                     title: "Finish your upload by December 30",
-                    body: "“Friday khutbah” is 68% uploaded. Open Studio to go on, or it is removed."))
+                    body: "“Friday khutbah” is 68% uploaded. Open Studio to continue, or it is removed."))
         #expect(plain(UploadNotices.removal(saved, by: day, L10n(.ar)).title) == "أكمل الرفع قبل نهاية ٣٠ ديسمبر")
         #expect(plain(UploadNotices.signIn(saved, L10n(.ar)).body) == "رُفع ٦٨٪ من «Friday khutbah» وحُفظ.")
     }

@@ -52,7 +52,7 @@ final class UploadStatesUITests: XCTestCase {
     @MainActor
     func testASlowLineSaysSoAndTheNoteIsShownOnce() {
         let app = launch("en", "slow")
-        XCTAssertEqual(says(app, 0), "42% uploaded, about 3 hours left Your internet is slow. The upload is still going.")
+        XCTAssertEqual(says(app, 0), "42% uploaded, about 3 hours left Your internet is slow. Your video is still uploading.")
         XCTAssertEqual(says(app, 1), "Waiting its turn 8% is saved.")
         XCTAssertEqual(says(app, 2), "Waiting its turn On slow internet, videos upload one at a time.")
         let note = app.buttons["upload-swipe-note-read"]
