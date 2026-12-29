@@ -83,7 +83,7 @@
             return item.title.isEmpty ? l10n("notifications.item.default") : item.title
         }
 
-        private struct FormattedParams {
+        struct FormattedParams {
             var video: String
             var stream: String
             var channel: String
@@ -135,25 +135,6 @@
             return formattedMediaMessage(key: item.notificationKey, p: p, l10n: l10n)
                 ?? formattedChannelOrTierMessage(key: item.notificationKey, p: p, l10n: l10n)
                 ?? formattedCollaborationMessage(key: item.notificationKey, p: p, l10n: l10n)
-        }
-
-        private static func formattedCollaborationMessage(key: String, p: FormattedParams, l10n: L10n) -> String? {
-            guard key.hasPrefix("collaboration"), !p.channel.isEmpty, !p.video.isEmpty else { return nil }
-            let message = "notifications.item.\(key).msg"
-            switch key {
-            case "collaborationInvited" where !p.ownerChannel.isEmpty, "collaborationRemoved" where !p.ownerChannel.isEmpty:
-                return l10n(message, p.ownerChannel, p.channel, p.video)
-            case "collaborationFileReplaced" where !p.ownerChannel.isEmpty,
-                "collaborationAudienceChanged" where !p.ownerChannel.isEmpty:
-                return l10n(message, p.ownerChannel, p.video, p.channel)
-            case "collaborationAccepted", "collaborationDeclined", "collaborationWithdrawn", "collaborationCancelledByTeam":
-                return l10n(message, p.channel, p.video)
-            case "collaborationRemovedByTeam" where !p.reason.isEmpty:
-                return l10n(message, p.channel, p.video, p.reason)
-            case "collaborationTakenDown":
-                return l10n(message, p.video, p.channel)
-            default: return nil
-            }
         }
 
         private static func formattedMediaMessage(key: String, p: FormattedParams, l10n: L10n) -> String? {
