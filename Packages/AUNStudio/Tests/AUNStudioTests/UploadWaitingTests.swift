@@ -228,11 +228,10 @@ struct UploadWaitingTests {
         #expect(transfer.stored(upload) == bytes)
     }
 
-    /// "Upload again" into the video of the stopped upload, with a file of the same size and name.
+    /// Another file than the server has, sent into the video of the stopped upload.
     private func again(_ bytes: Data, after stopped: UploadJob) throws -> UploadJob {
         var job = SlowUploads.job(try pick(bytes).file)
         job.reuploadVideoID = stopped.videoID
-        job.reuploadFileName = job.fileName
         return job
     }
 
@@ -278,13 +277,15 @@ struct UploadWaitingTests {
     }
 
     /// A session that merely ended goes on where it was, also in the upload of another file that was sent later.
-    @Test(arguments: [false, true]) func anEndedSessionGoesOnWhereItWas(_ anotherFile: Bool) async throws {
+    @Test(arguments: [false, true], [false, true])
+    func anEndedSessionGoesOnWhereItWas(_ anotherFile: Bool, namesFiles: Bool) async throws {
         let source = try SlowUploads.file(bytes: 1_000_000)
         let original = try Data(contentsOf: source)
         let transfer = ScriptedTransfer { piece, _ in
             if anotherFile, piece.number == 1 { try FileManager.default.removeItem(at: source) }
             if piece.number == 3 { throw CoreError.notFound }
         }
+        transfer.namesFiles = namesFiles
         let queue = queue(transfer, studio: LineStudio(server: transfer), timing: UploadTiming.live.faster(20))
         queue.enqueue([SlowUploads.job(source)])
         try await settled(queue, within: .seconds(10))
@@ -300,6 +301,24 @@ struct UploadWaitingTests {
         #expect(transfer.pieces[2].offset > 0)
         #expect(transfer.pieces[3].offset == transfer.pieces[2].offset)
         expectWhole(transfer, anotherFile ? "upload-2" : "upload-1", bytes: 1_000_000)
+    }
+
+    /// The server takes two names for two files, so the name is the same everywhere, also when it is cut.
+    @Test func theServerGetsOneNameAndHashOfAFile() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let source = folder.appending(path: String(repeating: "a", count: 230) + ".mp4")
+        try Data(repeating: 3, count: 1000).write(to: source)
+        let transfer = ScriptedTransfer()
+        let studio = LineStudio(server: transfer)
+        let queue = queue(transfer, studio: studio)
+        queue.enqueue([SlowUploads.job(source)])
+        try await settled(queue, within: .seconds(10))
+        let mark = try #require(await studio.initiations.first?.fingerprint)
+        #expect(mark.name == String(repeating: "a", count: 200))
+        #expect(transfer.metadata["filename"] == mark.name)
+        #expect(transfer.metadata["filehash"] == mark.hash)
+        #expect(mark.hash.count == 64)
     }
 
     // MARK: Queues of the version in the store

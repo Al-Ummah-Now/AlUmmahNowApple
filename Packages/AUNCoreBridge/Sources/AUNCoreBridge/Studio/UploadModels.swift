@@ -291,6 +291,9 @@ public struct UploadTicket: Hashable, Sendable, Codable {
     public var tusUploadID: String?
     /// The size of that earlier upload's file (resume only): another size is another file, which starts a new upload.
     public var tusUploadFileSize: Int64?
+    /// That file's name and `UploadFingerprint.hash`, when the server knows them.
+    public var tusUploadFileName: String?
+    public var tusUploadFileHash: String?
     /// The last day to finish, a date without a time ("2027-01-11"); nil when nothing is removed.
     public var finishBy: String?
 
@@ -309,6 +312,8 @@ public struct UploadTicket: Hashable, Sendable, Codable {
         case tusSessionID = "tusSessionId"
         case tusUploadID = "tusUploadId"
         case tusUploadFileSize
+        case tusUploadFileName
+        case tusUploadFileHash
         case chunkSize
         case minChunkSize
         case finishBy

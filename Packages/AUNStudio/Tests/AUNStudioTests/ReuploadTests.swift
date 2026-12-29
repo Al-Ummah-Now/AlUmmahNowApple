@@ -148,7 +148,6 @@ struct ReuploadFlowTests {
             batchID: UUID(), index: 0, file: url, ownsFile: true, fileSize: 1000,
             mimeType: "video/mp4", title: "Friday khutbah", settings: UploadSettings(), channelID: "c1", accountID: "a1")
         job.reuploadVideoID = "v1"
-        job.reuploadFileName = url.lastPathComponent
         return job
     }
 

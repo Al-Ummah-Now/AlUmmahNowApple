@@ -37,16 +37,13 @@ struct StudioServiceTests {
         }
     }
 
-    @Test func resumeDecodesEarlierFileSize() async throws {
-        let ticket = try await service { _ in
-            (
-                200, [:],
-                Data(
-                    #"{"result":{"videoId":"v","tusSessionId":"s","chunkSize":1024,"tusUploadId":"old","tusUploadFileSize":4294967296}}"#
-                        .utf8)
-            )
-        }.resumeUpload(videoID: "v", channelID: "c")
+    @Test func resumeDecodesTheEarlierFile() async throws {
+        let earlier = #""tusUploadFileSize":4294967296,"tusUploadFileName":"درس.mp4","tusUploadFileHash":"ab""#
+        let answer = #"{"result":{"videoId":"v","tusSessionId":"s","chunkSize":1024,"tusUploadId":"old",\#(earlier)}}"#
+        let ticket = try await service { _ in (200, [:], Data(answer.utf8)) }.resumeUpload(videoID: "v", channelID: "c")
         #expect(ticket.tusUploadFileSize == 4294967296)
+        #expect(ticket.tusUploadFileName == "درس.mp4")
+        #expect(ticket.tusUploadFileHash == "ab")
     }
 
     /// A date without a time, or nothing where the server removes nothing (and on a server that does not say it).

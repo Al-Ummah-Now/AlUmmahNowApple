@@ -64,8 +64,6 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
     /// Upload this file again into this existing (failed) video instead of creating a new one: its session comes from
     /// `upload/resume/{id}`, never from initiate, as Desktop and the web do; the video keeps its details.
     public var reuploadVideoID: String?
-    /// The file name the server has for that video, to know its file by when this device has no hash of it.
-    var reuploadFileName: String?
     /// The most bytes the server was known to have. What is shown never goes back below it.
     var reached: Int64?
     /// The last day to finish, as the server said it last; nil when nothing is removed (`UploadDay`).
@@ -77,8 +75,8 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
     var retryAt: Date?
     /// The next try asks for a new session: the last one ended.
     var asksSession: Bool?
-    /// "Upload again" got another file than the server has, and it has no upload of its own yet: what the server still has is
-    /// not gone on with, whatever its size.
+    /// The server has the upload of another file, and this one has none of its own yet: what the server still has is not gone
+    /// on with, whatever its size.
     var startsOver: Bool?
 
     public init(
@@ -128,9 +126,13 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
             isDraft: settings.visibility == .draft ? true : nil,
             tags: tags.isEmpty ? nil : tags.joined(separator: ","), category: settings.category?.rawValue,
             fingerprint: fileHash.map {
-                UploadFingerprint(name: String(fileName.prefix(200)), size: fileSize, lastModified: mark, hash: $0)
+                UploadFingerprint(name: sentName, size: fileSize, lastModified: mark, hash: $0)
             })
     }
+
+    /// The file's name as the server gets it, in the fingerprint and with the upload: it takes two names for two files.
+    var sentName: String { String(fileName.prefix(200)) }
+    var uploadedFile: UploadedFile { UploadedFile(name: sentName, size: fileSize, hash: fileHash) }
 
     /// Stands for the file's date in the fingerprint and is this upload's own: asked again, the first request finds the
     /// video it made; the same file picked a second time gets a new one, as before.
