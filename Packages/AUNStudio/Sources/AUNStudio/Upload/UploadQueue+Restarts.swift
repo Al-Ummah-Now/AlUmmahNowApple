@@ -64,8 +64,9 @@ extension UploadQueue {
         let accessing = picked.file.startAccessingSecurityScopedResource()
         defer { if accessing { picked.file.stopAccessingSecurityScopedResource() } }
         let hash = await Task.detached { UploadFingerprint.hash(of: picked.file, size: picked.fileSize) }.value
-        // Uploads from before the hash was kept are known by their size.
-        let isSame = picked.fileSize == job.fileSize && (job.fileHash == nil || job.fileHash == hash)
+        // Uploads from before the hash was kept are known by their size and name.
+        let isSame =
+            picked.fileSize == job.fileSize && (job.fileHash.map { $0 == hash } ?? (picked.fileName == job.fileName))
         let before = job
         update(id) {
             $0.file = picked.file
@@ -79,8 +80,12 @@ extension UploadQueue {
             $0.mimeType = picked.mimeType
             $0.uploadURL = nil
             $0.asksSession = $0.ticket == nil ? nil : true
+            $0.startsOver = true
             $0.offset = 0
             $0.reached = nil
+            $0.preEncode = nil
+            $0.preEncodeFraction = nil
+            $0.preEncodeRung = nil
         }
         deleteUnreferencedCopy(before)
         line.forget(id)

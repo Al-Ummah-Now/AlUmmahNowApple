@@ -169,13 +169,14 @@ struct UploadWaitingTests {
         return try #require(PickedVideo.make(file: url, ownsFile: true))
     }
 
+    /// The server names what it still has of the video, and its size. The other file has the same size.
     @Test(arguments: [true, false]) func choosingTheVideoGoesOnOnlyForTheSameFile(_ same: Bool) async throws {
         let source = try SlowUploads.file(bytes: 1_000_000)
         let original = try Data(contentsOf: source)
         let transfer = ScriptedTransfer { piece, _ in
             if piece.number == 1 { try FileManager.default.removeItem(at: source) }
         }
-        let studio = LineStudio()
+        let studio = LineStudio(server: transfer)
         let queue = queue(transfer, studio: studio)
         queue.enqueue([SlowUploads.job(source)])
         try await settled(queue, within: .seconds(10))
@@ -186,7 +187,75 @@ struct UploadWaitingTests {
         #expect(queue.jobs[0].state == .done)
         #expect(transfer.pieces[1].offset == (same ? UploadPace.smallest : 0))
         #expect(transfer.creates == (same ? 1 : 2))
+        expectWhole(transfer, same ? "upload-1" : "upload-2", bytes: 1_000_000)
         #expect(await studio.initiations.count == 1, "the video stays the same one")
+        #expect(await studio.calls.last == "complete")
+    }
+
+    /// Everything after the first piece went to `upload`, which has the whole file.
+    private func expectWhole(_ transfer: ScriptedTransfer, _ upload: String, bytes: Int64) {
+        #expect(transfer.pieces.dropFirst().allSatisfy { $0.url.lastPathComponent == upload })
+        #expect(transfer.stored(upload) == bytes)
+    }
+
+    /// No new upload can be made yet, and the app is closed meanwhile: the other file still does not go on in the old one.
+    @Test func anotherFileStartsOverAlsoAfterFailedTriesAndANewStart() async throws {
+        let source = try SlowUploads.file(bytes: 1_000_000)
+        let original = try Data(contentsOf: source)
+        let transfer = ScriptedTransfer { piece, _ in
+            if piece.number == 1 { try FileManager.default.removeItem(at: source) }
+        }
+        let studio = LineStudio(server: transfer)
+        let store = SlowUploads.store()
+        let timing = UploadTiming.live.faster(20)
+        let first = queue(transfer, studio: studio, store: store, timing: timing)
+        first.enqueue([SlowUploads.job(source)])
+        try await settled(first, within: .seconds(10))
+        let id = first.jobs[0].id
+        #expect(first.jobs[0].fraction > 0)
+        transfer.refusesCreate = true
+        await first.choose(try pick(Data(original.reversed())), for: id)
+        try await until { transfer.refused >= 2 }
+        #expect(first.jobs[0].fraction == 0, "nothing of this file is there yet")
+        #expect(first.jobs[0].offset == 0)
+        let saved = store.load()
+        first.pause(id)
+        while !first.tasks.isEmpty { try await Task.sleep(for: .milliseconds(2)) }
+        store.save(saved)
+
+        transfer.refusesCreate = false
+        let second = queue(transfer, studio: studio, store: store, timing: timing)
+        #expect(second.jobs[0].fraction == 0)
+        try await settled(second, within: .seconds(10))
+        #expect(second.jobs[0].state == .done)
+        #expect(transfer.creates == 2)
+        #expect(transfer.pieces[1].offset == 0)
+        expectWhole(transfer, "upload-2", bytes: 1_000_000)
+        #expect(transfer.stored("upload-1") == UploadPace.smallest, "nothing was added to the old file's upload")
+        #expect(await studio.calls.last == "complete")
+    }
+
+    /// A session that merely ended goes on where it was, also in the upload of a file chosen later.
+    @Test(arguments: [false, true]) func anEndedSessionGoesOnWhereItWas(_ anotherFile: Bool) async throws {
+        let source = try SlowUploads.file(bytes: 1_000_000)
+        let original = try Data(contentsOf: source)
+        let transfer = ScriptedTransfer { piece, _ in
+            if anotherFile, piece.number == 1 { try FileManager.default.removeItem(at: source) }
+            if piece.number == 3 { throw CoreError.notFound }
+        }
+        let queue = queue(transfer, studio: LineStudio(server: transfer), timing: UploadTiming.live.faster(20))
+        queue.enqueue([SlowUploads.job(source)])
+        try await settled(queue, within: .seconds(10))
+        if anotherFile {
+            await queue.choose(try pick(Data(original.reversed())), for: queue.jobs[0].id)
+            try await settled(queue, within: .seconds(10))
+        }
+        #expect(queue.jobs[0].state == .done)
+        #expect(transfer.creates == (anotherFile ? 2 : 1))
+        try #require(transfer.pieces.count > 3)
+        #expect(transfer.pieces[2].offset > 0)
+        #expect(transfer.pieces[3].offset == transfer.pieces[2].offset)
+        expectWhole(transfer, anotherFile ? "upload-2" : "upload-1", bytes: 1_000_000)
     }
 
     // MARK: Queues of the version in the store

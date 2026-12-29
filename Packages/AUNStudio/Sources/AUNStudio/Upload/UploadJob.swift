@@ -75,6 +75,9 @@ public struct UploadJob: Identifiable, Hashable, Sendable, Codable {
     var retryAt: Date?
     /// The next try asks for a new session: the last one ended, or another file was chosen.
     var asksSession: Bool?
+    /// Another file was chosen and has no upload of its own yet. What the server still has is of the file before, so it is
+    /// not gone on with, whatever its size.
+    var startsOver: Bool?
 
     public init(
         batchID: UUID, index: Int, file: URL, bookmark: Data? = nil, ownsFile: Bool, fileSize: Int64, mimeType: String,
