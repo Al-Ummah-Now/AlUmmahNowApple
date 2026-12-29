@@ -8,8 +8,12 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(3)))
 struct SlowUploadFaultTests {
-    private func queue(_ studio: LineStudio, _ transfer: any TUSTransferring, stall: Duration = .seconds(60)) -> UploadQueue {
-        let queue = UploadQueue(studio: studio, transfer: transfer, store: SlowUploads.store(), stallLimit: stall)
+    private func queue(_ studio: LineStudio, _ transfer: any TUSTransferring, stall: Duration = .seconds(60), scale: Double = 1)
+        -> UploadQueue
+    {
+        let queue = UploadQueue(
+            studio: studio, transfer: transfer, store: SlowUploads.store(), stallLimit: stall,
+            timing: UploadTiming.live.faster(scale))
         queue.setSignedInAccounts(["a1"])
         return queue
     }
@@ -74,7 +78,7 @@ struct SlowUploadFaultTests {
         defer { server.stop() }
         let source = try SlowUploads.file(bytes: 3_000_000)
         let original = try Data(contentsOf: source)
-        let queue = queue(LineStudio(endpoint: server.endpoint), TUSTransfer(chunkConfiguration: .ephemeral))
+        let queue = queue(LineStudio(endpoint: server.endpoint), TUSTransfer(chunkConfiguration: .ephemeral), scale: 10)
         queue.enqueue([SlowUploads.job(source)])
         try await settled(queue, within: .seconds(120))
         #expect(queue.jobs[0].state == .done, "\(queue.jobs[0].failure ?? "still \(queue.jobs[0].state)")")

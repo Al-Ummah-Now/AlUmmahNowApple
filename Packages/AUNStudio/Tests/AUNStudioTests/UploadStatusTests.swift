@@ -19,7 +19,7 @@ import Testing
     }
 
     /// Without the marks that set the direction of Arabic numbers.
-    private func plain(_ text: String) -> String { text.filter { !["\u{061C}", "\u{200E}", "\u{200F}"].contains($0) } }
+    private func plain(_ text: String) -> String { text.filter { !["\u{2068}", "\u{2069}"].contains($0) } }
 
     private func words(_ job: UploadJob, _ around: UploadStatus.Around = .init(), _ language: AppLanguage = .en) -> [String] {
         let status = UploadStatus(job, around, L10n(language))
