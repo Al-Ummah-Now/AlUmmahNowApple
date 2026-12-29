@@ -126,6 +126,23 @@ private struct TuckedCircle: Shape {
     }
 }
 
+/// Around a `ViewThatFits` of texts in a view as wide as its text. That width is measured once and offered again when it
+/// is drawn, less a rounding: the whole text then no longer fits, and the short one stands in its room. A point more
+/// than offered keeps the choice.
+struct SteadyFit: Layout {
+    private func room(_ proposal: ProposedViewSize) -> ProposedViewSize {
+        ProposedViewSize(width: proposal.width.map { $0 + 1 }, height: proposal.height)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+        subviews.first?.sizeThatFits(room(proposal)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: room(ProposedViewSize(bounds.size)))
+    }
+}
+
 /// "A and B" where both names fit whole, else "A and 1 more"; from three channels always "A and 3 more". Only the first
 /// name is ever cut.
 struct ChannelNames: View {
@@ -140,9 +157,11 @@ struct ChannelNames: View {
             if dynamicTypeSize.isAccessibilitySize {
                 Text(line).fixedSize(horizontal: false, vertical: true)
             } else if channels.count == 2 {
-                ViewThatFits(in: .horizontal) {
-                    Text(line).lineLimit(1)
-                    short
+                SteadyFit {
+                    ViewThatFits(in: .horizontal) {
+                        Text(line).lineLimit(1)
+                        short
+                    }
                 }
             } else {
                 short
