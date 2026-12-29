@@ -210,7 +210,7 @@ struct CollaboratorIdentity: View {
             AvatarView(name: name, url: channel.avatarURL, size: 40).opacity(isFaded ? 0.6 : 1)
             VStack(alignment: .leading, spacing: 0) {
                 Text(DisplayFormat.isolate(name)).fanousFont(.body).fontWeight(.medium).foregroundStyle(Fanous.textPrimary)
-                    .lineLimit(2).multilineTextAlignment(.leading)
+                    .lineLimit(3).multilineTextAlignment(.leading)
                 if let handle = channel.handle {
                     // Isolated left to right, so the @ stays in front in Arabic.
                     Text(verbatim: "\u{2066}@\(handle)\u{2069}").fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
