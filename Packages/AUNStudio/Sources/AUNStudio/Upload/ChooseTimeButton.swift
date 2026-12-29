@@ -33,6 +33,9 @@ private struct PublishTimeView: View {
                         l10n("studio.upload.publishAt"), selection: $date,
                         in: Date().addingTimeInterval(UploadComposer.minimumLead)...
                     )
+                    // A sheet on the Mac does not pass the window's language on to the date.
+                    .environment(\.locale, l10n.language.locale)
+                    .environment(\.calendar, DisplayFormat.gregorian)
                     .accessibilityIdentifier("upload-new-time")
                     if let problem {
                         Text(problem).fanousFont(.caption).foregroundStyle(Fanous.errorText)
