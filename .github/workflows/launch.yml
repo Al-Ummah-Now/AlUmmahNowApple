@@ -40,3 +40,14 @@ jobs:
       # Under the job's own limit: GitHub keeps no log of a job it cancels.
       - timeout-minutes: 50
         run: scripts/launch_check.sh ${{ matrix.scheme }}
+        env:
+          AUN_SIM_EVIDENCE: ${{ github.workspace }}/build/simulator-evidence
+      - name: Simulator evidence
+        uses: actions/upload-artifact@v4
+        if: always()
+        timeout-minutes: 8
+        with:
+          name: simulator-evidence-opens-${{ matrix.scheme }}
+          path: build/simulator-evidence
+          if-no-files-found: ignore
+          retention-days: 14

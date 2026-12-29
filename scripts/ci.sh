@@ -79,8 +79,32 @@ listed() { # scheme udid
 STALL_LIMIT="${AUN_STALL_LIMIT:-720}"
 # A hung test fails after its allowance (with a hang report) instead of running into the watchdog.
 UI_TIMEOUTS=(-test-timeouts-enabled YES -maximum-test-execution-time-allowance 600)
+# When sim_evidence looks at a hanging simulator. Never at the first sign: a look during a hang takes the time the simulator
+# needs, and 4 of 5 such tests then failed (2026-12-30). In 84 jobs without a look, 80 tests asked a query again ("(retry 1)")
+# and 53 of them passed: after 60 s of silence only 2 of 22 still did. Without that sign a query gives up after 80 s, and
+# 70 s of silence was rare: 4 of 5,080 tests, of which 3 failed.
+SLOW_AFTER="${AUN_SLOW_AFTER:-60}"
+QUIET_AFTER="${AUN_QUIET_AFTER:-70}"
+SLOW_SIGN='\(retry [0-9]+\)$|idle notification not received|Failed to get launch progress'
+POLL="${AUN_WATCH_POLL:-10}"
+# After a run of ui_test: the simulator's log around each look, the whole xcodebuild log, and by name the tests that failed,
+# which the second run can turn green.
+keep_evidence() { # log pid-of-the-last-look
+  [[ -n "${AUN_SIM_EVIDENCE:-}" && -n "${udid:-}" ]] || return 0
+  local failed
+  if [[ -n "$2" ]]; then wait "$2" || true; sim_evidence_logs "$udid"; fi
+  failed=$(grep -oE "Test Case '[^']+' failed \([0-9.]+ seconds\)" "$1" | sort -u || true)
+  [[ -n "$failed" || -d "$AUN_SIM_EVIDENCE" ]] || return 0
+  mkdir -p "$AUN_SIM_EVIDENCE"
+  gzip -c "$1" >"$AUN_SIM_EVIDENCE/xcodebuild-$(date -u +%H%M%S).log.gz" || true
+  [[ -n "$failed" ]] || return 0
+  while IFS= read -r line; do echo "::warning title=Failed at least once::$line"; done <<<"$failed"
+  # The result bundle has the failed try's own screenshots, so CI uploads it even when the job passes.
+  if [[ -n "${GITHUB_OUTPUT:-}" ]]; then echo "failed_once=true" >>"$GITHUB_OUTPUT"; fi
+}
 watched_xcodebuild() { # log xcodebuild-args... ; returns xcodebuild's status, 124 when it stalled
   local log=$1 pid tail_pid last_write idle status=0 next_sample=$((SECONDS + 600))
+  local looks=0 look_pid="" next_look=0 seen=0 lines last sign="" name
   shift
   : >"$log"
   xcodebuild "$@" >"$log" 2>&1 &
@@ -88,29 +112,47 @@ watched_xcodebuild() { # log xcodebuild-args... ; returns xcodebuild's status, 1
   tail -n +1 -f "$log" &
   tail_pid=$!
   while kill -0 "$pid" 2>/dev/null; do
-    sleep 10
+    sleep "$POLL"
     # On CI, name what uses the CPU every 10 minutes: some runners built and tested several times slower than others
     # (2026-12-17), and the log is all that is left of them.
     if [[ -n "${CI:-}" ]] && ((SECONDS >= next_sample)); then
       echo "Load $(sysctl -n vm.loadavg) at $(date -u +%T) UTC; busiest processes:"
       next_sample=$((SECONDS + 600))
-      ps -Ao pcpu,pmem,etime,comm -r | head -8 | cut -c1-160
+      busiest 7
     fi
     last_write=$(stat -f %m "$log")
     idle=$(( $(date +%s) - last_write ))
+    # At most four looks in a run, two minutes apart: `udid` is ui_test's, no other caller has one.
+    if [[ -n "${AUN_SIM_EVIDENCE:-}" && -n "${udid:-}" ]]; then
+      lines=$(($(wc -l <"$log")))
+      # The last sign since the test began or ended, if any.
+      last=$(sed -n "$((seen + 1)),${lines}p" "$log" | grep -E "$SLOW_SIGN|^Test Case " | tail -1 || true)
+      seen=$lines
+      if [[ "$last" == "Test Case "* ]]; then sign=""; elif [[ -n "$last" ]]; then sign=$(sed 's/^ *t = *[0-9.]*s *//' <<<"$last")", "; fi
+      if ((idle >= (${#sign} > 0 ? SLOW_AFTER : QUIET_AFTER) && looks < 4 && SECONDS >= next_look)) \
+        && ! { [[ -n "$look_pid" ]] && kill -0 "$look_pid" 2>/dev/null; }; then
+        looks=$((looks + 1))
+        next_look=$((SECONDS + ${AUN_LOOK_EVERY:-120}))
+        name=$(grep -oE "Test Case '[^']+' started" "$log" | tail -1 | sed -E "s/.* ([A-Za-z0-9_]+)\]'.*/\1/" || true)
+        sim_evidence "$udid" "${name:-Before the first test}: ${sign}silent for ${idle} s" &
+        look_pid=$!
+      fi
+    fi
     if ((idle >= STALL_LIMIT)); then
       echo "::warning::xcodebuild wrote nothing for ${idle} s during build or test; stopping it"
-      echo "Busiest processes:"; ps -Ao pid,pcpu,pmem,etime,comm -r | head -15
+      echo "Busiest processes:"; busiest 14
       kill -TERM "$pid" 2>/dev/null || true
       sleep 20
       kill -KILL "$pid" 2>/dev/null || true
       wait "$pid" 2>/dev/null || true
       sleep 1; kill "$tail_pid" 2>/dev/null || true
+      keep_evidence "$log" "$look_pid"
       return 124
     fi
   done
   wait "$pid" || status=$?
   sleep 1; kill "$tail_pid" 2>/dev/null || true
+  keep_evidence "$log" "$look_pid"
   return "$status"
 }
 # A CI job tests a prebuilt plan (AUN_TEST_XCTESTRUN) and also gives a test that failed one more run, in a fresh process: a

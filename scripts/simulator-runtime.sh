@@ -6,6 +6,56 @@ resolve_tv() {
   echo "Selected tvOS $tv_version, device $tv_udid" >&2
 }
 bounded() { perl -e 'alarm shift @ARGV; exec @ARGV' "$@"; } # seconds command...
+# The busiest processes by name: simulator processes have paths longer than a line.
+busiest() { # count
+  ps -Ao pid=,pcpu=,pmem=,etime=,comm= -r | sed -E 's#/.*/##' | sed -n "1,$1p"
+}
+# What a simulator that hangs was doing: its screen, what the app's threads wait for and how busy the computer is. Two
+# jobs in a row took twice their time on a query that timed out, passed on the second try and left nothing to look at
+# (2026-12-29, run 52475112998). Only where AUN_SIM_EVIDENCE names a folder: CI uploads that folder for anyone to read,
+# so never set it where a real account signs in (live QA). Never fails. The screen comes first, and nothing here is
+# heavy: a computer this busy is two minutes late with anything else, and the tests still run.
+sim_evidence() { # udid reason
+  [[ -n "${AUN_SIM_EVIDENCE:-}" ]] || return 0
+  local udid=$1 reason=$2 dir pid screen_pid
+  dir="$AUN_SIM_EVIDENCE/$(date -u +%H%M%S)-$(LC_ALL=C tr -cs 'A-Za-z0-9' '-' <<<"$reason" | cut -c1-50 | sed 's/-*$//')"
+  mkdir -p "$dir" || return 0
+  date +%s >"$dir/started"
+  { bounded 60 xcrun simctl io "$udid" screenshot "$dir/screen.png" >/dev/null 2>&1 && date -u +'%T UTC: taken' \
+    || echo "The simulator gave no screenshot in 60 s"; } >"$dir/screenshot.txt" 2>&1 &
+  screen_pid=$!
+  {
+    echo "$(date -u +'%F %T') UTC: $reason"
+    echo "Load $(sysctl -n vm.loadavg), $(sysctl -n hw.ncpu) CPUs"
+    busiest 30
+    vm_stat
+  } >"$dir/computer.txt" 2>&1 || true
+  # The app itself, by its place on this simulator: not its widgets and not the test runner.
+  pid=$(ps -Awwo pid=,comm= | grep "/Devices/$udid/data/Containers/Bundle/Application/" | grep -vE '\.appex/|-Runner$' \
+    | awk 'NR == 1 {print $1}' || true)
+  if [[ -z "$pid" ]]; then
+    echo "The app was not running" >"$dir/app-threads.txt"
+  elif ! bounded 90 sample "$pid" 1 10 -file "$dir/app-threads.txt" >/dev/null 2>&1; then
+    echo "No answer about the app's threads in 90 s" >>"$dir/app-threads.txt"
+  fi
+  wait "$screen_pid" || true
+  echo "::warning title=Slow simulator::$reason. Saved in the simulator evidence: ${dir##*/}" >&2
+}
+# The simulator's log around each of those moments. Reading it is heavy (hundreds of thousands of lines), so only once
+# the tests are over, or before the simulator is shut down.
+sim_evidence_logs() { # udid
+  [[ -n "${AUN_SIM_EVIDENCE:-}" ]] || return 0
+  local started dir at
+  for started in "$AUN_SIM_EVIDENCE"/*/started; do
+    [[ -f "$started" ]] || continue
+    dir=${started%/started}
+    at=$(<"$started")
+    rm -f "$started"
+    { bounded 120 xcrun simctl spawn "$1" log show --style compact --start "@$((at - 120))" --end "@$((at + 60))" 2>&1 \
+      || echo "The simulator's log ended early or gave no answer in 120 s"; } | gzip >"$dir/simulator.log.gz" || true
+    tail -n 2000 "$HOME/Library/Logs/CoreSimulator/CoreSimulator.log" >"$dir/CoreSimulator.log" 2>/dev/null || true
+  done
+}
 # Without the runtime's dyld shared cache every simulator process loads its frameworks one by one, which made app
 # launches several times slower. Build it when the runner image lacks it (a no-op when it exists) and log which.
 # iOS and tvOS runtimes share version numbers (27.0), so the runtime is chosen by platform as well.
@@ -120,6 +170,8 @@ settled() {
       return
     fi
     echo "Simulator $udid did not boot, or did not stay booted (attempt $attempt)." >&2
+    sim_evidence "$udid" "$1 did not boot, attempt $attempt" >&2
+    sim_evidence_logs "$udid" >&2
     bounded 120 xcrun simctl shutdown "$udid" >/dev/null 2>&1 || true
   done
   return 1
