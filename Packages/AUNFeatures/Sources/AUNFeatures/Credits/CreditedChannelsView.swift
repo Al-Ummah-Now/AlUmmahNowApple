@@ -310,9 +310,11 @@ private struct CreditedChannelRows: View {
                             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         Group {
                             if others == 1, let second = model.channels.last {
-                                ViewThatFits(in: .horizontal) {
-                                    Text(CreditText.second(second.name, l10n)).lineLimit(1)
-                                    Text(CreditText.more(1, l10n))
+                                SteadyFit {
+                                    ViewThatFits(in: .horizontal) {
+                                        Text(CreditText.second(second.name, l10n)).lineLimit(1)
+                                        Text(CreditText.more(1, l10n))
+                                    }
                                 }
                             } else {
                                 Text(CreditText.more(others, l10n))
