@@ -62,7 +62,7 @@ extension UploadQueue {
     }
 
     private static func earlierUpload(_ ticket: UploadTicket, of job: UploadJob, at endpoint: URL) throws -> URL? {
-        guard let id = ticket.tusUploadID else { return nil }
+        guard job.startsOver != true, let id = ticket.tusUploadID else { return nil }
         guard SafeInput.isSafePathSegment(id) else { throw CoreError.invalid("tusUploadId") }
         // Another size is another file, which starts a new upload.
         guard ticket.tusUploadFileSize.map({ $0 == job.fileSize }) ?? true else { return nil }
@@ -106,7 +106,10 @@ extension UploadQueue {
             let created = try await guardedByStall(limit: stallLimit) {
                 try await transfer.create(endpoint: endpoint, headers: headers, size: size, metadata: metadata)
             }
-            update(id) { $0.uploadURL = created }
+            update(id) {
+                $0.uploadURL = created
+                $0.startsOver = nil
+            }
             return (created, 0)
         } catch CoreError.notFound {
             // A session made a moment ago may not be known everywhere yet: later, not never.

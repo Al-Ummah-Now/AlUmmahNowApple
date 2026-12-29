@@ -17,9 +17,16 @@ actor LineStudio: StudioServicing {
     let endpoint: URL
     let recommended: Int
 
-    init(endpoint: URL = URL(string: "https://fixtures.invalid/api/videos/tus")!, recommended: Int = 64 << 20) {
+    /// What it still has of the video, which `upload/resume` names with its size, as the real server does.
+    private let server: ScriptedTransfer?
+
+    init(
+        endpoint: URL = URL(string: "https://fixtures.invalid/api/videos/tus")!, recommended: Int = 64 << 20,
+        server: ScriptedTransfer? = nil
+    ) {
         self.endpoint = endpoint
         self.recommended = recommended
+        self.server = server
     }
 
     func fail(_ call: String, with errors: [any Error]) { failures[call] = errors }
@@ -48,7 +55,10 @@ actor LineStudio: StudioServicing {
     }
     func resumeUpload(videoID: String, channelID: String) async throws -> UploadTicket {
         try answer("resume")
-        return UploadTicket(videoID: videoID, tusSessionID: "s2", chunkSize: recommended)
+        let earlier = server?.latest
+        return UploadTicket(
+            videoID: videoID, tusSessionID: "s2", chunkSize: recommended, tusUploadID: earlier?.url.lastPathComponent,
+            tusUploadFileSize: earlier?.size)
     }
     func completeUpload(videoID: String, fileSize: Int64, channelID: String) async throws { try answer("complete") }
     func tusEndpoint() async throws -> (url: URL, headers: [String: String]) {
@@ -97,12 +107,22 @@ final class ScriptedTransfer: TUSTransferring, @unchecked Sendable {
         var offset: Int64
         var size: Int64
         var file: URL
+        var url: URL
     }
 
     var onOrphanCompletion: (@Sendable () -> Void)?
     private let lock = NSLock()
     private var _pieces: [Piece] = []
     private var _creates = 0
+    private var _latest: (url: URL, size: Int64)?
+    private var _refused = 0
+    /// Making a new upload fails while this is set.
+    var refusesCreate = false
+    /// How many were refused.
+    var refused: Int { lock.withLock { _refused } }
+    /// The upload made last, and the size of its file.
+    var latest: (url: URL, size: Int64)? { lock.withLock { _latest } }
+    func stored(_ name: String) -> Int64? { lock.withLock { stored.first { $0.key.lastPathComponent == name }?.value } }
     private var _running = 0
     private var _mostAtOnce = 0
     private var stored: [URL: Int64] = [:]
@@ -126,7 +146,16 @@ final class ScriptedTransfer: TUSTransferring, @unchecked Sendable {
     var mostAtOnce: Int { lock.withLock { _mostAtOnce } }
 
     func create(endpoint: URL, headers: [String: String], size: Int64, metadata: [String: String]) async throws -> URL {
-        endpoint.appending(path: "upload-\(lock.withLock { () -> Int in _creates += 1; return _creates })")
+        if refusesCreate {
+            lock.withLock { _refused += 1 }
+            throw URLError(.cannotConnectToHost)
+        }
+        return lock.withLock {
+            _creates += 1
+            let url = endpoint.appending(path: "upload-\(_creates)")
+            _latest = (url, size)
+            return url
+        }
     }
     func offset(of url: URL, headers: [String: String]) async throws -> Int64 {
         if isUnreachable { throw URLError(.notConnectedToInternet) }
@@ -137,7 +166,7 @@ final class ScriptedTransfer: TUSTransferring, @unchecked Sendable {
     ) async throws -> Int64 {
         let size = ((try? FileManager.default.attributesOfItem(atPath: file.path)[.size]) as? NSNumber)?.int64Value ?? 0
         let piece = lock.withLock { () -> Piece in
-            let piece = Piece(number: _pieces.count + 1, offset: offset, size: size, file: file)
+            let piece = Piece(number: _pieces.count + 1, offset: offset, size: size, file: file, url: url)
             _pieces.append(piece)
             _running += 1
             _mostAtOnce = max(_mostAtOnce, _running)
