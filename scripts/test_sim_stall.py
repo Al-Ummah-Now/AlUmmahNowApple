@@ -117,21 +117,26 @@ class ExplainedTests(unittest.TestCase):
 class UITestFunctionTests(unittest.TestCase):
     """ui_test of ci.sh itself, with xcodebuild and the simulator replaced."""
 
-    def run_ui_test(self, first, second, *, status=65):
+    def run_ui_test(self, first, second, *, status=65, answers=True):
         root = pathlib.Path(__file__).resolve().parent.parent
         body = re.search(r"^ui_test\(\) \{.*?^\}", (root / "scripts/ci.sh").read_text(), re.S | re.M)[0]
         with tempfile.TemporaryDirectory() as folder:
             for name, lines in (("1", first), ("2", second)):
                 (pathlib.Path(folder) / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
             script = f"""set -euo pipefail
-bounded() {{ :; }}
+bounded() {{ echo "$*" >>"{folder}/commands"; }}
+calm() {{ :; }}
+answers() {{ {"true" if answers else "false"}; }}
 watched_xcodebuild() {{
   if [[ "$1" == *.retry ]]; then cp "{folder}/2" "$1"; else cp "{folder}/1" "$1"; return {status}; fi
 }}
 {body}
 ui_test udid xcodebuild"""
             env = {**os.environ, "AUN_TEST_XCTESTRUN": "plan", "RESULT_BUNDLE": "", "TMPDIR": folder}
-            return subprocess.run(["bash", "-c", script], cwd=root, env=env, capture_output=True).returncode
+            status = subprocess.run(["bash", "-c", script], cwd=root, env=env, capture_output=True).returncode
+            commands = pathlib.Path(folder) / "commands"
+            self.rebooted = commands.exists() and "simctl boot udid" in commands.read_text()
+            return status
 
     def test_a_crash_outside_the_tests_stays_red(self):
         self.assertEqual(self.run_ui_test(case("testA", "started.", "passed (1.0 seconds)."), []), 65)
@@ -139,6 +144,19 @@ ui_test udid xcodebuild"""
     def test_a_test_that_passes_the_second_time_is_green(self):
         first = case("testA", "started.", "failed (1.0 seconds).")
         self.assertEqual(self.run_ui_test(first, case("testA", "started.", "passed (1.0 seconds).")), 0)
+
+    def test_only_a_simulator_that_no_longer_answers_is_rebooted(self):
+        first, again = (case("testA", "started.", f"{state} (1.0 seconds).") for state in ("failed", "passed"))
+        for status, answers, rebooted in ((65, True, False), (65, False, True), (124, True, True)):
+            with self.subTest(status=status, answers=answers):
+                first_run = first if status == 65 else [*first[:1], SHOT]
+                self.assertEqual(self.run_ui_test(first_run, again, status=status, answers=answers), 0)
+                self.assertEqual(self.rebooted, rebooted)
+
+    def test_a_test_that_fails_twice_stays_red_without_a_reboot(self):
+        failed = case("testA", "started.", "failed (1.0 seconds).")
+        self.assertEqual(self.run_ui_test(failed, failed), 65)
+        self.assertFalse(self.rebooted)
 
 
 if __name__ == "__main__":

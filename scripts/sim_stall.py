@@ -2,8 +2,8 @@
 """Reads an xcodebuild test log and says whether the simulator, not the app, stopped the run.
 
 scripts/ci.sh runs UI tests under a watchdog. When the simulator wedges ("Failed to get launch progress", "Timed out
-while requesting screenshot", xcodebuild silent for many minutes), it reboots the simulator and runs once more only
-the tests that did not pass. This script makes that call from the first run's log:
+while requesting screenshot", xcodebuild silent for many minutes), it runs once more only the tests that did not
+pass. This script makes that call from the first run's log:
 
     sim_stall.py verdict LOG [--stalled]   exit 0: retry (simulator failures only), exit 1: the result stands
     sim_stall.py passed LOG                one Target/Class/test per line, for -skip-testing on the retry

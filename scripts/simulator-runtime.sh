@@ -34,6 +34,52 @@ print(runtime)' "$1" "$2") || return
   done
   echo "dyld shared cache for $runtime: ready after ${waited} s"
 }
+# What an iPhone or iPad simulator starts by itself and no fixture test uses. On a CI Mac (3 processors, 7 GB) it kept the load
+# at 200 to 360 for 18 minutes after the boot without a single test, near 400 for half an hour with tests, and UI queries
+# timed out (2026-12-30). The push service alone tried Apple's server six times a second for ever; with the two log services it
+# kept busy it used a third of all the processor time. Without these jobs the tests ran at a load of about 10.
+UNUSED_JOBS=(apsd chronod amsengagementd siriactionsd healthappd healthd homed newsd assistantd assistant_service
+  intelligenceplatformd intelligenceflowd replicatord nanotimekitcompaniond fitcore financed ScreenTimeAgent remindd
+  mediaanalysisd photoanalysisd suggestd tipsd weatherd icloudmailagent SafariBookmarksSyncAgent)
+# Switches them off, also for later boots, once the simulator has booted: `simctl boot --disabledJob` changes nothing on
+# iOS 27.2. Not for live QA, which signs in as a person does. A job that stays is named, and costs time only.
+quiet() { # udid
+  local job began=$SECONDS running left=()
+  if [[ -n "${CI:-}" ]]; then sudo mdutil -a -i off >/dev/null 2>&1 || echo "warning: Spotlight still indexes this Mac"; fi
+  bounded 600 xcrun simctl bootstatus "$1" -b >/dev/null || { echo "warning: $1 has not booted, nothing switched off"; return 0; }
+  for job in "${UNUSED_JOBS[@]}"; do
+    bounded 60 xcrun simctl spawn "$1" launchctl disable "user/foreground/com.apple.$job" >/dev/null 2>&1 || true
+    bounded 60 xcrun simctl spawn "$1" launchctl bootout "user/foreground/com.apple.$job" >/dev/null 2>&1 || true
+  done
+  running=$(bounded 60 xcrun simctl spawn "$1" launchctl list 2>/dev/null || true)
+  for job in "${UNUSED_JOBS[@]}"; do
+    if grep -qE "[[:space:]]com\.apple\.$job\$" <<<"$running"; then left+=("$job"); fi
+  done
+  echo "Switched off ${#UNUSED_JOBS[@]} unused simulator jobs in $((SECONDS - began)) s; still there: ${left[*]:-none}"
+}
+# Waits until the Mac has done most of the work of a boot, at most CALM_LIMIT seconds, and says how long that took.
+CALM_LOAD="${AUN_CALM_LOAD:-15}"
+CALM_LIMIT="${AUN_CALM_LIMIT:-600}"
+calm() {
+  local first now began=$SECONDS
+  first=$(load_now)
+  now=$first
+  while ((now >= CALM_LOAD && SECONDS - began < CALM_LIMIT)); do
+    sleep "${AUN_CALM_POLL:-10}"
+    now=$(load_now)
+  done
+  echo "Load $first before the tests, $now after waiting $((SECONDS - began)) s (until under $CALM_LOAD, at most $CALM_LIMIT s)"
+}
+load_now() { sysctl -n vm.loadavg | awk '{print int($2)}'; }
+# Whether a simulator still answers: it can show its screen within a minute.
+answers() { # udid
+  local picture status=0
+  picture=$(mktemp -d -t aun-answers)
+  bounded 60 xcrun simctl io "$1" screenshot "$picture/screen.png" >/dev/null 2>&1 || status=1
+  [[ -s "$picture/screen.png" ]] || status=1
+  rm -rf "$picture"
+  return "$status"
+}
 # Resolve an available simulator by device name, platform and runtime version.
 sim_udid() {
   python3 - "$1" "${2:-iOS}" "${3:-$IOS_OS}" <<'PY'
