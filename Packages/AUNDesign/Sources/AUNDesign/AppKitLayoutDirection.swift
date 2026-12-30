@@ -31,6 +31,7 @@
         @MainActor private static var laysOutToolbars = false
         @MainActor private static var hidesScrollBars = false
         @MainActor private static var answersForScrollBars = false
+        @MainActor private static var tellsOfScrollBars = false
 
         /// The app, its windows' title bars and new scroll views take the new direction. Nothing happens before the first
         /// change: at launch the direction is AppKit's own.
@@ -42,8 +43,7 @@
             turned = language.isRTL ? .rightToLeft : .leftToRight
             // As at launch, and in the pages that are open.
             showScrollBars(for: language)
-            for window in NSApp?.windows ?? [] { window.contentView.map(useScrollBars) }
-            NotificationCenter.default.post(name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
+            showScrollBarsInOpenPages()
         }
 
         /// Until AppKit has laid the window out, before the next step. On a busy Mac the time alone may pass without a
@@ -87,6 +87,13 @@
             TitlebarRoom.match(isTurned: turned != nil && (turned == .rightToLeft) != startedRightToLeft)
         }
 
+        @MainActor private static func showScrollBarsInOpenPages() {
+            for window in NSApp?.windows ?? [] { window.contentView.map(useScrollBars) }
+            tellsOfScrollBars = true
+            NotificationCenter.default.post(name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
+            tellsOfScrollBars = false
+        }
+
         @MainActor private static func useScrollBars(in view: NSView) {
             (view as? NSScrollView)?.scrollerStyle = NSScroller.preferredScrollerStyle
             view.subviews.forEach(useScrollBars)
@@ -122,6 +129,16 @@
                 MainActor.assumeIsolated { hidesScrollBars } ? NSScroller.Style.overlay.rawValue : own(scroller, getter)
             }
             method_setImplementation(method, imp_implementationWithBlock(style))
+            // Soon after the start, and when a mouse comes or goes, AppKit gives the open pages its own choice without
+            // asking.
+            NotificationCenter.default.addObserver(
+                forName: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil, queue: nil
+            ) { _ in
+                MainActor.assumeIsolated {
+                    guard hidesScrollBars, !tellsOfScrollBars else { return }
+                    DispatchQueue.main.async { showScrollBarsInOpenPages() }
+                }
+            }
         }
     }
 #endif
