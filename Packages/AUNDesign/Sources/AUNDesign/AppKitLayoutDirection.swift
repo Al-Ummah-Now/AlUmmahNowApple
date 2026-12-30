@@ -56,10 +56,14 @@
             laysOutToolbars = true
             defer { laysOutToolbars = false }
             let windows = NSApp.windows.filter { $0.isVisible && $0.toolbar != nil }
-            let styles = windows.map(\.toolbarStyle)
-            for window in windows { window.toolbarStyle = .expanded }
+            // A window without a title keeps its buttons where they are, so the title shows for as long.
+            let looks = windows.map { ($0.toolbarStyle, $0.titleVisibility) }
+            for window in windows {
+                window.toolbarStyle = .expanded
+                window.titleVisibility = .visible
+            }
             await settle()
-            for (window, style) in zip(windows, styles) { window.toolbarStyle = style }
+            for (window, look) in zip(windows, looks) { (window.toolbarStyle, window.titleVisibility) = look }
             // The room kept for the traffic lights stays on their old side until they are away for a moment.
             let lights = windows.flatMap { window in
                 [.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }

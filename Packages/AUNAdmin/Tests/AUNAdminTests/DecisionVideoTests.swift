@@ -75,7 +75,7 @@ struct DecisionVideoTests {
 
     @Test func anAudioTrackSaysWhatItIs() {
         let dub = ReviewTrack(label: "Français", language: "fr", kind: "dub")
-        let bare = { (text: String) in text.filter { !"\u{2068}\u{2069}\u{200F}".contains($0) } }
+        let bare = { (text: String) in text.filter { !"\u{2068}\u{2069}\u{200E}\u{200F}".contains($0) } }
         #expect(bare(AudioTrackCard.line(dub, L10n(.en))) == "Français · French · Dub")
         #expect(bare(AudioTrackCard.line(dub, L10n(.ar))).contains("الفرنسية"))
         // Its name says the language already, and a kind from a later server is left out.

@@ -112,7 +112,7 @@ private struct BoardFrame: View {
                 .contentMargins(.top, FanousScale.spacingMd, for: .scrollContent)
                 .fanousHeaderBar()
             #endif
-            .navigationSplitViewColumnWidth(min: 210, ideal: 230)
+            .sidebarWidth(min: 210, ideal: 230)
         } detail: {
             stack(model.section, isWide: true).id(model.section)
         }
