@@ -11,6 +11,8 @@ final class AdminLanguageTests: XCTestCase {
             [
                 "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "NO", "-AUNFixtureRole", "reviewer", "-AUNTheme", "dark",
                 "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(en)",
+                // Admin hides its Mac windows from every picture; made-up content may be shown.
+                "-AUNFixtureCapturable", "YES",
             ] + (language.map { ["-AUNLanguage", $0] } ?? [])
         app.launch()
         return app
