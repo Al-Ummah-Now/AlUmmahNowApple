@@ -28,7 +28,7 @@ final class LiveQAViewerSignInTests: LiveQATestCase {
         XCTAssertTrue(app.descendants(matching: .any)["acting-as"].waitForExistence(timeout: 10))
         keep("viewer-account-ar")
 
-        app.buttons["account-sign-out"].tap()
+        app.revealInAccountSheet("account-sign-out").tap()
         XCTAssertTrue(app.buttons["confirm-action"].waitForExistence(timeout: 10))
         app.buttons["confirm-action"].tap()
         XCTAssertTrue(

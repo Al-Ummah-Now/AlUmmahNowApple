@@ -57,6 +57,7 @@ IPAD="iPad Pro 11-inch (M5)"
 boot_early() { # name [platform version]
   dyld_cache "${2:-iOS}" "${3:-$IOS_OS}"
   local udid; udid=$(sim_udid "$@"); xcrun simctl boot "$udid" 2>/dev/null || true; echo "$udid"
+  if [[ -n "${AUN_TEST_XCTESTRUN:-}" ]]; then quiet "$udid"; fi
 }
 # A simulator that has just booted can still be unknown to xcodebuild ("tvOS Simulator (null) doesn't match", "Unable
 # to find a destination matching"). Wait until the scheme lists it, for up to two minutes.
@@ -73,8 +74,8 @@ listed() { # scheme udid
 # to over a minute, then a screenshot times out, the next launch gets no "launch progress", and xcodebuild writes
 # nothing until the step limit (2026-12-16, run 49910735178: 48 silent minutes). A run that
 # writes nothing for STALL_LIMIT seconds (over the 600 s test allowance) is stopped. When the log shows only simulator
-# failures (scripts/sim_stall.py), the simulator is rebooted and the tests that did not pass run once more. A test
-# that failed any other way keeps the job red.
+# failures (scripts/sim_stall.py), the tests that did not pass run once more, after a reboot if it no longer
+# answers. A test that failed any other way keeps the job red.
 STALL_LIMIT="${AUN_STALL_LIMIT:-720}"
 # A hung test fails after its allowance (with a hang report) instead of running into the watchdog.
 UI_TIMEOUTS=(-test-timeouts-enabled YES -maximum-test-execution-time-allowance 600)
@@ -112,10 +113,10 @@ watched_xcodebuild() { # log xcodebuild-args... ; returns xcodebuild's status, 1
   sleep 1; kill "$tail_pid" 2>/dev/null || true
   return "$status"
 }
-# A CI job tests a prebuilt plan (AUN_TEST_XCTESTRUN) and also gives a test that failed one more run, in a fresh process on
-# the rebooted simulator: a launch or a UI query can time out on a slow runner. xcodebuild's own -retry-tests-on-failure
-# ran every test a second time for one that failed, half an hour on the iPad (2026-12-29, run 52617087404). A test that
-# fails twice keeps the job red, and so does a run that failed with every test passed.
+# A CI job tests a prebuilt plan (AUN_TEST_XCTESTRUN) and also gives a test that failed one more run, in a fresh process: a
+# launch or a UI query can time out on a slow runner. xcodebuild's own -retry-tests-on-failure ran every test a second time
+# for one that failed, half an hour on the iPad (2026-12-29, run 52617087404). A test that fails twice keeps the job red,
+# and so does a run that failed with every test passed.
 ui_test() { # udid xcodebuild-command-and-args... (RESULT_BUNDLE: the -resultBundlePath in them, if any)
   local udid=$1 status=0 first stalled=() skips=() name
   shift
@@ -125,15 +126,23 @@ ui_test() { # udid xcodebuild-command-and-args... (RESULT_BUNDLE: the -resultBun
   ((status == 0)) && return 0
   ((status == 124)) && stalled=(--stalled)
   if python3 -B scripts/sim_stall.py verdict "$log" ${stalled[@]+"${stalled[@]}"}; then
-    echo "::warning::The simulator stopped answering (not a test failure); rebooting it and running the tests that did not pass once more"
+    echo "::warning::The simulator stopped answering (not a test failure); running the tests that did not pass once more"
   elif [[ -n "${AUN_TEST_XCTESTRUN:-}" ]]; then
-    echo "::warning::Not every test passed; rebooting the simulator and running those that did not once more"
+    echo "::warning::Not every test passed; running those that did not once more"
   else
     return "$status"
   fi
-  bounded 120 xcrun simctl shutdown "$udid" 2>/dev/null || true
-  bounded 120 xcrun simctl boot "$udid" 2>/dev/null || true
-  bounded 600 xcrun simctl bootstatus "$udid" -b >/dev/null || true
+  # A simulator that has just booted keeps the Mac busy for up to half an hour, and the second run then met the same
+  # timeouts (2026-12-30: 3 of 3 iPad jobs). So only one that no longer answers is rebooted.
+  if ((status != 124)) && answers "$udid"; then
+    echo "The simulator still answers: not rebooted"
+  else
+    echo "The simulator no longer answers: rebooting it"
+    bounded 120 xcrun simctl shutdown "$udid" 2>/dev/null || true
+    bounded 120 xcrun simctl boot "$udid" 2>/dev/null || true
+    bounded 600 xcrun simctl bootstatus "$udid" -b >/dev/null || true
+    calm
+  fi
   while IFS= read -r name; do [[ -n "$name" ]] && skips+=("-skip-testing:$name"); done \
     < <(python3 -B scripts/sim_stall.py passed "$log")
   first=$status
@@ -159,6 +168,7 @@ run_ios_tests() { # scheme destination [test filters]
     mkdir -p "$DERIVED/Logs/Test"
     RESULT_BUNDLE="$DERIVED/Logs/Test/$scheme.xcresult"
     command=(test-without-building -xctestrun "$AUN_TEST_XCTESTRUN" -resultBundlePath "$RESULT_BUNDLE")
+    calm
   fi
   ui_test "$udid" "${command[@]}" -destination "platform=iOS Simulator,id=$udid" \
     -parallel-testing-enabled NO -collect-test-diagnostics never "${UI_TIMEOUTS[@]}" "$@"

@@ -27,7 +27,7 @@ final class ViewerAccountUITests: XCTestCase {
         XCTAssertTrue(app.buttons["notifications-bell"].waitForExistence(timeout: 10))
         account.tap()
         XCTAssertTrue(app.descendants(matching: .any)["acting-as"].waitForExistence(timeout: 10))
-        app.buttons["account-sign-out"].tap()
+        app.revealInAccountSheet("account-sign-out").tap()
         XCTAssertTrue(app.buttons["confirm-cancel"].waitForExistence(timeout: 10))
         app.buttons["confirm-action"].tap()
         XCTAssertTrue(signIn.waitForExistence(timeout: 20))
@@ -65,9 +65,9 @@ final class ViewerAccountUITests: XCTestCase {
         // Right to left: the header's trailing controls, the account among them, sit on the left.
         XCTAssertLessThan(account.frame.midX, app.windows.firstMatch.frame.midX)
         account.tap()
-        XCTAssertTrue(app.buttons["account-delete"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["acting-as"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["حسابك"].exists)
-        app.buttons["account-delete"].tap()
+        app.revealInAccountSheet("account-delete").tap()
         let field = app.textFields["delete-account-confirm-input"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["delete-account-confirm"].isEnabled)
@@ -76,5 +76,22 @@ final class ViewerAccountUITests: XCTestCase {
         app.buttons["delete-account-confirm"].tap()
         XCTAssertTrue(app.buttons["sign-in"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.descendants(matching: .any)["notice"].waitForExistence(timeout: 10))
+    }
+}
+
+extension XCUIApplication {
+    /// A button at the end of the open account sheet, scrolled on screen. With the person's channels in it the sheet is
+    /// longer than an iPad shows, and the list makes a row only once it scrolls near: on 2026-12-30 "Sign out" began 21
+    /// points below the sheet's edge and was not there to tap.
+    @MainActor
+    func revealInAccountSheet(_ identifier: String) -> XCUIElement {
+        let button = buttons[identifier]
+        var tries = 0
+        while !(button.exists && button.isHittable) && tries < 5 {
+            swipeUp()
+            tries += 1
+        }
+        XCTAssertTrue(button.exists && button.isHittable, "\(identifier) is not in the account sheet")
+        return button
     }
 }
