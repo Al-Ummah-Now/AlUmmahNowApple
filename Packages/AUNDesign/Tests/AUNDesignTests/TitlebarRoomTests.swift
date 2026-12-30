@@ -24,7 +24,8 @@
             TitlebarRoom.match(window)
             let added = window.titlebarAccessoryViewControllers
             #expect(added.count == 2)
-            let widths = added.map(\.view.frame.width).sorted()
+            // Not `width`, which is never below nothing.
+            let widths = added.map(\.view.frame.size.width).sorted()
             let last = try #require(widths.last)
             #expect(last > 50, "the lights and a space")
             #expect(widths == [-last, last], "as much away as there is added: \(added.map(\.view.frame))")
