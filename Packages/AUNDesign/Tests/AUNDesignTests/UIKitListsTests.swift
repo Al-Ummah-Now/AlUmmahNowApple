@@ -52,6 +52,8 @@
 
         @Test(arguments: Place.allCases) func anOpenListIsNeverLeftMirrored(_ place: Place) async throws {
             let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 834, height: 1210))
+            // The iPad's own tab bar never ends its layout in a window without an app around it.
+            window.traitOverrides.horizontalSizeClass = place == .behindATab ? .compact : .regular
             let screen = Screen()
             UIKitLayoutDirection.match(.ar, in: [window])
             window.rootViewController = UIHostingController(rootView: Page(screen: screen, place: place))
