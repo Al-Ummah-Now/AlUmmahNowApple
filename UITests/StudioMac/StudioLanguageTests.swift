@@ -40,7 +40,7 @@ final class StudioLanguageTests: XCTestCase {
         part(app, id).frame.midX > app.windows.firstMatch.frame.midX
     }
 
-    /// Until the channels are read the account button is small and has no name.
+    /// The account button names the channel once the channels are read.
     @MainActor
     private func waitForChannels(_ app: XCUIApplication) {
         let account = part(app, "account-button")
@@ -48,6 +48,10 @@ final class StudioLanguageTests: XCTestCase {
         let named = NSPredicate(format: "value CONTAINS 'Al Ummah Now' OR value CONTAINS 'الأمة الآن'")
         let loaded = XCTNSPredicateExpectation(predicate: named, object: account)
         XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 30), .completed)
+        #if os(macOS)
+            let buttons = app.descendants(matching: .any).matching(identifier: "account-button")
+            XCTAssertEqual(buttons.count, 1, "one button, not one for each line of it\n\(app.debugDescription)")
+        #endif
     }
 
     /// The menu with the channels read.
