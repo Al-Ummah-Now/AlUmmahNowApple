@@ -19,7 +19,7 @@
         }
 
         private var item: some ToolbarContent {
-            ToolbarItem(placement: .navigation) { FanousHeaderTitle(text) }
+            ToolbarItem(placement: .navigation) { FanousHeaderTitle(text).id(text) }
         }
     }
 

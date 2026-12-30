@@ -46,8 +46,22 @@
             for window in NSApp?.windows ?? [] { window.contentView.map(useOverlayScrollBars) }
         }
 
-        /// The time AppKit needs to lay the window out before the next step.
-        @MainActor static func settle() async { try? await Task.sleep(for: .milliseconds(100)) }
+        /// Until AppKit has laid the window out, before the next step. On a busy Mac the time alone may pass without a
+        /// layout, so the main run loop also has to come to rest: windows are laid out just before it does.
+        @MainActor static func settle() async {
+            await rest()
+            // Not part of the caller's task: a step may not be cut short when its view goes away.
+            await Task { try? await Task.sleep(for: .milliseconds(100)) }.value
+            await rest()
+        }
+
+        @MainActor private static func rest() async {
+            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                let activity = CFRunLoopActivity.beforeWaiting.rawValue
+                let observer = CFRunLoopObserverCreateWithHandler(nil, activity, false, .max) { _, _ in done.resume() }
+                CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+            }
+        }
 
         /// The header's buttons take their new places only when the toolbar is laid out anew.
         @MainActor static func layOutToolbars() async {
@@ -72,6 +86,12 @@
             for light in lights { light.isHidden = true }
             await settle()
             for light in lights { light.isHidden = false }
+            // The buttons above the sidebar change sides only when the title bar is built anew, which the content's share of
+            // it brings about.
+            for window in windows { window.styleMask.formSymmetricDifference(.fullSizeContentView) }
+            await settle()
+            for window in windows { window.styleMask.formSymmetricDifference(.fullSizeContentView) }
+            await settle()
         }
 
         @MainActor private static func useOverlayScrollBars(in view: NSView) {

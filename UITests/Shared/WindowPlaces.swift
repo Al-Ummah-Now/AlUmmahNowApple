@@ -26,7 +26,7 @@ import XCTest
             XCTAssertTrue(hasTitle, "no title in the header: \(parts)\n\(app.debugDescription)")
         }
 
-        /// The header's own parts may end up to 20 points beside their place in a fresh window; the page may not move.
+        /// The header's own parts may end up to 4 points beside their place in a fresh window; the page may not move.
         func check(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
             var now: [String: CGRect] = [:]
             for _ in 0..<20 {
@@ -34,13 +34,13 @@ import XCTest
                 if wrong(now).isEmpty { return }
                 usleep(500_000)
             }
-            XCTFail("after the change \(wrong(now)), after a start \(parts)", file: file, line: line)
+            XCTFail("after the change \(wrong(now)), after a start \(parts), everything now \(now)", file: file, line: line)
         }
 
         private func wrong(_ now: [String: CGRect]) -> [String: CGRect] {
             parts.filter { id, place in
                 guard let other = now[id] else { return true }
-                return abs(other.minX - place.minX) > 20 || abs(other.maxX - place.maxX) > 20
+                return abs(other.minX - place.minX) > 4 || abs(other.maxX - place.maxX) > 4
             }
             .reduce(into: [:]) { $0[$1.key] = now[$1.key] ?? .null }
         }
