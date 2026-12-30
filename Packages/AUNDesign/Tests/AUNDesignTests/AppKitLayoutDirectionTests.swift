@@ -1,5 +1,6 @@
 #if os(macOS)
     import AUNCoreBridge
+    import AppKit
     import Foundation
     import Testing
 
@@ -27,10 +28,12 @@
             defer { defaults.setVolatileDomain(saved, forName: UserDefaults.argumentDomain) }
             // The person's own choice, as macOS passes it: always shown.
             defaults.setVolatileDomain(["AppleShowScrollBars": "Always"], forName: UserDefaults.argumentDomain)
-            AppKitLayoutDirection.match(.en, defaults: defaults)
-            #expect(defaults.string(forKey: "AppleShowScrollBars") == "Always")
+            let own = NSScroller.preferredScrollerStyle
             AppKitLayoutDirection.match(.ar, defaults: defaults)
-            #expect(defaults.string(forKey: "AppleShowScrollBars") == "WhenScrolling")
+            #expect(NSScroller.preferredScrollerStyle == .overlay)
+            AppKitLayoutDirection.match(.en, defaults: defaults)
+            #expect(NSScroller.preferredScrollerStyle == own, "their own again from left to right")
+            #expect(defaults.string(forKey: "AppleShowScrollBars") == "Always")
         }
     }
 #endif
