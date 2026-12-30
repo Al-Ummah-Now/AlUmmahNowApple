@@ -7,13 +7,13 @@ final class StudioLanguageTests: XCTestCase {
 
     /// `language` nil starts the app with what it stored: the launch argument would hide it.
     @MainActor
-    private func launch(_ language: String?, signedIn: Bool) -> XCUIApplication {
+    private func launch(_ language: String?, signedIn: Bool, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
             [
                 "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", signedIn ? "YES" : "NO", "-AUNTheme", "dark",
                 "-ApplePersistenceIgnoreState", "YES", "-AppleLanguages", "(en)",
-            ] + (language.map { ["-AUNLanguage", $0] } ?? [])
+            ] + (language.map { ["-AUNLanguage", $0] } ?? []) + extra
         app.launch()
         return app
     }
@@ -154,19 +154,30 @@ final class StudioLanguageTests: XCTestCase {
     /// The whole window turned over: every part is where a fresh start in that language puts it, whether the language
     /// was picked with Studio open or before signing in.
     @MainActor
-    func testTheWindowIsAsAfterARestart() {
+    func testTheWindowIsAsAfterARestart() { checkTheWindowIsAsAfterARestart() }
+
+    #if os(macOS)
+        /// With a mouse the scroll bars always show and take room on their side.
+        @MainActor
+        func testTheWindowIsAsAfterARestartWithAMouse() {
+            checkTheWindowIsAsAfterARestart(extra: ["-AppleShowScrollBars", "Always"])
+        }
+    #endif
+
+    @MainActor
+    private func checkTheWindowIsAsAfterARestart(extra: [String] = []) {
         #if os(macOS)
             let parts = ["account-button", "section-home", "notifications-bell", "dashboard-counts"]
         #else
             let parts = ["account-button", "notifications-bell", "dashboard-counts"]
         #endif
         for (from, to) in [("en", "ar"), ("ar", "en")] {
-            var app = launch(to, signedIn: true)
+            var app = launch(to, signedIn: true, extra: extra)
             waitForChannels(app)
             let fresh = WindowPlaces(app, parts)
             app.terminate()
 
-            app = launch(from, signedIn: true)
+            app = launch(from, signedIn: true, extra: extra)
             openMenu(app)
             choose(app, "identity-theme-language", fromTheEnd: 2)
             press(app, "language-\(to)")
@@ -174,7 +185,7 @@ final class StudioLanguageTests: XCTestCase {
             fresh.check(app)
             app.terminate()
 
-            app = launch(from, signedIn: false)
+            app = launch(from, signedIn: false, extra: extra)
             press(app, "language-switch")
             press(app, "sign-in")
             fresh.check(app)
