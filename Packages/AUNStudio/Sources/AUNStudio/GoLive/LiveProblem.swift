@@ -51,6 +51,7 @@ enum LiveProblem {
         case Refusal.liveChatLink: "viewer.chat.refusal.link"
         case Refusal.liveChatBlockedWord: "viewer.chat.refusal.blockedWord"
         case Refusal.liveChatDuplicate: "viewer.chat.refusal.duplicate"
+        case Refusal.rateLimited: "viewer.chat.refusal.tooFast"
         default: "studio.live.chat.error"
         }
     }

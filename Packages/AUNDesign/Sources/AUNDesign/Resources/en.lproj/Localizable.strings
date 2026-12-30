@@ -1954,7 +1954,7 @@
 "viewer.refusal.offline" = "You’re offline. Check your connection and try again.";
 "viewer.refusal.banned" = "Your account can’t do this. Contact us if you think this is a mistake.";
 "viewer.refusal.pendingDeletion" = "Your account’s data is being deleted, so it can’t do this now.";
-"viewer.refusal.rateLimited" = "You’re doing that too often. Wait a moment and try again.";
+"viewer.refusal.rateLimited" = "You are doing that too often. Please wait a minute and try again.";
 "viewer.refusal.watchLaterFull" = "Watch later is full. Remove some videos to save more.";
 "viewer.refusal.playlistFull" = "This playlist is full.";
 "viewer.refusal.notSubscribed" = "Subscribe to the channel first.";

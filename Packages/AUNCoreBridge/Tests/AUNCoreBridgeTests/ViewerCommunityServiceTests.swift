@@ -141,6 +141,15 @@ struct ViewerCommunityServiceTests {
         }
     }
 
+    /// The server's limit for writing answers with words and no code.
+    @Test(arguments: [#"{"success":false,"error":"Too many requests","retryAfter":12}"#, "Too many requests"])
+    func tooOftenIsItsOwnRefusal(answer: String) async throws {
+        let service = comments(Log(), status: 429) { _ in answer }
+        let error = await #expect(throws: CoreError.self) { try await service.post("Hi", replyTo: nil) }
+        #expect(error?.refusal?.code == Refusal.rateLimited)
+        #expect(error?.refusal?.retryAfter == (answer.contains("12") ? 12 : nil))
+    }
+
     @Test func aGuestCannotWrite() async throws {
         let log = Log()
         let service = comments(log, auth: GuestAuthSession())

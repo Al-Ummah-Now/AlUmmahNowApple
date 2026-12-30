@@ -27,6 +27,12 @@ extension Refusal {
     /// A channel's team member cannot be blocked from its chat (409).
     public static let liveChatCannotBlock = "live_chat_cannot_block"
 
+    /// `-AUNFixtureTooOften YES`: the sample comments and posts refuse every new text, as the server does after too many.
+    static func fixtureTooOften() throws {
+        guard UserDefaults.standard.bool(forKey: "AUNFixtureTooOften") else { return }
+        throw CoreError.refused(Refusal(code: rateLimited, retryAfter: 30))
+    }
+
     /// Every viewer code with its own text in the apps.
     public static let viewerCodes: Set<String> = [
         accountPendingDeletion, banned, rateLimited, watchLaterFull, playlistFull, notSubscribed, alreadyReported,

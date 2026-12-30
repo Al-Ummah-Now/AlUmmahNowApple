@@ -371,6 +371,9 @@ struct LiveStudioModelTests {
         await model.sendReply()
         #expect(model.chatProblem == "viewer.chat.refusal.link")
         #expect(model.reply == "https://example.test")
+        studio.refusal.value = .refused(Refusal(code: Refusal.rateLimited, retryAfter: 2))
+        await model.sendReply()
+        #expect(model.chatProblem == "viewer.chat.refusal.tooFast")
         studio.refusal.value = nil
         model.reply = " Welcome "
         await model.sendReply()
