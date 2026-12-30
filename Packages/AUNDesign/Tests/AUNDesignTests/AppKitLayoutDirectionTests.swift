@@ -36,21 +36,21 @@
             #expect(defaults.string(forKey: "AppleShowScrollBars") == "Always")
         }
 
-        @Test func aScrollBarLeavesTheOldSideOfAnOpenPage() throws {
+        @Test func anAlwaysVisibleScrollBarChangesSidesWithItsRoom() throws {
             let page = NSScrollView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
             page.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 280, height: 900))
             page.hasVerticalScroller = true
-            page.userInterfaceLayoutDirection = .rightToLeft
-            // The bar moves only when its kind changes, and a Mac with a mouse starts with the kind that always shows.
-            page.scrollerStyle = .overlay
             page.scrollerStyle = .legacy
             page.tile()
             let bar = try #require(page.verticalScroller)
-            #expect(bar.frame.minX < 20, "at the left in a right-to-left page, not at \(bar.frame)")
-            page.userInterfaceLayoutDirection = .leftToRight
-            AppKitLayoutDirection.useScrollBars(in: page)
-            #expect(bar.frame.maxX > 280, "at the right again, not at \(bar.frame)")
-            #expect(page.contentView.frame.minX == 0, "no room kept at the left")
+            let width = bar.frame.width
+            // Twice each: a page that is right stays as it is.
+            for atLeft in [true, true, false, false, true] {
+                AppKitLayoutDirection.putScrollBar(of: page, atLeft: atLeft)
+                #expect(bar.frame.minX == (atLeft ? 0 : 300 - width))
+                #expect(page.contentView.frame.minX == (atLeft ? width : 0), "the room is on the bar's side")
+                #expect(page.contentView.frame.width == 300 - width)
+            }
         }
     }
 #endif

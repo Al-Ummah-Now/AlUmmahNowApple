@@ -96,12 +96,10 @@
             tellsOfScrollBars = false
         }
 
-        /// A page puts its scroll bar on its side only when the kind of scroll bar changes. Where that came before the
-        /// page's new direction, an always visible bar stayed on the old side with room for it, so it changes twice.
+        /// `tile` puts the scroll bar on its side, also where the kind of scroll bar stays the same.
         @MainActor static func useScrollBars(in view: NSView) {
             if let page = view as? NSScrollView {
                 if let turned, page.userInterfaceLayoutDirection != turned { page.userInterfaceLayoutDirection = turned }
-                page.scrollerStyle = .overlay
                 page.scrollerStyle = NSScroller.preferredScrollerStyle
                 page.tile()
             }
@@ -118,6 +116,34 @@
             ] {
                 guard let method = class_getInstanceMethod(type, getter) else { continue }
                 method_setImplementation(method, imp_implementationWithBlock(direction))
+            }
+            placeScrollBars()
+        }
+
+        /// AppKit settles the scroll bars' side for the whole app when it lays out the first one that always shows, and
+        /// asks neither the app nor the page again: with a mouse, a page turned to English kept the bar, and the room for
+        /// it, at the left. So each page's bar is put on its side after AppKit has laid the page out.
+        @MainActor private static func placeScrollBars() {
+            let tile = #selector(NSScrollView.tile)
+            guard let method = class_getInstanceMethod(NSScrollView.self, tile) else { return }
+            typealias Tile = @convention(c) (NSScrollView, Selector) -> Void
+            let own = unsafeBitCast(method_getImplementation(method), to: Tile.self)
+            let placed: @convention(block) (NSScrollView) -> Void = { page in
+                own(page, tile)
+                MainActor.assumeIsolated {
+                    if let turned { putScrollBar(of: page, atLeft: turned == .rightToLeft) }
+                }
+            }
+            method_setImplementation(method, imp_implementationWithBlock(placed))
+        }
+
+        @MainActor static func putScrollBar(of page: NSScrollView, atLeft: Bool) {
+            guard let bar = page.verticalScroller, bar.frame.width > 0, bar.frame.width < page.bounds.width,
+                (bar.frame.midX < page.bounds.midX) != atLeft
+            else { return }
+            let parts: [NSView?] = [bar, page.contentView, page.horizontalScroller]
+            for part in parts.compactMap({ $0 }) {
+                part.setFrameOrigin(NSPoint(x: page.bounds.width - part.frame.maxX, y: part.frame.minY))
             }
         }
 
