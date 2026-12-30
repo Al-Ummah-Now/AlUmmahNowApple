@@ -378,7 +378,7 @@ struct ChannelGate<Content: View>: View {
             outputDirectory: URL.moviesDirectory.appending(path: "\(AppBrand.current.name.en) Studio"))
 
         var body: some View {
-            NavigationSplitView {
+            TurningSplitView {
                 // Identity at the head of the sidebar, the only identity control on the Mac, then the sections. A plain
                 // stack, not a list inset: the inset drew a scroll-edge divider under the card in one language only, and
                 // put the card against the title bar. Here it has the same gap above as at its sides, in every language.

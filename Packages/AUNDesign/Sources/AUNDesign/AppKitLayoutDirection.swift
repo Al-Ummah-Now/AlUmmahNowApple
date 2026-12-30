@@ -1,13 +1,14 @@
 #if os(macOS)
     import AUNCoreBridge
-    import Foundation
+    import AppKit
+    import SwiftUI
 
     /// The Mac window chrome (traffic lights, title bar, toolbar) follows the app's language, not the system's.
     ///
     /// SwiftUI's `layoutDirection` mirrors only the content. With AppKit left-to-right under a right-to-left
     /// split view, the window toolbar loses its items (no channel switcher, no account button) in Arabic.
-    /// AppKit reads its direction once, at launch, so this runs before the first window; a language change
-    /// in the app mirrors the chrome on the next launch.
+    /// AppKit reads its direction once, at launch, so `match` runs before the first window. For a language picked while the
+    /// app runs, `turn` gives AppKit the new direction and `TurningSplitView` turns the open window over.
     public enum AppKitLayoutDirection {
         public static func match(_ language: AppLanguage, defaults: UserDefaults = .standard) {
             var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
@@ -18,6 +19,61 @@
             // scroll. Scroll bars that show while scrolling, over the content, take no width and move nothing.
             if language.isRTL { arguments["AppleShowScrollBars"] = "WhenScrolling" }
             defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+        }
+
+        /// What AppKit answers since the language changed; it cannot be told, only answered for.
+        @MainActor private static var turned: NSUserInterfaceLayoutDirection?
+
+        /// The app, its windows' title bars and new scroll views take the new direction. Nothing happens before the first
+        /// change: at launch the direction is AppKit's own.
+        @MainActor static func turn(to language: AppLanguage) {
+            if turned == nil { answerForAppKit() }
+            turned = language.isRTL ? .rightToLeft : .leftToRight
+            guard language.isRTL else { return }
+            // As `match` does at launch: scroll bars without a width of their own.
+            for window in NSApp?.windows ?? [] { window.contentView.map(useOverlayScrollBars) }
+        }
+
+        /// The header's buttons take their new places only when the toolbar is laid out anew.
+        @MainActor static func layOutToolbars() async {
+            let windows = NSApp.windows.filter { $0.isVisible && $0.toolbar != nil }
+            let styles = windows.map(\.toolbarStyle)
+            for window in windows { window.toolbarStyle = .expanded }
+            try? await Task.sleep(for: .milliseconds(100))
+            for (window, style) in zip(windows, styles) { window.toolbarStyle = style }
+            // The room kept for the traffic lights stays on their old side until they are away for a moment.
+            let lights = windows.flatMap { window in
+                [.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
+            }
+            .filter { !$0.isHidden }
+            for light in lights { light.isHidden = true }
+            try? await Task.sleep(for: .milliseconds(100))
+            for light in lights { light.isHidden = false }
+        }
+
+        @MainActor private static func useOverlayScrollBars(in view: NSView) {
+            (view as? NSScrollView)?.scrollerStyle = .overlay
+            view.subviews.forEach(useOverlayScrollBars)
+        }
+
+        @MainActor private static func answerForAppKit() {
+            let direction: @convention(block) (AnyObject) -> Int = { _ in
+                MainActor.assumeIsolated { turned ?? .leftToRight }.rawValue
+            }
+            for (type, getter) in [
+                (NSApplication.self as AnyClass, #selector(getter: NSApplication.userInterfaceLayoutDirection)),
+                (NSWindow.self as AnyClass, #selector(getter: NSWindow.windowTitlebarLayoutDirection)),
+            ] {
+                guard let method = class_getInstanceMethod(type, getter) else { continue }
+                method_setImplementation(method, imp_implementationWithBlock(direction))
+            }
+            let own = NSScroller.preferredScrollerStyle.rawValue
+            let style: @convention(block) (AnyObject) -> Int = { _ in
+                MainActor.assumeIsolated { turned == .rightToLeft ? NSScroller.Style.overlay.rawValue : own }
+            }
+            guard let method = class_getClassMethod(NSScroller.self, #selector(getter: NSScroller.preferredScrollerStyle))
+            else { return }
+            method_setImplementation(method, imp_implementationWithBlock(style))
         }
     }
 #endif

@@ -93,7 +93,7 @@ private struct BoardFrame: View {
     // MARK: iPad and Mac
 
     private var split: some View {
-        NavigationSplitView {
+        TurningSplitView {
             List(model.access.sections) { section in
                 FanousSidebarRow(l10n(section.titleKey), icon: section.icon, selected: section == model.section) {
                     model.section = section

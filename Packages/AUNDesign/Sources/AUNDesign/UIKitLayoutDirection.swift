@@ -19,14 +19,26 @@
             UISearchBar.appearance().semanticContentAttribute = direction
             UISearchTextField.appearance().semanticContentAttribute = direction
 
-            // Appearance changes apply when views enter a window. Update search bars already on screen too.
+            // Appearance changes apply when views enter a window. Turn what is already on screen too.
             for window in windows {
+                turnBars(in: window, to: direction)
                 updateSearchBars(in: window, direction: direction)
                 // A sheet's SwiftUI content takes its layout direction from the presentation's traits, not from the
                 // root view's environment: without this, sheets laid out left to right in Arabic while their UIKit
                 // bars were right to left. Every presentation in the window inherits the window's override.
                 window.traitOverrides.layoutDirection = language.isRTL ? .rightToLeft : .leftToRight
             }
+        }
+
+        /// A language picked with a page open: the page's bars kept their buttons on the old side until the app started
+        /// again. Only the bars: a field for an address has a direction of its own.
+        private static func turnBars(in view: UIView, to direction: UISemanticContentAttribute, inBar: Bool = false) {
+            let inBar = inBar || view is UINavigationBar || view is UITabBar || view is UIToolbar
+            if inBar, view.semanticContentAttribute != direction {
+                view.semanticContentAttribute = direction
+                view.setNeedsLayout()
+            }
+            for subview in view.subviews { turnBars(in: subview, to: direction, inBar: inBar) }
         }
 
         private static func updateSearchBars(in view: UIView, direction: UISemanticContentAttribute) {

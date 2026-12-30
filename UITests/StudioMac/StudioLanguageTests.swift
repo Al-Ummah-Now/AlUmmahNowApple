@@ -168,6 +168,11 @@ final class StudioLanguageTests: XCTestCase {
             choose(app, "identity-theme-language", fromTheEnd: 2)
             XCTAssertTrue(part(app, "language-ar").waitForExistence(timeout: 15))
             keep(app, 3, "theme-and-language")
+            // The other language picked here: Studio behind it as it is without a restart.
+            press(app, language == "ar" ? "language-en" : "language-ar")
+            press(app, "theme-language-done")
+            XCTAssertTrue(part(app, "language-ar").waitForNonExistence(timeout: 10))
+            keep(app, 5, "after-choosing")
             app.terminate()
         }
     }

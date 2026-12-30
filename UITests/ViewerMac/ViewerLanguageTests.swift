@@ -81,6 +81,12 @@ final class ViewerLanguageTests: XCTestCase {
             XCTAssertTrue(part(app, "language-ar").waitForExistence(timeout: 15))
             StoreScreenshot.capture(
                 app, self, .init(language: language, theme: "dark", index: 2, name: "theme-and-language"), checksEdges: false)
+            press(app, language == "ar" ? "language-en" : "language-ar")
+            press(app, "theme-language-done")
+            XCTAssertTrue(part(app, "language-ar").waitForNonExistence(timeout: 10))
+            press(app, "account-done")
+            StoreScreenshot.capture(
+                app, self, .init(language: language, theme: "dark", index: 3, name: "after-choosing"), checksEdges: false)
             app.terminate()
         }
     }
