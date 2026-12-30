@@ -259,8 +259,6 @@ struct AdminShell: View {
             }
             .fanousHeaderBar()
             #if os(macOS)
-                // The system's own bar was grey in a new window and clear after a change of language.
-                .fanousHeaderBar()
                 .toolbar {
                     FanousSidebarToggle()
                     FanousWindowTitle(l10n("admin.name"))

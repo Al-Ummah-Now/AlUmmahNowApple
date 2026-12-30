@@ -34,6 +34,9 @@ final class AdminQueueFrames: XCTestCase {
         _ = part(app, "queue-row-fx-risk")
         #if os(macOS)
             XCTAssertLessThan(app.windows.firstMatch.frame.height, 800, "the window opens at its own height")
+            // Away from the header: a button under the pointer shows its tooltip.
+            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).hover()
+            sleep(1)
         #endif
         keep(app, 1, "queue")
         press(app, "account-menu")
