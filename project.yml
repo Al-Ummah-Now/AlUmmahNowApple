@@ -702,6 +702,7 @@ targets:
       - UITests/AdminMac
       - UITests/AdminIOS/AdminScreenshots.swift
       - UITests/Shared/ClickCheckTests.swift
+      - UITests/Shared/WindowPlaces.swift
       - UITests/Shared/StoreScreenshot.swift
       - UITests/Shared/FrameEdges.swift
     settings: {base: {GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: AdminMac}}
