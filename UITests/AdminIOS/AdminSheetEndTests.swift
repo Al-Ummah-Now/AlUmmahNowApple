@@ -17,10 +17,12 @@ final class AdminSheetEndTests: AdminUITestCase {
             row.tap()
             XCTAssertTrue(app.buttons["reject"].waitForExistence(timeout: 15))
             app.buttons["reject"].tap()
-            SheetEnd.check(app, "sheet-send", after: "sheet-cancel", on: "reason-spam_scam", "reject \(language)")
+            SheetEnd.check(app, "sheet-send", after: "sheet-cancel", on: "reason-sexual", "reject \(language)")
             XCTAssertFalse(app.buttons["sheet-send"].isEnabled, "a reason comes first")
             SheetEnd.keep(self, "reject-\(language)-dark")
-            app.buttons["reason-spam_scam"].tap()
+            let reason = app.buttons["reason-spam_scam"]
+            for _ in 0..<8 where !(reason.exists && reason.isHittable) { app.swipeUp(velocity: .slow) }
+            reason.tap()
             let text = app.textViews["decision-note"].firstMatch
             let note = text.exists ? text : app.textFields["decision-note"].firstMatch
             for _ in 0..<8 where !(note.exists && note.isHittable) { app.swipeUp(velocity: .slow) }
