@@ -155,6 +155,9 @@ final class AdminFlowTests: AdminUITestCase {
         XCTAssertTrue(send.waitForExistence(timeout: 10))
         let reason = app.buttons["reason-spam_scam"]
         scrollTo(reason, in: app)
+        // A row half behind the bar counts as on screen, but a tap on its centre lands on the bar.
+        for _ in 0..<4 where reason.frame.maxY > send.frame.minY { app.swipeUp(velocity: .slow) }
+        XCTAssertLessThanOrEqual(reason.frame.maxY, send.frame.minY, "the reason scrolls clear of the bar")
         reason.tap()
         XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         XCTAssertTrue(send.wait(for: \.isHittable, toEqual: true, timeout: 10))
