@@ -187,12 +187,14 @@ struct UploadView: View {
                 .accessibilityIdentifier("upload-refused")
         } else if let channel = session.channel {
             filesSection.studioRows()
+            // What is already on its way stands before the new files' settings: Start upload ends the page.
+            UploadQueueSection(session: session).studioRows()
             if !composer.files.isEmpty {
                 if includingSetForAll { setForAll }
                 sendSection(channel).studioRows()
             }
         }
-        UploadQueueSection(session: session).studioRows()
+        if uploadRefusal != nil || session.channel == nil { UploadQueueSection(session: session).studioRows() }
     }
 
     // MARK: Files
@@ -253,6 +255,20 @@ struct UploadView: View {
     private func sendSection(_ channel: StudioChannel) -> some View {
         Section {
             let problem = composer.problem()
+            Text(l10n("studio.upload.channelNote", channel.displayName(l10n.language)))
+                .fanousSectionText()
+                .accessibilityIdentifier("upload-channel-note")
+            if let problem, !composer.files.isEmpty {
+                Text(l10n(problem, DisplayFormat.number(Int(UploadComposer.minimumLead / 60), l10n.language))).fanousFont(
+                    .caption
+                ).foregroundStyle(Fanous.errorText)
+                    .accessibilityIdentifier("upload-problem")
+            }
+            // The tag field can be far from this button.
+            ForEach(TagFieldText.messages(composer.tags.problems, l10n), id: \.self) { message in
+                Text(message).fanousFont(.caption).foregroundStyle(Fanous.errorText)
+                    .accessibilityIdentifier("upload-tag-problem")
+            }
             Button {
                 guard composer.tags.commitToSave(), let account = session.account else { return }
                 Task {
@@ -271,21 +287,6 @@ struct UploadView: View {
             .buttonStyle(FanousButtonStyle(.primary))
             .disabled(problem != nil)
             .accessibilityIdentifier("upload-send")
-            if let problem, !composer.files.isEmpty {
-                Text(l10n(problem, DisplayFormat.number(Int(UploadComposer.minimumLead / 60), l10n.language))).fanousFont(
-                    .caption
-                ).foregroundStyle(Fanous.errorText)
-                    .accessibilityIdentifier("upload-problem")
-            }
-            // The tag field can be far from this button.
-            ForEach(TagFieldText.messages(composer.tags.problems, l10n), id: \.self) { message in
-                Text(message).fanousFont(.caption).foregroundStyle(Fanous.errorText)
-                    .accessibilityIdentifier("upload-tag-problem")
-            }
-        } footer: {
-            Text(l10n("studio.upload.channelNote", channel.displayName(l10n.language)))
-                .fanousSectionText()
-                .accessibilityIdentifier("upload-channel-note")
         }
     }
 

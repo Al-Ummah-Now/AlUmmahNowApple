@@ -90,13 +90,13 @@ struct FlagAnswerRow: View {
                 )
                 .accessibilityIdentifier("answer-why")
                 HStack(spacing: FanousScale.spacingSm) {
+                    Button(l10n("common.cancel")) { reason = nil }.buttonStyle(FanousButtonStyle(.secondary))
                     Button(l10n("admin.answers.save")) {
                         reason = nil
                         Task { await model.answer(flag.id, answer.verdict, reason: written) }
                     }
                     .buttonStyle(FanousButtonStyle(.primary)).disabled(model.session.isOffline)
                     .accessibilityIdentifier("answer-why-save")
-                    Button(l10n("common.cancel")) { reason = nil }.buttonStyle(FanousButtonStyle(.secondary))
                 }
             }
         } else {
@@ -251,17 +251,17 @@ struct WholeAnswers: View {
                 Text(l10n("admin.missed.childSafety")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("missed-child-safety")
                 HStack(spacing: FanousScale.spacingSm) {
-                    Button(l10n("admin.answers.save")) {
-                        Task { if await model.saveMissed(draft.wrappedValue, replacing: shown.missed) { editing = nil } }
-                    }
-                    .buttonStyle(FanousButtonStyle(.primary)).disabled(isBusy || shown.draft.category == nil)
-                    .accessibilityIdentifier("missed-save")
                     Button(l10n("common.cancel")) {
                         model.wholeFailure = nil
                         editing = nil
                     }
                     .buttonStyle(FanousButtonStyle(.secondary)).disabled(model.isSavingWhole)
                     .accessibilityIdentifier("missed-cancel")
+                    Button(l10n("admin.answers.save")) {
+                        Task { if await model.saveMissed(draft.wrappedValue, replacing: shown.missed) { editing = nil } }
+                    }
+                    .buttonStyle(FanousButtonStyle(.primary)).disabled(isBusy || shown.draft.category == nil)
+                    .accessibilityIdentifier("missed-save")
                 }
             }
             .padding(FanousScale.spacingLg)

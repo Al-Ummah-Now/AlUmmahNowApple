@@ -44,6 +44,8 @@
             let title: String
             let doneIdentifier: String
             var fullHeight = false
+            /// A form is left with the Cancel of its own bar.
+            var hasDone = true
             @ViewBuilder let content: () -> Content
 
             var body: some View {
@@ -61,10 +63,12 @@
                                     .foregroundStyle(Fanous.textPrimary)
                                     .accessibilityAddTraits(.isHeader)
                             }
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button(l10n("common.done")) { dismiss() }
-                                    .foregroundStyle(Fanous.textPrimary)
-                                    .accessibilityIdentifier(doneIdentifier)
+                            if hasDone {
+                                ToolbarItem(placement: .confirmationAction) {
+                                    Button(l10n("common.done")) { dismiss() }
+                                        .foregroundStyle(Fanous.textPrimary)
+                                        .accessibilityIdentifier(doneIdentifier)
+                                }
                             }
                         }
                 }
@@ -344,6 +348,18 @@
         }
     }
 
+    #if os(iOS)
+        /// Send ends the report while it is written; a sent one only has Done.
+        private struct ReportBar<Send: View>: ViewModifier {
+            let isShown: Bool
+            @ViewBuilder let send: () -> Send
+
+            func body(content: Content) -> some View {
+                if isShown { content.sheetActions(cancelIdentifier: "report-done", action: send) } else { content }
+            }
+        }
+    #endif
+
     /// The in-app report, with the web's reasons and optional details; a second report says it was already sent.
     struct ReportSheet: View {
         @Environment(\.l10n) private var l10n
@@ -381,7 +397,7 @@
                         }
                     }
                 #else
-                    ActionSheetFrame(title: l10n(titleKey), doneIdentifier: "report-done", fullHeight: true) {
+                    ActionSheetFrame(title: l10n(titleKey), doneIdentifier: "report-done", fullHeight: true, hasDone: !editing) {
                         reportContent
                     }
                 #endif
@@ -402,6 +418,9 @@
                 }
             }
             .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
+            #if os(iOS)
+                .modifier(ReportBar(isShown: editing) { sendButton })
+            #endif
         }
 
         private func result(_ key: String, identifier: String) -> some View {
@@ -438,7 +457,6 @@
                     .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
                     Section {
                         details
-                        sendButton
                         explanation
                     }
                     .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
@@ -481,7 +499,7 @@
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, FanousScale.spacingXs)
                 #if os(iOS)
-                    // The note belongs to the Send button: no rule between them (it showed inset under the button).
+                    // The note ends the form: no rule above it.
                     .listRowSeparator(.hidden)
                 #endif
         }
@@ -491,13 +509,7 @@
                 Task { await model.send() }
             } label: {
                 Text(l10n("viewer.report.send"))
-                    #if os(iOS)
-                        .frame(maxWidth: .infinity)
-                    #endif
             }
-            #if os(iOS)
-                .buttonStyle(FanousButtonStyle(.primary))
-            #endif
             .disabled(!model.canSend)
             .accessibilityIdentifier("report-send")
         }

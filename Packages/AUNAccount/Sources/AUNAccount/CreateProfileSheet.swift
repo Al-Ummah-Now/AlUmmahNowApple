@@ -133,6 +133,17 @@
 
         private var actions: some View {
             VStack(spacing: FanousScale.spacingSm) {
+                if let onSignOut {
+                    Button {
+                        Task { await onSignOut() }
+                    } label: {
+                        Text(l10n("studio.account.signOut"))
+                            .font(.system(size: labelSize, weight: .medium))
+                    }
+                    .buttonStyle(FanousButtonStyle(.ghost))
+                    .disabled(gate.isSubmitting)
+                    .accessibilityIdentifier("create-profile-sign-out")
+                }
                 Button {
                     submit()
                 } label: {
@@ -151,18 +162,6 @@
                 .disabled(!gate.canSubmit)
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("create-profile-submit")
-
-                if let onSignOut {
-                    Button {
-                        Task { await onSignOut() }
-                    } label: {
-                        Text(l10n("studio.account.signOut"))
-                            .font(.system(size: labelSize, weight: .medium))
-                    }
-                    .buttonStyle(FanousButtonStyle(.ghost))
-                    .disabled(gate.isSubmitting)
-                    .accessibilityIdentifier("create-profile-sign-out")
-                }
             }
         }
 
