@@ -59,6 +59,8 @@ struct CaptionEditorView: View {
             if model.editCount > 0 { await model.saveAfterEdit() }
         }
         .overlay(alignment: .bottom) { MessageBanner(message: $model.message) }
+        // Return belongs to the caption's text: it never publishes.
+        .sheetActions(cancel: close, returnActs: false) { publish }
     }
 
     // MARK: Header
@@ -98,7 +100,6 @@ struct CaptionEditorView: View {
 
     private var publish: some View {
         Button(l10n("studio.captions.editor.publishSaved")) { Task { await model.publish() } }
-            .buttonStyle(FanousButtonStyle(.primary))
             .disabled(model.version == nil || model.save == .saving || model.save == .conflict)
             .accessibilityIdentifier("editor-publish")
     }
@@ -112,7 +113,6 @@ struct CaptionEditorView: View {
                 dismiss()
             }
         }
-        .keyboardShortcut(.cancelAction)
         .accessibilityIdentifier("editor-close")
     }
 
@@ -120,12 +120,10 @@ struct CaptionEditorView: View {
         VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
             if narrow {
                 HStack(spacing: FanousScale.spacingMd) {
-                    close
+                    title
                     Spacer()
                     history.buttonStyle(FanousIconButtonStyle())
-                    publish
                 }
-                title
                 saveState
             } else {
                 HStack(spacing: FanousScale.spacingMd) {
@@ -133,8 +131,6 @@ struct CaptionEditorView: View {
                     Spacer()
                     saveState
                     history
-                    publish
-                    close
                 }
             }
             Text(l10n(bannerKey)).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)

@@ -1,0 +1,89 @@
+#if !os(tvOS)
+    import SwiftUI
+
+    extension View {
+        /// Cancel and the one action of a sheet, in a bar at the bottom: the last thing on the page and always on the
+        /// screen, above the keyboard and the home indicator. A sheet's own toolbar put them at the top on iPhone and iPad,
+        /// with the whole page below Save, and draws an action that cannot be used yet white on white on the Mac in light
+        /// mode.
+        public func sheetActions(cancelIdentifier: String, @ViewBuilder action: () -> some View) -> some View {
+            modifier(SheetActions(cancel: CancelButton(identifier: cancelIdentifier), returnActs: true, action: action()))
+        }
+
+        /// The same bar for a page that is left in its own way. Return does not press the action where `returnActs` is false.
+        public func sheetActions(
+            cancel: some View, returnActs: Bool = true, @ViewBuilder action: () -> some View
+        ) -> some View {
+            modifier(SheetActions(cancel: cancel, returnActs: returnActs, action: action()))
+        }
+    }
+
+    private struct CancelButton: View {
+        @Environment(\.l10n) private var l10n
+        @Environment(\.dismiss) private var dismiss
+        let identifier: String
+
+        var body: some View {
+            Button(l10n("common.cancel")) { dismiss() }.accessibilityIdentifier(identifier)
+        }
+    }
+
+    private struct SheetActions<Cancel: View, Action: View>: ViewModifier {
+        let cancel: Cancel
+        let returnActs: Bool
+        let action: Action
+
+        func body(content: Content) -> some View {
+            content.safeAreaInset(edge: .bottom, spacing: 0) { bar }
+        }
+
+        #if os(macOS)
+            private var bar: some View {
+                HStack {
+                    Spacer()
+                    cancel.keyboardShortcut(.cancelAction)
+                    action.keyboardShortcut(returnActs ? .defaultAction : nil)
+                }
+                .padding().fanousMaterial(.card)
+                // The card's edge lets through what is behind it: the form's text.
+                .background(Fanous.background)
+            }
+        #else
+            private var bar: some View {
+                // One above the other where large text leaves no room side by side.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: FanousScale.spacingMd) { buttons }
+                    VStack(spacing: FanousScale.spacingSm) { buttons }
+                }
+                // As the system's own bars: the largest sizes would leave no room for the form above an open keyboard.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                .padding(.horizontal, FanousScale.spacingLg)
+                .padding(.vertical, FanousScale.spacingSm)
+                // Down to the edge, also behind the keyboard: its round corners showed a strip of the form.
+                .background { Rectangle().fill(Fanous.background).ignoresSafeArea(.all, edges: .bottom) }
+                .overlay(alignment: .top) { Rectangle().fill(Fanous.divider).frame(height: 1) }
+            }
+
+            @ViewBuilder private var buttons: some View {
+                cancel.buttonStyle(WideButtonStyle(kind: .secondary))
+                action.buttonStyle(WideButtonStyle(kind: .primary))
+            }
+        #endif
+    }
+
+    #if os(iOS)
+        /// The bar's buttons share its width.
+        private struct WideButtonStyle: PrimitiveButtonStyle {
+            let kind: FanousButtonStyle.Kind
+
+            func makeBody(configuration: Configuration) -> some View {
+                Button(role: configuration.role) {
+                    configuration.trigger()
+                } label: {
+                    configuration.label.lineLimit(1).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(FanousButtonStyle(kind))
+            }
+        }
+    #endif
+#endif

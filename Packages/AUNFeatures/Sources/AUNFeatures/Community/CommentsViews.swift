@@ -447,46 +447,41 @@
 
         var body: some View {
             NavigationStack {
-                VStack(alignment: .trailing, spacing: FanousScale.spacingSm) {
-                    HStack(alignment: .top, spacing: FanousScale.spacingSm) {
-                        ActingAvatar(actions: actions).padding(.top, 6)
-                        TextField(l10n("viewer.comments.replyPlaceholder"), text: $text, axis: .vertical)
-                            .lineLimit(3...12)
-                            .fanousFieldFont(.body, severalLines: true)
-                            .foregroundStyle(Fanous.textPrimary)
-                            .focused($focused)
-                            .padding(12)
-                            .fanousMaterial(.control) { .rounded($0.md) }
-                            .accessibilityLabel(title)
-                            .accessibilityIdentifier("comment-editor-field")
+                // A long comment scrolls behind the bar.
+                ScrollView {
+                    VStack(alignment: .trailing, spacing: FanousScale.spacingSm) {
+                        HStack(alignment: .top, spacing: FanousScale.spacingSm) {
+                            ActingAvatar(actions: actions).padding(.top, 6)
+                            TextField(l10n("viewer.comments.replyPlaceholder"), text: $text, axis: .vertical)
+                                .lineLimit(3...12)
+                                .fanousFieldFont(.body, severalLines: true)
+                                .foregroundStyle(Fanous.textPrimary)
+                                .focused($focused)
+                                .padding(12)
+                                .fanousMaterial(.control) { .rounded($0.md) }
+                                .accessibilityLabel(title)
+                                .accessibilityIdentifier("comment-editor-field")
+                        }
+                        TextCounter(text: text, limit: ViewerText.commentLimit, identifier: "comment-editor-counter")
                     }
-                    TextCounter(text: text, limit: ViewerText.commentLimit, identifier: "comment-editor-counter")
-                    Spacer(minLength: 0)
+                    .padding(FanousScale.spacingLg)
                 }
-                .padding(FanousScale.spacingLg)
+                .scrollBounceBehavior(.basedOnSize)
                 .fanousPage()
                 .navigationTitle(title)
                 #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
                 #endif
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(l10n("common.cancel")) { dismiss() }
-                            .foregroundStyle(Fanous.textPrimary)
-                            .accessibilityIdentifier("comment-editor-cancel")
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(l10n(isEdit ? "viewer.comments.save" : "viewer.comments.send")) {
-                            Task {
-                                sending = true
-                                if await send(text) { dismiss() }
-                                sending = false
-                            }
+                .sheetActions(cancelIdentifier: "comment-editor-cancel") {
+                    Button(l10n(isEdit ? "viewer.comments.save" : "viewer.comments.send")) {
+                        Task {
+                            sending = true
+                            if await send(text) { dismiss() }
+                            sending = false
                         }
-                        .disabled(!canSend)
-                        .foregroundStyle(Fanous.textPrimary)
-                        .accessibilityIdentifier("comment-editor-send")
                     }
+                    .disabled(!canSend)
+                    .accessibilityIdentifier("comment-editor-send")
                 }
             }
             .onAppear { focused = true }

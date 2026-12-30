@@ -1,4 +1,5 @@
 #if os(iOS)
+    import AUNAccount
     import AUNCoreBridge
     import AUNDesign
     import SwiftUI
@@ -48,6 +49,19 @@
             #expect(first < last)
             #expect(last < read.count - 2)
             #expect(Array(read.suffix(2)) == [l10n("common.cancel"), l10n("common.save")], "\(read)")
+        }
+
+        /// A new account's profile: Sign out is offered before Create, which ends the sheet.
+        @Test(arguments: [AppLanguage.en, .ar]) func creatingAProfileIsReadLast(_ language: AppLanguage) async throws {
+            let l10n = L10n(language)
+            let gate = VideosProfileGate(service: FixtureVideosProfileService(initialStatus: .missing))
+            let page = CreateProfileSheet(
+                account: FixtureAccountService.creator, gate: gate, onCreated: { _, _ in }, onSignOut: {}
+            )
+            .environment(\.l10n, l10n)
+            let read = try await labels(page)
+            #expect(
+                Array(read.suffix(2)) == [l10n("studio.account.signOut"), l10n("profile.create.submit")], "\(read)")
         }
     }
 

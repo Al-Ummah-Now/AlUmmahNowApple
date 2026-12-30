@@ -278,9 +278,6 @@
         @Environment(\.l10n) private var l10n
         @State private var list: LibraryList<ViewerPlaylist>
         @State private var creating = false
-        @State private var isCreating = false
-        @State private var title = ""
-        @State private var visibility = PlaylistVisibility.private
         let actions: ViewerActions
 
         init(actions: ViewerActions) {
@@ -291,20 +288,6 @@
 
         var body: some View {
             List {
-                if creating {
-                    Section {
-                        PlaylistForm(title: $title, visibility: $visibility, idPrefix: "playlists-new")
-                        Button {
-                            Task { await create() }
-                        } label: {
-                            Text(l10n("viewer.playlist.create")).frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(FanousButtonStyle(.primary))
-                        .disabled(isCreating || ViewerText.trimmed(title).isEmpty)
-                        .accessibilityIdentifier("playlists-create")
-                    }
-                    .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
-                }
                 Section {
                     switch list.phase {
                     case .hidden: EmptyView()
@@ -342,7 +325,7 @@
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
-                        creating.toggle()
+                        creating = true
                     } label: {
                         Image(systemName: "plus")
                             #if os(iOS)
@@ -353,8 +336,49 @@
                     .accessibilityIdentifier("playlists-new")
                 }
             }
+            .sheet(isPresented: $creating) { NewPlaylistSheet(actions: actions) { list.insert($0) } }
             .task { await list.load() }
             .refreshable { await list.load() }
+        }
+    }
+
+    /// A new playlist's title and privacy, with Create at the end.
+    private struct NewPlaylistSheet: View {
+        @Environment(\.l10n) private var l10n
+        @Environment(\.dismiss) private var dismiss
+        @State private var isCreating = false
+        @State private var title = ""
+        @State private var visibility = PlaylistVisibility.private
+        let actions: ViewerActions
+        let onCreated: (ViewerPlaylist) -> Void
+
+        var body: some View {
+            NavigationStack {
+                Form {
+                    Section { PlaylistForm(title: $title, visibility: $visibility, idPrefix: "playlists-new") }
+                        .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
+                }
+                .formStyle(.grouped)
+                .scrollContentBackground(.hidden)
+                .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
+                .fanousPage()
+                .navigationTitle(l10n("viewer.playlist.new"))
+                #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .sheetActions(cancelIdentifier: "playlists-new-cancel") {
+                    Button(l10n("viewer.playlist.create")) { Task { await create() } }
+                        .disabled(isCreating || ViewerText.trimmed(title).isEmpty)
+                        .accessibilityIdentifier("playlists-create")
+                }
+            }
+            .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
+            #if os(iOS)
+                .presentationDetents([.medium, .large])
+                .presentationBackground { FanousSurfaceKind(kind: .page, shape: .rect) }
+            #else
+                .frame(minWidth: 440, minHeight: 260)
+            #endif
         }
 
         private func create() async {
@@ -362,9 +386,8 @@
             isCreating = true
             defer { isCreating = false }
             do {
-                let playlist = try await actions.library.createPlaylist(title: title, visibility: visibility)
-                list.insert(playlist)
-                (creating, title, visibility) = (false, "", .private)
+                onCreated(try await actions.library.createPlaylist(title: title, visibility: visibility))
+                dismiss()
             } catch {
                 await actions.failed(error, .save)
             }

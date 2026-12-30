@@ -54,17 +54,16 @@
                                 .accessibilityLabel(l10n(editedPost == nil ? "viewer.post.new" : "viewer.comments.edit"))
                                 .accessibilityIdentifier("post-draft")
                         }
-                        HStack {
-                            Button(l10n("common.cancel")) { composing = false }
-                            Spacer()
-                            Button(l10n("viewer.post.publish")) { Task { await savePost() } }
-                                .disabled(
-                                    sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                        || draft.count > 5000)
-                        }
-                        ViewerActionToast(actions: actions)
                     }
                     .padding()
+                    .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
+                    .sheetActions(cancelIdentifier: "post-cancel") {
+                        Button(l10n("viewer.post.publish")) { Task { await savePost() } }
+                            .disabled(
+                                sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.count > 5000
+                            )
+                            .accessibilityIdentifier("post-publish")
+                    }
                     .interactiveDismissDisabled(sending)
                 }
                 .confirmationDialog(
@@ -124,6 +123,7 @@
             case .loaded:
                 if !isOnePost && actions.canManagePosts(in: model.channelID) && !actions.isHidden(.community) {
                     Button(l10n("viewer.post.new")) { compose(nil) }.buttonStyle(FanousButtonStyle(.secondary))
+                        .accessibilityIdentifier("post-new")
                 }
                 let shown = model.posts.filter { !blockStore.isPersonBlocked(id: $0.userID) }
                 if isOnePost, shown.isEmpty || actions.isHidden(.community) {
