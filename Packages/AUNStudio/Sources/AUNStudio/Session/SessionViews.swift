@@ -283,6 +283,11 @@ struct IdentityMenu: View {
             .padding(FanousScale.spacingSm)
             .fanousMaterial(.card) { .rounded($0.lg) }
             .contentShape(Rectangle())
+            #if os(macOS)
+                // One button for VoiceOver, as large as the card: the name and the role were sometimes a button each.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(name)
+            #endif
         }
     }
 
