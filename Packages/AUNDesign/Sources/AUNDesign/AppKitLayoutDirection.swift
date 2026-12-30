@@ -29,6 +29,7 @@
             isBackAtStart && startedRightToLeft ? .rightToLeft : turned ?? .leftToRight
         }
         @MainActor private static var laysOutToolbars = false
+        @MainActor private static var laysOutToolbarsAgain = false
         @MainActor private static var hidesScrollBars = false
         @MainActor private static var answersForScrollBars = false
         @MainActor private static var tellsOfScrollBars = false
@@ -79,11 +80,18 @@
 
         /// The header's buttons take their new places only when the toolbar is laid out anew.
         @MainActor static func layOutToolbars() async {
-            // Several windows turn together; the first one's call does it for all.
-            guard !laysOutToolbars else { return }
+            // Several windows turn together; the first one's call does it for all. A page that came meanwhile, for example by
+            // signing in, brought its own header buttons, so they are all laid out once more.
+            guard !laysOutToolbars else {
+                laysOutToolbarsAgain = true
+                return
+            }
             laysOutToolbars = true
             defer { laysOutToolbars = false }
-            await keepingWindowsInPlace { await layOutToolbarsInWindows() }
+            repeat {
+                laysOutToolbarsAgain = false
+                await keepingWindowsInPlace { await layOutToolbarsInWindows() }
+            } while laysOutToolbarsAgain
         }
 
         @MainActor private static func layOutToolbarsInWindows() async {

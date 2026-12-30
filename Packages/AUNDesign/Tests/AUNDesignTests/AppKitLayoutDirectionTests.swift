@@ -68,5 +68,38 @@
                 #expect(page.contentView.frame.width == 300 - width)
             }
         }
+
+        /// Someone signs in right after picking a language: the new page's header comes while the first layout still runs.
+        @Test(.timeLimit(.minutes(1))) func aHeaderThatComesDuringALayoutIsLaidOutToo() async {
+            let first = HeaderWindow.shown()
+            defer { first.close() }
+            let layout = Task { await AppKitLayoutDirection.layOutToolbars() }
+            while first.layouts == 0 || first.toolbarStyle == .expanded { await Task.yield() }
+            let late = HeaderWindow.shown()
+            defer { late.close() }
+            await AppKitLayoutDirection.layOutToolbars()
+            await layout.value
+            #expect(late.layouts == 1)
+            #expect(late.toolbarStyle == .unified, "it has its own look again")
+        }
+    }
+
+    /// Counts how often its header is laid out anew.
+    private final class HeaderWindow: NSWindow {
+        private(set) var layouts = 0
+        override var toolbarStyle: NSWindow.ToolbarStyle {
+            didSet { if toolbarStyle == .expanded { layouts += 1 } }
+        }
+
+        static func shown() -> HeaderWindow {
+            let window = HeaderWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 600, height: 300), styleMask: [.titled, .closable, .resizable],
+                backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.toolbar = NSToolbar(identifier: "HeaderWindow")
+            window.toolbarStyle = .unified
+            window.orderFront(nil)
+            return window
+        }
     }
 #endif
