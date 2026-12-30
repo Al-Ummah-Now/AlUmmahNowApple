@@ -32,7 +32,9 @@ struct StudioToolbar: ToolbarContent {
             ToolbarItem(placement: .topBarTrailing) { IdentityMenu(session: session, showingAccounts: $showingAccounts) }
         }
     #else
-        private var macTitle: some ToolbarContent { ToolbarItem(placement: .navigation) { FanousHeaderTitle(title) } }
+        private var macTitle: some ToolbarContent {
+            ToolbarItem(placement: .navigation) { FanousHeaderTitle(title).id(title) }
+        }
 
         private func macHistory(_ actions: StudioNavigationActions) -> some ToolbarContent {
             ToolbarItemGroup(placement: .navigation) {
