@@ -21,9 +21,9 @@ public enum FixtureCollaborations {
         nameLocalized: LocalizedText(en: "Hadith for Families", ar: "الحديث للأسرة"), handle: "hadithforfamilies",
         subscriberCount: 3_400)
     static let centre = VideoCollaborator(
-        id: "fixture-classical-centre", name: "The Centre for Classical Islamic Studies and Quranic Sciences",
+        id: "fixture-classical-centre", name: "The Center for Classical Islamic Studies and Quranic Sciences",
         nameLocalized: LocalizedText(
-            en: "The Centre for Classical Islamic Studies and Quranic Sciences",
+            en: "The Center for Classical Islamic Studies and Quranic Sciences",
             ar: "مركز الدراسات الإسلامية الكلاسيكية وعلوم القرآن الكريم"), handle: "classicalcentre",
         avatarURL: picture("channel-logo"), subscriberCount: 215_000)
     static let all = [studyCircle, families, centre]

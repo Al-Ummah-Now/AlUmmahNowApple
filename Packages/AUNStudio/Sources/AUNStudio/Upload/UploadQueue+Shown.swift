@@ -25,7 +25,7 @@
             func title(_ language: AppLanguage) -> String {
                 let en = [
                     "Friday khutbah: patience", "Tafsir of Surah Al-Kahf, part 2",
-                    "VID_20261227_193015_Lecture_on_the_rights_of_neighbours_full_recording_final", "The night prayer",
+                    "VID_20261227_193015_Lecture_on_the_rights_of_neighbors_full_recording_final", "The night prayer",
                     "Seerah: the Hijrah", "Ramadan reminders",
                 ]
                 let ar = [
