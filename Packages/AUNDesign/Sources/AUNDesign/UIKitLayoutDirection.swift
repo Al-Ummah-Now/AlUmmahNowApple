@@ -7,8 +7,36 @@
     /// UIKit and read its direction from the system language, so in-app Arabic showed left-to-right menus.
     @MainActor public enum UIKitLayoutDirection {
         public static func match(_ language: AppLanguage) {
+            current = language
             match(language, in: windows)
             UIKitLists.turnSoon { windows }
+            // SwiftUI gives the pages their new direction and titles with its next updates.
+            for delay in [0.05, 0.4, 1.2] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                    guard current == language else { return }
+                    match(language, in: windows)
+                    windows.compactMap(\.rootViewController).flatMap(bars).forEach(layOutLargeTitle)
+                }
+            }
+        }
+
+        private static var current: AppLanguage?
+
+        /// A large title is drawn in the page, not in its bar, and stays on the side it was made for: the title made anew
+        /// is right.
+        private static func layOutLargeTitle(of bar: UINavigationBar) {
+            guard bar.prefersLargeTitles else { return }
+            bar.prefersLargeTitles = false
+            bar.layoutIfNeeded()
+            bar.prefersLargeTitles = true
+            bar.layoutIfNeeded()
+        }
+
+        /// Also those of pages behind another tab or a sheet.
+        private static func bars(of controller: UIViewController) -> [UINavigationBar] {
+            let own = (controller as? UINavigationController).map { [$0.navigationBar] } ?? []
+            let sheet = controller.presentedViewController.flatMap { $0.presentingViewController === controller ? $0 : nil }
+            return own + (controller.children + [sheet].compactMap { $0 }).flatMap(bars)
         }
 
         private static var windows: [UIWindow] {

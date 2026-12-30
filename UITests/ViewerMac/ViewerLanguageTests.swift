@@ -80,6 +80,14 @@ final class ViewerLanguageTests: XCTestCase {
         XCTAssertTrue(part(app, "theme-light").wait(for: \.label, toEqual: "Light", timeout: 10))
     }
 
+    #if os(macOS)
+        @MainActor
+        private func closeSidebar(_ app: XCUIApplication) {
+            press(app, "sidebar-toggle")
+            XCTAssertTrue(part(app, "section-home").waitForNonExistence(timeout: 10), app.debugDescription)
+        }
+    #endif
+
     /// The whole window turned over: every part is where a fresh start in that language puts it.
     @MainActor
     func testTheWindowIsAsAfterARestart() {
@@ -91,6 +99,10 @@ final class ViewerLanguageTests: XCTestCase {
         for (from, to) in [("en", "ar"), ("ar", "en")] {
             var app = launch(to, signedIn: true)
             let fresh = WindowPlaces(app, parts)
+            #if os(macOS)
+                closeSidebar(app)
+                let closed = WindowPlaces(app, ["sidebar-toggle", "account-button"])
+            #endif
             app.terminate()
 
             app = launch(from, signedIn: true)
@@ -100,6 +112,13 @@ final class ViewerLanguageTests: XCTestCase {
             press(app, "theme-language-done")
             press(app, "account-done")
             fresh.check(app)
+            #if os(macOS)
+                // The first button stands beside the window's own three, not under them.
+                closeSidebar(app)
+                closed.check(app)
+                press(app, "sidebar-toggle")
+                fresh.check(app)
+            #endif
             app.terminate()
         }
     }
