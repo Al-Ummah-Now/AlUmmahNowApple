@@ -52,6 +52,8 @@
             // As at launch: without a width of their own from right to left, else as the person has them.
             scrollBars = language.isRTL ? .overlay : ownScrollBars ?? .overlay
             for window in NSApp?.windows ?? [] { window.contentView.map(useScrollBars) }
+            // SwiftUI's open pages keep the room for the bars they had until they are told.
+            NotificationCenter.default.post(name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
         }
 
         /// Until AppKit has laid the window out, before the next step. On a busy Mac the time alone may pass without a
