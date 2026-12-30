@@ -112,6 +112,7 @@ struct VideoEditView: View {
                                 .fanousPage()
                                 .navigationTitle(l10n("studio.captions.title"))
                                 .navigationBarTitleDisplayMode(.inline)
+                                .toolbar(.visible, for: .navigationBar)
                         }
                         .accessibilityIdentifier("edit-captions")
                     }
@@ -144,7 +145,8 @@ struct VideoEditView: View {
             .showsProblems(of: collaborators)
             .scrollsToCollaborators()
             #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
+                // The heading is the page's own, and the buttons are at the bottom: nothing is left for the bar.
+                .toolbar(.hidden, for: .navigationBar)
                 .safeAreaInset(edge: .top, spacing: 0) { heading }
             #else
                 .navigationTitle(l10n("studio.edit.heading"))
@@ -303,7 +305,9 @@ struct BulkScheduleView: View {
                 Section {
                     DatePicker(
                         l10n("studio.upload.publishAt"), selection: $start,
-                        in: Date().addingTimeInterval(UploadComposer.minimumLead)...)
+                        in: Date().addingTimeInterval(UploadComposer.minimumLead)...
+                    )
+                    .accessibilityIdentifier("bulk-schedule-start")
                     Stepper(
                         DisplayFormat.counted(intervalHours, "studio.upload.interval", l10n),
                         value: $intervalHours, in: 0...168)
