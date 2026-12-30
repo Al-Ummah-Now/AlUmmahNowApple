@@ -191,6 +191,12 @@ final class StudioLanguageTests: XCTestCase {
             app.terminate()
 
             app = StoreScreenshot.launch(language, "dark", extra: ["-AUNFixtureSignedIn", "YES"])
+            #if os(iOS)
+                // A list that is behind another tab when the language changes.
+                XCTAssertTrue(part(app, "account-button").waitForExistence(timeout: 30))
+                app.openStudioTab(named: "Content", "المحتوى")
+                app.openStudioTab(named: "Dashboard", "لوحة التحكم")
+            #endif
             openMenu(app)
             keep(app, 2, "menu", menu: true)
             choose(app, "identity-theme-language", fromTheEnd: 2)
@@ -201,6 +207,10 @@ final class StudioLanguageTests: XCTestCase {
             press(app, "theme-language-done")
             XCTAssertTrue(part(app, "language-ar").waitForNonExistence(timeout: 10))
             keep(app, 5, "after-choosing")
+            #if os(iOS)
+                app.openStudioTab(named: "Content", "المحتوى")
+                keep(app, 6, "behind-a-tab")
+            #endif
             app.terminate()
         }
     }

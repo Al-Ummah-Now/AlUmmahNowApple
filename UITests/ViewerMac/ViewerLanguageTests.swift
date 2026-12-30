@@ -33,6 +33,20 @@ final class ViewerLanguageTests: XCTestCase {
         #endif
     }
 
+    #if os(iOS)
+        /// The tab on iPhone, the sidebar's row on iPad.
+        @MainActor
+        private func openSection(_ app: XCUIApplication, _ names: String...) {
+            let named = NSPredicate(format: "label IN %@", names)
+            let tab = app.tabBars.buttons.matching(named).firstMatch
+            let row = app.collectionViews.descendants(matching: .any).matching(named).firstMatch
+            let either = NSPredicate { _, _ in tab.exists || row.exists }
+            let shown = XCTNSPredicateExpectation(predicate: either, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 30), .completed, app.debugDescription)
+            if tab.exists { tab.tap() } else { row.tap() }
+        }
+    #endif
+
     @MainActor
     func testTheSettingsAreInTheHeaderBeforeSignIn() {
         let app = launch("en", signedIn: false)
@@ -94,6 +108,11 @@ final class ViewerLanguageTests: XCTestCase {
         }
         for language in ["en", "ar"] {
             let app = StoreScreenshot.launch(language, "dark", extra: ["-AUNFixtureSignedIn", "YES"])
+            #if os(iOS)
+                // A list that is behind another tab when the language changes.
+                openSection(app, "More", "المزيد")
+                openSection(app, "Home", "الرئيسية")
+            #endif
             press(app, "account-button")
             XCTAssertTrue(part(app, "account-theme-language").waitForExistence(timeout: 15))
             StoreScreenshot.capture(
@@ -113,6 +132,11 @@ final class ViewerLanguageTests: XCTestCase {
             press(app, "account-done")
             StoreScreenshot.capture(
                 app, self, .init(language: language, theme: "dark", index: 5, name: "after-choosing"), checksEdges: false)
+            #if os(iOS)
+                openSection(app, "More", "المزيد")
+                StoreScreenshot.capture(
+                    app, self, .init(language: language, theme: "dark", index: 6, name: "behind-a-tab"), checksEdges: false)
+            #endif
             app.terminate()
         }
     }
