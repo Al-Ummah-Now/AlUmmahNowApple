@@ -82,12 +82,13 @@ public actor FixtureVideosProfileService: VideosProfileServicing {
     public private(set) var statusChecks: [String] = []
     public private(set) var createdProfiles: [CreatedProfile] = []
 
+    /// Without a status every account has its profile; `-AUNFixtureNoProfile YES` shows the page that creates one.
     public init(
-        initialStatus: VideosProfileStatus = .exists,
+        initialStatus: VideosProfileStatus? = nil,
         statuses: [String: VideosProfileStatus] = [:],
         createError: (any Error)? = nil
     ) {
-        self.defaultStatus = initialStatus
+        self.defaultStatus = initialStatus ?? (UserDefaults.standard.bool(forKey: "AUNFixtureNoProfile") ? .missing : .exists)
         self.statuses = statuses
         self.createError = createError
     }
