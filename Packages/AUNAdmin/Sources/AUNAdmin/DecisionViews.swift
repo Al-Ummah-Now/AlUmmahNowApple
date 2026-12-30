@@ -100,7 +100,11 @@ struct RejectSheet: View {
                                         .accessibilityHidden(true)
                                 }
                             }
+                            .contentShape(Rectangle())
                         }
+                        #if os(macOS)
+                            .buttonStyle(.plain)
+                        #endif
                         .accessibilityAddTraits(reason == option ? [.isSelected] : [])
                         .accessibilityIdentifier("reason-\(option.rawValue)")
                     }
@@ -110,7 +114,8 @@ struct RejectSheet: View {
                 }
                 .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
                 Section {
-                    TextField(l10n("admin.sheet.notePlaceholder"), text: $note, axis: .vertical)
+                    TextField("", text: $note, prompt: fanousPrompt(l10n("admin.sheet.notePlaceholder")), axis: .vertical)
+                        .accessibilityLabel(l10n("admin.sheet.noteOptional"))
                         .lineLimit(3...8)
                         .accessibilityIdentifier("decision-note")
                 } header: {
@@ -124,13 +129,12 @@ struct RejectSheet: View {
                 }
                 .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
             }
+            .formStyle(.grouped)
             .scrollContentBackground(.hidden)
             .fanousPage()
+            .safeAreaInset(edge: .top, spacing: 0) { heading }
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
-                .safeAreaInset(edge: .top, spacing: 0) { heading }
-            #else
-                .navigationTitle(title)
             #endif
             .sheetActions(cancelIdentifier: "sheet-cancel") {
                 Button(l10n("admin.sheet.send")) {
@@ -142,26 +146,26 @@ struct RejectSheet: View {
             }
         }
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
-        .frame(minWidth: 360, minHeight: 420)
+        #if os(macOS)
+            .frame(width: 480, height: 600)
+        #endif
     }
 
     private var title: String { l10n("admin.action.reject") }
 
-    #if os(iOS)
-        private var heading: some View {
-            Text(title)
-                .fanousFont(.title)
-                .foregroundStyle(Fanous.textPrimary)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(FanousScale.spacingLg)
-                .background(Fanous.surface)
-                .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("decision-title")
-        }
-    #endif
+    private var heading: some View {
+        Text(title)
+            .fanousFont(.title)
+            .foregroundStyle(Fanous.textPrimary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(FanousScale.spacingLg)
+            .background(Fanous.surface)
+            .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("decision-title")
+    }
 }
 
 /// The toast at the bottom of the window (Undo for 10 s).

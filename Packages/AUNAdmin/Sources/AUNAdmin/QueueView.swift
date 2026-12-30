@@ -11,6 +11,12 @@ struct QueueColumn: View {
     let session: AdminSession
     @State private var searchText = ""
     @State private var shownAfter: Double?
+    #if os(macOS)
+        /// The Mac's list has a margin of its own: with it the cards start where the buttons above them do.
+        private static let cardInset = FanousScale.spacingLg - 8
+    #else
+        private static let cardInset = FanousScale.spacingLg
+    #endif
 
     var body: some View {
         List(selection: $selection) {
@@ -48,7 +54,7 @@ struct QueueColumn: View {
                     MoreRows(model: model)
                 }
             }
-            .listRowInsets(EdgeInsets(top: 6, leading: FanousScale.spacingLg, bottom: 6, trailing: FanousScale.spacingLg))
+            .listRowInsets(EdgeInsets(top: 6, leading: Self.cardInset, bottom: 6, trailing: Self.cardInset))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
         }
