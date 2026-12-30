@@ -15,10 +15,11 @@ import XCTest
                 XCTAssertTrue(Self.part(app, id).waitForExistence(timeout: 30), "\(id)\n\(app.debugDescription)")
             }
             var last = Self.read(app, ids)
-            for _ in 0..<20 {
+            var still = 0
+            for _ in 0..<30 where still < 3 {
                 usleep(300_000)
                 let now = Self.read(app, ids)
-                if now == last { break }
+                still = now == last ? still + 1 : 0
                 last = now
             }
             parts = last
