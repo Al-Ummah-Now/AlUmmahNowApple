@@ -691,6 +691,7 @@ targets:
       - UITests/Diagnostics
       - UITests/Shared/StoreScreenshot.swift
       - UITests/Shared/SheetEnd.swift
+      - UITests/Shared/WindowPlaces.swift
       - UITests/Shared/FrameEdges.swift
       - UITests/Shared/UprightStart.swift
     settings: {base: {GENERATE_INFOPLIST_FILE: YES, INFOPLIST_KEY_NSPrincipalClass: $(PRODUCT_MODULE_NAME).UprightStart, TEST_TARGET_NAME: AdminIOS, TARGETED_DEVICE_FAMILY: "1,2"}}
