@@ -171,16 +171,21 @@ final class ViewerFlowTests: XCTestCase {
 
     /// With an iPhone on its side the header's gold line runs from edge to edge, as the header does.
     @MainActor
-    func testHeaderLineReachesTheEdgesInLandscape() throws {
+    func testHeaderLineReachesTheEdgesInLandscape() throws { try checkLandscapeHeader("en") }
+
+    /// A test of its own: each turn of the device can take a minute on a slow simulator, and a test has ten.
+    @MainActor
+    func testHeaderLineReachesTheEdgesInLandscapeInArabic() throws { try checkLandscapeHeader("ar") }
+
+    @MainActor
+    private func checkLandscapeHeader(_ language: String) throws {
         continueAfterFailure = true
-        for language in ["en", "ar"] {
-            for (page, theme) in [("home", "light"), ("home", "dark"), ("more", "light")] {
-                let app = StoreScreenshot.launch(
-                    language, theme, extra: ["-AUNFixtureSignedIn", "YES", "-AUNReviewDestination", page])
-                XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 30))
-                try LandscapeHeader.check(app, self, name: "\(page)-\(language)-\(theme)")
-                app.terminate()
-            }
+        for (page, theme) in [("home", "light"), ("home", "dark"), ("more", "light")] {
+            let app = StoreScreenshot.launch(
+                language, theme, extra: ["-AUNFixtureSignedIn", "YES", "-AUNReviewDestination", page])
+            XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 30))
+            try LandscapeHeader.check(app, self, name: "\(page)-\(language)-\(theme)")
+            app.terminate()
         }
     }
 
