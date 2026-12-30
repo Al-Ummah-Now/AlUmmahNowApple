@@ -85,6 +85,8 @@
                 window.styleMask.formSymmetricDifference(.fullSizeContentView)
             }
             TitlebarRoom.match(isTurned: turned != nil && (turned == .rightToLeft) != startedRightToLeft)
+            // Again, now that every page has the new direction.
+            showScrollBarsInOpenPages()
         }
 
         @MainActor private static func showScrollBarsInOpenPages() {
@@ -94,8 +96,15 @@
             tellsOfScrollBars = false
         }
 
-        @MainActor private static func useScrollBars(in view: NSView) {
-            (view as? NSScrollView)?.scrollerStyle = NSScroller.preferredScrollerStyle
+        /// A page puts its scroll bar on its side only when the kind of scroll bar changes. Where that came before the
+        /// page's new direction, an always visible bar stayed on the old side with room for it, so it changes twice.
+        @MainActor static func useScrollBars(in view: NSView) {
+            if let page = view as? NSScrollView {
+                if let turned, page.userInterfaceLayoutDirection != turned { page.userInterfaceLayoutDirection = turned }
+                page.scrollerStyle = .overlay
+                page.scrollerStyle = NSScroller.preferredScrollerStyle
+                page.tile()
+            }
             view.subviews.forEach(useScrollBars)
         }
 
