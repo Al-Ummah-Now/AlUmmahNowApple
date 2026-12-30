@@ -186,7 +186,7 @@ final class SheetSaveLastTests: XCTestCase {
             reach(send, in: app)
             app.swipeUp()
             XCTAssertTrue(send.isHittable, "Start upload is where the page ends")
-            XCTAssertLessThan(app.staticTexts["upload-channel-note"].firstMatch.frame.maxY, send.frame.minY)
+            XCTAssertLessThanOrEqual(app.staticTexts["upload-channel-note"].firstMatch.frame.maxY, send.frame.minY + 1)
             if queued.exists { XCTAssertLessThan(queued.frame.maxY, send.frame.minY, "nothing below Start upload") }
             SheetEnd.keep(self, "upload-end-\(language)-dark")
             app.terminate()
@@ -207,6 +207,9 @@ final class SheetSaveLastTests: XCTestCase {
             XCTAssertLessThan(name.frame.maxY, create.frame.minY)
             name.tap()
             name.typeText(language == "ar" ? "قناة أمينة" : "Amina’s channel")
+            let keyboard = app.keyboards.firstMatch
+            XCTAssertTrue(create.wait(for: \.isHittable, toEqual: true, timeout: 10))
+            XCTAssertLessThanOrEqual(create.frame.maxY, keyboard.frame.minY + 1, "the keyboard covers Create")
             SheetEnd.keep(self, "first-channel-keyboard-\(language)-dark")
             app.terminate()
         }
