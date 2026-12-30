@@ -48,15 +48,22 @@
                 .sheet(isPresented: $composing) {
                     VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
                         Text(l10n(editedPost == nil ? "viewer.post.new" : "viewer.comments.edit")).fanousFont(.title)
+                            .foregroundStyle(Fanous.textPrimary)
                         HStack(alignment: .top, spacing: FanousScale.spacingSm) {
                             ActingAvatar(actions: actions)
                             TextEditor(text: $draft).frame(minHeight: 120)
+                                .fanousFieldFont(.body, severalLines: true)
+                                .foregroundStyle(Fanous.textPrimary)
+                                .scrollContentBackground(.hidden)
+                                .padding(FanousScale.spacingSm)
+                                .fanousMaterial(.control) { .rounded($0.md) }
                                 .accessibilityLabel(l10n(editedPost == nil ? "viewer.post.new" : "viewer.comments.edit"))
                                 .accessibilityIdentifier("post-draft")
                         }
                     }
                     .padding()
                     .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
+                    .fanousPage()
                     .sheetActions(cancelIdentifier: "post-cancel") {
                         Button(l10n("viewer.post.publish")) { Task { await savePost() } }
                             .disabled(
@@ -65,6 +72,9 @@
                             .accessibilityIdentifier("post-publish")
                     }
                     .interactiveDismissDisabled(sending)
+                    #if os(iOS)
+                        .presentationBackground { FanousSurfaceKind(kind: .page, shape: .rect) }
+                    #endif
                 }
                 .confirmationDialog(
                     l10n("viewer.post.deleteTitle"),
