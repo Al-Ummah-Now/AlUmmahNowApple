@@ -8,17 +8,23 @@ struct FirstChannelView: View {
 
     var body: some View {
         GeometryReader { bounds in
-            ScrollView {
-                VStack(spacing: FanousScale.spacingLg) {
-                    // Creating a channel ends the page.
-                    if asksName { invitations }
-                    page
-                    if !asksName { invitations }
+            ScrollViewReader { scroll in
+                ScrollView {
+                    VStack(spacing: FanousScale.spacingLg) {
+                        // Creating a channel ends the page.
+                        if asksName { invitations }
+                        page
+                        if !asksName { invitations }
+                    }
+                    .padding(FanousScale.spacingLg)
+                    .frame(maxWidth: .infinity, minHeight: bounds.size.height)
                 }
-                .padding(FanousScale.spacingLg)
-                .frame(maxWidth: .infinity, minHeight: bounds.size.height)
+                .scrollDismissesKeyboard(.interactively)
+                // The keyboard leaves less room: the name and Create stay above it.
+                .onChange(of: bounds.size.height) { before, now in
+                    if now < before { withAnimation { scroll.scrollTo(FirstChannelCard.createID, anchor: .bottom) } }
+                }
             }
-            .scrollDismissesKeyboard(.interactively)
         }
         .fanousPage()
     }
@@ -69,6 +75,8 @@ struct FirstChannelView: View {
 }
 
 private struct FirstChannelCard: View {
+    static let createID = "first-channel-create"
+
     @Environment(\.l10n) private var l10n
     @FocusState private var editing: Bool
     /// One width for the list's icons, so its lines start together.
@@ -160,7 +168,8 @@ private struct FirstChannelCard: View {
         }
         .buttonStyle(FanousButtonStyle(.primary, textRole: .body))
         .disabled(!model.canSubmit || session.accountBusy)
-        .accessibilityIdentifier("first-channel-create")
+        .accessibilityIdentifier(Self.createID)
+        .id(Self.createID)
     }
 
     @ViewBuilder private var feedback: some View {

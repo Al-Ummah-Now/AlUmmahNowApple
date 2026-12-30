@@ -55,6 +55,8 @@ final class ViewerSheetEndTests: XCTestCase {
             let reply = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'comment-reply-'")).firstMatch
             for _ in 0..<6 where !(reply.exists && reply.isHittable) { app.swipeDown(velocity: .slow) }
             reply.tap()
+            // The first comment asks for the community terms.
+            press(app, "terms-accept")
             SheetEnd.checkAboveKeyboard(
                 app, "comment-editor-send", after: "comment-editor-cancel", field: field(app, "comment-editor-field"),
                 "reply \(language)")
@@ -123,12 +125,17 @@ final class ViewerSheetEndTests: XCTestCase {
     @MainActor
     func testAPostEndsWithPublish() {
         for language in ["en", "ar"] {
-            let app = launch(language, ["-AUNOpenChannel", "fixture-channel"])
+            let app = launch(language)
             press(app, "account-button")
             press(app, "acting-as")
             press(app, "identity-fixture-channel")
             XCTAssertTrue(app.buttons["identity-fixture-channel-2"].waitForNonExistence(timeout: 10))
             press(app, "account-done")
+            app.buttons[language == "ar" ? "شاهد الآن" : "Watch now"].firstMatch.tap()
+            let channel = element(app, "watch-channel-link")
+            XCTAssertTrue(channel.waitForExistence(timeout: 20))
+            for _ in 0..<4 where !channel.isHittable { app.swipeUp(velocity: .slow) }
+            channel.tap()
             let posts = element(app, "viewer-channel-tab-posts")
             let more = element(app, "viewer-channel-tab-more")
             XCTAssertTrue(posts.waitForExistence(timeout: 10) || more.exists)

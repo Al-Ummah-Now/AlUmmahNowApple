@@ -108,6 +108,7 @@ struct RejectSheet: View {
                     Text(l10n("admin.sheet.reason")).fanousSectionText()
                         .accessibilityIdentifier("decision-reason-header")
                 }
+                .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
                 Section {
                     TextField(l10n("admin.sheet.notePlaceholder"), text: $note, axis: .vertical)
                         .lineLimit(3...8)
@@ -117,10 +118,14 @@ struct RejectSheet: View {
                         .fanousSectionText()
                         .accessibilityIdentifier("decision-note-header")
                 }
+                .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
                 Section {
                     Text(l10n("admin.sheet.creatorSees")).fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
                 }
+                .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
             }
+            .scrollContentBackground(.hidden)
+            .fanousPage()
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
                 .safeAreaInset(edge: .top, spacing: 0) { heading }
