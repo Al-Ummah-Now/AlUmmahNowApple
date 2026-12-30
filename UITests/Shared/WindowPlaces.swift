@@ -22,8 +22,11 @@ import XCTest
                 last = now
             }
             parts = last
-            let hasTitle = parts.keys.contains { $0.hasPrefix("header text") }
-            XCTAssertTrue(hasTitle, "no title in the header: \(parts)\n\(app.debugDescription)")
+            #if os(macOS)
+                // Not on iPad: a narrow sidebar full of buttons has no title.
+                let hasTitle = parts.keys.contains { $0.hasPrefix("header text") }
+                XCTAssertTrue(hasTitle, "no title in the header: \(parts)\n\(app.debugDescription)")
+            #endif
         }
 
         /// The header's own parts may end up to 4 points beside their place in a fresh window; the page may not move.

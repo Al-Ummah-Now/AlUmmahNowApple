@@ -3,6 +3,7 @@
 
     /// The window's title as a part of the header, beside the sidebar button. The system's own title stays on its old side
     /// when the window changes to a language that is read the other way, and is white instead of the header's text colour.
+    /// The system's title also kept the page's own buttons at the far end, which the space after this one does.
     /// Put it after `FanousSidebarToggle`, with `fanousWindowTitleHidden` on the same page. macOS 14 cannot take the
     /// system's title away, so it keeps that one.
     public struct FanousWindowTitle: ToolbarContent {
@@ -13,8 +14,10 @@
         public var body: some ToolbarContent {
             if #available(macOS 26, *) {
                 item.sharedBackgroundVisibility(.hidden)
+                ToolbarSpacer(.flexible, placement: .navigation)
             } else if #available(macOS 15, *) {
                 item
+                ToolbarItem(placement: .navigation) { Spacer() }
             }
         }
 
