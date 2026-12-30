@@ -36,7 +36,7 @@ final class StudioUploadTests: XCTestCase {
         playlist.firstMatch.tap()
 
         let send = app.buttons["upload-send"]
-        while !send.isHittable { app.swipeUp() }
+        SheetEnd.bringClear(send, in: app, above: app.buttons["tab-create"].firstMatch)
         XCTAssertEqual(send.label, "Start upload (2)")
         keep("upload-form-en")
         send.tap()
@@ -69,7 +69,7 @@ final class StudioUploadTests: XCTestCase {
                     language, theme: theme, extra: ["-AUNFixtureStalledUploads", "YES", "-AUNUploadStallSeconds", "2"])
                 app.openUpload(language)
                 let send = app.buttons["upload-send"]
-                while !send.exists || !send.isHittable { app.swipeUp() }
+                SheetEnd.bringClear(send, in: app, above: app.buttons["tab-create"].firstMatch)
                 send.tap()
                 XCTAssertTrue(states(app, saying: waiting).firstMatch.waitForExistence(timeout: 60), app.debugDescription)
                 XCTAssertTrue(states(app, saying: saved).firstMatch.waitForExistence(timeout: 30))
@@ -146,7 +146,7 @@ final class StudioUploadTests: XCTestCase {
         let app = launch("ar")
         app.openUpload("ar")
         let send = app.buttons["upload-send"]
-        while !send.exists || !send.isHittable { app.swipeUp() }
+        SheetEnd.bringClear(send, in: app, above: app.buttons["tab-create"].firstMatch)
         XCTAssertTrue(send.label.hasPrefix("بدء الرفع ("), send.label)
         XCTAssertTrue(send.label.contains("2"), send.label)
         let columnMidX = send.frame.midX

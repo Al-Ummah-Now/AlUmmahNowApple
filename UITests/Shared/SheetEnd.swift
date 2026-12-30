@@ -39,6 +39,38 @@
             XCTAssertTrue(app.buttons[cancel].isHittable, "\(sheet): \(cancel) is out of reach")
         }
 
+        /// Drags the page until the middle of `element`, where a tap lands, is clear of the `bar` or keyboard below and
+        /// the `heading` above. A part that shows beside a bar already counts as hittable, and the tap then lands on the bar.
+        static func bringClear(
+            _ element: XCUIElement, in app: XCUIApplication, below heading: XCUIElement? = nil, above bar: XCUIElement
+        ) {
+            let window = app.windows.firstMatch.frame
+            let top = (heading ?? app.navigationBars.firstMatch).frame.maxY
+            // The iPad has its tabs at the top.
+            let ends = bar.exists && bar.frame.minY > window.midY
+            let keyboard = app.keyboards.firstMatch
+            // The row of suggestions stands above the keyboard's own frame.
+            let keys = keyboard.exists ? keyboard.frame.minY - 60 : window.maxY
+            let bottom = min(ends ? bar.frame.minY : window.maxY - 24, keys)
+            let middle = (top + bottom) / 2
+            let most = (bottom - top) * 0.6
+            for _ in 0..<12 {
+                var way = most
+                var across = window.midX
+                if element.exists {
+                    let place = element.frame
+                    if place.midY > top + 22, place.midY < bottom - 22, element.isHittable { return }
+                    way = min(max(place.midY - middle, -most), most)
+                    across = place.midX
+                }
+                let origin = app.coordinate(withNormalizedOffset: .zero)
+                let start = origin.withOffset(CGVector(dx: across, dy: middle + way / 2))
+                let end = origin.withOffset(CGVector(dx: across, dy: middle - way / 2))
+                start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+            }
+            XCTFail("\(element) does not come clear of the bars")
+        }
+
         /// A review frame, taken with `AUN_FRAME_THEMES` set.
         static func keep(_ test: XCTestCase, _ name: String) {
             guard ProcessInfo.processInfo.environment["AUN_FRAME_THEMES"] != nil else { return }

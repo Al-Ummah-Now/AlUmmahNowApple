@@ -165,10 +165,7 @@ final class StudioSignInTests: XCTestCase {
         app.openUpload("en")
 
         let send = app.buttons["upload-send"]
-        for _ in 0..<8 where !send.waitForExistence(timeout: 2) || !send.isHittable {
-            app.swipeUp()
-        }
-        XCTAssertTrue(send.waitForExistence(timeout: 10))
+        SheetEnd.bringClear(send, in: app, above: app.buttons["tab-create"].firstMatch)
         send.tap()
 
         // 403 terms_required opens the gate while keeping the paused upload visible underneath.
