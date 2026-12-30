@@ -1,5 +1,9 @@
 import os
+import pathlib
+import re
+import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -79,6 +83,62 @@ class PassedTests(unittest.TestCase):
         self.assertEqual(
             sim_stall.passed([PASS, PASS, SHOT_FAILED]), ["StudioIOSUITests/StudioManageTests/testEditOneVideo"]
         )
+
+
+def case(name, *states):
+    return [f"Test Case '-[ViewerIOSUITests.FlowTests {name}]' {state}" for state in states]
+
+
+class ExplainedTests(unittest.TestCase):
+    def test_every_test_passed_before_is_not_made_up_for(self):
+        first = case("testA", "started.", "passed (1.0 seconds).") + case("testB", "started.", "skipped (0.1 seconds).")
+        self.assertFalse(sim_stall.explained(first, [])[0])
+        self.assertFalse(sim_stall.explained(first, case("testB", "started.", "skipped (0.1 seconds)."))[0])
+
+    def test_a_failed_or_unfinished_test_that_passes_is(self):
+        for states in (["started.", "failed (1.0 seconds)."], ["started."]):
+            first = case("testA", *states)
+            self.assertTrue(sim_stall.explained(first, case("testA", "started.", "passed (1.0 seconds)."))[0])
+            self.assertFalse(sim_stall.explained(first, case("testB", "started.", "passed (1.0 seconds)."))[0])
+            self.assertFalse(sim_stall.explained(first, [])[0])
+
+    def test_tests_the_first_run_never_reached_count(self):
+        first = case("testA", "started.", "passed (1.0 seconds).")
+        self.assertTrue(sim_stall.explained(first, case("testB", "started.", "passed (1.0 seconds)."))[0])
+
+    def test_swift_testing_runs_again_without_making_up_for_anything(self):
+        again = ["◇ Test onlyOnce() started.", "✔ Test onlyOnce() passed after 0.1 seconds.",
+                 "✔ Test run with 1 test in 1 suite passed after 0.1 seconds."]
+        self.assertFalse(sim_stall.explained(again, again)[0])
+        failed = ["◇ Test onlyOnce() started.", "✘ Test onlyOnce() failed after 0.1 seconds with 1 issue."]
+        self.assertTrue(sim_stall.explained(failed, again)[0])
+
+
+class UITestFunctionTests(unittest.TestCase):
+    """ui_test of ci.sh itself, with xcodebuild and the simulator replaced."""
+
+    def run_ui_test(self, first, second, *, status=65):
+        root = pathlib.Path(__file__).resolve().parent.parent
+        body = re.search(r"^ui_test\(\) \{.*?^\}", (root / "scripts/ci.sh").read_text(), re.S | re.M)[0]
+        with tempfile.TemporaryDirectory() as folder:
+            for name, lines in (("1", first), ("2", second)):
+                (pathlib.Path(folder) / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+            script = f"""set -euo pipefail
+bounded() {{ :; }}
+watched_xcodebuild() {{
+  if [[ "$1" == *.retry ]]; then cp "{folder}/2" "$1"; else cp "{folder}/1" "$1"; return {status}; fi
+}}
+{body}
+ui_test udid xcodebuild"""
+            env = {**os.environ, "AUN_TEST_XCTESTRUN": "plan", "RESULT_BUNDLE": "", "TMPDIR": folder}
+            return subprocess.run(["bash", "-c", script], cwd=root, env=env, capture_output=True).returncode
+
+    def test_a_crash_outside_the_tests_stays_red(self):
+        self.assertEqual(self.run_ui_test(case("testA", "started.", "passed (1.0 seconds)."), []), 65)
+
+    def test_a_test_that_passes_the_second_time_is_green(self):
+        first = case("testA", "started.", "failed (1.0 seconds).")
+        self.assertEqual(self.run_ui_test(first, case("testA", "started.", "passed (1.0 seconds).")), 0)
 
 
 if __name__ == "__main__":

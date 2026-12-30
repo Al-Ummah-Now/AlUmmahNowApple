@@ -7,9 +7,13 @@ the tests that did not pass. This script makes that call from the first run's lo
 
     sim_stall.py verdict LOG [--stalled]   exit 0: retry (simulator failures only), exit 1: the result stands
     sim_stall.py passed LOG                one Target/Class/test per line, for -skip-testing on the retry
+    sim_stall.py explained LOG RETRY       exit 0: the green retry made up for what the first run missed
 
 A test that failed on anything else (an assertion, a crash, a hang the simulator still answered) is a real failure:
-the run is never retried, so red stays red.
+the run is never retried, so red stays red. (A CI job with a prebuilt plan gives it one more run all the same.)
+
+A retry that passes is only believed when it ran what the first run missed. xcodebuild can fail with every test passed (a
+crash outside a test); the retry then has nothing to run, and its success says nothing.
 """
 
 import re
@@ -39,6 +43,10 @@ SIM_FAILURE = re.compile(
 CASE = re.compile(r"Test Case '-\[(\w+)\.(\w+) (\w+)\]' (passed|failed)")
 ERROR = re.compile(r"error: -\[(\w+)\.(\w+) (\w+)\] : (.*)")
 
+STATE = re.compile(r"Test Case '-\[(\w+)\.(\w+) (\w+)\]' (started|passed|failed|skipped)")
+# Swift Testing: "✔ Test onlyOnce() passed after 0.1 seconds." Not its suites, its arguments or the run as a whole.
+SWIFT_STATE = re.compile(r"[^\w\s] Test (?!case |run )(.+?)(?: with \d+ test cases?)? (started|passed|failed|skipped)\b")
+
 
 def read(path):
     with open(path, encoding="utf-8", errors="replace") as log:
@@ -54,6 +62,38 @@ def passed(lines):
             if name not in seen:
                 seen.append(name)
     return seen
+
+
+def states(lines):
+    """How each test that began stands at the end of the log; a failure is kept whatever follows it."""
+    seen = {}
+    for line in lines:
+        match = STATE.search(line)
+        swift = None if match else SWIFT_STATE.search(line)
+        if match:
+            name, state = "/".join(match.group(1, 2, 3)), match.group(4)
+        elif swift:
+            name, state = swift.groups()
+        else:
+            continue
+        if seen.get(name) != "failed":
+            seen[name] = state
+    return seen
+
+
+def explained(first, retry):
+    """(believed, reason), for a retry that xcodebuild called a success."""
+    before, after = states(first), states(retry)
+    missed = [name for name, state in before.items() if state in ("started", "failed")]
+    still = [name for name in missed if after.get(name) not in ("passed", "skipped")]
+    if still:
+        return False, "the second run did not pass: " + ", ".join(still)
+    if missed:
+        return True, "passed in the second run: " + ", ".join(missed)
+    late = [name for name, state in after.items() if state == "passed" and name not in before]
+    if late:
+        return True, f"{len(late)} tests ran only in the second run"
+    return False, "every test had passed; the first run failed outside a test"
 
 
 def verdict(lines, stalled=False):
@@ -83,6 +123,10 @@ def main(argv):
     if len(argv) >= 3 and argv[1] == "passed":
         print("\n".join(passed(read(argv[2]))))
         return 0
+    if len(argv) >= 4 and argv[1] == "explained":
+        believed, reason = explained(read(argv[2]), read(argv[3]))
+        print(reason, file=sys.stderr)
+        return 0 if believed else 1
     if len(argv) >= 3 and argv[1] == "verdict":
         retry, reason = verdict(read(argv[2]), stalled="--stalled" in argv[3:])
         print(reason, file=sys.stderr)
