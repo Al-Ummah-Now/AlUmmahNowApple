@@ -7,10 +7,12 @@
     /// UIKit and read its direction from the system language, so in-app Arabic showed left-to-right menus.
     @MainActor public enum UIKitLayoutDirection {
         public static func match(_ language: AppLanguage) {
-            let windows = UIApplication.shared.connectedScenes
-                .compactMap { $0 as? UIWindowScene }
-                .flatMap { $0.windows }
             match(language, in: windows)
+            UIKitLists.turnSoon { windows }
+        }
+
+        private static var windows: [UIWindow] {
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap { $0.windows }
         }
 
         static func match(_ language: AppLanguage, in windows: [UIWindow]) {
