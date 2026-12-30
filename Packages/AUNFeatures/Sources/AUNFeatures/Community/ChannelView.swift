@@ -18,6 +18,8 @@
         @State private var deletingPost: CommunityPost?
         @State private var draft = ""
         @State private var sending = false
+        @State private var pause = SendPause()
+        @State private var tooOften = false
         /// Another number reads the posts again (pull to refresh).
         private let refresh: Int
         private let isOnePost: Bool
@@ -60,6 +62,7 @@
                                 .accessibilityLabel(l10n(editedPost == nil ? "viewer.post.new" : "viewer.comments.edit"))
                                 .accessibilityIdentifier("post-draft")
                         }
+                        if tooOften { TooOftenText() }
                     }
                     .padding()
                     .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
@@ -109,11 +112,14 @@
         private func compose(_ post: CommunityPost?) {
             editedPost = post
             draft = post?.content ?? ""
+            tooOften = false
             composing = true
         }
 
         private func savePost() async {
             guard !sending, actions.canManagePosts(in: model.channelID) else { return }
+            tooOften = pause.isOn
+            guard !tooOften else { return }
             sending = true
             defer { sending = false }
             do {
@@ -124,7 +130,10 @@
                 }
                 composing = false
                 await model.loadPosts()
-            } catch { await actions.failed(error, .community) }
+            } catch {
+                tooOften = pause.begins(after: error)
+                if !tooOften { await actions.failed(error, .community) }
+            }
         }
 
         @ViewBuilder private var posts: some View {

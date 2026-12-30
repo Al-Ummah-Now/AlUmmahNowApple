@@ -394,6 +394,7 @@ public actor FixtureCommunityService: CommunityServicing {
     }
 
     public func createPost(channelID: String, content: String) throws {
+        try Refusal.fixtureTooOften()
         let text = try CommentText.validated(content, limit: 5_000)
         let channel = FixtureStudioService.channels.first { $0.id == channelID }
         let post = CommunityPost(

@@ -116,8 +116,8 @@ struct ViewerHTTP: Sendable {
         if status == 401 { return .signInRequired }
         // A 409 whose code the apps have no text for is a plain conflict (a duplicate report, a video already saved).
         if status == 409, let code, !Refusal.viewerCodes.contains(code) { return .conflict(code) }
+        let retry = (object?["retryAfter"] as? NSNumber)?.intValue ?? header.flatMap { Int($0) }
         if let code {
-            let retry = (object?["retryAfter"] as? NSNumber)?.intValue ?? header.flatMap { Int($0) }
             let message = (object?["message"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
             return .refused(Refusal(code: code, message: message?.isEmpty == false ? message : nil, retryAfter: retry))
         }
@@ -125,6 +125,7 @@ struct ViewerHTTP: Sendable {
         case 403: return .forbidden
         case 404: return .notFound
         case 409: return .conflict("conflict")
+        case 429: return .refused(Refusal(code: Refusal.rateLimited, retryAfter: retry))
         default: return .http(status: status)
         }
     }

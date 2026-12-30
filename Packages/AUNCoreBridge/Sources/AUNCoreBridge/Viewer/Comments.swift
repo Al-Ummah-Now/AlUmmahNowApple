@@ -370,6 +370,7 @@ public actor FixtureCommentsService: CommentsServicing {
 
     public func post(_ text: String, replyTo commentID: String?) async throws -> ViewerComment {
         guard setting != .off else { throw CoreError.refused(Refusal(code: Refusal.commentsDisabled)) }
+        try Refusal.fixtureTooOften()
         let clean = try CommentText.validated(text, limit: ViewerText.commentLimit)
         var viewer = self.viewer
         if let id = try await auth?.viewerCredentials().channelID,

@@ -83,7 +83,7 @@
             .task(id: model.isWaiting) { if model.isWaiting { await model.followReviews() } }
             .termsGate(gate, actions: actions)
             .sheet(item: $editing) { editor in
-                CommentEditorSheet(editor: editor, actions: actions) { text in
+                CommentEditorSheet(editor: editor, actions: actions, isTooOften: { model.tooOften == .reply }) { text in
                     switch editor.mode {
                     case .reply(let parent): return await model.post(text, replyTo: parent)
                     case .edit(let comment): return await model.edit(comment, text: text)
@@ -178,6 +178,7 @@
                     .accessibilityIdentifier("comment-send")
                 }
                 TextCounter(text: draft, limit: ViewerText.commentLimit, identifier: "comment-counter")
+                if model.tooOften == .comment { TooOftenText() }
             }
         }
 
@@ -262,6 +263,7 @@
                 reply: {
                     Task {
                         guard await gate.allow(actions) else { return }
+                        model.startReply()
                         editing = CommentEditor(mode: .reply(comment.replyTo.flatMap(parent) ?? comment))
                     }
                 },
@@ -420,11 +422,17 @@
         @FocusState private var focused: Bool
         let editor: CommentEditor
         let actions: ViewerActions
+        /// Read in `body`, so the sheet follows it.
+        let isTooOften: () -> Bool
         let send: (String) async -> Bool
 
-        init(editor: CommentEditor, actions: ViewerActions, send: @escaping (String) async -> Bool) {
+        init(
+            editor: CommentEditor, actions: ViewerActions, isTooOften: @escaping () -> Bool,
+            send: @escaping (String) async -> Bool
+        ) {
             self.editor = editor
             self.actions = actions
+            self.isTooOften = isTooOften
             self.send = send
             if case .edit(let comment) = editor.mode {
                 _text = State(initialValue: comment.text)
@@ -463,10 +471,12 @@
                                 .accessibilityIdentifier("comment-editor-field")
                         }
                         TextCounter(text: text, limit: ViewerText.commentLimit, identifier: "comment-editor-counter")
+                        if !isEdit, isTooOften() { TooOftenText() }
                     }
                     .padding(FanousScale.spacingLg)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
                 .fanousPage()
                 .navigationTitle(title)
                 #if os(iOS)

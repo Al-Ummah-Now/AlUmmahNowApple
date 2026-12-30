@@ -1954,7 +1954,7 @@
 "viewer.refusal.offline" = "أنت غير متصل بالإنترنت، تحقّق من اتصالك وحاول مرة أخرى.";
 "viewer.refusal.banned" = "لا يمكن لحسابك القيام بهذا، تواصل معنا إن رأيت أن هذا خطأ.";
 "viewer.refusal.pendingDeletion" = "تُحذف بيانات حسابك الآن، فلا يمكنه القيام بهذا.";
-"viewer.refusal.rateLimited" = "كرّرت هذا كثيرًا، انتظر قليلًا ثم حاول مرة أخرى.";
+"viewer.refusal.rateLimited" = "تكرّر هذا الإجراء كثيرًا. يُرجى الانتظار دقيقة ثم المحاولة مرة أخرى.";
 "viewer.refusal.watchLaterFull" = "قائمة المشاهدة لاحقًا ممتلئة، أزل بعض المرئيات لتحفظ غيرها.";
 "viewer.refusal.playlistFull" = "قائمة التشغيل هذه ممتلئة.";
 "viewer.refusal.notSubscribed" = "اشترك في القناة أولًا.";

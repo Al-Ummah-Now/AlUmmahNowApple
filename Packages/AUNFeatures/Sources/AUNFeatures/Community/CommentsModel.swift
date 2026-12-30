@@ -18,14 +18,23 @@ public final class CommentsModel {
     public private(set) var repliesNext: [String: String] = [:]
     public private(set) var expanded: Set<String> = []
     public private(set) var isSending = false
+    /// The form whose last text was too often: it says to wait, with the text still in it.
+    enum Form { case comment, reply }
+    private(set) var tooOften: Form?
     /// The last comment went to review before anyone else sees it.
     public var heldNotice = false
     public let service: any CommentsServicing
     public let actions: ViewerActions
+    @ObservationIgnored private var pause: SendPause
 
-    public init(service: any CommentsServicing, actions: ViewerActions) {
+    public convenience init(service: any CommentsServicing, actions: ViewerActions) {
+        self.init(service: service, actions: actions, pause: SendPause())
+    }
+
+    init(service: any CommentsServicing, actions: ViewerActions, pause: SendPause) {
         self.service = service
         self.actions = actions
+        self.pause = pause
     }
 
     /// Writing is closed: the channel turned comments off.
@@ -93,6 +102,9 @@ public final class CommentsModel {
     /// Sends a comment, or a reply to `parent`. True when it was taken; the composer then clears.
     public func post(_ text: String, replyTo parent: ViewerComment? = nil) async -> Bool {
         guard !isSending else { return false }
+        let form: Form = parent == nil ? .comment : .reply
+        tooOften = pause.isOn ? form : nil
+        guard tooOften == nil else { return false }
         isSending = true
         defer { isSending = false }
         do {
@@ -112,10 +124,13 @@ public final class CommentsModel {
             await actions.failed(error, .comments)
             return false
         } catch {
-            await actions.failed(error, .comments)
+            if pause.begins(after: error) { tooOften = form } else { await actions.failed(error, .comments) }
             return false
         }
     }
+
+    /// A new reply starts without the words of the last one.
+    func startReply() { if tooOften == .reply { tooOften = nil } }
 
     public func edit(_ comment: ViewerComment, text: String) async -> Bool {
         do {
