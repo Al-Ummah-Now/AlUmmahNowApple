@@ -32,6 +32,9 @@ final class AdminQueueFrames: XCTestCase {
 
         var app = launch()
         _ = part(app, "queue-row-fx-risk")
+        #if os(macOS)
+            XCTAssertLessThan(app.windows.firstMatch.frame.height, 800, "the window opens at its own height")
+        #endif
         keep(app, 1, "queue")
         press(app, "account-menu")
         #if os(iOS)

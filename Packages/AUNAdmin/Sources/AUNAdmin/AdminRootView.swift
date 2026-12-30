@@ -243,11 +243,17 @@ struct AdminShell: View {
                     ReviewScreen(model: reviewModel(selection), capture: capture, isOffline: session.isOffline)
                         .id(selection)
                 } else {
-                    NothingCard(
-                        icon: "hand.point.up.left", title: l10n("admin.review.pick"), message: l10n("admin.review.pickMessage")
-                    )
-                    .frame(maxWidth: 460).padding(FanousScale.spacingLg)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // In a scroll view: the card's text keeps its height, and the Mac's window grew past the screen for it.
+                    ScrollView {
+                        NothingCard(
+                            icon: "hand.point.up.left", title: l10n("admin.review.pick"),
+                            message: l10n("admin.review.pickMessage")
+                        )
+                        .frame(maxWidth: 460).padding(FanousScale.spacingLg)
+                        .frame(maxWidth: .infinity)
+                    }
+                    .defaultScrollAnchor(.center)
+                    .scrollBounceBehavior(.basedOnSize)
                     .fanousPage()
                 }
             }
