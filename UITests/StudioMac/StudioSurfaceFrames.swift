@@ -23,7 +23,6 @@ final class StudioSurfaceFrames: XCTestCase {
                     language, theme, extra: ["-AUNFixtureSignedIn", "YES", "-AUNFixtureNoProfile", "YES"])
                 let name = app.textFields["create-profile-display-name"].firstMatch
                 XCTAssertTrue(name.waitForExistence(timeout: 30), app.debugDescription)
-                name.typeText(language == "ar" ? "أمينة" : "Amina")
                 StoreScreenshot.capture(
                     app, self, .init(language: language, theme: theme, index: 2, name: "create-profile"), checksEdges: false)
                 app.terminate()
