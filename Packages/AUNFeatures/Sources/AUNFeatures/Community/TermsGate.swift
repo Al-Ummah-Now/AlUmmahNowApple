@@ -10,6 +10,7 @@
     final class TermsGate {
         var isAsking = false
         @ObservationIgnored private var waiting: CheckedContinuation<Bool, Never>?
+        @ObservationIgnored private var accepted = false
 
         /// True when the viewer may write now; false when they cancelled the sign-in or the guidelines.
         func allow(_ actions: ViewerActions) async -> Bool {
@@ -18,20 +19,20 @@
             waiting?.resume(returning: false)
             return await withCheckedContinuation { continuation in
                 waiting = continuation
+                accepted = false
                 isAsking = true
             }
         }
 
         func answer(_ accepted: Bool, actions: ViewerActions) {
             if accepted { actions.acceptTerms() }
+            self.accepted = accepted
             isAsking = false
-            waiting?.resume(returning: accepted)
-            waiting = nil
         }
 
-        /// The sheet was swiped away: the same as Cancel.
+        /// The sheet is gone, so the caller may open its own, such as the reply editor. Swiped away is the same as Cancel.
         func dismissed() {
-            waiting?.resume(returning: false)
+            waiting?.resume(returning: accepted)
             waiting = nil
         }
     }

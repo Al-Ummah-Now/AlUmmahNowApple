@@ -92,6 +92,7 @@
                         blockStore.blockChannel(id: post.channelID, name: post.displayChannelName(l10n.language))
                     }
                 }
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("channel-posts")
         }
 

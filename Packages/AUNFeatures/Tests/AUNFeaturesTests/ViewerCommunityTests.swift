@@ -191,12 +191,19 @@ struct ViewerCommunityTests {
         let actions = actions(terms: terms)
         #expect(!actions.hasAcceptedTerms)
         let gate = TermsGate()
-        async let allowed = gate.allow(actions)
+        var allowed: Bool?
+        let asking = Task { allowed = await gate.allow(actions) }
         // `allow` asks only after the sign-in check, its own suspension: one yield was not always enough.
         for _ in 0..<100 where !gate.isAsking { await Task.yield() }
         #expect(gate.isAsking)
         gate.answer(true, actions: actions)
-        #expect(await allowed)
+        #expect(!gate.isAsking)
+        // The reply editor opened while this sheet was still closing froze the app: the answer waits until it is gone.
+        for _ in 0..<100 { await Task.yield() }
+        #expect(allowed == nil)
+        gate.dismissed()
+        await asking.value
+        #expect(allowed == true)
         #expect(actions.hasAcceptedTerms)
         #expect(terms.hasAccepted(accountID: "fixture-viewer", version: ViewerTerms.currentVersion))
         #expect(await gate.allow(actions))
