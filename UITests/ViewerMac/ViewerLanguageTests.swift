@@ -103,11 +103,16 @@ final class ViewerLanguageTests: XCTestCase {
             StoreScreenshot.capture(
                 app, self, .init(language: language, theme: "dark", index: 2, name: "theme-and-language"), checksEdges: false)
             press(app, language == "ar" ? "language-en" : "language-ar")
+            // The open page and the one behind it turn over too.
+            StoreScreenshot.capture(
+                app, self, .init(language: language, theme: "dark", index: 3, name: "chosen"), checksEdges: false)
             press(app, "theme-language-done")
             XCTAssertTrue(part(app, "language-ar").waitForNonExistence(timeout: 10))
+            StoreScreenshot.capture(
+                app, self, .init(language: language, theme: "dark", index: 4, name: "account-after-choosing"), checksEdges: false)
             press(app, "account-done")
             StoreScreenshot.capture(
-                app, self, .init(language: language, theme: "dark", index: 3, name: "after-choosing"), checksEdges: false)
+                app, self, .init(language: language, theme: "dark", index: 5, name: "after-choosing"), checksEdges: false)
             app.terminate()
         }
     }
