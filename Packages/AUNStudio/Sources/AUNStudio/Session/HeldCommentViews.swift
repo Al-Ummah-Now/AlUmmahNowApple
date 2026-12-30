@@ -256,6 +256,7 @@ struct HeldCommentReportSheet: View {
                             Text(l10n("studio.held.reason.\(reason.rawValue)")).tag(Optional(reason))
                         }
                     }
+                    .accessibilityIdentifier("held-report-reason")
                     TextField(
                         l10n("studio.held.reportDetails"), text: $details,
                         prompt: fanousPrompt(l10n("studio.held.reportDetails")), axis: .vertical
@@ -286,6 +287,7 @@ struct HeldCommentReportSheet: View {
                     submit(reason, description.isEmpty ? nil : description)
                 }
                 .disabled(reason == nil || detailsTooLong)
+                .accessibilityIdentifier("held-report-send")
             }
         }
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
