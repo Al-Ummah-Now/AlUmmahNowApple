@@ -32,7 +32,7 @@
         }
 
         public var body: some View {
-            NavigationSplitView {
+            TurningSplitView {
                 List {
                     FanousSidebarRow(l10n("home.title"), icon: "house", selected: selection == "home") {
                         selection = "home"

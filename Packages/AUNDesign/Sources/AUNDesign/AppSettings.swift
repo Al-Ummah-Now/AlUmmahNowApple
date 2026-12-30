@@ -192,7 +192,7 @@ extension View {
             .environment(\.locale, settings.language.locale)
             .environment(\.layoutDirection, settings.language.isRTL ? .rightToLeft : .leftToRight)
             .modifier(ColorSchemeChoice(scheme: settings.themeChosen ? settings.theme.colorScheme : nil))
-            .modifier(UIKitDirection(language: settings.language))
+            .modifier(SystemDirection(language: settings.language))
             // `.never`, not `.hidden`: macOS keeps showing `.hidden` indicators when a mouse is connected.
             .scrollIndicators(AutomationScrollIndicators.hidden ? .never : .automatic)
     }
@@ -209,8 +209,8 @@ extension View {
     #endif
 }
 
-/// Keeps UIKit-presented chrome (menus) in the app language's direction, now and after a language change.
-private struct UIKitDirection: ViewModifier {
+/// Keeps what the system draws (menus, bars, the Mac window) in the app language's direction, also after a language change.
+private struct SystemDirection: ViewModifier {
     let language: AppLanguage
 
     func body(content: Content) -> some View {
@@ -218,6 +218,8 @@ private struct UIKitDirection: ViewModifier {
             content
                 .onAppear { UIKitLayoutDirection.match(language) }
                 .onChange(of: language) { _, now in UIKitLayoutDirection.match(now) }
+        #elseif os(macOS)
+            content.onChange(of: language) { _, now in AppKitLayoutDirection.turn(to: now) }
         #else
             content
         #endif

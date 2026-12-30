@@ -228,7 +228,7 @@ struct AdminShell: View {
     }
 
     var body: some View {
-        NavigationSplitView {
+        TurningSplitView {
             QueueColumn(model: queue, selection: $selection, session: session)
                 .toolbar { toolbar }
                 .onAppear { LaunchClock.mark("queue column appeared") }
