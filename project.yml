@@ -642,7 +642,7 @@ targets:
         excludes: [__Snapshots__]
       - UITests/Diagnostics
       - UITests/Shared
-    settings: {base: {GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: ViewerIOS, TARGETED_DEVICE_FAMILY: "1,2"}}
+    settings: {base: {GENERATE_INFOPLIST_FILE: YES, INFOPLIST_KEY_NSPrincipalClass: $(PRODUCT_MODULE_NAME).UprightStart, TEST_TARGET_NAME: ViewerIOS, TARGETED_DEVICE_FAMILY: "1,2"}}
     dependencies: [{target: ViewerIOS}]
   ViewerTVUITests:
     type: bundle.ui-testing
@@ -664,7 +664,7 @@ targets:
         excludes: [__Snapshots__]
       - UITests/Diagnostics
       - UITests/Shared
-    settings: {base: {GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: StudioIOS, TARGETED_DEVICE_FAMILY: "1,2"}}
+    settings: {base: {GENERATE_INFOPLIST_FILE: YES, INFOPLIST_KEY_NSPrincipalClass: $(PRODUCT_MODULE_NAME).UprightStart, TEST_TARGET_NAME: StudioIOS, TARGETED_DEVICE_FAMILY: "1,2"}}
     dependencies: [{target: StudioIOS}]
   StudioMacUITests:
     type: bundle.ui-testing
@@ -688,7 +688,8 @@ targets:
       - UITests/Diagnostics
       - UITests/Shared/StoreScreenshot.swift
       - UITests/Shared/FrameEdges.swift
-    settings: {base: {GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: AdminIOS, TARGETED_DEVICE_FAMILY: "1,2"}}
+      - UITests/Shared/UprightStart.swift
+    settings: {base: {GENERATE_INFOPLIST_FILE: YES, INFOPLIST_KEY_NSPrincipalClass: $(PRODUCT_MODULE_NAME).UprightStart, TEST_TARGET_NAME: AdminIOS, TARGETED_DEVICE_FAMILY: "1,2"}}
     dependencies: [{target: AdminIOS}]
   AdminMacUITests:
     type: bundle.ui-testing

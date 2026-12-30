@@ -244,9 +244,9 @@ jobs:
         run: scripts/ci.sh boot ${{ matrix.job }}
       - run: scripts/ci.sh ${{ matrix.job }}
         timeout-minutes: 135
-      # A missing reference is recorded on this simulator and the test fails, but the retry (-retry-tests-on-failure)
-      # then finds the new file and passes: the job went green and the recording was lost. Fail on any new or changed
-      # reference, so the upload below keeps it to commit.
+      # A missing reference is recorded on this simulator and the test fails, but the second run (ui_test in
+      # scripts/ci.sh) then finds the new file and passes: the job went green and the recording was lost. Fail on any
+      # new or changed reference, so the upload below keeps it to commit.
       - name: Snapshot references recorded in this run
         if: ${{ !cancelled() }}
         run: |
