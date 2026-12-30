@@ -141,33 +141,35 @@ final class StudioLanguageTests: XCTestCase {
         #endif
     }
 
-    #if os(macOS)
-        /// The whole window turned over: every part is where a fresh start in that language puts it, whether the language
-        /// was picked with Studio open or before signing in.
-        @MainActor
-        func testTheWindowIsAsAfterARestart() {
+    /// The whole window turned over: every part is where a fresh start in that language puts it, whether the language
+    /// was picked with Studio open or before signing in.
+    @MainActor
+    func testTheWindowIsAsAfterARestart() {
+        #if os(macOS)
             let parts = ["account-button", "section-home", "notifications-bell", "dashboard-counts"]
-            for (from, to) in [("en", "ar"), ("ar", "en")] {
-                var app = launch(to, signedIn: true)
-                let fresh = WindowPlaces(app, parts)
-                app.terminate()
+        #else
+            let parts = ["account-button", "notifications-bell", "dashboard-counts"]
+        #endif
+        for (from, to) in [("en", "ar"), ("ar", "en")] {
+            var app = launch(to, signedIn: true)
+            let fresh = WindowPlaces(app, parts)
+            app.terminate()
 
-                app = launch(from, signedIn: true)
-                openMenu(app)
-                choose(app, "identity-theme-language", fromTheEnd: 2)
-                press(app, "language-\(to)")
-                press(app, "theme-language-done")
-                fresh.check(app)
-                app.terminate()
+            app = launch(from, signedIn: true)
+            openMenu(app)
+            choose(app, "identity-theme-language", fromTheEnd: 2)
+            press(app, "language-\(to)")
+            press(app, "theme-language-done")
+            fresh.check(app)
+            app.terminate()
 
-                app = launch(from, signedIn: false)
-                press(app, "language-switch")
-                press(app, "sign-in")
-                fresh.check(app)
-                app.terminate()
-            }
+            app = launch(from, signedIn: false)
+            press(app, "language-switch")
+            press(app, "sign-in")
+            fresh.check(app)
+            app.terminate()
         }
-    #endif
+    }
 
     @MainActor
     func testReviewFrames() throws {

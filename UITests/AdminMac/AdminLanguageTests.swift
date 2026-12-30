@@ -58,24 +58,50 @@ final class AdminLanguageTests: XCTestCase {
         XCTAssertTrue(other.wait(for: \.label, toEqual: "العربية", timeout: 10), other.label)
     }
 
-    #if os(macOS)
-        /// Every part of the window is where a fresh start in the language picked before sign-in puts it.
-        @MainActor
-        func testTheWindowIsAsAfterARestart() {
-            for (from, to) in [("en", "ar"), ("ar", "en")] {
-                var app = launch(to)
-                press(app.buttons["sign-in"].firstMatch)
-                let fresh = WindowPlaces(app, ["account-menu", "queue-row-fx-risk"])
-                app.terminate()
+    /// Every part of the window is where a fresh start in the language picked before sign-in puts it.
+    @MainActor
+    func testTheWindowIsAsAfterARestart() {
+        for (from, to) in [("en", "ar"), ("ar", "en")] {
+            var app = launch(to)
+            press(app.buttons["sign-in"].firstMatch)
+            let fresh = WindowPlaces(app, ["account-menu", "queue-row-fx-risk"])
+            app.terminate()
 
-                app = launch(from)
-                press(languageSwitch(app))
-                press(app.buttons["sign-in"].firstMatch)
-                fresh.check(app)
-                app.terminate()
-            }
+            app = launch(from)
+            press(languageSwitch(app))
+            press(app.buttons["sign-in"].firstMatch)
+            fresh.check(app)
+            app.terminate()
+
+            // The same with Admin open.
+            app = launch(from)
+            press(app.buttons["sign-in"].firstMatch)
+            press(part(app, "account-menu"))
+            press(part(app, "language-\(to)"))
+            closeSettings(app)
+            fresh.check(app)
+            app.terminate()
         }
-    #endif
+    }
+
+    @MainActor
+    private func part(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        let part = app.descendants(matching: .any).matching(identifier: id).firstMatch
+        XCTAssertTrue(part.waitForExistence(timeout: 30), "\(id)\n\(app.debugDescription)")
+        return part
+    }
+
+    @MainActor
+    private func closeSettings(_ app: XCUIApplication) {
+        let choice = app.descendants(matching: .any).matching(identifier: "language-en").firstMatch
+        guard !choice.waitForNonExistence(timeout: 2) else { return }
+        #if os(macOS)
+            app.typeKey(.escape, modifierFlags: [])
+        #else
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        #endif
+        XCTAssertTrue(choice.waitForNonExistence(timeout: 10), app.debugDescription)
+    }
 
     @MainActor
     func testReviewFrames() throws {
@@ -94,6 +120,14 @@ final class AdminLanguageTests: XCTestCase {
             StoreScreenshot.capture(
                 app, self, .init(language: language, theme: "dark", index: 2, name: "after-switching"), checksEdges: false)
             app.terminate()
+
+            // The same page in a window that opened in this language, to compare with.
+            let fresh = launch(language)
+            press(fresh.buttons["sign-in"].firstMatch)
+            _ = part(fresh, "queue-row-fx-risk")
+            StoreScreenshot.capture(
+                fresh, self, .init(language: language, theme: "dark", index: 3, name: "fresh"), checksEdges: false)
+            fresh.terminate()
         }
     }
 }
