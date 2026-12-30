@@ -36,6 +36,22 @@
             #expect(defaults.string(forKey: "AppleShowScrollBars") == "Always")
         }
 
+        /// AppKit has settled the side for the whole process by the first page; the change itself has to move the bar.
+        @Test func aChangeOfLanguageMovesTheScrollBarOfAnOpenPage() throws {
+            let page = NSScrollView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
+            page.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 280, height: 900))
+            page.hasVerticalScroller = true
+            let bar = try #require(page.verticalScroller)
+            defer { AppKitLayoutDirection.turn(to: .en) }
+            for (language, isLeft) in [(AppLanguage.en, false), (.ar, true), (.en, false)] {
+                AppKitLayoutDirection.turn(to: language)
+                page.scrollerStyle = .legacy
+                page.tile()
+                #expect((bar.frame.midX < 150) == isLeft, "\(language): \(bar.frame)")
+                #expect((page.contentView.frame.minX > 0) == isLeft, "\(language): \(page.contentView.frame)")
+            }
+        }
+
         @Test func anAlwaysVisibleScrollBarChangesSidesWithItsRoom() throws {
             let page = NSScrollView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
             page.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 280, height: 900))
