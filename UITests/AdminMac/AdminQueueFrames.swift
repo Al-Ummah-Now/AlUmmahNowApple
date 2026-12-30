@@ -107,13 +107,15 @@ final class AdminQueueFrames: XCTestCase {
 
     @MainActor
     private func scrollDown(_ app: XCUIApplication) {
+        // Over the open item: beside the queue, which is at the right in Arabic.
+        let side = part(app, "approve").frame.midX > app.windows.firstMatch.frame.midX ? 0.7 : 0.3
         #if os(macOS)
-            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.6)).scroll(byDeltaX: 0, deltaY: -480)
+            app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: side, dy: 0.6)).scroll(byDeltaX: 0, deltaY: -480)
         #else
-            let from = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.7))
+            let from = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: side, dy: 0.7))
             from.press(
                 forDuration: 0.05,
-                thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.25)))
+                thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: side, dy: 0.25)))
         #endif
     }
 }

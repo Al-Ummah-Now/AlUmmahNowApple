@@ -11,19 +11,22 @@ struct QueueColumn: View {
     let session: AdminSession
     @State private var searchText = ""
     @State private var shownAfter: Double?
+    #if os(iOS)
+        @Environment(\.verticalSizeClass) private var height
+    #endif
     #if os(macOS)
         /// The Mac's list has a margin of its own: with it the cards start where the buttons above them do.
         private static let cardInset = FanousScale.spacingLg - 8
+        private static let searchPlacement = SearchFieldPlacement.automatic
     #else
+        /// In the header, as in Studio: at the bottom of an iPhone its light text stood on the light page.
+        private static let searchPlacement = SearchFieldPlacement.navigationBarDrawer(displayMode: .always)
         private static let cardInset = FanousScale.spacingLg
     #endif
 
     var body: some View {
         List(selection: $selection) {
             Group {
-                #if os(iOS)
-                    heading
-                #endif
                 if model.isOffline || session.isOffline { OfflineLine(lastUpdated: model.lastUpdated) }
                 // The strip says only "More" for these.
                 if ReviewTab.more.contains(model.tab) {
@@ -62,20 +65,26 @@ struct QueueColumn: View {
         .fanousListPage()
         // Over the list, not in it: a row asks what it contains while it updates, and the Mac app could hang there.
         .safeAreaInset(edge: .top, spacing: 0) {
-            QueueTabs(tab: $model.tab)
-                .padding(.horizontal, FanousScale.spacingLg).padding(.vertical, FanousScale.spacingSm)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background { FanousSurfaceKind(kind: .page, shape: .rect) }
+            VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
+                #if os(iOS)
+                    // An iPhone on its side has no room for it above the list.
+                    if height != .compact { heading }
+                #endif
+                QueueTabs(tab: $model.tab)
+            }
+            .padding(.horizontal, FanousScale.spacingLg).padding(.vertical, FanousScale.spacingSm)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { FanousSurfaceKind(kind: .page, shape: .rect) }
         }
         .navigationTitle(l10n("admin.name"))
         #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            // The name is the list's first line: the bar has no room for it beside four buttons.
+            // The name is above the lists: the bar has no room for it beside four buttons.
             .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
             .fanousSearchField()
             .fanousHeaderBar()
         #endif
-        .searchable(text: $searchText, prompt: Text(l10n("admin.queue.search")))
+        .searchable(text: $searchText, placement: Self.searchPlacement, prompt: Text(l10n("admin.queue.search")))
         .searchSuggestions {
             ForEach(model.suggestions(for: searchText), id: \.self) { suggestion in
                 Text(suggestion).searchCompletion(suggestion)
@@ -99,10 +108,13 @@ struct QueueColumn: View {
     #if os(iOS)
         private var heading: some View {
             HStack(spacing: FanousScale.spacingMd) {
-                FanousMotif(.loader).frame(width: 32, height: 32).accessibilityHidden(true)
-                Text(l10n("admin.name")).fanousFont(.headline).foregroundStyle(Fanous.textPrimary)
+                FanousMotif(.loader).frame(width: 28, height: 28).accessibilityHidden(true)
+                Text(l10n("admin.name")).fanousFont(.title).foregroundStyle(Fanous.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("queue-title")
             }
+            // It stays in place while the list scrolls: the largest sizes would leave no room for the list.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         }
     #endif
 

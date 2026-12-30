@@ -110,9 +110,7 @@ private struct QueueCard: ViewModifier {
                 if isPicked { RoundedRectangle(cornerRadius: theme.radius.lg).strokeBorder(Fanous.primary, lineWidth: 2) }
             }
             .contentShape(Rectangle())
-            #if os(macOS)
-                .background { QueueWithoutHighlight() }
-            #endif
+            .background { QueueWithoutHighlight() }
     }
 }
 
@@ -137,6 +135,36 @@ private struct QueueCard: ViewModifier {
                 if let table = above as? NSTableView, table.selectionHighlightStyle != .none {
                     table.selectionHighlightStyle = .none
                 }
+            }
+        }
+    }
+#else
+    /// The open card has its own ring; the system drew a second, square one around the whole row when the list has the
+    /// keyboard. The choice follows the arrow keys, so the card's ring shows where they are.
+    private struct QueueWithoutHighlight: UIViewRepresentable {
+        func makeUIView(context: Context) -> Finder {
+            let view = Finder()
+            view.isUserInteractionEnabled = false
+            return view
+        }
+
+        func updateUIView(_ view: Finder, context: Context) { view.apply() }
+
+        final class Finder: UIView {
+            override func didMoveToWindow() {
+                super.didMoveToWindow()
+                apply()
+            }
+
+            override func layoutSubviews() {
+                super.layoutSubviews()
+                apply()
+            }
+
+            func apply() {
+                var above = superview
+                while let view = above, !(view is UICollectionViewCell) { above = view.superview }
+                (above as? UICollectionViewCell)?.focusEffect = nil
             }
         }
     }
