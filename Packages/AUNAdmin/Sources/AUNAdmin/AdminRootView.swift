@@ -233,7 +233,8 @@ struct AdminShell: View {
                 .toolbar { toolbar }
                 .onAppear { LaunchClock.mark("queue column appeared") }
                 #if os(macOS)
-                    // The system's own width breaks a title's words in two.
+                    .toolbar(removing: .sidebarToggle)
+                    // The system's own width breaks a title's words in two. Last: a toolbar change after it undoes it.
                     .sidebarWidth(min: 280, ideal: 320)
                 #endif
         } detail: {
@@ -246,7 +247,12 @@ struct AdminShell: View {
                 }
             }
             #if os(macOS)
-                .toolbar { FanousWindowTitle(l10n("admin.name")) }
+                // The system's own bar was grey in a new window and clear after a change of language.
+                .fanousHeaderBar()
+                .toolbar {
+                    FanousSidebarToggle()
+                    FanousWindowTitle(l10n("admin.name"))
+                }
                 .fanousWindowTitleHidden()
             #endif
         }
@@ -278,26 +284,44 @@ struct AdminShell: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        #if os(macOS)
+            // No glass behind them, as the sidebar button: in light mode it was white circles on the dark header.
+            if #available(macOS 26, *) {
+                buttons.sharedBackgroundVisibility(.hidden)
+            } else {
+                buttons
+            }
+        #else
+            buttons
+        #endif
+    }
+
+    private var buttons: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
-            Button {
-                selection = queue.item(after: selection, step: -1)?.id ?? selection
-            } label: {
-                Label(l10n("admin.queue.previous"), systemImage: "chevron.up")
+            Group {
+                Button {
+                    selection = queue.item(after: selection, step: -1)?.id ?? selection
+                } label: {
+                    HeaderIcon(title: l10n("admin.queue.previous"), symbol: "chevron.up")
+                }
+                .keyboardShortcut(.upArrow, modifiers: [.command, .option])
+                Button {
+                    selection = queue.item(after: selection, step: 1)?.id ?? selection
+                } label: {
+                    HeaderIcon(title: l10n("admin.queue.next"), symbol: "chevron.down")
+                }
+                .keyboardShortcut(.downArrow, modifiers: [.command, .option])
+                Button {
+                    Task { await queue.load() }
+                } label: {
+                    HeaderIcon(title: l10n("admin.queue.refresh"), symbol: "arrow.clockwise")
+                }
+                .keyboardShortcut("r", modifiers: .command)
+                AccountMenu(session: session, capture: capture)
             }
-            .keyboardShortcut(.upArrow, modifiers: [.command, .option])
-            Button {
-                selection = queue.item(after: selection, step: 1)?.id ?? selection
-            } label: {
-                Label(l10n("admin.queue.next"), systemImage: "chevron.down")
-            }
-            .keyboardShortcut(.downArrow, modifiers: [.command, .option])
-            Button {
-                Task { await queue.load() }
-            } label: {
-                Label(l10n("admin.queue.refresh"), systemImage: "arrow.clockwise")
-            }
-            .keyboardShortcut("r", modifiers: .command)
-            AccountMenu(session: session, capture: capture)
+            #if os(macOS)
+                .buttonStyle(.plain)
+            #endif
         }
     }
 
@@ -313,6 +337,25 @@ struct AdminShell: View {
             if let tab = items.first(where: { $0.name == "tab" })?.value.flatMap(ReviewTab.init(rawValue:)) { queue.tab = tab }
             if let q = items.first(where: { $0.name == "q" })?.value { queue.search(q) }
         }
+    }
+}
+
+/// A button's icon in the window's header: in the header's own icon colour on the Mac.
+private struct HeaderIcon: View {
+    @Environment(\.fanous) private var theme
+    let title: String
+    let symbol: String
+
+    var body: some View {
+        #if os(macOS)
+            Label(title, systemImage: symbol).labelStyle(.iconOnly)
+                .foregroundStyle(Color(theme.parts.navIcon))
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+                .help(title)
+        #else
+            Label(title, systemImage: symbol)
+        #endif
     }
 }
 
@@ -437,6 +480,8 @@ struct AccountMenu: View {
             } label: {
                 accountLabel
             }
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
             .accessibilityIdentifier("account-menu")
             .sheet(isPresented: $showingSettings) {
                 DiagnosticsConsentSheet(telemetry: session.services.telemetry, identifier: "admin-diagnostics")
@@ -457,6 +502,6 @@ struct AccountMenu: View {
     }
 
     private var accountLabel: some View {
-        Label(l10n("admin.account"), systemImage: "person.crop.circle")
+        HeaderIcon(title: l10n("admin.account"), symbol: "person.crop.circle")
     }
 }
