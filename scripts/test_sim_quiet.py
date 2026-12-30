@@ -35,6 +35,8 @@ class QuietTests(unittest.TestCase):
             done = subprocess.run(["bash", "-c", script], cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
             calls = pathlib.Path(folder) / "calls"
             self.calls = calls.read_text() if calls.exists() else ""
+            looks = pathlib.Path(folder) / "n"
+            self.looks = int(looks.read_text()) - 1 if looks.exists() else 0
             self.assertEqual(done.returncode, 0, done.stderr)
             return done.stdout
 
@@ -57,10 +59,13 @@ class QuietTests(unittest.TestCase):
         self.assertRegex(out, r"^Load 420 before the tests, 9 after waiting \d+ s")
 
     def test_a_calm_mac_does_not_wait(self):
-        self.assertIn("Load 3 before the tests, 3 after waiting 0 s", self.run_function("calm", LOADS="3.1"))
+        # Counted in looks: the shell's whole seconds may tick over while nothing waits.
+        self.assertIn("Load 3 before the tests, 3 after waiting", self.run_function("calm", LOADS="3.1"))
+        self.assertEqual(self.looks, 1)
 
     def test_the_wait_has_a_limit(self):
-        self.assertIn("300 after waiting 2 s", self.run_function("calm", LOADS="300.0", AUN_CALM_LIMIT="2"))
+        out = self.run_function("calm", LOADS="300.0", AUN_CALM_LIMIT="2")
+        self.assertRegex(out, r"300 after waiting [23] s")
 
 
 if __name__ == "__main__":
