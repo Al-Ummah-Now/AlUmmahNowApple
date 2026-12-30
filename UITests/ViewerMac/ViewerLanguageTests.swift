@@ -90,7 +90,7 @@ final class ViewerLanguageTests: XCTestCase {
 
     /// The whole window turned over: every part is where a fresh start in that language puts it.
     @MainActor
-    func testTheWindowIsAsAfterARestart() {
+    func testTheWindowIsAsAfterARestart() throws {
         #if os(macOS)
             let parts = ["account-button", "settings-menu", "section-home", "home-hero"]
         #else
@@ -109,7 +109,14 @@ final class ViewerLanguageTests: XCTestCase {
             press(app, "account-button")
             press(app, "account-theme-language")
             press(app, "language-\(to)")
-            // A press while a sheet still moves away is lost, and the window's own buttons rest until it is gone.
+            #if os(macOS)
+                // On a small screen the end of the sheet was behind the Dock, and a press there opened another app.
+                let screen = try XCTUnwrap(NSScreen.screens.first)
+                XCTAssertTrue(part(app, "account-done").waitForExistence(timeout: 15))
+                let end = part(app, "account-done").frame.maxY
+                XCTAssertLessThan(end, screen.frame.height - screen.visibleFrame.minY, "the sheet's button is out of reach")
+            #endif
+            // The window's own buttons rest until the sheets are gone.
             for done in ["theme-language-done", "account-done"] {
                 press(app, done)
                 XCTAssertTrue(part(app, done).waitForNonExistence(timeout: 15), "\(done)\n\(app.debugDescription)")
