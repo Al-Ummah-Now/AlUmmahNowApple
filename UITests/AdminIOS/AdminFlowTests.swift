@@ -154,10 +154,7 @@ final class AdminFlowTests: AdminUITestCase {
         let send = app.buttons["sheet-send"]
         XCTAssertTrue(send.waitForExistence(timeout: 10))
         let reason = app.buttons["reason-spam_scam"]
-        scrollTo(reason, in: app)
-        // A row half behind the bar counts as on screen, but a tap on its centre lands on the bar.
-        for _ in 0..<4 where reason.frame.maxY > send.frame.minY { app.swipeUp(velocity: .slow) }
-        XCTAssertLessThanOrEqual(reason.frame.maxY, send.frame.minY, "the reason scrolls clear of the bar")
+        SheetEnd.bringClear(reason, in: app, below: app.staticTexts["decision-title"], above: send)
         reason.tap()
         XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         XCTAssertTrue(send.wait(for: \.isHittable, toEqual: true, timeout: 10))
@@ -227,7 +224,7 @@ final class AdminFlowTests: AdminUITestCase {
         XCTAssertTrue(send.waitForExistence(timeout: 10))
         XCTAssertFalse(send.isEnabled)
         let reason = app.buttons["reason-spam_scam"]
-        scrollTo(reason, in: app)
+        SheetEnd.bringClear(reason, in: app, below: app.staticTexts["decision-title"], above: send)
         reason.tap()
         XCTAssertTrue(send.isEnabled)
         send.tap()

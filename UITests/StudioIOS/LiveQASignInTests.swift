@@ -96,11 +96,7 @@ final class LiveQAUploadTests: StudioLiveQATestCase {
         app.segmentedControls["upload-visibility"].buttons["Private"].tap()
         assertPlaylistsLoad(app, language: "en")
         let send = app.buttons["upload-send"]
-        for _ in 0..<8 {
-            if send.isHittable { break }
-            app.swipeUp()
-        }
-        XCTAssertTrue(send.isHittable, "The upload button stayed out of reach after scrolling.")
+        SheetEnd.bringClear(send, in: app, above: app.buttons["tab-create"].firstMatch)
         XCTAssertTrue(send.isEnabled, "The upload button was disabled.")
         send.tap()
         let states = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'upload-state-'"))
