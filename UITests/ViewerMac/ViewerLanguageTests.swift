@@ -109,8 +109,11 @@ final class ViewerLanguageTests: XCTestCase {
             press(app, "account-button")
             press(app, "account-theme-language")
             press(app, "language-\(to)")
-            press(app, "theme-language-done")
-            press(app, "account-done")
+            // A press while a sheet still moves away is lost, and the window's own buttons rest until it is gone.
+            for done in ["theme-language-done", "account-done"] {
+                press(app, done)
+                XCTAssertTrue(part(app, done).waitForNonExistence(timeout: 15), "\(done)\n\(app.debugDescription)")
+            }
             fresh.check(app)
             #if os(macOS)
                 // The first button stands beside the window's own three, not under them.
