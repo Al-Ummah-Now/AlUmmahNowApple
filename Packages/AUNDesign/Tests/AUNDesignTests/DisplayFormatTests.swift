@@ -270,9 +270,14 @@ import Testing
         #expect(!line.contains("•"))
         #expect(Self.visible(line) == "\u{200F}عام، ١٫٥ ألف مشاهدة")
         #expect(line.hasPrefix("\u{200F}"))
+        #if os(macOS)
+            let start = "\u{200E}"
+        #else
+            let start = ""
+        #endif
         #expect(
             DisplayFormat.meta(["Al Ummah Now", "1.2K views"], .en)
-                == "\u{200E}\u{2068}Al Ummah Now\u{2069} · \u{2068}1.2K views\u{2069}"
+                == start + "\u{2068}Al Ummah Now\u{2069} · \u{2068}1.2K views\u{2069}"
         )
         let lifetime = L10n(.ar)("studio.analytics.lifetime", "١", "٢", "٣")
         #expect(!lifetime.contains("·") && !lifetime.contains("•"))
