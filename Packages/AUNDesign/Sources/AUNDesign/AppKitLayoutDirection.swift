@@ -78,20 +78,13 @@
             }
             await settle()
             for (window, look) in zip(windows, looks) { (window.toolbarStyle, window.titleVisibility) = look }
-            // The room kept for the traffic lights stays on their old side until they are away for a moment.
-            let lights = windows.flatMap { window in
-                [.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
-            }
-            .filter { !$0.isHidden }
-            for light in lights { light.isHidden = true }
-            await settle()
-            for light in lights { light.isHidden = false }
             // The buttons above the sidebar change sides only when the title bar is built anew, which the content's share of
             // it brings about.
             for window in windows {
                 window.styleMask.formSymmetricDifference(.fullSizeContentView)
                 window.styleMask.formSymmetricDifference(.fullSizeContentView)
             }
+            TitlebarRoom.match(isTurned: turned != nil && (turned == .rightToLeft) != startedRightToLeft)
         }
 
         @MainActor private static func useScrollBars(in view: NSView) {
