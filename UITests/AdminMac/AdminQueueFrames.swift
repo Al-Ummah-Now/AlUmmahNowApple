@@ -30,6 +30,8 @@ final class AdminQueueFrames: XCTestCase {
             return app
         }
 
+        // Over the open item: beside the queue, which is at the right in Arabic.
+        let side = language == "ar" ? 0.3 : 0.7
         var app = launch()
         _ = part(app, "queue-row-fx-risk")
         #if os(macOS)
@@ -53,9 +55,9 @@ final class AdminQueueFrames: XCTestCase {
         press(app, "queue-row-fx-risk")
         _ = part(app, "approve")
         keep(app, 4, "review")
-        scrollDown(app)
+        scrollDown(app, side)
         keep(app, 5, "review-lower")
-        for _ in 0..<4 { scrollDown(app) }
+        for _ in 0..<4 { scrollDown(app, side) }
         keep(app, 6, "review-end")
         press(app, "reject")
         _ = part(app, "sheet-send")
@@ -109,9 +111,7 @@ final class AdminQueueFrames: XCTestCase {
     }
 
     @MainActor
-    private func scrollDown(_ app: XCUIApplication) {
-        // Over the open item: beside the queue, which is at the right in Arabic.
-        let side = part(app, "approve").frame.midX > app.windows.firstMatch.frame.midX ? 0.7 : 0.3
+    private func scrollDown(_ app: XCUIApplication, _ side: Double) {
         #if os(macOS)
             app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: side, dy: 0.6)).scroll(byDeltaX: 0, deltaY: -480)
         #else
