@@ -379,7 +379,7 @@
                 return
             } catch {
                 guard !Task.isCancelled else { return }
-                AUNLog.studio.info("Editor titles use the default colours; the brand kit did not load: \(error)")
+                AUNLog.studio.info("Editor titles use the default colors; the brand kit did not load: \(error)")
                 model.brand = TitleBrand()
             }
         }

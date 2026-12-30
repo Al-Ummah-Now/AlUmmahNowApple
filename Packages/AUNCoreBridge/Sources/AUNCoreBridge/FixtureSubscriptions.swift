@@ -45,7 +45,7 @@ actor FixtureSubscriptions {
                 subscribers: 1_350_000),
             channel("night-sky", "Night Sky", "سماء الليل", hours: 400, subscribers: 2_760),
             channel("book-corner", "Book Corner", "ركن الكتاب", hours: 720, subscribers: 410),
-            channel("neighbourhood", "Neighbourhood News", "أخبار الحي", hours: 1_500, subscribers: 11),
+            channel("neighbourhood", "Neighborhood News", "أخبار الحي", hours: 1_500, subscribers: 11),
             channel("new-page", "New Page", "صفحة جديدة", hours: nil),
         ]
             + topics.enumerated().map { index, topic in
