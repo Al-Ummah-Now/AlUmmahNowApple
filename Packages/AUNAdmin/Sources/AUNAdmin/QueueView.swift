@@ -14,16 +14,23 @@ struct QueueColumn: View {
 
     var body: some View {
         List(selection: $selection) {
-            Section {
-                QueueTabs(tab: $model.tab)
+            Group {
+                #if os(iOS)
+                    heading
+                #endif
                 if model.isOffline || session.isOffline { OfflineLine(lastUpdated: model.lastUpdated) }
-            }
-            Section {
+                // The strip says only "More" for these.
+                if ReviewTab.more.contains(model.tab) {
+                    Text(l10n(model.tab.titleKey)).fanousFont(.label).fontWeight(.semibold)
+                        .foregroundStyle(Fanous.textPrimary).accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("queue-list-name")
+                }
                 if model.items.isEmpty {
                     emptyState
                 } else {
                     ForEach(model.items) { item in
                         QueueRow(item: item, tab: model.tab, me: session.profile?.userID)
+                            .queueCard(isPicked: item.id == selection)
                             .tag(item.id)
                             .onAppear { if shownAfter == nil { shownAfter = LaunchClock.queueShown() } }
                             .swipeActions(edge: .trailing) {
@@ -40,15 +47,28 @@ struct QueueColumn: View {
                     }
                     MoreRows(model: model)
                 }
-            } header: {
-                // The strip says only "More" for these.
-                if ReviewTab.more.contains(model.tab) {
-                    Text(l10n(model.tab.titleKey)).fanousSectionText().accessibilityIdentifier("queue-list-name")
-                }
             }
+            .listRowInsets(EdgeInsets(top: 6, leading: FanousScale.spacingLg, bottom: 6, trailing: FanousScale.spacingLg))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
         }
-        .listStyle(.sidebar)
+        .listStyle(.plain)
+        .fanousListPage()
+        // Over the list, not in it: a row asks what it contains while it updates, and the Mac app could hang there.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            QueueTabs(tab: $model.tab)
+                .padding(.horizontal, FanousScale.spacingLg).padding(.vertical, FanousScale.spacingSm)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background { FanousSurfaceKind(kind: .page, shape: .rect) }
+        }
         .navigationTitle(l10n("admin.name"))
+        #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            // The name is the list's first line: the bar has no room for it beside four buttons.
+            .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
+            .fanousSearchField()
+            .fanousHeaderBar()
+        #endif
         .searchable(text: $searchText, prompt: Text(l10n("admin.queue.search")))
         .searchSuggestions {
             ForEach(model.suggestions(for: searchText), id: \.self) { suggestion in
@@ -70,19 +90,36 @@ struct QueueColumn: View {
         }
     }
 
+    #if os(iOS)
+        private var heading: some View {
+            HStack(spacing: FanousScale.spacingMd) {
+                FanousMotif(.loader).frame(width: 32, height: 32).accessibilityHidden(true)
+                Text(l10n("admin.name")).fanousFont(.headline).foregroundStyle(Fanous.textPrimary)
+                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("queue-title")
+            }
+        }
+    #endif
+
     @ViewBuilder private var emptyState: some View {
         if model.isLoading {
-            ProgressView().frame(maxWidth: .infinity)
+            LoadingCard()
         } else if model.failed {
             VStack(spacing: FanousScale.spacingSm) {
                 Text(l10n("admin.queue.failed")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
                 Button(l10n("common.retry")) { Task { await model.load() } }.buttonStyle(FanousButtonStyle(.secondary))
             }
-            .frame(maxWidth: .infinity)
+            .padding(FanousScale.spacingXl).frame(maxWidth: .infinity)
+            .fanousMaterial(.card) { .rounded($0.lg) }
         } else {
-            Text(l10n(model.query.isEmpty ? model.tab.emptyKey : "admin.queue.noMatches"))
-                .fanousFont(.body).foregroundStyle(Fanous.textSecondary)
-                .accessibilityIdentifier("queue-empty")
+            VStack(spacing: FanousScale.spacingMd) {
+                Image(systemName: model.query.isEmpty ? "checkmark.seal" : "magnifyingglass").font(.system(size: 30))
+                    .foregroundStyle(Fanous.accent).accessibilityHidden(true)
+                Text(l10n(model.query.isEmpty ? model.tab.emptyKey : "admin.queue.noMatches"))
+                    .fanousFont(.body).foregroundStyle(Fanous.textSecondary).multilineTextAlignment(.center)
+                    .accessibilityIdentifier("queue-empty")
+            }
+            .padding(FanousScale.spacingXl).frame(maxWidth: .infinity)
+            .fanousMaterial(.card) { .rounded($0.lg) }
         }
     }
 
@@ -112,123 +149,6 @@ extension ReviewTab {
         }
     }
 }
-
-/// The lists in one row. Where the four do not fit, those that need nobody are behind "More".
-private struct QueueTabs: View {
-    @Environment(\.l10n) private var l10n
-    @Binding var tab: ReviewTab
-
-    var body: some View {
-        #if os(macOS)
-            // One layout: in a ViewThatFits the app stood still for good when another list was chosen.
-            withMore
-        #else
-            ViewThatFits(in: .horizontal) {
-                segments(ReviewTab.main + ReviewTab.more).fixedSize()
-                withMore
-            }
-        #endif
-    }
-
-    private var withMore: some View {
-        HStack(spacing: FanousScale.spacingSm) {
-            segments(ReviewTab.main)
-            more
-        }
-    }
-
-    private func segments(_ tabs: [ReviewTab]) -> some View {
-        #if os(macOS)
-            // Made anew in another language: its accessibility is never set while the row updates.
-            QueueSegments(name: l10n("admin.queue.tabs"), titles: tabs.map { l10n($0.titleKey) }, tabs: tabs, tab: $tab)
-                .id(l10n.language)
-        #else
-            Picker(l10n("admin.queue.tabs"), selection: $tab) {
-                ForEach(tabs, id: \.self) { Text(l10n($0.titleKey)).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .accessibilityIdentifier("queue-tabs")
-        #endif
-    }
-
-    private var more: some View {
-        let isChosen = ReviewTab.more.contains(tab)
-        return Menu {
-            ForEach(ReviewTab.more, id: \.self) { option in
-                Button {
-                    tab = option
-                } label: {
-                    if tab == option {
-                        Label(l10n(option.titleKey), systemImage: "checkmark")
-                    } else {
-                        Text(l10n(option.titleKey))
-                    }
-                }
-                .accessibilityAddTraits(tab == option ? .isSelected : [])
-                .accessibilityIdentifier("queue-list-\(option.rawValue)")
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Text(l10n("admin.more"))
-                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true)
-            }
-            .fanousFont(.label).fontWeight(isChosen ? .semibold : .regular)
-            .foregroundStyle(isChosen ? AnyShapeStyle(Fanous.accent) : AnyShapeStyle(Fanous.textPrimary))
-            .frame(minHeight: 32).contentShape(Rectangle())
-        }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-        .accessibilityValue(isChosen ? l10n(tab.titleKey) : "")
-        .accessibilityIdentifier("queue-more-lists")
-    }
-}
-
-#if os(macOS)
-    /// The tabs as the system draws them. SwiftUI's own segmented picker sets its accessibility on every update; in a
-    /// list row that asks the row what it contains while the row is updating, and the app could hang there.
-    private struct QueueSegments: NSViewRepresentable {
-        let name: String
-        let titles: [String]
-        let tabs: [ReviewTab]
-        @Binding var tab: ReviewTab
-
-        @MainActor
-        final class Coordinator: NSObject {
-            var choose: (Int) -> Void = { _ in }
-
-            @objc func changed(_ sender: NSSegmentedControl) { choose(sender.selectedSegment) }
-        }
-
-        func makeCoordinator() -> Coordinator { Coordinator() }
-
-        func makeNSView(context: Context) -> NSSegmentedControl {
-            let control = NSSegmentedControl(
-                labels: titles, trackingMode: .selectOne, target: context.coordinator,
-                action: #selector(Coordinator.changed))
-            control.segmentDistribution = .fit
-            control.setAccessibilityLabel(name)
-            control.setAccessibilityIdentifier("queue-tabs")
-            return control
-        }
-
-        func updateNSView(_ control: NSSegmentedControl, context: Context) {
-            context.coordinator.choose = { index in
-                if tabs.indices.contains(index) { tab = tabs[index] }
-            }
-            // None where the chosen list is behind "More".
-            let chosen = tabs.firstIndex(of: tab) ?? -1
-            if control.selectedSegment != chosen { control.selectedSegment = chosen }
-            // The app's tint reaches only SwiftUI's own controls.
-            let tint = NSColor(Color(context.environment.fanous.colors.link))
-            if control.selectedSegmentBezelColor != tint { control.selectedSegmentBezelColor = tint }
-        }
-
-        /// As wide as its words, whichever list is chosen.
-        func sizeThatFits(_ proposal: ProposedViewSize, nsView control: NSSegmentedControl, context: Context) -> CGSize? {
-            control.intrinsicContentSize
-        }
-    }
-#endif
 
 /// The way to the next page, where the server has one.
 struct MoreRows: View {

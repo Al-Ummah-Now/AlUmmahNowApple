@@ -196,7 +196,7 @@ struct ReviewScreen: View {
 
     @ViewBuilder private func metadata(_ detail: ReviewDetail) -> some View {
         if let subject = detail.subject {
-            Section {
+            BoardCard(title: l10n("admin.review.metadata"), icon: "text.alignleft") {
                 VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
                     Text(subject.description.isEmpty ? l10n("admin.review.noDescription") : subject.description)
                         .fanousFont(.body).foregroundStyle(Fanous.textSecondary)
@@ -209,14 +209,12 @@ struct ReviewScreen: View {
                             .foregroundStyle(Fanous.textMuted)
                     }
                 }
-            } header: {
-                sectionTitle("admin.review.metadata")
             }
         }
     }
 
     @ViewBuilder private func history(_ detail: ReviewDetail) -> some View {
-        Section {
+        BoardCard(title: l10n("admin.review.history"), icon: "clock.arrow.circlepath") {
             if detail.history.isEmpty {
                 Text(l10n("admin.review.noHistory")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
             }
@@ -230,13 +228,7 @@ struct ReviewScreen: View {
                 }
                 .fanousFont(.caption).foregroundStyle(Fanous.textSecondary)
             }
-        } header: {
-            sectionTitle("admin.review.history")
         }
-    }
-
-    private func sectionTitle(_ key: String) -> some View {
-        Text(l10n(key)).fanousFont(.label).foregroundStyle(Fanous.textPrimary).accessibilityAddTraits(.isHeader)
     }
 
     private func load(_ stream: ReviewStream?, at start: Double? = nil) {

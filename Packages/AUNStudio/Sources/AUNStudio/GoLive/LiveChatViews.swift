@@ -89,7 +89,7 @@ struct LiveChatPanel: View {
             .fanousFieldAlignment()
             .submitLabel(.send)
             .onSubmit(send)
-            .liveField()
+            .fanousFieldBox()
             .accessibilityIdentifier("live-chat-field")
             Button(action: send) {
                 Image(systemName: "paperplane").flipsForRightToLeftLayoutDirection(true)

@@ -96,7 +96,9 @@
                     text: $gate.displayName,
                     prompt: fanousPrompt(l10n("profile.create.displayNamePlaceholder"))
                 )
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.plain)
+                .fanousFieldFont(.body)
+                .foregroundStyle(Fanous.part(\.formInputText))
                 .fanousFieldAlignment()
                 #if os(iOS)
                     .textContentType(.name)
@@ -105,6 +107,7 @@
                 .focused($nameFocused)
                 .disabled(gate.isSubmitting)
                 .onSubmit { submit() }
+                .fanousFieldBox()
                 .accessibilityLabel(label)
                 .accessibilityIdentifier("create-profile-display-name")
                 Text(l10n("profile.create.displayNameHint"))

@@ -212,7 +212,7 @@ struct LiveMenuField<Content: View>: View {
                     Image(systemName: "chevron.down").font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Fanous.part(\.formInputText))
                 }
-                .liveField()
+                .fanousFieldBox()
             }
             .menuStyle(.button)
             .buttonStyle(.plain)
@@ -220,26 +220,6 @@ struct LiveMenuField<Content: View>: View {
             .accessibilityValue(value)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-extension View {
-    /// The box of a form field.
-    func liveField() -> some View { modifier(LiveFieldBox()) }
-}
-
-private struct LiveFieldBox: ViewModifier {
-    @Environment(\.fanous) private var theme
-
-    func body(content: Content) -> some View {
-        let shape = FanousShape.rounded(theme.radius.lg)
-        content
-            .padding(.horizontal, FanousScale.spacingMd)
-            .padding(.vertical, FanousScale.spacingSm)
-            .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
-            .background(Fanous.part(\.formInputBg), in: shape)
-            .overlay { shape.strokeBorder(Fanous.part(\.formInputBorder), lineWidth: 1) }
-            .contentShape(shape)
     }
 }
 
@@ -256,7 +236,7 @@ struct LiveTitleField: View {
                 .fanousFieldFont(.body).foregroundStyle(Fanous.part(\.formInputText))
                 .fanousFieldAlignment()
                 .submitLabel(.done)
-                .liveField()
+                .fanousFieldBox()
                 .accessibilityIdentifier("live-title")
                 .onChange(of: model.draft.title) { _, _ in model.titleChanged() }
             if model.isTitleMissing {

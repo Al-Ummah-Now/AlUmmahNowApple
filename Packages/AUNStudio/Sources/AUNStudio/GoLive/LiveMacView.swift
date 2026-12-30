@@ -326,7 +326,7 @@
                         .lineLimit(3...6)
                         .fanousFieldFont(.body, severalLines: true).foregroundStyle(Fanous.part(\.formInputText))
                         .fanousFieldAlignment()
-                        .liveField()
+                        .fanousFieldBox()
                         .accessibilityIdentifier("live-description")
                     }
                     LiveTagsField(model: model)

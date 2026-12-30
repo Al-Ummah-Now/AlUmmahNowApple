@@ -392,10 +392,12 @@ struct ChannelGate<Content: View>: View {
                         }
                         .accessibilityIdentifier("section-\(item.rawValue)")
                     }
+                    .scrollContentBackground(.hidden)
                     // A list that fits never scrolls, so no section slides under the card.
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollEdgeEffectHiddenIfAvailable()
                 }
+                .background { Color.clear.fanousMaterial(.rail).ignoresSafeArea(edges: .bottom) }
                 .toolbar(removing: .sidebarToggle)
                 // Wide enough for the longest section and the channel name, so none is cut short.
                 .sidebarWidth(min: 240, ideal: 240)

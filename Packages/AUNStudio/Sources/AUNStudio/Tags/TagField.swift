@@ -38,7 +38,7 @@ struct TagField: View {
             Text(label).fanousFont(.caption).foregroundStyle(Fanous.textSecondary).accessibilityHidden(true)
             switch look {
             case .row: box
-            case .boxed: box.liveField()
+            case .boxed: box.fanousFieldBox()
             }
             ForEach(TagFieldText.messages(model.problems, l10n), id: \.self) { message in
                 Text(message).fanousFont(.caption).foregroundStyle(Fanous.errorText)
