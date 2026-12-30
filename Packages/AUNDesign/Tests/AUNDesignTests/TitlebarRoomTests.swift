@@ -27,7 +27,7 @@
             let widths = added.map(\.view.frame.width).sorted()
             let last = try #require(widths.last)
             #expect(last > 50, "the lights and a space")
-            #expect(widths.first == -last)
+            #expect(widths == [-last, last], "as much away as there is added: \(added.map(\.view.frame))")
 
             TitlebarRoom.match(isTurned: false)
             TitlebarRoom.match(window)
