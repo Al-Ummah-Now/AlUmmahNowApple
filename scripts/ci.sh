@@ -115,9 +115,9 @@ watched_xcodebuild() { # log xcodebuild-args... ; returns xcodebuild's status, 1
 # A CI job tests a prebuilt plan (AUN_TEST_XCTESTRUN) and also gives a test that failed one more run, in a fresh process on
 # the rebooted simulator: a launch or a UI query can time out on a slow runner. xcodebuild's own -retry-tests-on-failure
 # ran every test a second time for one that failed, half an hour on the iPad (2026-12-29, run 52617087404). A test that
-# fails twice keeps the job red.
+# fails twice keeps the job red, and so does a run that failed with every test passed.
 ui_test() { # udid xcodebuild-command-and-args... (RESULT_BUNDLE: the -resultBundlePath in them, if any)
-  local udid=$1 status=0 stalled=() skips=() name
+  local udid=$1 status=0 first stalled=() skips=() name
   shift
   local log
   log=$(mktemp -t aun-ui-test)
@@ -136,11 +136,16 @@ ui_test() { # udid xcodebuild-command-and-args... (RESULT_BUNDLE: the -resultBun
   bounded 600 xcrun simctl bootstatus "$udid" -b >/dev/null || true
   while IFS= read -r name; do [[ -n "$name" ]] && skips+=("-skip-testing:$name"); done \
     < <(python3 -B scripts/sim_stall.py passed "$log")
+  first=$status
   status=0
   # xcodebuild refuses a result bundle path that exists; keep the first run's bundle (uploaded on failure) beside it.
   if [[ -n "${RESULT_BUNDLE:-}" && -e "$RESULT_BUNDLE" ]]; then mv "$RESULT_BUNDLE" "${RESULT_BUNDLE%.xcresult}-first.xcresult"; fi
   watched_xcodebuild "$log.retry" "$@" ${skips[@]+"${skips[@]}"} || status=$?
-  return "$status"
+  ((status == 0)) || return "$status"
+  # Green only when the second run made up for the first: with every test passed there is nothing left to run.
+  python3 -B scripts/sim_stall.py explained "$log" "$log.retry" && return 0
+  echo "::error::The first run failed ($first) and the second did not make up for it"
+  return "$first"
 }
 
 # CI provides an already built test plan. Keep the workspace entry point for local runs.
