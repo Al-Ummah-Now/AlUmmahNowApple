@@ -66,6 +66,27 @@ final class ViewerLanguageTests: XCTestCase {
         XCTAssertTrue(part(app, "theme-light").wait(for: \.label, toEqual: "Light", timeout: 10))
     }
 
+    #if os(macOS)
+        /// The whole window turned over: every part is where a fresh start in that language puts it.
+        @MainActor
+        func testTheWindowIsAsAfterARestart() {
+            for (from, to) in [("en", "ar"), ("ar", "en")] {
+                var app = launch(to, signedIn: true)
+                let fresh = WindowPlaces(app, ["account-button", "settings-menu", "section-home", "home-hero"])
+                app.terminate()
+
+                app = launch(from, signedIn: true)
+                press(app, "account-button")
+                press(app, "account-theme-language")
+                press(app, "language-\(to)")
+                press(app, "theme-language-done")
+                press(app, "account-done")
+                fresh.check(app)
+                app.terminate()
+            }
+        }
+    #endif
+
     @MainActor
     func testReviewFrames() throws {
         guard ProcessInfo.processInfo.environment["AUN_FRAME_THEMES"] != nil else {

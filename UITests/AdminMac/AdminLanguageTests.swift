@@ -56,6 +56,25 @@ final class AdminLanguageTests: XCTestCase {
         XCTAssertTrue(other.wait(for: \.label, toEqual: "العربية", timeout: 10), other.label)
     }
 
+    #if os(macOS)
+        /// Every part of the window is where a fresh start in the language picked before sign-in puts it.
+        @MainActor
+        func testTheWindowIsAsAfterARestart() {
+            for (from, to) in [("en", "ar"), ("ar", "en")] {
+                var app = launch(to)
+                press(app.buttons["sign-in"].firstMatch)
+                let fresh = WindowPlaces(app, ["account-menu", "queue-row-fx-risk"])
+                app.terminate()
+
+                app = launch(from)
+                press(languageSwitch(app))
+                press(app.buttons["sign-in"].firstMatch)
+                fresh.check(app)
+                app.terminate()
+            }
+        }
+    #endif
+
     @MainActor
     func testReviewFrames() throws {
         guard ProcessInfo.processInfo.environment["AUN_FRAME_THEMES"] != nil else {
@@ -66,6 +85,12 @@ final class AdminLanguageTests: XCTestCase {
             _ = languageSwitch(app)
             StoreScreenshot.capture(
                 app, self, .init(language: language, theme: "dark", index: 1, name: "sign-in"), checksEdges: false)
+            press(languageSwitch(app))
+            press(app.buttons["sign-in"].firstMatch)
+            let queue = app.descendants(matching: .any).matching(identifier: "queue-row-fx-risk").firstMatch
+            XCTAssertTrue(queue.waitForExistence(timeout: 30), app.debugDescription)
+            StoreScreenshot.capture(
+                app, self, .init(language: language, theme: "dark", index: 2, name: "after-switching"), checksEdges: false)
             app.terminate()
         }
     }

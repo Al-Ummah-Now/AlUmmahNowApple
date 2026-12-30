@@ -23,23 +23,42 @@
 
         /// What AppKit answers since the language changed; it cannot be told, only answered for.
         @MainActor private static var turned: NSUserInterfaceLayoutDirection?
+        /// The language changed since launch.
+        @MainActor static var hasTurned: Bool { turned != nil }
+        @MainActor private(set) static var startedRightToLeft = false
+        /// AppKit's first direction again for a moment, for a new split view in an app that started right to left.
+        @MainActor static var isBackAtStart = false
+        @MainActor private static var answer: NSUserInterfaceLayoutDirection {
+            isBackAtStart && startedRightToLeft ? .rightToLeft : turned ?? .leftToRight
+        }
+        @MainActor private static var laysOutToolbars = false
 
         /// The app, its windows' title bars and new scroll views take the new direction. Nothing happens before the first
         /// change: at launch the direction is AppKit's own.
         @MainActor static func turn(to language: AppLanguage) {
-            if turned == nil { answerForAppKit() }
+            if turned == nil {
+                startedRightToLeft = NSApp?.userInterfaceLayoutDirection == .rightToLeft
+                answerForAppKit()
+            }
             turned = language.isRTL ? .rightToLeft : .leftToRight
             guard language.isRTL else { return }
             // As `match` does at launch: scroll bars without a width of their own.
             for window in NSApp?.windows ?? [] { window.contentView.map(useOverlayScrollBars) }
         }
 
+        /// The time AppKit needs to lay the window out before the next step.
+        @MainActor static func settle() async { try? await Task.sleep(for: .milliseconds(100)) }
+
         /// The header's buttons take their new places only when the toolbar is laid out anew.
         @MainActor static func layOutToolbars() async {
+            // Several windows turn together; the first one's call does it for all.
+            guard !laysOutToolbars else { return }
+            laysOutToolbars = true
+            defer { laysOutToolbars = false }
             let windows = NSApp.windows.filter { $0.isVisible && $0.toolbar != nil }
             let styles = windows.map(\.toolbarStyle)
             for window in windows { window.toolbarStyle = .expanded }
-            try? await Task.sleep(for: .milliseconds(100))
+            await settle()
             for (window, style) in zip(windows, styles) { window.toolbarStyle = style }
             // The room kept for the traffic lights stays on their old side until they are away for a moment.
             let lights = windows.flatMap { window in
@@ -47,7 +66,7 @@
             }
             .filter { !$0.isHidden }
             for light in lights { light.isHidden = true }
-            try? await Task.sleep(for: .milliseconds(100))
+            await settle()
             for light in lights { light.isHidden = false }
         }
 
@@ -58,7 +77,7 @@
 
         @MainActor private static func answerForAppKit() {
             let direction: @convention(block) (AnyObject) -> Int = { _ in
-                MainActor.assumeIsolated { turned ?? .leftToRight }.rawValue
+                MainActor.assumeIsolated { answer }.rawValue
             }
             for (type, getter) in [
                 (NSApplication.self as AnyClass, #selector(getter: NSApplication.userInterfaceLayoutDirection)),
@@ -69,7 +88,7 @@
             }
             let own = NSScroller.preferredScrollerStyle.rawValue
             let style: @convention(block) (AnyObject) -> Int = { _ in
-                MainActor.assumeIsolated { turned == .rightToLeft ? NSScroller.Style.overlay.rawValue : own }
+                MainActor.assumeIsolated { answer == .rightToLeft ? NSScroller.Style.overlay.rawValue : own }
             }
             guard let method = class_getClassMethod(NSScroller.self, #selector(getter: NSScroller.preferredScrollerStyle))
             else { return }
