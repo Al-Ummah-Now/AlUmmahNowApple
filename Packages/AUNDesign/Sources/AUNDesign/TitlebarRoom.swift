@@ -27,9 +27,8 @@
 
         private static func watch(_ name: Notification.Name, _ act: @escaping @MainActor (NSWindow) -> Void) {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { note in
-                MainActor.assumeIsolated {
-                    if let window = note.object as? NSWindow { act(window) }
-                }
+                guard let window = note.object as? NSWindow else { return }
+                MainActor.assumeIsolated { act(window) }
             }
         }
 
