@@ -21,7 +21,7 @@ final class AdminSheetEndTests: AdminUITestCase {
             XCTAssertFalse(app.buttons["sheet-send"].isEnabled, "a reason comes first")
             SheetEnd.keep(self, "reject-\(language)-dark")
             let reason = app.buttons["reason-spam_scam"]
-            for _ in 0..<8 where !(reason.exists && reason.isHittable) { app.swipeUp(velocity: .slow) }
+            SheetEnd.bringClear(reason, in: app, below: app.staticTexts["decision-title"], above: app.buttons["sheet-send"])
             reason.tap()
             let text = app.textViews["decision-note"].firstMatch
             let note = text.exists ? text : app.textFields["decision-note"].firstMatch
