@@ -127,20 +127,16 @@ struct RejectSheet: View {
             #else
                 .navigationTitle(title)
             #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(l10n("common.cancel")) { dismiss() }.accessibilityIdentifier("sheet-cancel")
+            .sheetActions(cancelIdentifier: "sheet-cancel") {
+                Button(l10n("admin.sheet.send")) {
+                    dismiss()
+                    submit(reason, note)
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(l10n("admin.sheet.send")) {
-                        dismiss()
-                        submit(reason, note)
-                    }
-                    .disabled(reason == nil)
-                    .accessibilityIdentifier("sheet-send")
-                }
+                .disabled(reason == nil)
+                .accessibilityIdentifier("sheet-send")
             }
         }
+        .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         .frame(minWidth: 360, minHeight: 420)
     }
 

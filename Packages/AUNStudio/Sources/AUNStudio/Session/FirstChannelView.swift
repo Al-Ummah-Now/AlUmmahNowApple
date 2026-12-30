@@ -10,8 +10,10 @@ struct FirstChannelView: View {
         GeometryReader { bounds in
             ScrollView {
                 VStack(spacing: FanousScale.spacingLg) {
+                    // Creating a channel ends the page.
+                    if asksName { invitations }
                     page
-                    FirstInvitations(session: session).frame(maxWidth: 520)
+                    if !asksName { invitations }
                 }
                 .padding(FanousScale.spacingLg)
                 .frame(maxWidth: .infinity, minHeight: bounds.size.height)
@@ -20,6 +22,12 @@ struct FirstChannelView: View {
         }
         .fanousPage()
     }
+
+    private var asksName: Bool {
+        session.channelsState == .loaded && session.firstChannel?.step == .form
+    }
+
+    private var invitations: some View { FirstInvitations(session: session).frame(maxWidth: 520) }
 
     @ViewBuilder private var page: some View {
         if session.channelsState == .failed {
@@ -73,8 +81,10 @@ private struct FirstChannelCard: View {
             switch model.step {
             case .form:
                 heading("studio.first.title", "studio.first.body")
-                form
                 uses
+                refresh
+                Divider().overlay(Fanous.divider)
+                form
             case .invitation, .unavailable:
                 if model.step == .invitation {
                     heading("studio.first.invitationTitle", "studio.first.unavailableBody")
@@ -87,24 +97,30 @@ private struct FirstChannelCard: View {
             case .deletion: heading("studio.first.deletionTitle", "studio.first.deletionBody")
             case .loading, .failed: EmptyView()
             }
-            if model.step != .form { feedback }
-            Divider().overlay(Fanous.divider)
-            Button {
-                editing = false
-                Task { await model.refresh(session) }
-            } label: {
-                Label(l10n(model.refreshing ? "studio.first.refreshing" : "studio.first.refresh"), systemImage: "arrow.clockwise")
-                    .frame(maxWidth: .infinity)
+            if model.step != .form {
+                feedback
+                Divider().overlay(Fanous.divider)
+                refresh
             }
-            .buttonStyle(FanousButtonStyle(.ghost))
-            .disabled(model.creating || model.refreshing)
-            .accessibilityIdentifier("first-channel-refresh")
         }
         .fanousFont(.body).foregroundStyle(Fanous.textSecondary)
         .fixedSize(horizontal: false, vertical: true)
         .padding(FanousScale.spacingXl)
         .frame(maxWidth: 520, alignment: .leading)
         .fanousMaterial(.card) { .rounded($0.xl) }
+    }
+
+    private var refresh: some View {
+        Button {
+            editing = false
+            Task { await model.refresh(session) }
+        } label: {
+            Label(l10n(model.refreshing ? "studio.first.refreshing" : "studio.first.refresh"), systemImage: "arrow.clockwise")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(FanousButtonStyle(.ghost))
+        .disabled(model.creating || model.refreshing)
+        .accessibilityIdentifier("first-channel-refresh")
     }
 
     @ViewBuilder private func heading(_ title: String, _ body: String) -> some View {

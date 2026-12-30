@@ -77,44 +77,20 @@ final class SheetSaveLastTests: XCTestCase {
         return app
     }
 
-    /// The bar ends the sheet, with both of its buttons in reach.
-    /// `first` stands on the page: the page the sheet covers stays in the tree, so the sheet is found by it.
-    @MainActor
-    private func assertLast(_ app: XCUIApplication, _ action: String, after cancel: String, on first: String, _ sheet: String) {
-        let save = app.buttons[action]
-        XCTAssertTrue(save.waitForExistence(timeout: 15), "\(sheet): no \(action)")
-        XCTAssertTrue(save.wait(for: \.isHittable, toEqual: true, timeout: 5), "\(sheet): \(action) is out of reach")
-        XCTAssertTrue(app.buttons[cancel].isHittable, "\(sheet): \(cancel) is out of reach")
-        // The page ends with the sheet, or where the bar begins.
-        let form = app.collectionViews.containing(NSPredicate(format: "identifier == %@", first)).element(boundBy: 0)
-        XCTAssertTrue(form.exists, "\(sheet): no form with \(first)")
-        XCTAssertLessThan(form.frame.maxY - save.frame.maxY, 60, "\(sheet): there is room for more below \(action)")
-    }
-
-    @MainActor
-    private func keep(_ app: XCUIApplication, _ name: String) {
-        guard ProcessInfo.processInfo.environment["AUN_FRAME_THEMES"] != nil else { return }
-        Thread.sleep(forTimeInterval: 1.5)
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.name = "frame_\(UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone")_\(name)"
-        shot.lifetime = .keepAlways
-        add(shot)
-    }
-
     @MainActor
     func testTheEditPageEndsWithSave() {
         for language in ["en", "ar"] {
             let app = openEdit(language)
-            keep(app, "edit-\(language)-dark")
-            assertLast(app, "edit-save", after: "edit-cancel", on: "edit-title", "edit \(language)")
+            SheetEnd.keep(self, "edit-\(language)-dark")
+            SheetEnd.check(app, "edit-save", after: "edit-cancel", on: "edit-title", "edit \(language)")
             // At the page's end, too: Delete is the last thing before the bar.
             let delete = app.buttons["edit-delete"]
             for _ in 0..<10 where !(delete.exists && delete.isHittable) { app.swipeUp() }
             app.swipeUp()
             XCTAssertTrue(delete.isHittable, "Delete can be reached")
             XCTAssertLessThan(delete.frame.maxY, app.buttons["edit-save"].frame.minY, "Delete comes before Save")
-            keep(app, "edit-end-\(language)-dark")
-            assertLast(app, "edit-save", after: "edit-cancel", on: "edit-delete", "edit's end \(language)")
+            SheetEnd.keep(self, "edit-end-\(language)-dark")
+            SheetEnd.check(app, "edit-save", after: "edit-cancel", on: "edit-delete", "edit's end \(language)")
             app.buttons["edit-cancel"].tap()
             XCTAssertTrue(app.buttons["edit-save"].waitForNonExistence(timeout: 10))
             app.terminate()
@@ -125,22 +101,22 @@ final class SheetSaveLastTests: XCTestCase {
     func testTheOtherSheetsEndWithTheirAction() {
         for language in ["en", "ar"] {
             var app = openBulk(language, "bulk-edit")
-            keep(app, "bulk-edit-\(language)-dark")
-            assertLast(app, "bulk-apply", after: "bulk-cancel", on: "bulk-visibility", "bulk edit \(language)")
+            SheetEnd.keep(self, "bulk-edit-\(language)-dark")
+            SheetEnd.check(app, "bulk-apply", after: "bulk-cancel", on: "bulk-visibility", "bulk edit \(language)")
             app.terminate()
             app = openBulk(language, "bulk-schedule")
-            keep(app, "bulk-schedule-\(language)-dark")
-            assertLast(
+            SheetEnd.keep(self, "bulk-schedule-\(language)-dark")
+            SheetEnd.check(
                 app, "bulk-schedule-apply", after: "bulk-schedule-cancel", on: "bulk-schedule-start", "bulk schedule \(language)")
             app.terminate()
             app = openNewTime(language)
-            keep(app, "new-time-\(language)-dark")
-            assertLast(
+            SheetEnd.keep(self, "new-time-\(language)-dark")
+            SheetEnd.check(
                 app, "upload-new-time-save", after: "upload-new-time-cancel", on: "upload-new-time", "new time \(language)")
             app.terminate()
             app = openReport(language)
-            keep(app, "report-\(language)-dark")
-            assertLast(app, "held-report-send", after: "held-report-cancel", on: "held-report-reason", "report \(language)")
+            SheetEnd.keep(self, "report-\(language)-dark")
+            SheetEnd.check(app, "held-report-send", after: "held-report-cancel", on: "held-report-reason", "report \(language)")
             app.terminate()
         }
     }
@@ -150,13 +126,9 @@ final class SheetSaveLastTests: XCTestCase {
         for language in ["en", "ar"] {
             let app = openEdit(language)
             app.textFields["edit-title"].tap()
-            let keyboard = app.keyboards.firstMatch
-            XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
-            let save = app.buttons["edit-save"]
-            XCTAssertTrue(save.wait(for: \.isHittable, toEqual: true, timeout: 5))
-            XCTAssertLessThanOrEqual(save.frame.maxY, keyboard.frame.minY + 1, "the keyboard covers Save")
-            XCTAssertTrue(app.textFields["edit-title"].isHittable, "the field that is typed in stays on the screen")
-            keep(app, "edit-keyboard-\(language)-dark")
+            SheetEnd.checkAboveKeyboard(
+                app, "edit-save", after: "edit-cancel", field: app.textFields["edit-title"], "edit \(language)")
+            SheetEnd.keep(self, "edit-keyboard-\(language)-dark")
             app.terminate()
         }
     }
@@ -166,9 +138,83 @@ final class SheetSaveLastTests: XCTestCase {
         for language in ["en", "ar"] {
             // The newest, at the top: a card is almost as tall as an iPhone at this size.
             let app = openEdit(language, Self.largest, video: 10)
-            keep(app, "edit-large-\(language)-dark")
-            assertLast(app, "edit-save", after: "edit-cancel", on: "edit-title", "large text \(language)")
+            SheetEnd.keep(self, "edit-large-\(language)-dark")
+            SheetEnd.check(app, "edit-save", after: "edit-cancel", on: "edit-title", "large text \(language)")
             app.terminate()
         }
+    }
+
+    /// Publish ends the caption editor, in the list and with a caption open for typing.
+    @MainActor
+    func testTheCaptionEditorEndsWithPublish() {
+        for language in ["en", "ar"] {
+            let app = openEdit(language)
+            reach(app.buttons["edit-captions"], in: app)
+            app.buttons["edit-captions"].tap()
+            let version = app.buttons["version-open-ar-3"].firstMatch
+            XCTAssertTrue(app.descendants(matching: .any)["captions-language-ar"].firstMatch.waitForExistence(timeout: 20))
+            reach(version, in: app)
+            version.tap()
+            let cue = app.buttons["cue-c1"].firstMatch
+            XCTAssertTrue(cue.waitForExistence(timeout: 20))
+            SheetEnd.check(app, "editor-publish", after: "editor-close", on: "cue-c1", "captions \(language)")
+            SheetEnd.keep(self, "captions-\(language)-dark")
+            cue.tap()
+            let text = app.textViews["cue-text-0"].firstMatch
+            XCTAssertTrue(text.waitForExistence(timeout: 10))
+            text.tap()
+            SheetEnd.checkAboveKeyboard(app, "editor-publish", after: "editor-close", field: text, "caption \(language)")
+            SheetEnd.keep(self, "captions-keyboard-\(language)-dark")
+            app.terminate()
+        }
+    }
+
+    /// Start upload ends the upload page: what is already on its way and the notes come before it.
+    @MainActor
+    func testTheUploadPageEndsWithStartUpload() {
+        for language in ["en", "ar"] {
+            let app = launch(language, ["-AUNFixtureUploads", "timePassed", "-AUNSampleVideos", "1"])
+            app.openUpload(language)
+            let queued = app.descendants(matching: .any)["upload-state-0"].firstMatch
+            let settings = app.textFields["upload-pattern"].firstMatch
+            reach(queued, in: app)
+            SheetEnd.keep(self, "upload-queue-\(language)-dark")
+            if settings.exists, UIDevice.current.userInterfaceIdiom == .phone {
+                XCTAssertLessThan(queued.frame.maxY, settings.frame.minY, "the queue comes before the new files' settings")
+            }
+            let send = app.buttons["upload-send"].firstMatch
+            reach(send, in: app)
+            app.swipeUp()
+            XCTAssertTrue(send.isHittable, "Start upload is where the page ends")
+            XCTAssertLessThan(app.staticTexts["upload-channel-note"].firstMatch.frame.maxY, send.frame.minY)
+            if queued.exists { XCTAssertLessThan(queued.frame.maxY, send.frame.minY, "nothing below Start upload") }
+            SheetEnd.keep(self, "upload-end-\(language)-dark")
+            app.terminate()
+        }
+    }
+
+    /// Creating the first channel ends its card.
+    @MainActor
+    func testTheFirstChannelCardEndsWithCreate() {
+        for language in ["en", "ar"] {
+            let app = launch(language, ["-AUNFixtureChannels", "none", "-AUNFixtureNoNotifications", "YES"])
+            let name = app.textFields["first-channel-name"].firstMatch
+            let create = app.buttons["first-channel-create"].firstMatch
+            XCTAssertTrue(app.descendants(matching: .any)["no-channels"].firstMatch.waitForExistence(timeout: 20))
+            SheetEnd.keep(self, "first-channel-\(language)-dark")
+            reach(create, in: app)
+            XCTAssertLessThan(app.buttons["first-channel-refresh"].firstMatch.frame.maxY, name.frame.minY)
+            XCTAssertLessThan(name.frame.maxY, create.frame.minY)
+            name.tap()
+            name.typeText(language == "ar" ? "قناة أمينة" : "Amina’s channel")
+            SheetEnd.keep(self, "first-channel-keyboard-\(language)-dark")
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    private func reach(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<14 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(element.isHittable, "\(element) is on the screen")
     }
 }
