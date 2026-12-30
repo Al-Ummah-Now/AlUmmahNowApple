@@ -5,9 +5,13 @@
         /// Cancel and the one action of a sheet, in a bar at the bottom: the last thing on the page and always on the
         /// screen, above the keyboard and the home indicator. A sheet's own toolbar put them at the top on iPhone and iPad,
         /// with the whole page below Save, and draws an action that cannot be used yet white on white on the Mac in light
-        /// mode.
-        public func sheetActions(cancelIdentifier: String, @ViewBuilder action: () -> some View) -> some View {
+        /// mode. While the sheet `hasDraft`, only Cancel closes it: a tap beside it or a swipe does not throw away what was
+        /// typed.
+        public func sheetActions(
+            cancelIdentifier: String, hasDraft: Bool = false, @ViewBuilder action: () -> some View
+        ) -> some View {
             modifier(SheetActions(cancel: CancelButton(identifier: cancelIdentifier), returnActs: true, action: action()))
+                .interactiveDismissDisabled(hasDraft)
         }
 
         /// The same bar for a page that is left in its own way. Return does not press the action where `returnActs` is false.

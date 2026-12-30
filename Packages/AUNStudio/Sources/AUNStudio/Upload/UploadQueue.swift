@@ -61,6 +61,8 @@ public final class UploadQueue {
     private(set) var accountBlocks: [String: Refusal] = [:]
     private(set) var termsBlocked: Set<String> = []
     weak var events: UploadQueueEvents?
+    /// What became of the videos it uploaded.
+    var uploaded = UploadedVideos()
 
     func block(_ id: String, refusal: Refusal) {
         if signedInAccounts.contains(id) { accountBlocks[id] = refusal }
@@ -336,6 +338,7 @@ public final class UploadQueue {
             $0.state = .done
             $0.failure = nil
         }
+        videoChanges += 1
         termsResumes[id] = nil
         line.forget(id)
         notices?.forget(id)

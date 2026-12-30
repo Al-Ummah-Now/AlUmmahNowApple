@@ -349,10 +349,15 @@
         /// Send ends the report while it is written; a sent one only has Done.
         private struct ReportBar<Send: View>: ViewModifier {
             let isShown: Bool
+            let hasDraft: Bool
             @ViewBuilder let send: () -> Send
 
             func body(content: Content) -> some View {
-                if isShown { content.sheetActions(cancelIdentifier: "report-done", action: send) } else { content }
+                if isShown {
+                    content.sheetActions(cancelIdentifier: "report-done", hasDraft: hasDraft, action: send)
+                } else {
+                    content
+                }
             }
         }
     #endif
@@ -417,7 +422,7 @@
             }
             .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
             #if os(iOS)
-                .modifier(ReportBar(isShown: editing) { sendButton })
+                .modifier(ReportBar(isShown: editing, hasDraft: !model.details.isEmpty) { sendButton })
             #endif
         }
 

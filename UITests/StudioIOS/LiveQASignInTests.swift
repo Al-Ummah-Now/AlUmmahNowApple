@@ -99,7 +99,11 @@ final class LiveQAUploadTests: StudioLiveQATestCase {
         XCTAssertTrue(send.isEnabled, "The upload button was disabled.")
         send.tap()
         let states = app.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'upload-state-'"))
-        let done = states.matching(NSPredicate(format: "value CONTAINS %@", "Uploaded. We’re getting the video ready."))
+        // The row follows its video, so a short one may be processed by now.
+        let done = states.matching(
+            NSPredicate(
+                format: "value CONTAINS %@ OR value CONTAINS %@", "Uploaded. We’re getting the video ready.",
+                "Your video has finished processing."))
         // An upload that ended for a reason has a button to try again or to choose the video.
         let failed = app.buttons.matching(
             NSPredicate(format: "identifier BEGINSWITH 'upload-resume-' OR identifier BEGINSWITH 'upload-choose-'"))

@@ -49,6 +49,26 @@
             #expect(last < read.count - 2)
             #expect(Array(read.suffix(2)) == [l10n("common.cancel"), l10n("studio.edit.save")], "\(read)")
         }
+
+        /// A tap beside the sheet or a swipe closes it only while nothing is typed in it.
+        @Test(arguments: [true, false]) func aDraftKeepsTheSheetOpen(_ hasDraft: Bool) async throws {
+            let page = Color.clear.sheet(isPresented: .constant(true)) {
+                NavigationStack {
+                    Form { Text(verbatim: "A form") }
+                        .sheetActions(cancelIdentifier: "cancel", hasDraft: hasDraft) { Button(String("Save")) {} }
+                }
+            }
+            let host = UIHostingController(rootView: page)
+            window.rootViewController = host
+            window.isHidden = false
+            window.layoutIfNeeded()
+            for _ in 0..<50 where host.presentedViewController?.isModalInPresentation != hasDraft {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            let sheet = try #require(host.presentedViewController)
+            #expect(sheet.isModalInPresentation == hasDraft)
+            host.dismiss(animated: false)
+        }
     }
 
     /// What a screen reader goes through, in its order: an element, else a container's own list, else the parts of a view.

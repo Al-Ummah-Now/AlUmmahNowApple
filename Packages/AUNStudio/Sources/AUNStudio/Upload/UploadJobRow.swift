@@ -8,7 +8,11 @@ struct UploadJobRow: View {
     let job: UploadJob
     let session: StudioSession
     private var queue: UploadQueue { session.uploads }
+    @Environment(StudioWindowState.self) private var window: StudioWindowState?
     @State private var needsSignIn = false
+    @State private var isOpening = false
+    /// Why the video's editor did not open.
+    @State private var editFailure: String?
     let isTermsGateOpen: Bool
     /// Brings the Terms at the top of the page into view.
     var readTerms: () -> Void = {}
@@ -29,6 +33,9 @@ struct UploadJobRow: View {
             }
             UploadBar(fraction: job.fraction, bar: status.bar).accessibilityHidden(true)
             UploadStatusText(status: status).accessibilityHidden(true)
+            if let editFailure {
+                note([l10n(editFailure)]).accessibilityIdentifier("upload-edit-failure-\(job.index)")
+            }
             invitations
             if let preEncode = job.preEncode { PreEncodeRow(job: job, state: preEncode, queue: queue) }
             if isStacked { actions(status) }
@@ -47,6 +54,7 @@ struct UploadJobRow: View {
         case .failed:
             HStack {
                 note([l10n("studio.collab.field"), l10n("studio.collab.actionFailed")])
+                    .accessibilityIdentifier("upload-invitations-\(job.index)")
                 Spacer(minLength: FanousScale.spacingSm)
                 Button(l10n("common.retry")) { Task { await queue.inviteAgain(job.id) } }
                     .buttonStyle(.borderless).fanousFont(.caption)
@@ -54,6 +62,7 @@ struct UploadJobRow: View {
             }
         case .sent(let refused) where !refused.isEmpty:
             note([l10n("studio.collab.states.refused")] + refused.map { DisplayFormat.isolate($0.displayName(l10n.language)) })
+                .accessibilityIdentifier("upload-invitations-\(job.index)")
         case .sent, nil: EmptyView()
         }
     }
@@ -61,7 +70,6 @@ struct UploadJobRow: View {
     private func note(_ parts: [String]) -> some View {
         Text(DisplayFormat.meta(parts, l10n.language)).fanousFont(.caption).foregroundStyle(Fanous.errorText)
             .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("upload-invitations-\(job.index)")
     }
 
     /// Reads the name, the state and what is saved as one. A new percentage is not read aloud by itself.
@@ -98,8 +106,10 @@ struct UploadJobRow: View {
                         .accessibilityIdentifier("upload-resume-\(job.index)")
                 }
                 removeButton
-            case .done where job.needsPublishTime: removeButton
-            case .finishing, .done: EmptyView()
+            case .done:
+                if queue.offersEdit(job, in: session.channels) { editButton }
+                if job.needsPublishTime { removeButton }
+            case .finishing: EmptyView()
             }
         }
         .buttonStyle(.borderless)
@@ -110,6 +120,29 @@ struct UploadJobRow: View {
     private var removeButton: some View {
         Button(l10n("studio.upload.remove")) { queue.remove(job.id) }
             .accessibilityIdentifier("upload-remove-\(job.index)")
+    }
+
+    private var editButton: some View {
+        Button(l10n("studio.upload.editVideo"), action: editVideo)
+            .disabled(isOpening)
+            .accessibilityLabel(l10n("studio.upload.editNamed", job.title))
+            .accessibilityIdentifier("upload-edit-\(job.index)")
+    }
+
+    /// Its editor, on the Content page, unless the video was deleted meanwhile; then its row says so.
+    private func editVideo() {
+        guard let window, let videoID = job.videoID else { return }
+        isOpening = true
+        editFailure = nil
+        Task {
+            defer { isOpening = false }
+            do {
+                guard try await queue.ask(job) != .deleted else { return }
+                if await !window.openEditor(of: videoID, in: session) { editFailure = "studio.error.generic" }
+            } catch {
+                editFailure = StudioFailure.message(error)?.key ?? "studio.error.generic"
+            }
+        }
     }
 
     @ViewBuilder private func mainButton(_ action: UploadStatus.Action) -> some View {

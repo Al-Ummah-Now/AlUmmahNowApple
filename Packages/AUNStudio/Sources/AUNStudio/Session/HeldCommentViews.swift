@@ -279,7 +279,7 @@ struct HeldCommentReportSheet: View {
             .scrollContentBackground(.hidden)
             .fanousPage()
             .navigationTitle(l10n("studio.held.report"))
-            .sheetActions(cancelIdentifier: "held-report-cancel") {
+            .sheetActions(cancelIdentifier: "held-report-cancel", hasDraft: !details.isEmpty) {
                 Button(l10n("studio.held.sendReport")) {
                     guard let reason else { return }
                     let description = details.trimmingCharacters(in: .whitespacesAndNewlines)

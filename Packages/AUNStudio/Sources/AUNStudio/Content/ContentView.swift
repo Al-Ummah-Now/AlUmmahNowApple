@@ -99,8 +99,10 @@ struct ContentView: View {
         .onSubmit(of: .search) { model.reload() }
         .task(id: window.linkSerial) { openLinked() }
         .task { if model.state == .idle { model.reload() } }
-        // Back from Recently deleted (or another tab), the list may have changed.
-        .onAppear { if model.state != .idle { model.reload() } }
+        // Also back from Recently deleted or another tab, where the list may have changed.
+        .keepsCurrent(
+            after: session.uploads.videoChanges, isProcessing: { model.isProcessing }, refresh: { await model.refresh() }
+        )
         .refreshable { model.reload() }
         .onChange(of: session.shows(.studioDuplicates)) { _, enabled in
             if !enabled { showDuplicates = false }

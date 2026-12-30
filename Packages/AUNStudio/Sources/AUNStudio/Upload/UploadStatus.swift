@@ -36,6 +36,8 @@ struct UploadStatus: Equatable {
         /// The job's account has to sign in again.
         var isSignedOut = false
         var isTermsGateOpen = false
+        /// What became of its video; nil while that is being processed.
+        var outcome: UploadOutcome?
         var now = Date()
     }
 
@@ -89,13 +91,18 @@ private struct Words {
 
     var status: UploadStatus {
         switch job.state {
+        case .done where around.outcome == .deleted:
+            return UploadStatus(l10n("studio.upload.state.videoDeleted"), symbol: "trash")
+        case .done where around.outcome == .failed:
+            return UploadStatus(l10n("studio.upload.state.videoFailed"), symbol: "exclamationmark.circle", tone: .ended)
         case .done where job.needsPublishTime:
             return UploadStatus(
                 l10n("studio.upload.state.timePassed"), symbol: "calendar.badge.clock", tone: .needsPerson, action: .chooseTime)
         case .done:
             let date = job.scheduleDate.map { DisplayFormat.dateTime($0, l10n.language) }
             return UploadStatus(
-                date.map { l10n("studio.upload.state.scheduled", $0) } ?? l10n("studio.upload.state.done"),
+                date.map { l10n("studio.upload.state.scheduled", $0) }
+                    ?? l10n(around.outcome == .ready ? "studio.upload.state.videoReady" : "studio.upload.state.done"),
                 symbol: "checkmark.circle", tone: .done)
         case .failed: return failed
         case .paused: return paused
@@ -184,7 +191,7 @@ extension UploadQueue {
             UploadStatus.Around(
                 wait: line.waits[job.id], left: line.timeLeft[job.id], isSlow: line.isSlow,
                 isGoingOn: line.goingOn.contains(job.id), isWrongFile: line.wrongFile.contains(job.id), isSignedOut: isSignedOut,
-                isTermsGateOpen: isTermsGateOpen), l10n)
+                isTermsGateOpen: isTermsGateOpen, outcome: outcomes[job.id]), l10n)
     }
 }
 

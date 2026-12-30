@@ -92,12 +92,7 @@ extension StudioWindowState {
             await open(link, in: session)
             return true
         case .video(let id):
-            guard let video = try? await session.services.studio.video(id, accountID: session.account?.id),
-                let channelID = video.channelID, await select(channelID, in: session), session.showsContent,
-                session.channel?.can("video.edit") == true
-            else { return false }
-            await openContent(.all, video: video, of: channelID, in: session)
-            return true
+            return await openEditor(of: id, in: session)
         case .collaboration(let id):
             guard session.shows(.collaborations),
                 let row = try? await session.services.collaborations.collaboration(id: id, accountID: session.account?.id),
@@ -114,6 +109,16 @@ extension StudioWindowState {
             await open(StudioLink(channelID: channelID, section: .live), in: session)
             return true
         }
+    }
+
+    /// One video's editor, in the video's own channel. False when it could not be read or is not this account's to edit.
+    func openEditor(of id: String, in session: StudioSession) async -> Bool {
+        guard let video = try? await session.services.studio.video(id, accountID: session.account?.id),
+            let channelID = video.channelID, await select(channelID, in: session), session.showsContent,
+            session.channel?.can("video.edit") == true
+        else { return false }
+        await openContent(.all, video: video, of: channelID, in: session)
+        return true
     }
 
     /// The live stream asked for on the page of `channelID`, once.

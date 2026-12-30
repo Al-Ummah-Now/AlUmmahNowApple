@@ -9,9 +9,9 @@
     #endif
 
     /// Uploads that stand in one state, for UI tests and review pictures: `-AUNFixtureUploads slow` (or `offline`,
-    /// `needsYou`, `goingOn`, `good`, `notices`, `timePassed`). Fixtures only. Nothing of them runs.
+    /// `needsYou`, `goingOn`, `good`, `notices`, `timePassed`, `processed`). Fixtures only. Nothing of them runs.
     enum ShownUploads: String {
-        case slow, offline, needsYou, goingOn, good, notices, timePassed
+        case slow, offline, needsYou, goingOn, good, notices, timePassed, processed
 
         static var fromLaunchArguments: ShownUploads? {
             UserDefaults.standard.string(forKey: "AUNFixtureUploads").flatMap(ShownUploads.init)
@@ -68,6 +68,15 @@
                 add(.tafsir, .waiting)
                 add(.reminders, .done)
             case .notices: showNotices()
+            case .processed:
+                // One of the fixture channel's videos, so that its editor opens.
+                let ready = add(.khutbah, .done) {
+                    $0.ticket = UploadTicket(videoID: "fixture-content-4", tusSessionID: "fixture", chunkSize: 64 << 20)
+                }
+                outcomes[ready] = .ready
+                outcomes[add(.night, .done)] = .failed
+                outcomes[add(.seerah, .done)] = .deleted
+                add(.reminders, .done)
             case .timePassed:
                 add(.khutbah, .done) {
                     $0.settings.scheduleAt = Date().addingTimeInterval(-3600)

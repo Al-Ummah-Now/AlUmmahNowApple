@@ -16,13 +16,16 @@ enum LoadPhase: Equatable, Sendable {
 
     var isLoading: Bool { self == .loading }
 
+    /// Content or the empty state is shown.
+    var hasAnswered: Bool { self == .ready || self == .empty }
+
     /// A load that answered: content, or the empty state.
     static func loaded(isEmpty: Bool) -> LoadPhase { isEmpty ? .empty : .ready }
 
     /// A load that threw, from the phase it started in. Content already shown stays shown: only a cancellation, an
     /// error or a missing route ends without replacing it.
     static func after(_ error: any Error, from previous: LoadPhase) -> LoadPhase {
-        let hadContent = previous == .ready || previous == .empty
+        let hadContent = previous.hasAnswered
         if error is CancellationError || (error as? CoreError) == .cancelled {
             return hadContent ? previous : .idle
         }
@@ -34,10 +37,13 @@ enum LoadPhase: Equatable, Sendable {
         }
     }
 
-    /// Runs one load: `loading` while it runs, then the phase it ends in.
+    /// Runs one load: `loading` while it runs, then the phase it ends in. With `keepsContent`, what is shown stays
+    /// meanwhile instead.
     @MainActor
-    static func run(from previous: LoadPhase, set: (LoadPhase) -> Void, _ load: () async throws -> Bool) async {
-        set(.loading)
+    static func run(
+        from previous: LoadPhase, keepsContent: Bool = false, set: (LoadPhase) -> Void, _ load: () async throws -> Bool
+    ) async {
+        if !(keepsContent && previous.hasAnswered) { set(.loading) }
         do {
             set(.loaded(isEmpty: try await load()))
         } catch {

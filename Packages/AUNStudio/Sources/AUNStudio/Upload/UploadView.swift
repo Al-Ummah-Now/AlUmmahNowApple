@@ -91,6 +91,12 @@ struct UploadView: View {
             for: composer.tagContext(channelName: session.channel?.displayName(l10n.language) ?? "", language: l10n.language)
         )
         .navigationTitle(l10n("studio.upload.title"))
+        .keepsCurrent(
+            after: session.uploads.videoChanges, isProcessing: { session.uploads.isProcessing(of: session.account?.id) }
+        ) {
+            await session.uploads.askOutcomes(of: session.account?.id)
+            return true
+        }
         .task {
             let count = SampleVideos.requestedCount()
             guard count > 0, composer.files.isEmpty else { return }
