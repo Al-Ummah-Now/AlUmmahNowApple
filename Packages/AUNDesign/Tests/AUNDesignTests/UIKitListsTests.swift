@@ -74,7 +74,9 @@
             case .behindAPage, .behindATab: #expect(list !== first, "another list is in front")
             }
             list.contentOffset.y = 300
-            try await Task.sleep(for: .milliseconds(300))
+            // The page may still settle under its bar.
+            try await Task.sleep(for: .seconds(1))
+            let offset = list.contentOffset.y
 
             for language in [AppLanguage.en, .ar, .en] {
                 screen.language = language
@@ -83,7 +85,7 @@
                 try await Task.sleep(for: .seconds(2))
                 #expect(!Self.lists(in: window).isEmpty)
                 #expect(Self.mirrored(window) == 0, "\(place) in \(language)")
-                #expect(abs(list.contentOffset.y - 300) < 1, "the list stays where it was scrolled to")
+                #expect(abs(list.contentOffset.y - offset) < 1, "the list stays where it was scrolled to")
             }
             // The page behind comes back, with its rows.
             screen.covered = false
