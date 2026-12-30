@@ -4,7 +4,8 @@ import Observation
 
 /// The Dashboard's sections for one channel: recent uploads with their processing status, comments awaiting review,
 /// and drafts and scheduled videos. Each loads on its own and ends in content, an empty state or hidden; when every
-/// section is hidden the Dashboard has nothing to show and Studio opens on Content instead.
+/// section is hidden the Dashboard has nothing to show and Studio opens on Content instead. A section read again keeps
+/// what it shows until the answer is there, and also when the read fails.
 @MainActor @Observable
 final class DashboardModel {
     /// How many rows each section lists.
@@ -24,6 +25,14 @@ final class DashboardModel {
     private(set) var scheduled: [StudioVideo] = []
     private(set) var counts: ContentCounts = [:]
     private(set) var queuePhase: LoadPhase = .idle
+
+    private enum Section { case recent, held, queue }
+    /// The sections being read now: a second read of one would only race the first.
+    @ObservationIgnored private var reading: Set<Section> = []
+    /// Somebody asked for the comments as they are now, so a changed text may show (`merged`).
+    @ObservationIgnored private var showsNewTexts = false
+    /// Goes up with every decision: a page of comments read before it is older than what is shown.
+    @ObservationIgnored private var decisions = 0
 
     let accountID: String
     let channel: StudioChannel
@@ -55,18 +64,35 @@ final class DashboardModel {
     /// Every section hidden: nothing left on the Dashboard.
     var isHollow: Bool { [recentPhase, heldPhase, queuePhase].allSatisfy { $0 == .hidden } }
 
+    /// A video of this channel is being processed: the Dashboard changes by itself.
+    var isProcessing: Bool {
+        (counts[.processing] ?? 0) > 0 || recent.contains { $0.studioStatus == .processing }
+    }
+
+    /// Reads everything because somebody asked: comments show the text they have now.
     func load() async {
+        showsNewTexts = true
+        await refresh()
+    }
+
+    /// Reads everything behind what is shown. A held comment keeps its text (`merged`). False when a comment was decided
+    /// on meanwhile, so the answer was not used.
+    @discardableResult
+    func refresh() async -> Bool {
+        let decided = decisions
         async let recent: Void = loadRecent()
-        async let held: Void = loadHeld()
+        async let held: Void = readHeld()
         async let queue: Void = loadQueue()
         _ = await (recent, held, queue)
         if isHollow, await isActiveAccount() { onHollow?() }
+        return decided == decisions
     }
 
     /// The newest uploads still processing, failed or published, newest first.
     func loadRecent() async {
-        guard await isActiveAccount(), recentPhase != .hidden else { return }
-        await LoadPhase.run(from: recentPhase, set: { recentPhase = $0 }) {
+        guard await isActiveAccount(), recentPhase != .hidden, reading.insert(.recent).inserted else { return }
+        defer { reading.remove(.recent) }
+        await LoadPhase.run(from: recentPhase, keepsContent: true, set: { recentPhase = $0 }) {
             let studio = services.studio
             let id = channel.id
             let account = accountID
@@ -83,15 +109,30 @@ final class DashboardModel {
                 throw error
             }
             guard await isActiveAccount() else { throw CancellationError() }
-            recent = Array(all.sorted { ($0.dateCreated ?? .distantPast) > ($1.dateCreated ?? .distantPast) }.prefix(Self.rows))
+            let newest = Array(
+                all.sorted { ($0.dateCreated ?? .distantPast) > ($1.dateCreated ?? .distantPast) }.prefix(Self.rows))
+            if recent != newest { recent = newest }
             return recent.isEmpty
         }
         if await isActiveAccount() { reportOff(recentPhase) }
     }
 
+    /// Reads the comments because somebody asked or decided on one: they show the text they have now.
     func loadHeld() async {
-        guard await isActiveAccount(), heldPhase != .hidden, !heldPhase.isLoading, !isActingOnHeldComment else { return }
-        await LoadPhase.run(from: heldPhase, set: { heldPhase = $0 }) {
+        showsNewTexts = true
+        await readHeld()
+    }
+
+    private func readHeld() async {
+        // A read under way answers for somebody who asks now, too.
+        guard reading.insert(.held).inserted else { return }
+        defer {
+            reading.remove(.held)
+            showsNewTexts = false
+        }
+        guard await isActiveAccount(), heldPhase != .hidden, !isActingOnHeldComment else { return }
+        let decided = decisions
+        await LoadPhase.run(from: heldPhase, keepsContent: true, set: { if decided == decisions { heldPhase = $0 } }) {
             let page: HeldComments
             do {
                 page = try await services.studio.heldComments(channelID: channel.id, limit: Self.rows, accountID: accountID)
@@ -99,16 +140,40 @@ final class DashboardModel {
                 guard await isActiveAccount() else { throw CancellationError() }
                 throw error
             }
-            guard await isActiveAccount() else { throw CancellationError() }
-            held = page
+            guard await isActiveAccount(), decided == decisions else { throw CancellationError() }
+            let next = merged(page)
+            if held != next { held = next }
             return held.total == 0 && held.items.isEmpty
         }
         if await isActiveAccount() { reportOff(heldPhase) }
     }
 
+    /// The page as it is shown. Unless somebody asked for it, a comment that is on the screen stays exactly as it is, in
+    /// its place: its text and buttons must not change under someone who is about to approve it, and the version that
+    /// goes back with a decision stays that of the text they read. When they did ask, a changed text says so.
+    private func merged(_ page: HeldComments) -> HeldComments {
+        let shown = held.items
+        guard showsNewTexts else {
+            // The page is cut short: a comment that is not on it may only have been pushed off by newer ones.
+            let isWhole = page.items.count >= page.total
+            let kept = shown.filter { old in !isWhole || page.items.contains { $0.id == old.id } }
+            let new = page.items.filter { fresh in !kept.contains { $0.id == fresh.id } }
+            return HeldComments(items: kept + new.prefix(max(0, Self.rows - kept.count)), total: page.total)
+        }
+        for fresh in page.items {
+            if let old = shown.first(where: { $0.id == fresh.id }),
+                old.text != fresh.text || old.textVersion != fresh.textVersion
+            {
+                rewrittenComments.insert(fresh.id)
+            }
+        }
+        return page
+    }
+
     func actOnHeldComment(_ comment: HeldComment, action: CommentAction) async {
         guard await isActiveAccount(), heldPhase == .ready, !isActingOnHeldComment, held.items.contains(comment) else { return }
         isActingOnHeldComment = true
+        decisions += 1
         heldMessage = nil
         let previous = held
         do {
@@ -197,14 +262,15 @@ final class DashboardModel {
     }
 
     func loadQueue() async {
-        guard await isActiveAccount(), queuePhase != .hidden else { return }
-        await LoadPhase.run(from: queuePhase, set: { queuePhase = $0 }) {
+        guard await isActiveAccount(), queuePhase != .hidden, reading.insert(.queue).inserted else { return }
+        defer { reading.remove(.queue) }
+        await LoadPhase.run(from: queuePhase, keepsContent: true, set: { queuePhase = $0 }) {
             let studio = services.studio
             let id = channel.id
             let account = accountID
             let nextDrafts: [StudioVideo]
             let nextScheduled: [StudioVideo]
-            let nextCounts: ContentCounts
+            let nextCounts: ContentCounts?
             do {
                 async let drafts = studio.content(channelID: id, query: Self.query(.drafts), cursor: nil, accountID: account)
                 async let scheduled = studio.content(
@@ -212,15 +278,15 @@ final class DashboardModel {
                 async let counts = studio.contentCounts(channelID: id, accountID: account)
                 nextDrafts = try await drafts.items
                 nextScheduled = try await scheduled.items
-                nextCounts = (try? await counts) ?? [:]
+                nextCounts = try? await counts
             } catch {
                 guard await isActiveAccount() else { throw CancellationError() }
                 throw error
             }
             guard await isActiveAccount() else { throw CancellationError() }
-            self.drafts = nextDrafts
-            self.scheduled = nextScheduled
-            self.counts = nextCounts
+            if drafts != nextDrafts { drafts = nextDrafts }
+            if scheduled != nextScheduled { scheduled = nextScheduled }
+            if let nextCounts, counts != nextCounts { counts = nextCounts }
             return self.drafts.isEmpty && self.scheduled.isEmpty
         }
         if await isActiveAccount() { reportOff(queuePhase) }

@@ -335,6 +335,11 @@
 "studio.upload.state.finishing" = "Finishing";
 "studio.upload.state.paused" = "Paused";
 "studio.upload.state.done" = "Uploaded. We’re getting the video ready.";
+"studio.upload.state.videoReady" = "Your video has finished processing.";
+"studio.upload.state.videoFailed" = "Your video could not be processed.";
+"studio.upload.state.videoDeleted" = "This video was deleted.";
+"studio.upload.editVideo" = "Edit video";
+"studio.upload.editNamed" = "Edit %@";
 "studio.upload.state.scheduled" = "Uploaded. Publishes %@.";
 "studio.upload.state.timePassed" = "The publish time has passed. Choose a new one.";
 "studio.upload.chooseTime" = "Choose a time";

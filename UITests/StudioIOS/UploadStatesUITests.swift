@@ -5,7 +5,7 @@ import XCTest
 final class UploadStatesUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    private static let states = ["slow", "offline", "needsYou", "terms", "goingOn", "good"]
+    private static let states = ["slow", "offline", "needsYou", "terms", "goingOn", "good", "processed"]
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
     @MainActor
@@ -102,6 +102,21 @@ final class UploadStatesUITests: XCTestCase {
     }
 
     @MainActor
+    func testAnUploadSaysHowProcessingEndedAndOpensItsEditor() {
+        let app = launch("ar", "processed")
+        XCTAssertEqual(says(app, 0), "اكتملت معالجة مرئيك.")
+        XCTAssertEqual(says(app, 1), "تعذرت معالجة مرئيك.")
+        XCTAssertEqual(says(app, 2), "حُذف هذا المرئي.")
+        XCTAssertEqual(says(app, 3), "اكتمل الرفع. نجهّز المرئي الآن.")
+        XCTAssertFalse(app.buttons["upload-edit-2"].exists, "a deleted video has no editor")
+        let edit = app.buttons["upload-edit-0"]
+        reveal(edit, in: app)
+        XCTAssertEqual(edit.label, "تعديل خطبة الجمعة: الصبر")
+        edit.tap()
+        XCTAssertTrue(element(app, "edit-title").waitForExistence(timeout: 20), "its editor opens")
+    }
+
+    @MainActor
     func testButtonsStandBelowEachOtherInTheLargestText() {
         // An iPad may have the room for both beside each other in any size.
         for largest in isPad ? [false] : [false, true] {
@@ -127,7 +142,7 @@ final class UploadStatesUITests: XCTestCase {
                 for state in Self.states {
                     let app = launch(language, state, theme: theme)
                     XCTAssertTrue(element(app, "upload-state-0").waitForExistence(timeout: 20))
-                    let last = ["needsYou", "terms"].contains(state) ? 5 : state == "offline" ? 1 : 2
+                    let last = ["needsYou", "terms"].contains(state) ? 5 : state == "offline" ? 1 : state == "processed" ? 3 : 2
                     if state == "needsYou" { keep("\(state)-top-\(language)-\(theme)") }
                     reveal(element(app, "upload-state-\(last)"), in: app)
                     if last == 5 { app.swipeUp() }

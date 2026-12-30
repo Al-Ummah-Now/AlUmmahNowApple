@@ -446,6 +446,12 @@
             }
         }
 
+        /// What the box held when it opened.
+        private var original: String {
+            if case .edit(let comment) = editor.mode { return comment.text }
+            return ""
+        }
+
         private var canSend: Bool {
             let clean = ViewerText.trimmed(text)
             return !clean.isEmpty && ViewerText.length(clean) <= ViewerText.commentLimit && !sending
@@ -476,7 +482,7 @@
                 .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
                 .fanousPage()
                 .fanousPageSheetTitle(title)
-                .sheetActions(cancelIdentifier: "comment-editor-cancel") {
+                .sheetActions(cancelIdentifier: "comment-editor-cancel", hasDraft: sending || text != original) {
                     Button(l10n(isEdit ? "viewer.comments.save" : "viewer.comments.send")) {
                         Task {
                             sending = true

@@ -383,6 +383,7 @@ struct DashboardContent: View {
             MessageBanner(message: $model.heldMessage)
         }
         .task { if model.recentPhase == .idle { await model.load() } }
+        .keepsCurrent(after: session.uploads.videoChanges, isProcessing: { model.isProcessing }) { await model.refresh() }
     }
 
     @ViewBuilder private var recentSection: some View {

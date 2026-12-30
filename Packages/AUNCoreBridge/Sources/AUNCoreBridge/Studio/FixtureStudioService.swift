@@ -449,8 +449,10 @@ public struct FixtureStudioService: StudioServicing {
     public static let olderContentServer = "contentAttention"
 
     public func video(_ id: String, accountID: String?) async throws -> StudioVideo {
-        guard let video = await store.videos.first(where: { $0.id == id }) else { throw CoreError.notFound }
-        return video
+        if let video = await store.videos.first(where: { $0.id == id }) { return video }
+        // What `initiateUpload` made: it is never done being processed.
+        guard id.hasPrefix("fixture-video-") else { throw CoreError.notFound }
+        return StudioVideo(id: id, title: "", channelID: "fixture-channel", uploadStatus: "processing", studioStatus: .processing)
     }
 
     public func updateVideo(_ id: String, _ edit: VideoEdit, channelID: String) async throws {

@@ -37,7 +37,9 @@ final class ContentModel {
     var tagSource: TagSource { TagSource(channelID: channelID, accountID: accountID, services: services) }
     private var loadTask: Task<Void, Never>?
     private var loadMoreTask: Task<Void, Never>?
-    private var loadGeneration = 0
+    private(set) var loadGeneration = 0
+    /// Failed videos the server lists elsewhere for now, which the Failed list keeps (`reload(retainingFailedIDs:)`).
+    private var retainedFailedIDs: Set<String> = []
     private var suggestTask: Task<Void, Never>?
     /// The web Studio waits 300 ms after typing; suggestions start at 2 characters, as everywhere else.
     static let debounce = Duration.milliseconds(300)
@@ -171,11 +173,29 @@ final class ContentModel {
         loadMoreTask = nil
         loadGeneration += 1
         let generation = loadGeneration
-        let retained = list == .status(.failed) ? items.filter { retainingFailedIDs.contains($0.id) } : []
+        retainedFailedIDs = retainingFailedIDs
+        let retained = retainedItems
         loadTask = Task { await load(reset: true, generation: generation, retained: retained) }
     }
 
     func reload() { reload(retainingFailedIDs: []) }
+
+    private var retainedItems: [StudioVideo] {
+        list == .status(.failed) ? items.filter { retainedFailedIDs.contains($0.id) } : []
+    }
+
+    /// A refresh that ended: draws only what changed.
+    func show(_ fresh: [StudioVideo], cursor: String?, summary: ContentSummary?) {
+        let returned = Set(fresh.map(\.id))
+        let next = fresh + retainedItems.filter { !returned.contains($0.id) }
+        if items != next { items = next }
+        self.cursor = cursor
+        if let summary, summary != self.summary { self.summary = summary }
+        let kept = selection.intersection(items.map(\.id))
+        if kept != selection { selection = kept }
+        if state != .loaded { state = .loaded }
+        if searchText.trimmingCharacters(in: .whitespaces).isEmpty { suggestions = initialSuggestions }
+    }
 
     func loadMore() async {
         guard cursor != nil, state != .loading else { return }

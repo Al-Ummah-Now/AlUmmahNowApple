@@ -335,6 +335,11 @@
 "studio.upload.state.finishing" = "جارٍ الإنهاء";
 "studio.upload.state.paused" = "متوقف مؤقتًا";
 "studio.upload.state.done" = "اكتمل الرفع. نجهّز المرئي الآن.";
+"studio.upload.state.videoReady" = "اكتملت معالجة مرئيك.";
+"studio.upload.state.videoFailed" = "تعذرت معالجة مرئيك.";
+"studio.upload.state.videoDeleted" = "حُذف هذا المرئي.";
+"studio.upload.editVideo" = "تعديل المرئي";
+"studio.upload.editNamed" = "تعديل %@";
 "studio.upload.state.scheduled" = "اكتمل الرفع، ويُنشر في %@.";
 "studio.upload.state.timePassed" = "مضى وقت النشر. اختر وقتًا جديدًا.";
 "studio.upload.chooseTime" = "اختر وقتًا";

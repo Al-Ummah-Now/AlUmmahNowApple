@@ -151,7 +151,7 @@ struct VideoEditView: View {
             #else
                 .navigationTitle(l10n("studio.edit.heading"))
             #endif
-            .sheetActions(cancelIdentifier: "edit-cancel") { saveButton }
+            .sheetActions(cancelIdentifier: "edit-cancel", hasDraft: hasChanges || saving) { saveButton }
         }
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         .task { await collaborators?.load() }
@@ -232,6 +232,8 @@ struct BulkEditView: View {
             removeTags: list(removeTags), replaceTags: list(newTags))
     }
 
+    private var hasChanges: Bool { !changes.isEmpty || tagFields.contains { !$0.tags.isEmpty || !$0.text.isEmpty } }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -273,7 +275,7 @@ struct BulkEditView: View {
             .tagSuggestions(removeTags, from: model.tagSource)
             .tagSuggestions(newTags, from: model.tagSource)
             .navigationTitle(l10n("studio.content.bulkEdit"))
-            .sheetActions(cancelIdentifier: "bulk-cancel") {
+            .sheetActions(cancelIdentifier: "bulk-cancel", hasDraft: hasChanges) {
                 Button(l10n("studio.bulk.apply")) {
                     guard tagFields.allSatisfy({ $0.commitToSave() }) else { return }
                     let changes = changes
