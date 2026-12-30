@@ -113,7 +113,7 @@
             }
             .onChange(of: session.phase) { _, phase in if phase == .signedOut { dismiss() } }
             #if os(macOS)
-                // As wide as before, and only as tall as its cards (`sections`).
+                // As wide as before, and only as tall as its cards (`sections`) or the screen.
                 .frame(width: 420)
             #endif
         }
@@ -146,7 +146,7 @@
                 }
                 .padding(FanousScale.spacingLg)
                 .frame(maxWidth: .infinity, alignment: .top)
-                .fixedSize(horizontal: false, vertical: true)
+                .fanousSheetHeight()
                 .fanousPage()
             #else
                 List {
