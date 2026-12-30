@@ -39,7 +39,7 @@
                     Button(String("Last on the page")) {}
                 }
                 .navigationTitle(Text(verbatim: "Title"))
-                .sheetActions(cancelIdentifier: "cancel") { Button(l10n("common.save")) {} }
+                .sheetActions(cancelIdentifier: "cancel") { Button(l10n("studio.edit.save")) {} }
             }
             .environment(\.l10n, l10n)
             .environment(\.layoutDirection, language.isRTL ? .rightToLeft : .leftToRight)
@@ -48,7 +48,7 @@
             let last = try #require(read.firstIndex(of: "Last on the page"), "\(read)")
             #expect(first < last)
             #expect(last < read.count - 2)
-            #expect(Array(read.suffix(2)) == [l10n("common.cancel"), l10n("common.save")], "\(read)")
+            #expect(Array(read.suffix(2)) == [l10n("common.cancel"), l10n("studio.edit.save")], "\(read)")
         }
 
         /// A new account's profile: Sign out is offered before Create, which ends the sheet.
