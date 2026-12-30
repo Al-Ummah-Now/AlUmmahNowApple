@@ -76,6 +76,7 @@
                 detail
                     .toolbar {
                         FanousSidebarToggle()
+                        FanousWindowTitle(l10n("app.name"))
                         ToolbarItemGroup(placement: .primaryAction) {
                             if session.isSignedIn {
                                 NotificationBellButton(unseenCount: badge.unseenCount) { showNotifications = true }
@@ -85,6 +86,7 @@
                         }
                     }
                     .navigationTitle(l10n("app.name"))
+                    .fanousWindowTitleHidden()
                     .fanousHeaderBar()
             }
             .environment(\.viewerSubscriptionSession, .init(session) { showingAccount = true })
@@ -260,6 +262,8 @@
             .frame(minWidth: 860, minHeight: 480)
             // The window title in the app's language («الأمة الآن»), not the system's bundle name.
             .navigationTitle(l10n("app.name"))
+            .toolbar { FanousWindowTitle(l10n("app.name")) }
+            .fanousWindowTitleHidden()
             .fanousHeaderBar()
         }
 

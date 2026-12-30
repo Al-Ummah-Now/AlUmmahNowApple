@@ -446,7 +446,7 @@ struct ChannelGate<Content: View>: View {
                             title: l10n((section ?? .home).titleKey), session: session, showingAccounts: window.accountsBinding,
                             navigation: navigationActions)
                     }
-                    .modifier(HidesWindowTitle())
+                    .fanousWindowTitleHidden()
                     .safeAreaInset(edge: .top, spacing: 0) {
                         VStack(spacing: 0) {
                             DeletionBanner(session: session)
@@ -566,20 +566,6 @@ struct ChannelGate<Content: View>: View {
             case .live: .live
             case .permissions: .permissions
             case .upload: .upload
-            }
-        }
-    }
-#endif
-
-#if os(macOS)
-    /// The section title is drawn in the header's text colour; the system window title (white) is hidden where macOS
-    /// allows it (15+).
-    private struct HidesWindowTitle: ViewModifier {
-        func body(content: Content) -> some View {
-            if #available(macOS 15, *) {
-                content.toolbar(removing: .title)
-            } else {
-                content
             }
         }
     }
