@@ -48,6 +48,10 @@ struct WindowLanguage: ViewModifier {
     #if os(macOS)
         private func turn() async {
             guard !turns else { return }
+            await AppKitLayoutDirection.keepingWindowsInPlace { await turnInPlace() }
+        }
+
+        private func turnInPlace() async {
             withTransaction(.atOnce) { turns = true }
             await AppKitLayoutDirection.settle()
             // Another language may be picked while this one waits.
