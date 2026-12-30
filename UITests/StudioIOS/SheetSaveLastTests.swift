@@ -215,6 +215,23 @@ final class SheetSaveLastTests: XCTestCase {
         }
     }
 
+    /// A new account's profile: Sign out is offered before Create, which ends the page.
+    @MainActor
+    func testTheNewProfilePageEndsWithCreate() {
+        for language in ["en", "ar"] {
+            let app = launch(language, ["-AUNFixtureNoProfile", "YES"])
+            let create = app.buttons["create-profile-submit"].firstMatch
+            XCTAssertTrue(create.waitForExistence(timeout: 30))
+            reach(create, in: app)
+            let signOut = app.buttons["create-profile-sign-out"].firstMatch
+            let name = app.textFields["create-profile-display-name"].firstMatch
+            XCTAssertLessThan(name.frame.maxY, signOut.frame.minY)
+            XCTAssertLessThanOrEqual(signOut.frame.maxY, create.frame.minY)
+            SheetEnd.keep(self, "create-profile-\(language)-dark")
+            app.terminate()
+        }
+    }
+
     @MainActor
     private func reach(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<14 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
