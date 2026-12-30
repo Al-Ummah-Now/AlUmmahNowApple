@@ -237,12 +237,18 @@ struct AdminShell: View {
                     .sidebarWidth(min: 280, ideal: 320)
                 #endif
         } detail: {
-            if let selection {
-                ReviewScreen(model: reviewModel(selection), capture: capture, isOffline: session.isOffline)
-                    .id(selection)
-            } else {
-                EmptyStateView(title: l10n("admin.review.pick"), message: l10n("admin.review.pickMessage"))
+            Group {
+                if let selection {
+                    ReviewScreen(model: reviewModel(selection), capture: capture, isOffline: session.isOffline)
+                        .id(selection)
+                } else {
+                    EmptyStateView(title: l10n("admin.review.pick"), message: l10n("admin.review.pickMessage"))
+                }
             }
+            #if os(macOS)
+                .toolbar { FanousWindowTitle(l10n("admin.name")) }
+                .fanousWindowTitleHidden()
+            #endif
         }
         .overlay(alignment: .bottom) { ToastView(center: toasts) }
         .onAppear { LaunchClock.mark("shell appeared") }

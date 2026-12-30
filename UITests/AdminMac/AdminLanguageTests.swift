@@ -76,9 +76,7 @@ final class AdminLanguageTests: XCTestCase {
             // The same with Admin open.
             app = launch(from)
             press(app.buttons["sign-in"].firstMatch)
-            press(part(app, "account-menu"))
-            press(part(app, "language-\(to)"))
-            closeSettings(app)
+            choose(app, to, readFrom: from)
             fresh.check(app)
             app.terminate()
         }
@@ -91,16 +89,21 @@ final class AdminLanguageTests: XCTestCase {
         return part
     }
 
+    /// Another language in the account menu.
     @MainActor
-    private func closeSettings(_ app: XCUIApplication) {
-        let choice = app.descendants(matching: .any).matching(identifier: "language-en").firstMatch
-        guard !choice.waitForNonExistence(timeout: 2) else { return }
+    private func choose(_ app: XCUIApplication, _ language: String, readFrom old: String) {
+        press(part(app, "account-menu"))
         #if os(macOS)
-            app.typeKey(.escape, modifierFlags: [])
+            // An open Mac menu may be missing from the accessibility tree; the arrow keys reach it. "Language" is its first
+            // choice, and in it come the device's language, English and Arabic.
+            usleep(500_000)
+            app.typeKey(.downArrow, modifierFlags: [])
+            app.typeKey(old == "ar" ? .leftArrow : .rightArrow, modifierFlags: [])
+            for _ in 0..<(language == "ar" ? 2 : 1) { app.typeKey(.downArrow, modifierFlags: []) }
+            app.typeKey(.return, modifierFlags: [])
         #else
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+            press(part(app, "language-\(language)"))
         #endif
-        XCTAssertTrue(choice.waitForNonExistence(timeout: 10), app.debugDescription)
     }
 
     @MainActor
