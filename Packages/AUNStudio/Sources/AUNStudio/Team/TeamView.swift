@@ -252,7 +252,7 @@ struct TeamInviteForm: View {
                     .keyboardType(.emailAddress).textInputAutocapitalization(.never)
                 #endif
                 .submitLabel(.done).onSubmit { editing = false }
-                .liveField()
+                .fanousFieldBox()
                 .disabled(model.busy == .form)
                 .fanousHandleField("team-invitee")
                 .task(id: model.invitee) { await model.suggest() }

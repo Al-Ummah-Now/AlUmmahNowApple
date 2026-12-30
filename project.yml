@@ -664,6 +664,7 @@ targets:
       - path: UITests/StudioIOS
         excludes: [__Snapshots__]
       - UITests/StudioMac/StudioLanguageTests.swift
+      - UITests/StudioMac/StudioSurfaceFrames.swift
       - UITests/Diagnostics
       - UITests/Shared
     settings: {base: {GENERATE_INFOPLIST_FILE: YES, INFOPLIST_KEY_NSPrincipalClass: $(PRODUCT_MODULE_NAME).UprightStart, TEST_TARGET_NAME: StudioIOS, TARGETED_DEVICE_FAMILY: "1,2"}}
@@ -688,6 +689,7 @@ targets:
       - path: UITests/AdminIOS
         excludes: [__Snapshots__]
       - UITests/AdminMac/AdminLanguageTests.swift
+      - UITests/AdminMac/AdminQueueFrames.swift
       - UITests/Diagnostics
       - UITests/Shared/StoreScreenshot.swift
       - UITests/Shared/SheetEnd.swift

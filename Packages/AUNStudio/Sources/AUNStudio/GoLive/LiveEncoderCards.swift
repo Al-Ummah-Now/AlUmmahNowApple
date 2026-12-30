@@ -84,7 +84,7 @@ struct LiveKeyCard: View {
                     // An address and a key read left to right in every language.
                     .environment(\.layoutDirection, .leftToRight)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .liveField()
+                    .fanousFieldBox()
                     .privacySensitive()
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(title)

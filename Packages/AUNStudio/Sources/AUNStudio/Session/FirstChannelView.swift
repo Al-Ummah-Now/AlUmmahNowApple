@@ -155,7 +155,7 @@ private struct FirstChannelCard: View {
             .textFieldStyle(.plain).fanousFieldFont(.body).foregroundStyle(Fanous.part(\.formInputText))
             .autocorrectionDisabled().fanousFieldAlignment().focused($editing)
             .submitLabel(.done).onSubmit { editing = false }
-            .liveField()
+            .fanousFieldBox()
             .disabled(model.creating)
             .accessibilityIdentifier("first-channel-name")
             feedback

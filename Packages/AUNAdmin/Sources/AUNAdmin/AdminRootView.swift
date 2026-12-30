@@ -243,9 +243,15 @@ struct AdminShell: View {
                     ReviewScreen(model: reviewModel(selection), capture: capture, isOffline: session.isOffline)
                         .id(selection)
                 } else {
-                    EmptyStateView(title: l10n("admin.review.pick"), message: l10n("admin.review.pickMessage"))
+                    NothingCard(
+                        icon: "hand.point.up.left", title: l10n("admin.review.pick"), message: l10n("admin.review.pickMessage")
+                    )
+                    .frame(maxWidth: 460).padding(FanousScale.spacingLg)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .fanousPage()
                 }
             }
+            .fanousHeaderBar()
             #if os(macOS)
                 // The system's own bar was grey in a new window and clear after a change of language.
                 .fanousHeaderBar()
@@ -382,6 +388,7 @@ struct AccountMenu: View {
                     signOutConfirmation
                         .frame(idealWidth: 320, maxWidth: 320, idealHeight: 280, maxHeight: 280)
                         .presentationCompactAdaptation(.popover)
+                        .fanousMenuPanel()
                 } else {
                     SettingsPopover {
                         if let name = session.profile?.displayName ?? session.account?.label {
@@ -444,6 +451,7 @@ struct AccountMenu: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("sign-out")
                     }
+                    .fanousMenuPanel()
                 }
             }
         #else
