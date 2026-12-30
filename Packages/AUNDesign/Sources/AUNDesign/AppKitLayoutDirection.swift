@@ -63,12 +63,30 @@
             }
         }
 
+        /// A taller header makes a window higher for a moment. Where the window filled the screen, AppKit moved it down and
+        /// left it there, its end behind the Dock. So every window goes back to where it was before `work`.
+        @MainActor static func keepingWindowsInPlace(_ work: @MainActor () async -> Void) async {
+            let places = NSApp.windows.filter { $0.isVisible && $0.sheetParent == nil && $0.toolbar != nil }
+                .map { (window: $0, frame: $0.frame) }
+            await work()
+            for _ in 0..<2 {
+                for (window, frame) in places where window.isVisible && window.frame != frame {
+                    window.setFrame(frame, display: true)
+                }
+                await settle()
+            }
+        }
+
         /// The header's buttons take their new places only when the toolbar is laid out anew.
         @MainActor static func layOutToolbars() async {
             // Several windows turn together; the first one's call does it for all.
             guard !laysOutToolbars else { return }
             laysOutToolbars = true
             defer { laysOutToolbars = false }
+            await keepingWindowsInPlace { await layOutToolbarsInWindows() }
+        }
+
+        @MainActor private static func layOutToolbarsInWindows() async {
             let windows = NSApp.windows.filter { $0.isVisible && $0.toolbar != nil }
             // A window without a title keeps its buttons where they are, so the title shows for as long.
             let looks = windows.map { ($0.toolbarStyle, $0.titleVisibility) }

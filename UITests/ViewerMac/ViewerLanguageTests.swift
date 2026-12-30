@@ -108,6 +108,9 @@ final class ViewerLanguageTests: XCTestCase {
             app = launch(from, signedIn: true)
             press(app, "account-button")
             press(app, "account-theme-language")
+            #if os(macOS)
+                let place = app.windows.firstMatch.frame
+            #endif
             press(app, "language-\(to)")
             #if os(macOS)
                 // On a small screen the end of the sheet was behind the Dock, and a press there opened another app.
@@ -129,6 +132,7 @@ final class ViewerLanguageTests: XCTestCase {
             }
             fresh.check(app)
             #if os(macOS)
+                XCTAssertEqual(app.windows.firstMatch.frame, place, "the window stays where it was")
                 // The first button stands beside the window's own three, not under them.
                 closeSidebar(app)
                 closed.check(app)
