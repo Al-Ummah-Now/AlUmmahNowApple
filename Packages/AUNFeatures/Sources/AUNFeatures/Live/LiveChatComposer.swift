@@ -59,6 +59,7 @@
             HStack(alignment: .bottom, spacing: FanousScale.spacingSm) {
                 ActingAvatar(actions: actions, size: 28).padding(.bottom, 6)
                 TextField(l10n("viewer.chat.placeholder"), text: $writer.draft, axis: .vertical)
+                    .withoutSystemFieldBox()
                     .lineLimit(1...4)
                     .fanousFieldFont(.body, severalLines: true)
                     .foregroundStyle(Fanous.textPrimary)

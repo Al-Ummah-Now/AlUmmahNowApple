@@ -47,18 +47,7 @@ private struct SheetCloseButton: ViewModifier {
 
     #if os(macOS)
         private func sheetBar(_ content: Content) -> some View {
-            content.safeAreaInset(edge: .bottom, spacing: 0) {
-                HStack {
-                    Spacer(minLength: 0)
-                    Button(title, action: close)
-                        .buttonStyle(FanousButtonStyle(.secondary))
-                        .keyboardShortcut(.cancelAction)
-                        .accessibilityIdentifier(id)
-                }
-                .padding(.horizontal, FanousScale.spacingLg)
-                .padding(.vertical, FanousScale.spacingSm)
-                .background(Fanous.surfaceRaised)
-            }
+            content.macSheetDone(title, id: id, close: close)
         }
     #endif
 }

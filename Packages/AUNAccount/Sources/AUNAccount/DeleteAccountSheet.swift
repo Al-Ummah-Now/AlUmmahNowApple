@@ -140,13 +140,19 @@
                     "", text: $typed,
                     prompt: fanousPrompt(l10n("studio.deleteAccount.confirmWord"))
                 )
-                .textFieldStyle(.roundedBorder)
+                #if os(macOS)
+                    .fanousFieldFont(.body)
+                    .foregroundStyle(Fanous.part(\.formInputText))
+                #else
+                    .textFieldStyle(.roundedBorder)
+                #endif
                 .fanousFieldAlignment()
                 .autocorrectionDisabled()
                 #if os(iOS)
                     .textInputAutocapitalization(.characters)
                 #endif
                 .disabled(model.working)
+                .macFieldBox()
                 .accessibilityLabel(label)
                 .accessibilityIdentifier("delete-account-confirm-input")
             }

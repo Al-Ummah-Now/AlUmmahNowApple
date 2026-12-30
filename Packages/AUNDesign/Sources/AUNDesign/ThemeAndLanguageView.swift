@@ -38,10 +38,12 @@
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
             .fanousPage()
-            .fanousSheetTitle(l10n("common.themeAndLanguage"))
             #if os(macOS)
+                .macSheetTitle(l10n("common.themeAndLanguage"))
                 // Every choice in sight without scrolling.
-                .frame(minHeight: 400)
+                .frame(minHeight: 450)
+            #else
+                .fanousSheetTitle(l10n("common.themeAndLanguage"))
             #endif
         }
 
@@ -74,7 +76,7 @@
         public init() {}
 
         public var body: some View {
-            NavigationStack {
+            SheetStack {
                 if let settings {
                     ThemeAndLanguageView(settings: settings)
                         .sheetCloseButton(l10n("common.done"), id: "theme-language-done") { dismiss() }

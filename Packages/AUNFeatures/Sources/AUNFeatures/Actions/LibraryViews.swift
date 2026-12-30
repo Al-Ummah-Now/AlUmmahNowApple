@@ -353,7 +353,7 @@
         let onCreated: (ViewerPlaylist) -> Void
 
         var body: some View {
-            NavigationStack {
+            SheetStack {
                 Form {
                     Section { PlaylistForm(title: $title, visibility: $visibility, idPrefix: "playlists-new") }
                         .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
@@ -362,10 +362,7 @@
                 .scrollContentBackground(.hidden)
                 .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
                 .fanousPage()
-                .navigationTitle(l10n("viewer.playlist.new"))
-                #if os(iOS)
-                    .navigationBarTitleDisplayMode(.inline)
-                #endif
+                .fanousPageSheetTitle(l10n("viewer.playlist.new"))
                 .sheetActions(cancelIdentifier: "playlists-new-cancel") {
                     Button(l10n("viewer.playlist.create")) { Task { await create() } }
                         .disabled(isCreating || ViewerText.trimmed(title).isEmpty)
