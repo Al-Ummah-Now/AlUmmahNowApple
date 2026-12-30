@@ -14,15 +14,8 @@
             var arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
             arguments["AppleTextDirection"] = language.isRTL
             arguments["NSForceRightToLeftWritingDirection"] = language.isRTL
-            // With scroll bars always shown, a right-to-left SwiftUI scroll view takes mouse clicks and accessibility
-            // positions one scroll bar width (17 points) to the side of what it draws, and one more after each
-            // scroll. Scroll bars that show while scrolling, over the content, take no width and move nothing.
-            if language.isRTL {
-                // What the person chose, read before it is covered, comes back with a left-to-right language.
-                if defaults === UserDefaults.standard { answerForScrollBars(startingRightToLeft: true) }
-                arguments["AppleShowScrollBars"] = "WhenScrolling"
-            }
             defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+            showScrollBars(for: language)
         }
 
         /// What AppKit answers since the language changed; it cannot be told, only answered for.
@@ -36,9 +29,8 @@
             isBackAtStart && startedRightToLeft ? .rightToLeft : turned ?? .leftToRight
         }
         @MainActor private static var laysOutToolbars = false
-        /// The person's own scroll bars, once `NSScroller` is answered for.
-        @MainActor private static var ownScrollBars: NSScroller.Style?
-        @MainActor private static var scrollBars = NSScroller.Style.overlay
+        @MainActor private static var hidesScrollBars = false
+        @MainActor private static var answersForScrollBars = false
 
         /// The app, its windows' title bars and new scroll views take the new direction. Nothing happens before the first
         /// change: at launch the direction is AppKit's own.
@@ -46,13 +38,11 @@
             if turned == nil {
                 startedRightToLeft = NSApp?.userInterfaceLayoutDirection == .rightToLeft
                 answerForAppKit()
-                answerForScrollBars(startingRightToLeft: false)
             }
             turned = language.isRTL ? .rightToLeft : .leftToRight
-            // As at launch: without a width of their own from right to left, else as the person has them.
-            scrollBars = language.isRTL ? .overlay : ownScrollBars ?? .overlay
+            // As at launch, and in the pages that are open.
+            showScrollBars(for: language)
             for window in NSApp?.windows ?? [] { window.contentView.map(useScrollBars) }
-            // SwiftUI's open pages keep the room for the bars they had until they are told.
             NotificationCenter.default.post(name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
         }
 
@@ -105,7 +95,7 @@
         }
 
         @MainActor private static func useScrollBars(in view: NSView) {
-            (view as? NSScrollView)?.scrollerStyle = scrollBars
+            (view as? NSScrollView)?.scrollerStyle = NSScroller.preferredScrollerStyle
             view.subviews.forEach(useScrollBars)
         }
 
@@ -122,16 +112,22 @@
             }
         }
 
-        @MainActor private static func answerForScrollBars(startingRightToLeft: Bool) {
-            guard ownScrollBars == nil else { return }
-            let own = NSScroller.preferredScrollerStyle
-            ownScrollBars = own
-            scrollBars = startingRightToLeft ? .overlay : own
-            let style: @convention(block) (AnyObject) -> Int = { _ in
-                MainActor.assumeIsolated { scrollBars.rawValue }
+        /// With scroll bars always shown, a right-to-left SwiftUI scroll view takes mouse clicks and accessibility positions
+        /// one scroll bar width (17 points) to the side of what it draws, and one more after each scroll. Scroll bars that
+        /// show while scrolling, over the content, take no width and move nothing. From left to right they are the person's
+        /// own, asked for each time: AppKit knows them only some time after the start.
+        @MainActor private static func showScrollBars(for language: AppLanguage) {
+            hidesScrollBars = language.isRTL
+            let getter = #selector(getter: NSScroller.preferredScrollerStyle)
+            guard language.isRTL, !answersForScrollBars, let method = class_getClassMethod(NSScroller.self, getter) else {
+                return
             }
-            guard let method = class_getClassMethod(NSScroller.self, #selector(getter: NSScroller.preferredScrollerStyle))
-            else { return }
+            answersForScrollBars = true
+            typealias Getter = @convention(c) (AnyObject, Selector) -> Int
+            let own = unsafeBitCast(method_getImplementation(method), to: Getter.self)
+            let style: @convention(block) (AnyObject) -> Int = { scroller in
+                MainActor.assumeIsolated { hidesScrollBars } ? NSScroller.Style.overlay.rawValue : own(scroller, getter)
+            }
             method_setImplementation(method, imp_implementationWithBlock(style))
         }
     }
