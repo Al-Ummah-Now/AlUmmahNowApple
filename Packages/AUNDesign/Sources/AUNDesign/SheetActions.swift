@@ -44,9 +44,7 @@
                     cancel.keyboardShortcut(.cancelAction)
                     action.keyboardShortcut(returnActs ? .defaultAction : nil)
                 }
-                .padding().fanousMaterial(.card)
-                // The card's edge lets through what is behind it: the form's text.
-                .background(Fanous.background)
+                .padding().sheetBand()
             }
         #else
             private var bar: some View {

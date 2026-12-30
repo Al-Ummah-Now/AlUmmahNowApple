@@ -157,6 +157,7 @@
                 HStack(alignment: .bottom, spacing: FanousScale.spacingSm) {
                     ActingAvatar(actions: actions).padding(.bottom, 6)
                     TextField(l10n("viewer.comments.placeholder"), text: $draft, axis: .vertical)
+                        .withoutSystemFieldBox()
                         .lineLimit(1...6)
                         .fanousFieldFont(.body, severalLines: true)
                         .foregroundStyle(Fanous.textPrimary)
@@ -178,7 +179,7 @@
                     .accessibilityIdentifier("comment-send")
                 }
                 TextCounter(text: draft, limit: ViewerText.commentLimit, identifier: "comment-counter")
-                if model.tooOften == .comment { TooOftenText() }
+                if model.tooOften == .comment { TooOftenText().padding(.bottom, FanousScale.spacingSm) }
             }
         }
 
@@ -454,13 +455,14 @@
         }
 
         var body: some View {
-            NavigationStack {
+            SheetStack {
                 // A long comment scrolls behind the bar.
                 ScrollView {
                     VStack(alignment: .trailing, spacing: FanousScale.spacingSm) {
                         HStack(alignment: .top, spacing: FanousScale.spacingSm) {
                             ActingAvatar(actions: actions).padding(.top, 6)
                             TextField(l10n("viewer.comments.replyPlaceholder"), text: $text, axis: .vertical)
+                                .withoutSystemFieldBox()
                                 .lineLimit(3...12)
                                 .fanousFieldFont(.body, severalLines: true)
                                 .foregroundStyle(Fanous.textPrimary)
@@ -478,10 +480,7 @@
                 .scrollBounceBehavior(.basedOnSize)
                 .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
                 .fanousPage()
-                .navigationTitle(title)
-                #if os(iOS)
-                    .navigationBarTitleDisplayMode(.inline)
-                #endif
+                .fanousPageSheetTitle(title)
                 .sheetActions(cancelIdentifier: "comment-editor-cancel") {
                     Button(l10n(isEdit ? "viewer.comments.save" : "viewer.comments.send")) {
                         Task {

@@ -104,22 +104,14 @@
             @ViewBuilder let content: () -> Content
 
             var body: some View {
-                NavigationStack {
-                    content()
-                        .scrollContentBackground(.hidden)
-                        .fanousPage()
-                        .navigationTitle(title)
-                        .toolbar {
-                            ToolbarItem(placement: .confirmationAction) {
-                                Button(l10n("common.done")) { dismiss() }
-                                    .keyboardShortcut(.cancelAction)
-                                    .foregroundStyle(Fanous.textPrimary)
-                                    .accessibilityIdentifier(doneIdentifier)
-                            }
-                        }
-                }
-                .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
-                .frame(minWidth: 440, minHeight: fullHeight ? 560 : 420)
+                content()
+                    .scrollContentBackground(.hidden)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .fanousPage()
+                    .macSheetTitle(title)
+                    .macSheetDone(l10n("common.done"), id: doneIdentifier) { dismiss() }
+                    .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
+                    .frame(minWidth: 440, minHeight: fullHeight ? 560 : 420)
             }
         }
 
@@ -133,10 +125,7 @@
 
             var body: some View {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(title).fanousFont(.label).fontWeight(.semibold)
-                        .foregroundStyle(Fanous.textPrimary).accessibilityAddTraits(.isHeader)
-                        .padding(FanousScale.spacingMd)
-                    Divider()
+                    MacSheetTitle(title)
                     ScrollView {
                         content()
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -148,12 +137,13 @@
                     }
                     .frame(height: min(contentHeight, max(160, parentHeight - 136)))
                     .scrollBounceBehavior(.basedOnSize)
-                    Divider()
                     HStack(spacing: FanousScale.spacingSm) {
                         Spacer(minLength: 0)
                         footer()
                     }
-                    .padding(FanousScale.spacingMd)
+                    .padding(.horizontal, FanousScale.spacingLg)
+                    .padding(.vertical, FanousScale.spacingMd)
+                    .sheetBand()
                 }
                 .frame(width: 460)
                 .fanousPage()
@@ -331,6 +321,7 @@
             .fanousFieldAlignment()
             .fanousFieldFont(.body)
             .foregroundStyle(Fanous.textPrimary)
+            .macFieldBox()
             .onChange(of: title) { _, new in
                 if ViewerText.length(new) > ViewerText.playlistTitleLimit {
                     title = String(new.unicodeScalars.prefix(ViewerText.playlistTitleLimit))
@@ -490,6 +481,7 @@
             .lineLimit(3...8)
             .fanousFieldFont(.body, severalLines: true)
             .foregroundStyle(Fanous.textPrimary)
+            .macFieldBox()
             .accessibilityLabel(l10n("viewer.report.details"))
             .accessibilityIdentifier("report-details")
         }

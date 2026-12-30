@@ -74,7 +74,7 @@
         ]
 
         var body: some View {
-            NavigationStack {
+            SheetStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
                         Text(l10n("viewer.terms.intro")).fanousFont(.body).foregroundStyle(Fanous.textSecondary)
@@ -132,10 +132,7 @@
                     .frame(maxWidth: .infinity)
                 }
                 .fanousPage()
-                .navigationTitle(l10n("viewer.terms.title"))
-                #if os(iOS)
-                    .navigationBarTitleDisplayMode(.inline)
-                #endif
+                .fanousPageSheetTitle(l10n("viewer.terms.title"))
             }
             .accessibilityIdentifier("terms-sheet")
             .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
