@@ -259,11 +259,12 @@ public enum DisplayFormat {
     public static func separator(_ language: AppLanguage) -> String { language == .ar ? "، " : " · " }
 
     /// Values on one line ("Al Ummah Now · 1.2K views"), empty ones dropped. Each value is direction-isolated so an
-    /// English name inside Arabic text (or the reverse) keeps its order and punctuation; Arabic starts right-to-left.
+    /// English name inside Arabic text (or the reverse) keeps its order and punctuation. The line itself starts with its own
+    /// language's direction mark: isolated values give it none, and a Mac app started in Arabic then sets English backwards.
     public static func meta(_ parts: [String?], _ language: AppLanguage) -> String {
         let values = parts.compactMap { $0 }.filter { !$0.isEmpty }
         let line = values.map(isolate).joined(separator: separator(language))
-        return language == .ar && !line.isEmpty ? "\u{200F}" + line : line
+        return line.isEmpty ? line : (language == .ar ? "\u{200F}" : "\u{200E}") + line
     }
 
     /// Wraps text in FIRST STRONG ISOLATE … POP DIRECTIONAL ISOLATE.

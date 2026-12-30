@@ -71,7 +71,7 @@
                 .scrollContentBackground(.hidden)
                 .fanousMaterial(.rail)
                 .toolbar(removing: .sidebarToggle)
-                .navigationSplitViewColumnWidth(min: 160, ideal: 200)
+                .sidebarWidth(min: 160, ideal: 200)
             } detail: {
                 detail
                     .toolbar {

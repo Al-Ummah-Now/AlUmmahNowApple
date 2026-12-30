@@ -164,7 +164,7 @@ import Testing
 
     static func visible(_ text: String) -> String {
         text.replacingOccurrences(of: "\u{2068}", with: "").replacingOccurrences(of: "\u{2069}", with: "")
-            .replacingOccurrences(of: "\u{00A0}", with: " ")
+            .replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "\u{200E}", with: "")
     }
 
     @Test func viewerMillionsUseArabicWords() {
@@ -271,7 +271,8 @@ import Testing
         #expect(Self.visible(line) == "\u{200F}عام، ١٫٥ ألف مشاهدة")
         #expect(line.hasPrefix("\u{200F}"))
         #expect(
-            DisplayFormat.meta(["Al Ummah Now", "1.2K views"], .en) == "\u{2068}Al Ummah Now\u{2069} · \u{2068}1.2K views\u{2069}"
+            DisplayFormat.meta(["Al Ummah Now", "1.2K views"], .en)
+                == "\u{200E}\u{2068}Al Ummah Now\u{2069} · \u{2068}1.2K views\u{2069}"
         )
         let lifetime = L10n(.ar)("studio.analytics.lifetime", "١", "٢", "٣")
         #expect(!lifetime.contains("·") && !lifetime.contains("•"))

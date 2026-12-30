@@ -234,7 +234,7 @@ struct AdminShell: View {
                 .onAppear { LaunchClock.mark("queue column appeared") }
                 #if os(macOS)
                     // The system's own width breaks a title's words in two.
-                    .navigationSplitViewColumnWidth(min: 280, ideal: 320)
+                    .sidebarWidth(min: 280, ideal: 320)
                 #endif
         } detail: {
             if let selection {

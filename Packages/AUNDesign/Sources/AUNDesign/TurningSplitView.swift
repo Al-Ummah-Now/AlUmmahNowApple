@@ -74,3 +74,30 @@ public struct TurningSplitView<Sidebar: View, Detail: View>: View {
         }
     #endif
 }
+
+extension View {
+    /// The width of the sidebar in a `TurningSplitView`. On the Mac a sidebar that was away for a turn comes back at its
+    /// smallest width, so from the first turn on that is the width it should have.
+    public func sidebarWidth(min: CGFloat, ideal: CGFloat) -> some View {
+        modifier(SidebarWidth(min: min, ideal: ideal))
+    }
+}
+
+private struct SidebarWidth: ViewModifier {
+    let min: CGFloat
+    let ideal: CGFloat
+    #if os(macOS)
+        @Environment(\.windowTurns) private var windowTurns
+        @State private var hasTurned = AppKitLayoutDirection.hasTurned
+    #endif
+
+    func body(content: Content) -> some View {
+        #if os(macOS)
+            content
+                .navigationSplitViewColumnWidth(min: hasTurned ? ideal : min, ideal: ideal)
+                .onChange(of: windowTurns) { _, turns in if turns { hasTurned = true } }
+        #else
+            content.navigationSplitViewColumnWidth(min: min, ideal: ideal)
+        #endif
+    }
+}

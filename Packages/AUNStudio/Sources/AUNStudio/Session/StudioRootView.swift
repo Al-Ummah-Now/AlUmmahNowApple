@@ -398,7 +398,7 @@ struct ChannelGate<Content: View>: View {
                 }
                 .toolbar(removing: .sidebarToggle)
                 // Wide enough for the longest section and the channel name, so none is cut short.
-                .navigationSplitViewColumnWidth(min: 240, ideal: 240)
+                .sidebarWidth(min: 240, ideal: 240)
             } detail: {
                 NavigationStack {
                     Group {
