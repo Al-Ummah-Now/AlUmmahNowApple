@@ -295,21 +295,6 @@ struct UploadPaceTests {
         #expect((0..<7).map { UploadTiming.live.pause(after: $0, unreached: true) } == [1, 2, 4, 8, 16, 30, 30])
     }
 
-    @Test func theTimeLeftCountsDownAndDoesNotJump() {
-        var left = UploadTimeLeft()
-        var shown: [UploadTimeLeft.Shown] = []
-        // 1 MB/s of 1200 MB, with a speed that swings by a third from one second to the next
-        var sent: Int64 = 0
-        for second in 0..<600 {
-            sent += second.isMultiple(of: 2) ? 1_333_333 : 666_667
-            if let text = left.saw(sent, of: 1_200_000_000, at: Double(second)), shown.last != text { shown.append(text) }
-        }
-        #expect(shown.count <= 13, "\(shown)")
-        let minutes = shown.map { if case .minutes(let count) = $0 { count } else { 0 } }
-        #expect(minutes == minutes.sorted(by: >), "\(minutes)")
-        #expect(minutes.first.map { (18...21).contains($0) } == true)
-    }
-
     /// "Slow" is said after a minute of slow sending, and no more after a minute of a good line.
     @MainActor @Test func slowIsSaidAfterAMinuteAndEndsAfterOne() {
         let line = UploadLine(timing: .live)

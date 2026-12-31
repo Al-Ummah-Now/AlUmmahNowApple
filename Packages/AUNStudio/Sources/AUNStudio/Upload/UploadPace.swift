@@ -147,11 +147,11 @@ struct UploadPace: Sendable {
     }
 }
 
-/// How long the rest takes, steady enough to read: it counts down, and is set anew only once it was clearly wrong for a
-/// while.
+/// How long the rest takes, steady enough to read. The rules are those of the shared core (`aun-upload`, `TimeLeft`): the
+/// speed is measured from one answer of the server to the next, without the small first pieces and without breaks.
 struct UploadTimeLeft: Sendable {
     /// What is shown: "about 12 minutes".
-    enum Shown: Hashable, Sendable {
+    enum Shown: Hashable, Comparable, Sendable {
         case underAMinute, minutes(Int), hours(Int), days(Int)
 
         init(seconds: Double) {
@@ -164,55 +164,118 @@ struct UploadTimeLeft: Sendable {
         }
     }
 
-    /// Seconds of sending before anything is said.
-    static let before = 20.0
-    private static let between = 5.0
-    private static let pause = 120.0
-    /// How long another value has to hold.
-    static let hold = 15.0
-    private var began: Double?
-    private var last: (time: Double, bytes: Int64)?
-    private var rate: Double?
-    private var estimate: (seconds: Double, at: Double)?
-    private var wrongSince: Double?
-
-    /// What to show once `bytes` of `total` have gone at `time`, or nil while it cannot be told.
-    mutating func saw(_ bytes: Int64, of total: Int64, at time: Double) -> Shown? {
-        guard let last, let began else {
-            self.last = (time, bytes)
-            began = time
-            return nil
-        }
-        let passed = time - last.time
-        // Bytes that were lost and go again are not progress: the next measure ends where the last one did, or later.
-        guard passed >= Self.between, bytes > last.bytes else { return shown(at: time) }
-        self.last = (time, bytes)
-        guard passed < Self.pause else {
-            // It stood still, without internet or paused: that is not the speed.
-            if let estimate { self.estimate = (estimate.seconds, estimate.at + passed) }
-            return shown(at: time)
-        }
-        let now = Double(bytes - last.bytes) / passed
-        rate = rate.map { $0 + (now - $0) * (1 - exp(-passed / 60)) } ?? now
-        guard time - began >= Self.before, let rate, rate > 0 else { return shown(at: time) }
-        let left = Double(total - bytes) / rate
-        guard let estimate else {
-            self.estimate = (left, time)
-            return shown(at: time)
-        }
-        let expected = max(0, estimate.seconds - (time - estimate.at))
-        if abs(left - expected) <= max(30, expected / 5) {
-            wrongSince = nil
-        } else if let wrongSince, time - wrongSince >= Self.hold {
-            self.estimate = (left, time)
-            self.wrongSince = nil
-        } else {
-            wrongSince = wrongSince ?? time
-        }
-        return shown(at: time)
+    private struct Sample: Sendable {
+        var time: Double
+        var bytes: Int64
     }
 
-    private func shown(at time: Double) -> Shown? {
-        estimate.map { Shown(seconds: max(0, $0.seconds - (time - $0.at))) }
+    /// The piece on its way: since when bytes of it are seen leaving, when last, and what had gone once the buffers were full.
+    private struct Piece: Sendable {
+        var began: Double
+        var heard: Double
+        var filled: Sample?
+    }
+
+    /// The first pieces only find out how much the line takes: their time is mostly the wait for a connection and an answer.
+    static let probes = 2
+    /// Seconds of sending before anything is said.
+    static let settle = 4.0
+    /// After this many seconds of measuring, a new value only bends the one shown. Before, one that is clearly off counts at
+    /// once: a single wait may have made it, and it would stay for many pieces.
+    static let steady = 60.0
+    /// After a longer break the speed is measured again: it may be another line.
+    static let gap = 120.0
+    private static let window = 600.0
+    /// A piece the system took over while the app was away can take many minutes. It is measured from here on, when its first
+    /// bytes have filled the device's own buffers.
+    private static let filled = 10.0
+
+    /// What the server had when. Moved on by every break, so that only time of sending lies between them.
+    private var samples: [Sample] = []
+    private var pieces = 0
+    private var piece: Piece?
+    /// The samples are from inside the piece on its way.
+    private var isInside = false
+    private var end: Double?
+    private var said: Shown?
+
+    /// The server was asked where to go on, at the start or after a break. Neither the time since its last answer nor the
+    /// part of a piece that came through meanwhile is the line's speed.
+    mutating func resumed(_ bytes: Int64, at time: Double) {
+        piece = nil
+        guard let last = samples.last, time - last.time <= Self.gap, bytes >= last.bytes else {
+            self = Self()
+            samples = [Sample(time: time, bytes: bytes)]
+            return
+        }
+        isInside = false
+        let away = time - last.time
+        samples = samples.map { Sample(time: $0.time + away, bytes: $0.bytes + bytes - last.bytes) }
+        end = end.map { $0 + away }
+    }
+
+    /// A piece arrived: the server has `bytes` of `total`.
+    mutating func arrived(_ bytes: Int64, of total: Int64, at time: Double) {
+        // After a break nobody told of, and when a long piece was measured inside, the next ones are measured from here.
+        guard let last = samples.last, time - last.time <= Self.gap, !isInside else { return resumed(bytes, at: time) }
+        piece = nil
+        if pieces < Self.probes {
+            pieces += 1
+            samples = []
+        }
+        measure(Sample(time: time, bytes: bytes), of: total)
+    }
+
+    /// `bytes` of `total` have left this device. They may still be in its own buffers, so only a long piece is measured by
+    /// them, and only when no piece before it says how fast the line is.
+    mutating func sent(_ bytes: Int64, of total: Int64, at time: Double) {
+        guard var piece, time - piece.heard < 2 * Self.filled else {
+            piece = Piece(began: time, heard: time)
+            return
+        }
+        piece.heard = time
+        if piece.filled == nil, time - piece.began >= Self.filled { piece.filled = Sample(time: time, bytes: bytes) }
+        self.piece = piece
+        guard let filled = piece.filled, time - filled.time >= 2 * Self.filled, bytes > filled.bytes else { return }
+        if !isInside {
+            guard end == nil || time - (samples.last?.time ?? 0) > Self.gap else { return }
+            isInside = true
+            pieces = Self.probes
+            samples = [filled]
+        } else if let last = samples.last, time - last.time < Self.filled || bytes <= last.bytes {
+            return
+        }
+        measure(Sample(time: time, bytes: bytes), of: total)
+    }
+
+    private mutating func measure(_ now: Sample, of total: Int64) {
+        samples.append(now)
+        while samples.count > 3, now.time - samples[1].time >= Self.window { samples.removeFirst() }
+        guard pieces >= Self.probes, let first = samples.first else { return }
+        let took = now.time - first.time
+        guard took >= Self.settle, now.bytes > first.bytes else { return }
+        let measured = Double(max(0, total - now.bytes)) * took / Double(now.bytes - first.bytes)
+        guard let end, took >= Self.steady || abs(measured - (end - now.time)) <= max(0, end - now.time) / 4 else {
+            self.end = now.time + measured
+            said = nil
+            return
+        }
+        let shown = max(0, end - now.time)
+        self.end = now.time + shown + (measured - shown) / 3
+    }
+
+    /// Seconds, or nil while it cannot be told.
+    func seconds(at time: Double) -> Double? { end.map { max(0, $0 - time) } }
+
+    /// What to show. It goes up only when it is clearly more, not back and forth between two numbers.
+    mutating func shown(at time: Double) -> Shown? {
+        guard let seconds = seconds(at: time) else {
+            said = nil
+            return nil
+        }
+        let now = Shown(seconds: seconds)
+        if let said, now > said, Shown(seconds: seconds * 0.9 - 5) <= said { return said }
+        said = now
+        return now
     }
 }
