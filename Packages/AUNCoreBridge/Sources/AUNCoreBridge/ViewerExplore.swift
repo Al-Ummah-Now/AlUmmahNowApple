@@ -70,12 +70,16 @@ extension FixtureCatalogService: ViewerExploring {
 
     public func explore(language: String?) async throws -> ViewerExplorePage {
         let videos = Self.videos
+        let categoriesOff = UserDefaults.standard.bool(forKey: "AUNFixtureCategoriesOff")
         return ViewerExplorePage(
-            categories: [
-                .init(value: "quran_tafsir", label: .init(en: "Quran and Tafsir", ar: "القرآن والتفسير"), count: videos.count),
-                .init(value: "hadith_studies", label: .init(en: "Hadith", ar: "الحديث"), count: 3),
-                .init(value: "fiqh", label: .init(en: "Fiqh", ar: "الفقه"), count: 2),
-            ],
+            categories: categoriesOff
+                ? []
+                : [
+                    .init(
+                        value: "quran_tafsir", label: .init(en: "Quran and Tafsir", ar: "القرآن والتفسير"), count: videos.count),
+                    .init(value: "hadith_studies", label: .init(en: "Hadith", ar: "الحديث"), count: 3),
+                    .init(value: "fiqh", label: .init(en: "Fiqh", ar: "الفقه"), count: 2),
+                ],
             newChannels: [
                 .init(id: "fixture-channel", name: FixtureLibrary.channelName.en ?? "", nameLocalized: FixtureLibrary.channelName)
             ], seasonal: [])

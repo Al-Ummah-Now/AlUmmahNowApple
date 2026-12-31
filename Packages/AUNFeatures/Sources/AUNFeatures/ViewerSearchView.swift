@@ -137,6 +137,8 @@ struct ViewerSearchView: View {
                 suggestions = found
             } catch {}
         }
+        // A new search with a category picked earlier: it may be gone since.
+        .task(id: submitted) { if !submitted.isEmpty, filters.category != nil { await readCategories() } }
         .task(id: revision) {
             guard !submitted.isEmpty else { return }
             let request = query
@@ -237,10 +239,12 @@ struct ViewerSearchView: View {
                     filterPicker("duration", ["short", "medium", "long"], selection: $filters.duration)
                 }
                 filterPicker("language", ["en", "ar"], selection: $filters.language)
-                choice(
-                    "category",
-                    categories.map { ($0.label.value(for: l10n.language, fallback: $0.value), Optional($0.value)) },
-                    selection: $filters.category)
+                if !categories.isEmpty {
+                    choice(
+                        "category",
+                        categories.map { ($0.label.value(for: l10n.language, fallback: $0.value), Optional($0.value)) },
+                        selection: $filters.category)
+                }
                 filterPicker("sort", ["relevance", "date", "popular"], selection: $filters.sort)
                 Toggle(l10n("viewer.filter.verified"), isOn: $filters.verified)
                 #if !os(macOS)
@@ -254,11 +258,16 @@ struct ViewerSearchView: View {
             .fanousRows()
         }
         .fanousListPage()
-        .task {
-            if let explore = service as? any ViewerExploring {
-                categories = (try? await explore.explore(language: nil).categories) ?? []
-            }
-        }
+        .task { await readCategories() }
+    }
+
+    /// What the server offers now: a picked category that is no longer there stops filtering. A failed read changes nothing.
+    private func readCategories() async {
+        guard let explore = service as? any ViewerExploring,
+            let offered = try? await explore.explore(language: nil).categories, !Task.isCancelled
+        else { return }
+        categories = offered
+        filters = filters.keeping(offered)
     }
 
     private func filterPicker(_ field: String, _ options: [String], selection: Binding<String?>) -> some View {
@@ -304,6 +313,16 @@ struct ViewerSearchView: View {
         cursor = nil
         loading = true
         revision += 1
+    }
+}
+
+extension ViewerSearchQuery {
+    /// Without the category when it is not one of `offered`: its row would not show it.
+    func keeping(_ offered: [ViewerExplorePage.Category]) -> Self {
+        guard let category, !offered.contains(where: { $0.value == category }) else { return self }
+        var query = self
+        query.category = nil
+        return query
     }
 }
 
