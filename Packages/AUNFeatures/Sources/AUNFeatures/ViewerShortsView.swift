@@ -9,24 +9,27 @@ struct ViewerShortsView: View {
     @State private var likedIDs: Set<String> = []
     @State private var reactionCounts: [String: Int] = [:]
     @State private var reactionReady = false
-    @State private var items: [ViewerSearchItem] = []
-    @State private var index = 0
-    @State private var cursor: String?
-    @State private var request = 0
-    @State private var failed = false
-    @State private var loading = true
-    let service: any ViewerSearching
+    @State private var feed: ShortsFeedModel
     let catalog: any CatalogServicing
     let environment: AppEnvironment
     let openVideo: (String) -> Void
 
     private var engagement: (any ViewerShortEngagementServing)? { catalog as? any ViewerShortEngagementServing }
-    private var hasNext: Bool { index + 1 < items.count || (!loading && cursor?.isEmpty == false) }
+
+    /// `queue`: the list the Short was opened from; without it the player starts at the newest.
+    init(
+        service: any ShortsServing, catalog: any CatalogServicing, environment: AppEnvironment, queue: ShortsQueue? = nil,
+        openVideo: @escaping (String) -> Void
+    ) {
+        _feed = State(initialValue: ShortsFeedModel(service: service, queue: queue))
+        self.catalog = catalog
+        self.environment = environment
+        self.openVideo = openVideo
+    }
 
     var body: some View {
         VStack {
-            if items.indices.contains(index) {
-                let item = items[index]
+            if let item = feed.current {
                 ShortPlayer(
                     id: item.id, catalog: catalog, engagement: engagement, environment: environment,
                     liked: likedIDs.contains(item.id), likesCount: reactionCounts[item.id], reactionReady: reactionReady,
@@ -53,21 +56,22 @@ struct ViewerShortsView: View {
                             Label(l10n("viewer.short.previous"), systemImage: "arrow.up").labelStyle(.iconOnly)
                         }
                         .accessibilityIdentifier("viewer-short-previous")
-                        .disabled(index == 0)
+                        .disabled(!feed.hasPrevious)
                         Button(action: next) {
                             Label(l10n("viewer.short.next"), systemImage: "arrow.down").labelStyle(.iconOnly)
                         }
                         .accessibilityIdentifier("viewer-short-next")
-                        .disabled(!hasNext)
+                        .disabled(!feed.hasNext)
                     }
                     .buttonStyle(FanousButtonStyle(.secondary, size: .tenFoot))
                 #endif
             }
-            if loading {
+            // Reading on in the background says nothing while there is a Short to watch.
+            if feed.isLoading, feed.current == nil {
                 ProgressView()
-            } else if failed {
-                Button(l10n("common.retry")) { request += 1 }
-            } else if items.isEmpty {
+            } else if feed.failed, !feed.hasNext {
+                Button(l10n("common.retry")) { Task { await feed.fill() } }
+            } else if feed.current == nil {
                 Text(l10n("viewer.search.empty"))
             }
         }
@@ -99,34 +103,14 @@ struct ViewerShortsView: View {
                 if !Task.isCancelled { reactionReady = true }
             }
         }
-        .task(id: request) {
-            loading = true
-            failed = false
-            var query = ViewerSearchQuery(text: "")
-            query.type = "video"
-            query.format = "short"
-            query.sort = "date"
-            query.cursor = cursor
-            do {
-                let page = try await service.search(query)
-                try Task.checkCancellation()
-                let previousCount = items.count
-                var ids = Set(items.map(\.id))
-                items += page.results.filter { $0.type == "video" && ids.insert($0.id).inserted }
-                if previousCount < items.count { index = previousCount }
-                cursor = page.nextCursor == cursor ? nil : page.nextCursor
-            } catch { if !Task.isCancelled { failed = true } }
-            loading = false
-        }
+        .task { await feed.fill() }
     }
 
-    private func previous() {
-        if index > 0 { index -= 1 }
-    }
+    private func previous() { feed.previous() }
 
     private func next() {
-        guard hasNext else { return }
-        if index + 1 < items.count { index += 1 } else { request += 1 }
+        feed.next()
+        Task { await feed.fill() }
     }
 }
 

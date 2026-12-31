@@ -77,12 +77,73 @@
         var cardWidth: CGFloat = 260
         var openLive: (LiveStream) -> Void = { _ in }
         var seeAllLive: (() -> Void)?
+        var shorts: ShortsRowState = .hidden
+        var openShort: (ShortsQueue) -> Void = { _ in }
+        var seeAllShorts: () -> Void = {}
         let open: (Video) -> Void
+        /// The width of a row: how many of its cards are in one line.
+        @State private var gridWidth: CGFloat?
 
         /// Where `-AUNScrollTo` can land: the hero and each rail.
         private var sections: [String] { ["home-hero"] + rails.map { "rail-\($0.id)" } }
 
+        private var place: ShortsPlacement? {
+            guard shorts != .hidden else { return nil }
+            let columns = ShortsPlacement.columns(width: gridWidth ?? 0, card: cardWidth, spacing: FanousScale.spacingLg)
+            return ShortsPlacement(rails: rails, columns: columns)
+        }
+
+        private var shortsRow: some View { ShortsRow(state: shorts, open: openShort, seeAll: seeAllShorts) }
+
+        private func grid(_ videos: [Video], of rail: HomeRail) -> some View {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: cardWidth), spacing: FanousScale.spacingLg, alignment: .top)],
+                alignment: .leading, spacing: FanousScale.spacingLg
+            ) {
+                ForEach(videos) { video in
+                    Button {
+                        open(video)
+                    } label: {
+                        VideoCardContent(video: video)
+                    }
+                    .buttonStyle(VideoCardButtonStyle())
+                    .accessibilityIdentifier("video-card-\(rail.id)-\(video.id)")
+                }
+            }
+        }
+
+        private func section(_ rail: HomeRail, _ videos: [Video]) -> some View {
+            VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
+                RailHeader(rail: rail)
+                grid(videos, of: rail)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.width
+                    } action: {
+                        gridWidth = $0
+                    }
+            }
+            .padding(.horizontal)
+            .accessibilityIdentifier("rail-\(rail.id)")
+        }
+
+        /// One row of videos; the one the Shorts follow goes on under them.
+        @ViewBuilder private func row(_ rail: HomeRail, _ place: ShortsPlacement?) -> some View {
+            let videos = rails.cards(of: rail)
+            if let place, place.railID == rail.id {
+                VStack(alignment: .leading, spacing: FanousScale.spacingXl) {
+                    section(rail, Array(videos.prefix(place.cards)))
+                    shortsRow
+                    if videos.count > place.cards {
+                        grid(Array(videos.dropFirst(place.cards)), of: rail).padding(.horizontal)
+                    }
+                }
+            } else {
+                section(rail, videos)
+            }
+        }
+
         var body: some View {
+            let place = place
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: FanousScale.spacingXl) {
@@ -95,31 +156,12 @@
                         if !live.isEmpty {
                             LiveRail(streams: live, cardWidth: cardWidth, open: openLive, seeAll: seeAllLive)
                         }
+                        // No row of videos: the Shorts are right after the featured one.
+                        if place == nil, shorts != .hidden, !rails.isEmpty { shortsRow }
                         // Each rail as a grid of whole cards: one full-width column on a phone, as many as fit on iPad and
                         // Mac. No card is ever cut by the screen or window edge, in either reading direction.
                         ForEach(rails) { rail in
-                            VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
-                                RailHeader(rail: rail)
-                                LazyVGrid(
-                                    columns: [
-                                        GridItem(.adaptive(minimum: cardWidth), spacing: FanousScale.spacingLg, alignment: .top)
-                                    ],
-                                    alignment: .leading, spacing: FanousScale.spacingLg
-                                ) {
-                                    ForEach(rails.cards(of: rail)) { video in
-                                        Button {
-                                            open(video)
-                                        } label: {
-                                            VideoCardContent(video: video)
-                                        }
-                                        .buttonStyle(VideoCardButtonStyle())
-                                        .accessibilityIdentifier("video-card-\(rail.id)-\(video.id)")
-                                    }
-                                }
-                            }
-                            .padding(.horizontal)
-                            .id("rail-\(rail.id)")
-                            .accessibilityIdentifier("rail-\(rail.id)")
+                            row(rail, place).id("rail-\(rail.id)")
                         }
                         ScrollTargetRoom(among: sections)
                     }
@@ -159,12 +201,15 @@
         @Environment(\.l10n) private var l10n
         @State private var model: HomeViewModel
         @State private var live: LiveListModel
+        @State private var shorts: ShortsRowModel
+        @Environment(\.viewerSubscriptionSession) private var session
         @Binding private var hasLive: Bool
         private let open: (ViewerDestination) -> Void
 
         public init(core: CoreBridge, hasLive: Binding<Bool> = .constant(false), open: @escaping (ViewerDestination) -> Void) {
             _model = State(initialValue: HomeViewModel(catalog: core.catalog))
             _live = State(initialValue: LiveListModel(live: core.live))
+            _shorts = State(initialValue: ShortsRowModel(catalog: core.catalog))
             _hasLive = hasLive
             self.open = open
         }
@@ -189,19 +234,19 @@
                             .padding(.top, 80)
                         }
                         .refreshable {
-                            await model.load(language: l10n.language)
-                            await live.load()
+                            await refresh()
                         }
                     } else {
                         HomeRailsContent(
                             rails: visibleRails,
                             live: visibleLive,
                             openLive: { open(.live($0.id)) },
-                            seeAllLive: { open(.liveList) }, open: { open(.video($0.id)) }
+                            seeAllLive: { open(.liveList) },
+                            shorts: shorts.shown(blockStore), openShort: { open(.short($0)) },
+                            seeAllShorts: { open(.shortsList) }, open: { open(.video($0.id)) }
                         )
                         .refreshable {
-                            await model.load(language: l10n.language)
-                            await live.load()
+                            await refresh()
                         }
                     }
                 }
@@ -213,9 +258,18 @@
                 await live.load()
                 updateHasLive()
             }
+            // Again after every sign-in and sign-out: an account's blocks are the server's to leave out.
+            .task(id: session.generation) { await shorts.keepFresh(account: session.generation) }
             .onChange(of: ViewerBlockStore.shared.entries) { _, _ in
                 updateHasLive()
             }
+        }
+
+        private func refresh() async {
+            async let row: Void = shorts.load()
+            await model.load(language: l10n.language)
+            await live.load()
+            await row
         }
 
         private func updateHasLive() {

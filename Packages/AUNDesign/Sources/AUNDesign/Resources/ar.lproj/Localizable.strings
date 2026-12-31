@@ -1840,6 +1840,7 @@
 "viewer.filter.clear" = "مسح المرشحات";
 "viewer.filter.apply" = "عرض النتائج";
 "viewer.search.post" = "منشورات";
+"viewer.shorts.seeAll" = "عرض الكل: المقاطع القصيرة";
 "viewer.short.previous" = "المقطع القصير السابق";
 "viewer.short.next" = "المقطع القصير التالي";
 "viewer.more.studio" = "الاستوديو";

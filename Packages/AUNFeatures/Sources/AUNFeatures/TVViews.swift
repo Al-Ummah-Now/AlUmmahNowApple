@@ -49,6 +49,16 @@
                     case .channelPosts(let id): ViewerChannelScreen(id: id, core: core) { path.append(.video($0)) }
                     // Apple TV lists no notifications and opens no links, so nothing leads to a post by its id.
                     case .liveList, .library, .post: EmptyView()
+                    case .short(let queue):
+                        if let service = core.catalog as? any ShortsServing {
+                            ViewerShortsView(
+                                service: service, catalog: core.catalog, environment: core.environment, queue: queue,
+                                openVideo: { path.append(.video($0)) })
+                        }
+                    case .shortsList:
+                        if let service = core.catalog as? any ShortsServing {
+                            ShortsListView(service: service) { path.append($0) }
+                        }
                     }
                 }
             }
@@ -74,12 +84,14 @@
         @FocusState private var heroFocused: Bool
         @State private var model: HomeViewModel
         @State private var live: LiveListModel
+        @State private var shorts: ShortsRowModel
         let telemetry: any TelemetryServicing
         let open: (ViewerDestination) -> Void
 
         init(core: CoreBridge, open: @escaping (ViewerDestination) -> Void) {
             _model = State(initialValue: HomeViewModel(catalog: core.catalog))
             _live = State(initialValue: LiveListModel(live: core.live))
+            _shorts = State(initialValue: ShortsRowModel(catalog: core.catalog))
             self.telemetry = core.telemetry
             self.open = open
         }
@@ -100,10 +112,17 @@
             }
             .task(id: l10n.language) { await model.load(language: l10n.language) }
             .task { await live.load() }
+            .task { await shorts.keepFresh() }
+        }
+
+        private var shortsRow: some View {
+            ShortsRow(state: shorts.shown(.shared), open: { open(.short($0)) }, seeAll: { open(.shortsList) })
         }
 
         private func content(_ rails: [HomeRail]) -> some View {
-            ScrollView {
+            // The whole first row stays above the Shorts: here a row is one line that scrolls sideways.
+            let place = ShortsPlacement(rails: rails, columns: .max)
+            return ScrollView {
                 VStack(alignment: .leading, spacing: 40) {
                     if let hero = rails.first?.videos.first {
                         TVHero(video: hero) { open(.video(hero.id)) }
@@ -111,6 +130,7 @@
                             .onAppear { heroFocused = true }
                     }
                     if !live.isEmpty { liveRail }
+                    if place == nil { shortsRow }
                     ForEach(rails) { rail in
                         VStack(alignment: .leading, spacing: 20) {
                             RailHeader(rail: rail)
@@ -133,6 +153,7 @@
                             .scrollTargetBehavior(.viewAligned)
                         }
                         .padding(.bottom, 28)
+                        if rail.id == place?.railID { shortsRow }
                     }
                     TVSettingsRow(telemetry: telemetry)
                 }
