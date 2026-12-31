@@ -10,37 +10,37 @@ struct ViewerMoreView: View {
     let features: UserFeatures
     /// The native library, or one of its pages; without it the library rows open the web.
     var openLibrary: ((LibraryRoute?) -> Void)?
+    /// Explore, the first entry on a phone; the larger screens' menu has it.
+    var openExplore: (() -> Void)?
     let open: (ViewerDestination) -> Void
 
     var body: some View {
         List {
             Group {
-                Section {
-                    if signedIn, let service = core.subscriptions {
-                        NavigationLink {
-                            SubscriptionFeedView(service: service, catalog: core.catalog as? any ViewerCollectionsServing) {
-                                open(.video($0))
+                if openExplore != nil || (signedIn && core.subscriptions != nil) || features.isOn(.eventCalendar) {
+                    Section {
+                        if let openExplore {
+                            Button(action: openExplore) { row("viewer.explore.title", icon: "safari") }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("more-explore")
+                        }
+                        if signedIn, let service = core.subscriptions {
+                            NavigationLink {
+                                SubscriptionFeedView(service: service, catalog: core.catalog as? any ViewerCollectionsServing) {
+                                    open(.video($0))
+                                }
+                            } label: {
+                                row("viewer.more.subscriptions", icon: "play.rectangle.on.rectangle")
                             }
-                        } label: {
-                            row("viewer.more.subscriptions", icon: "play.rectangle.on.rectangle")
+                            .accessibilityIdentifier("viewer-subscriptions")
                         }
-                        .accessibilityIdentifier("viewer-subscriptions")
-                    }
-                    if features.isOn(.eventCalendar) {
-                        NavigationLink {
-                            ViewerCalendarList(service: core.events) { open(.live($0)) }
-                        } label: {
-                            row("events.title", icon: "calendar")
-                        }
-                        .accessibilityIdentifier("viewer-calendar")
-                    }
-                    if let service = core.catalog as? any ShortsServing {
-                        NavigationLink {
-                            ViewerShortsView(
-                                service: service, catalog: core.catalog, environment: core.environment,
-                                openVideo: { open(.video($0)) })
-                        } label: {
-                            row("viewer.search.short", icon: "play.rectangle")
+                        if features.isOn(.eventCalendar) {
+                            NavigationLink {
+                                ViewerCalendarList(service: core.events) { open(.live($0)) }
+                            } label: {
+                                row("events.title", icon: "calendar")
+                            }
+                            .accessibilityIdentifier("viewer-calendar")
                         }
                     }
                 }

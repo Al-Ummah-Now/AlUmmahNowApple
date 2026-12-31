@@ -80,7 +80,10 @@
         var shorts: ShortsRowState = .hidden
         var openShort: (ShortsQueue) -> Void = { _ in }
         var seeAllShorts: () -> Void = {}
+        /// Explore, at the end of Home on a phone, whose bar has no button for it.
+        var openExplore: (() -> Void)?
         let open: (Video) -> Void
+        @Environment(\.l10n) private var l10n
         /// The width of a row: how many of its cards are in one line.
         @State private var gridWidth: CGFloat?
 
@@ -163,6 +166,12 @@
                         ForEach(rails) { rail in
                             row(rail, place).id("rail-\(rail.id)")
                         }
+                        if let openExplore {
+                            Button(action: openExplore) { Label(l10n("viewer.explore.title"), systemImage: "safari") }
+                                .buttonStyle(FanousButtonStyle(.secondary))
+                                .frame(maxWidth: .infinity)
+                                .accessibilityIdentifier("home-explore")
+                        }
                         ScrollTargetRoom(among: sections)
                     }
                     .padding(.vertical)
@@ -204,13 +213,18 @@
         @State private var shorts: ShortsRowModel
         @Environment(\.viewerSubscriptionSession) private var session
         @Binding private var hasLive: Bool
+        private let openExplore: (() -> Void)?
         private let open: (ViewerDestination) -> Void
 
-        public init(core: CoreBridge, hasLive: Binding<Bool> = .constant(false), open: @escaping (ViewerDestination) -> Void) {
+        public init(
+            core: CoreBridge, hasLive: Binding<Bool> = .constant(false), openExplore: (() -> Void)? = nil,
+            open: @escaping (ViewerDestination) -> Void
+        ) {
             _model = State(initialValue: HomeViewModel(catalog: core.catalog))
             _live = State(initialValue: LiveListModel(live: core.live))
             _shorts = State(initialValue: ShortsRowModel(catalog: core.catalog))
             _hasLive = hasLive
+            self.openExplore = openExplore
             self.open = open
         }
 
@@ -243,7 +257,7 @@
                             openLive: { open(.live($0.id)) },
                             seeAllLive: { open(.liveList) },
                             shorts: shorts.shown(blockStore), openShort: { open(.short($0)) },
-                            seeAllShorts: { open(.shortsList) }, open: { open(.video($0.id)) }
+                            seeAllShorts: { open(.shortsList) }, openExplore: openExplore, open: { open(.video($0.id)) }
                         )
                         .refreshable {
                             await refresh()

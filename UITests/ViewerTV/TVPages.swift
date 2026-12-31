@@ -36,7 +36,7 @@ struct TVPage {
     static func all(_ language: String) -> [TVPage] {
         let arabic = language == "ar"
         let playlist = Step.id("search-playlist-fixture-playlist")
-        let shorts = Step.label(en: "Shorts", ar: "المقاطع القصيرة")
+        let shorts = ["-AUNReviewDestination", "shorts"]
         return [
             .init(index: 60, name: "channel", arguments: sections, downs: 2),
             .init(
@@ -55,9 +55,9 @@ struct TVPage {
             .init(
                 index: 68, name: "filters", arguments: search(arabic ? "الكهف" : "Kahf"),
                 steps: [.label(en: "Filters", ar: "المرشحات")], downs: 8),
-            .init(index: 69, name: "short-comments", arguments: more, steps: [shorts, .id("viewer-short-comments")], downs: 8),
+            .init(index: 69, name: "short-comments", arguments: shorts, steps: [.id("viewer-short-comments")], downs: 8),
             .init(index: 70, name: "post", arguments: sections, steps: [.idPrefix("section-post-")]),
-            .init(index: 71, name: "shorts", arguments: more, steps: [shorts]),
+            .init(index: 71, name: "shorts", arguments: shorts, steps: []),
             .init(
                 index: 72, name: "playlist-player", arguments: search(arabic ? "مرئيات مختارة" : "Selected videos"),
                 steps: [playlist, .id("viewer-playlist-play-all")]),

@@ -7,19 +7,18 @@ enum ViewerDetailFrames {
         let channel = arabic ? "الأمة الآن" : "Al Ummah Now"
         let playlist = arabic ? "مرئيات مختارة" : "Selected videos"
         let filters = arabic ? "المرشحات" : "Filters"
-        let shorts = arabic ? "المقاطع القصيرة" : "Shorts"
         for (query, row, name, index) in [
             (arabic ? "الكهف" : "Kahf", filters, "search-filters", 39), (channel, channel, "channel", 40),
-            (playlist, playlist, "playlist", 41), ("", shorts, "shorts", 42),
+            (playlist, playlist, "playlist", 41), ("", "", "shorts", 42),
         ] {
-            var arguments = ["-AUNReviewDestination", query.isEmpty ? "more" : "search"]
+            var arguments = ["-AUNReviewDestination", query.isEmpty ? "shorts" : "search"]
             if !query.isEmpty { arguments += ["-AUNReviewQuery", query] }
             #if os(macOS)
                 // The banner and the channel's first row of cards, whole: they end at 793, the second row starts at 807.
                 if index == 40 { arguments += ["-AUNWindowHeight", "804"] }
             #endif
             let app = StoreScreenshot.launch(language, theme, extra: arguments)
-            ViewerNavigationFrames.open(app.buttons[row].firstMatch, in: app)
+            if !row.isEmpty { ViewerNavigationFrames.open(app.buttons[row].firstMatch, in: app) }
             if index == 40 || index == 41 {
                 XCTAssertTrue(
                     app.descendants(matching: .any)["video-card-fixture-7"].firstMatch

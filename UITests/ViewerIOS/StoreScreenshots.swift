@@ -142,8 +142,7 @@ final class StoreScreenshots: XCTestCase {
                 StoreScreenshot.capture(events, self, .init(language: language, theme: theme, index: 70, name: "events"))
                 events.terminate()
 
-                let shorts = StoreScreenshot.launch(language, theme, extra: ["-AUNReviewDestination", "more"])
-                ViewerNavigationFrames.open(shorts.buttons[arabic ? "المقاطع القصيرة" : "Shorts"].firstMatch, in: shorts)
+                let shorts = StoreScreenshot.launch(language, theme, extra: ["-AUNReviewDestination", "shorts"])
                 XCTAssertTrue(
                     shorts.descendants(matching: .any)["viewer-short-player"].firstMatch.waitForExistence(timeout: 30),
                     shorts.debugDescription)
