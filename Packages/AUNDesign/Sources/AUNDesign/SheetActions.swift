@@ -5,13 +5,14 @@
         /// Cancel and the one action of a sheet, in a bar at the bottom: the last thing on the page and always on the
         /// screen, above the keyboard and the home indicator. A sheet's own toolbar put them at the top on iPhone and iPad,
         /// with the whole page below Save, and draws an action that cannot be used yet white on white on the Mac in light
-        /// mode. While the sheet `hasDraft`, only Cancel closes it: a tap beside it or a swipe does not throw away what was
-        /// typed.
+        /// mode. While the sheet `hasDraft`, a tap beside it or a swipe does not close it, and Cancel asks first. While what
+        /// was written `isSending`, Cancel closes at once: nothing is thrown away.
         public func sheetActions(
-            cancelIdentifier: String, hasDraft: Bool = false, @ViewBuilder action: () -> some View
+            cancelIdentifier: String, hasDraft: Bool = false, isSending: Bool = false, @ViewBuilder action: () -> some View
         ) -> some View {
-            modifier(SheetActions(cancel: CancelButton(identifier: cancelIdentifier), returnActs: true, action: action()))
-                .interactiveDismissDisabled(hasDraft)
+            modifier(
+                DraftSheetActions(
+                    identifier: cancelIdentifier, hasDraft: hasDraft, isSending: isSending, action: action()))
         }
 
         /// The same bar for a page that is left in its own way. Return does not press the action where `returnActs` is false.
@@ -22,13 +23,27 @@
         }
     }
 
-    private struct CancelButton: View {
+    private struct DraftSheetActions<Action: View>: ViewModifier {
         @Environment(\.l10n) private var l10n
         @Environment(\.dismiss) private var dismiss
+        @State private var asksToDiscard = false
         let identifier: String
+        let hasDraft: Bool
+        let isSending: Bool
+        let action: Action
 
-        var body: some View {
-            Button(l10n("common.cancel")) { dismiss() }.accessibilityIdentifier(identifier)
+        func body(content: Content) -> some View {
+            content
+                .modifier(SheetActions(cancel: cancel, returnActs: true, action: action))
+                .interactiveDismissDisabled(hasDraft || isSending)
+                .discardQuestion(isAsked: $asksToDiscard) { dismiss() }
+        }
+
+        private var cancel: some View {
+            Button(l10n("common.cancel")) {
+                if hasDraft && !isSending { asksToDiscard = true } else { dismiss() }
+            }
+            .accessibilityIdentifier(identifier)
         }
     }
 

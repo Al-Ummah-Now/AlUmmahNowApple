@@ -47,10 +47,15 @@
             /// A form is left with the Cancel of its own bar.
             var hasDone = true
             @ViewBuilder let content: () -> Content
+            @State private var hasDraft = false
+            @State private var asksToDiscard = false
 
             var body: some View {
                 NavigationStack {
                     content()
+                        .hearsDraft($hasDraft)
+                        .interactiveDismissDisabled(hasDraft)
+                        .discardQuestion(isAsked: $asksToDiscard) { dismiss() }
                         .scrollContentBackground(.hidden)
                         .fanousPage()
                         .navigationTitle(title)
@@ -65,9 +70,11 @@
                             }
                             if hasDone {
                                 ToolbarItem(placement: .confirmationAction) {
-                                    Button(l10n("common.done")) { dismiss() }
-                                        .foregroundStyle(Fanous.textPrimary)
-                                        .accessibilityIdentifier(doneIdentifier)
+                                    Button(l10n("common.done")) {
+                                        if hasDraft { asksToDiscard = true } else { dismiss() }
+                                    }
+                                    .foregroundStyle(Fanous.textPrimary)
+                                    .accessibilityIdentifier(doneIdentifier)
                                 }
                             }
                         }
@@ -102,14 +109,20 @@
             let doneIdentifier: String
             var fullHeight = false
             @ViewBuilder let content: () -> Content
+            @State private var hasDraft = false
+            @State private var asksToDiscard = false
 
             var body: some View {
                 content()
+                    .hearsDraft($hasDraft)
+                    .discardQuestion(isAsked: $asksToDiscard) { dismiss() }
                     .scrollContentBackground(.hidden)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .fanousPage()
                     .macSheetTitle(title)
-                    .macSheetDone(l10n("common.done"), id: doneIdentifier) { dismiss() }
+                    .macSheetDone(l10n("common.done"), id: doneIdentifier) {
+                        if hasDraft { asksToDiscard = true } else { dismiss() }
+                    }
                     .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
                     .frame(minWidth: 440, minHeight: fullHeight ? 560 : 420)
             }
@@ -203,7 +216,13 @@
         @State private var creating = false
         @State private var title = ""
         @State private var visibility = PlaylistVisibility.private
+        #if os(macOS)
+            @State private var asksToDiscard = false
+        #endif
         let actions: ViewerActions
+
+        /// A new playlist's title, not created yet.
+        private var hasDraft: Bool { creating && !model.isCreating && !ViewerText.trimmed(title).isEmpty }
 
         init(videoID: String, actions: ViewerActions) {
             self.actions = actions
@@ -216,8 +235,11 @@
                     MacActionSheet(title: l10n("viewer.save.title")) {
                         saveContent
                     } footer: {
-                        MacSheetDone(l10n("common.done"), id: "save-done") { dismiss() }
+                        MacSheetDone(l10n("common.done"), id: "save-done") {
+                            if hasDraft { asksToDiscard = true } else { dismiss() }
+                        }
                     }
+                    .discardQuestion(isAsked: $asksToDiscard) { dismiss() }
                 #else
                     ActionSheetFrame(title: l10n("viewer.save.title"), doneIdentifier: "save-done") {
                         saveContent
@@ -255,6 +277,7 @@
                 }
             }
             .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
+            .holdsDraft(hasDraft)
         }
 
         @ViewBuilder private var destinations: some View {
@@ -350,11 +373,12 @@
         private struct ReportBar<Send: View>: ViewModifier {
             let isShown: Bool
             let hasDraft: Bool
+            let isSending: Bool
             @ViewBuilder let send: () -> Send
 
             func body(content: Content) -> some View {
                 if isShown {
-                    content.sheetActions(cancelIdentifier: "report-done", hasDraft: hasDraft, action: send)
+                    content.sheetActions(cancelIdentifier: "report-done", hasDraft: hasDraft, isSending: isSending, action: send)
                 } else {
                     content
                 }
@@ -367,6 +391,9 @@
         @Environment(\.l10n) private var l10n
         @Environment(\.dismiss) private var dismiss
         @State private var model: ReportModel
+        #if os(macOS)
+            @State private var asksToDiscard = false
+        #endif
         let actions: ViewerActions
 
         init(subject: ReportSubject, actions: ViewerActions) {
@@ -391,14 +418,21 @@
                     MacActionSheet(title: l10n(titleKey)) {
                         reportContent
                     } footer: {
-                        Button(l10n(editing ? "common.cancel" : "common.done")) { dismiss() }
-                            .buttonStyle(FanousButtonStyle(.secondary))
-                            .keyboardShortcut(.cancelAction)
-                            .accessibilityIdentifier("report-done")
+                        Button(l10n(editing ? "common.cancel" : "common.done")) {
+                            if model.phase == .editing && !model.details.isEmpty {
+                                asksToDiscard = true
+                            } else {
+                                dismiss()
+                            }
+                        }
+                        .buttonStyle(FanousButtonStyle(.secondary))
+                        .keyboardShortcut(.cancelAction)
+                        .accessibilityIdentifier("report-done")
                         if editing {
                             sendButton.buttonStyle(MacSheetActionStyle()).keyboardShortcut(.defaultAction)
                         }
                     }
+                    .discardQuestion(isAsked: $asksToDiscard) { dismiss() }
                 #else
                     ActionSheetFrame(title: l10n(titleKey), doneIdentifier: "report-done", fullHeight: true, hasDone: !editing) {
                         reportContent
@@ -422,7 +456,10 @@
             }
             .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
             #if os(iOS)
-                .modifier(ReportBar(isShown: editing, hasDraft: !model.details.isEmpty) { sendButton })
+                .modifier(
+                    ReportBar(isShown: editing, hasDraft: !model.details.isEmpty, isSending: model.phase == .sending) {
+                        sendButton
+                    })
             #endif
         }
 

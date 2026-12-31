@@ -76,6 +76,7 @@
                 list
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .holdsDraft(!ViewerText.trimmed(draft).isEmpty && !model.isSending)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("comments")
             .task(id: actions.identityKey) { await model.load() }
@@ -482,7 +483,7 @@
                 .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
                 .fanousPage()
                 .fanousPageSheetTitle(title)
-                .sheetActions(cancelIdentifier: "comment-editor-cancel", hasDraft: sending || text != original) {
+                .sheetActions(cancelIdentifier: "comment-editor-cancel", hasDraft: text != original, isSending: sending) {
                     Button(l10n(isEdit ? "viewer.comments.save" : "viewer.comments.send")) {
                         Task {
                             sending = true

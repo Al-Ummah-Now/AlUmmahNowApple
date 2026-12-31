@@ -92,6 +92,10 @@
 "common.cancel" = "Cancel";
 "menu.destructive.hint" = "Asks you to confirm first";
 "common.dismiss" = "Dismiss";
+"common.discard" = "Discard";
+"common.discard.title" = "Discard changes?";
+"common.discard.body" = "What you entered won’t be saved.";
+"common.discard.keep" = "Keep editing";
 "studio.signIn.title" = "Sign in to Studio";
 "studio.signIn.message" = "Upload and manage videos for your channels.";
 "studio.signIn.button" = "Sign in";

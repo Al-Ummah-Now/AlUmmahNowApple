@@ -352,6 +352,7 @@ private struct AnswerSheet: View {
     let answer: AdminAnswer
     let decisions: DecisionsModel
     @State private var text = ""
+    @State private var asksToDiscard = false
     @State private var choice: String?
 
     private var needs: AdminAnswer.Needs { item.needs(answer) }
@@ -384,6 +385,7 @@ private struct AnswerSheet: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { buttons }
         .interactiveDismissDisabled(decisions.action.sending != nil || !written.isEmpty)
+        .discardQuestion(isAsked: $asksToDiscard) { dismiss() }
         .fanousPage()
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         #if os(iOS)
@@ -422,7 +424,7 @@ private struct AnswerSheet: View {
             RefusalLine(id: item.id, action: decisions.action)
             HStack(spacing: FanousScale.spacingMd) {
                 Button {
-                    dismiss()
+                    if written.isEmpty { dismiss() } else { asksToDiscard = true }
                 } label: {
                     Text(l10n("common.cancel")).frame(maxWidth: .infinity)
                 }

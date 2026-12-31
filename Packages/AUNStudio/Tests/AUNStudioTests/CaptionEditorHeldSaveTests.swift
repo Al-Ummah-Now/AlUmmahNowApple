@@ -22,6 +22,8 @@ private actor HeldCaptions: CaptionsServicing {
         while saves.count < number { await Task.yield() }
     }
     func letThrough() { if !held.isEmpty { held.removeFirst().resume() } }
+    /// Someone else saved this version meanwhile.
+    func isSavedElsewhere() { version.revision += 1 }
 
     func captionVersion(videoID: String, id: String, channelID: String?) async throws -> CaptionVersionText {
         CaptionVersionText(version: version, cues: cues)
@@ -140,6 +142,21 @@ struct CaptionEditorHeldSaveTests {
         await wait.value
         #expect(await captions.saves.isEmpty)
         #expect(model.save == .unsaved)
+    }
+
+    /// Closing asks only then: everything else is saved on the way out.
+    @Test func editsAreLostOnlyWhereTheirSaveDidNotGoThrough() async throws {
+        let model = try await editor()
+        #expect(!model.losesEdits)
+        type("second", in: model)
+        #expect(!model.losesEdits, "closing saves it first")
+        await captions.isSavedElsewhere()
+        async let saved = model.saveAll()
+        await captions.arrival(of: 1)
+        await captions.letThrough()
+        #expect(await !saved)
+        #expect(model.save == .conflict)
+        #expect(model.losesEdits)
     }
 
     @Test func publishIncludesTheEditMadeDuringItsSave() async throws {

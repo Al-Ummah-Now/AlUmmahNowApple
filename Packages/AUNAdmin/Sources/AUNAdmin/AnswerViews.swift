@@ -9,6 +9,7 @@ struct FlagAnswerRow: View {
     let flag: ReviewFinding
     let model: ReviewModel
     @State private var reason: String?
+    @State private var asksToDiscard = false
 
     private var isSaving: Bool { model.saving.contains(flag.id) }
 
@@ -90,7 +91,10 @@ struct FlagAnswerRow: View {
                 )
                 .accessibilityIdentifier("answer-why")
                 HStack(spacing: FanousScale.spacingSm) {
-                    Button(l10n("common.cancel")) { reason = nil }.buttonStyle(FanousButtonStyle(.secondary))
+                    Button(l10n("common.cancel")) {
+                        if written == (answer.reason ?? "") { reason = nil } else { asksToDiscard = true }
+                    }
+                    .buttonStyle(FanousButtonStyle(.secondary)).accessibilityIdentifier("answer-why-cancel")
                     Button(l10n("admin.answers.save")) {
                         reason = nil
                         Task { await model.answer(flag.id, answer.verdict, reason: written) }
@@ -99,6 +103,7 @@ struct FlagAnswerRow: View {
                     .accessibilityIdentifier("answer-why-save")
                 }
             }
+            .discardQuestion(isAsked: $asksToDiscard) { reason = nil }
         } else {
             if let reason = answer.reason, !reason.isEmpty {
                 Text(l10n("admin.answers.why", DisplayFormat.isolate(reason))).fanousFont(.body)
@@ -163,7 +168,15 @@ struct WholeAnswers: View {
     private struct Editing: Equatable {
         var draft: MissedFlag.Draft
         /// The one that is changed; nil for a new one.
-        var missed: String?
+        let missed: String?
+        /// What the form opened with.
+        let opened: MissedFlag.Draft
+
+        init(draft: MissedFlag.Draft, missed: String? = nil) {
+            self.draft = draft
+            self.missed = missed
+            opened = draft
+        }
     }
 
     @Environment(\.l10n) private var l10n
@@ -174,6 +187,7 @@ struct WholeAnswers: View {
     /// The player's position now; nil where nothing plays.
     let position: (() -> Double)?
     @State private var editing: Editing?
+    @State private var asksToDiscard = false
 
     private var isBusy: Bool { model.isSavingWhole || model.session.isOffline }
 
@@ -252,8 +266,7 @@ struct WholeAnswers: View {
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("missed-child-safety")
                 HStack(spacing: FanousScale.spacingSm) {
                     Button(l10n("common.cancel")) {
-                        model.wholeFailure = nil
-                        editing = nil
+                        if shown.draft == shown.opened { leave() } else { asksToDiscard = true }
                     }
                     .buttonStyle(FanousButtonStyle(.secondary)).disabled(model.isSavingWhole)
                     .accessibilityIdentifier("missed-cancel")
@@ -269,7 +282,13 @@ struct WholeAnswers: View {
             .fanousMaterial(.card) { .rounded($0.md) }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("missed-form")
+            .discardQuestion(isAsked: $asksToDiscard) { leave() }
         }
+    }
+
+    private func leave() {
+        model.wholeFailure = nil
+        editing = nil
     }
 
     private func category(_ choice: Binding<String?>) -> some View {

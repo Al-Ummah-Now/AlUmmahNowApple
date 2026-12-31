@@ -72,6 +72,7 @@ struct TeamView: View {
         }
         .refreshable { await reload() }
         .fanousPage()
+        .holdsDraft(!model.invitee.isEmpty && model.busy != .form)
         .task { await model.refresh() }
         .onChange(of: channel.grantableRoles, initial: true) { _, roles in
             if !roles.contains(model.role), let first = roles.first { model.role = first }

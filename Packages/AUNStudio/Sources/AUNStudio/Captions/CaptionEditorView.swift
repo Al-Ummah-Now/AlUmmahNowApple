@@ -18,6 +18,7 @@ struct CaptionEditorView: View {
     /// Where the caret is in each speech segment of the selected cue, for "Split at cursor".
     @State private var caret: [Int: Int] = [:]
     @State private var focusedSegment = 0
+    @State private var asksToDiscard = false
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var width
         private var narrow: Bool { width == .compact }
@@ -61,6 +62,8 @@ struct CaptionEditorView: View {
         .overlay(alignment: .bottom) { MessageBanner(message: $model.message) }
         // Return belongs to the caption's text: it never publishes.
         .sheetActions(cancel: close, returnActs: false) { publish }
+        .interactiveDismissDisabled(model.save != .saved)
+        .discardQuestion(isAsked: $asksToDiscard) { leave() }
     }
 
     // MARK: Header
@@ -107,13 +110,17 @@ struct CaptionEditorView: View {
     private var close: some View {
         Button(l10n("studio.captions.editor.close")) {
             Task {
-                // A save that fails keeps the editor open to say so; closing again leaves without it.
+                // A save that fails keeps the editor open to say so; closing again asks before it leaves without it.
                 if [.unsaved, .saving].contains(model.save), !(await model.saveAll()) { return }
-                onClose()
-                dismiss()
+                if model.losesEdits { asksToDiscard = true } else { leave() }
             }
         }
         .accessibilityIdentifier("editor-close")
+    }
+
+    private func leave() {
+        onClose()
+        dismiss()
     }
 
     private var header: some View {

@@ -14,6 +14,7 @@ struct AccountSheet: View {
     var tier: String?
     let people: PeopleModel
     @State private var text = ""
+    @State private var asksToDiscard = false
     @State private var choice: String?
 
     private var key: String { target.key(action) }
@@ -46,6 +47,7 @@ struct AccountSheet: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { buttons }
         .interactiveDismissDisabled(isSending || !written.isEmpty)
+        .discardQuestion(isAsked: $asksToDiscard) { dismiss() }
         .task {
             people.action.forgetRefusal()
             if action == .tier { await people.loadTiers() }
@@ -108,7 +110,7 @@ struct AccountSheet: View {
             RefusalLine(id: target.id, action: people.action)
             HStack(spacing: FanousScale.spacingMd) {
                 Button {
-                    dismiss()
+                    if written.isEmpty { dismiss() } else { asksToDiscard = true }
                 } label: {
                     Text(l10n("common.cancel")).frame(maxWidth: .infinity)
                 }

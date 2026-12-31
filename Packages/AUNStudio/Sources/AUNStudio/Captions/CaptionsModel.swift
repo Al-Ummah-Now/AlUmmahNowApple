@@ -369,6 +369,8 @@ final class CaptionEditorModel {
     }
 
     var language: String { opened.language }
+    /// The last save did not go through, so leaving throws edits away.
+    var losesEdits: Bool { [.failed, .conflict].contains(save) }
     var cues: [CaptionCue] { history.current }
     var selectedIndex: Int? { selection.flatMap { id in cues.firstIndex { $0.id == id } } }
 

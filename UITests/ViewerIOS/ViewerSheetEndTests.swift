@@ -64,6 +64,26 @@ final class ViewerSheetEndTests: XCTestCase {
             field(app, "comment-editor-field").typeText(language == "ar" ? "جزاكم الله خيرًا" : "Thank you")
             XCTAssertTrue(app.buttons["comment-editor-send"].wait(for: \.isEnabled, toEqual: true, timeout: 5))
             SheetEnd.keep(self, "comment-reply-keyboard-\(language)-dark")
+            let question = app.alerts[language == "ar" ? "تجاهل التغييرات؟" : "Discard changes?"]
+            app.buttons["comment-editor-cancel"].tap()
+            XCTAssertTrue(question.waitForExistence(timeout: 10))
+            SheetEnd.keep(self, "discard-reply-\(language)-dark")
+            question.buttons[language == "ar" ? "تجاهل" : "Discard"].tap()
+            XCTAssertTrue(app.buttons["comment-editor-cancel"].waitForNonExistence(timeout: 10))
+
+            // Done asks as well while a comment stands in the box, and keeps it there.
+            let box = field(app, "comment-field")
+            for _ in 0..<6 where !(box.exists && box.isHittable) { app.swipeDown(velocity: .slow) }
+            box.tap()
+            box.typeText(language == "ar" ? "جزاكم الله خيرًا" : "Thank you")
+            element(app, "comments-done").tap()
+            XCTAssertTrue(question.waitForExistence(timeout: 10))
+            question.buttons[language == "ar" ? "متابعة التعديل" : "Keep editing"].tap()
+            XCTAssertTrue(question.waitForNonExistence(timeout: 10))
+            XCTAssertEqual(box.value as? String, language == "ar" ? "جزاكم الله خيرًا" : "Thank you")
+            element(app, "comments-done").tap()
+            question.buttons[language == "ar" ? "تجاهل" : "Discard"].tap()
+            XCTAssertTrue(element(app, "comments-done").waitForNonExistence(timeout: 10))
             app.terminate()
         }
     }
