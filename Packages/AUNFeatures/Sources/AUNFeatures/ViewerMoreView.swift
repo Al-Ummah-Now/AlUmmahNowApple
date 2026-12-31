@@ -34,7 +34,7 @@ struct ViewerMoreView: View {
                         }
                         .accessibilityIdentifier("viewer-calendar")
                     }
-                    if let service = core.catalog as? any ViewerSearching {
+                    if let service = core.catalog as? any ShortsServing {
                         NavigationLink {
                             ViewerShortsView(
                                 service: service, catalog: core.catalog, environment: core.environment,

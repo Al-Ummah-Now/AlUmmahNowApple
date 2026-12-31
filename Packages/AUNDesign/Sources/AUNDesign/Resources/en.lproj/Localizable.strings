@@ -1840,6 +1840,7 @@
 "viewer.filter.clear" = "Clear filters";
 "viewer.filter.apply" = "Show results";
 "viewer.search.post" = "Posts";
+"viewer.shorts.seeAll" = "See all: Shorts";
 "viewer.short.previous" = "Previous Short";
 "viewer.short.next" = "Next Short";
 "viewer.more.studio" = "Studio";

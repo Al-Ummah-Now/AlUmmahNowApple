@@ -22,6 +22,8 @@
         @State private var actions: ViewerActions
         /// The library's own pages, under its list.
         @State private var libraryPath: [LibraryRoute] = []
+        /// The Shorts opened over Home, in this window.
+        @State private var homePath: [ViewerDestination] = []
         private let core: CoreBridge
         private let session: ViewerSession
 
@@ -35,6 +37,7 @@
             TurningSplitView {
                 List {
                     FanousSidebarRow(l10n("home.title"), icon: "house", selected: selection == "home") {
+                        homePath = []
                         selection = "home"
                     }
                     .accessibilityIdentifier("section-home")
@@ -181,7 +184,22 @@
             } else if selection == "live" {
                 LiveListView(live: core.live) { open(.live($0.id)) }
             } else {
-                HomeView(core: core, hasLive: $hasLive, open: open)
+                NavigationStack(path: $homePath) {
+                    HomeView(core: core, hasLive: $hasLive, open: open)
+                        .navigationDestination(for: ViewerDestination.self, destination: shorts)
+                }
+            }
+        }
+
+        @ViewBuilder private func shorts(_ destination: ViewerDestination) -> some View {
+            if let service = core.catalog as? any ShortsServing {
+                if case .short(let queue) = destination {
+                    ViewerShortsView(
+                        service: service, catalog: core.catalog, environment: core.environment, queue: queue,
+                        openVideo: { open(.video($0)) })
+                } else {
+                    ShortsListView(service: service, open: open)
+                }
             }
         }
 
@@ -189,6 +207,12 @@
             switch destination {
             case .liveList: selection = "live"
             case .library: openLibrary(nil)
+            case .short, .shortsList:
+                if selection != "home" {
+                    homePath = []
+                    selection = "home"
+                }
+                homePath.append(destination)
             case .video, .live, .channel, .channelPosts, .post: openWindow(id: Self.watchWindowID, value: destination)
             }
         }
@@ -240,7 +264,8 @@
                 case .channel(let id): channel(id, posts: false)
                 case .channelPosts(let id): channel(id, posts: true)
                 case .post(let id): NavigationStack { ViewerPostScreen(id: id, actions: actions, openVideo: openVideo) }
-                case .liveList, .library: EmptyView()
+                // These open in the main window.
+                case .liveList, .library, .short, .shortsList: EmptyView()
                 }
             }
             .environment(actions)

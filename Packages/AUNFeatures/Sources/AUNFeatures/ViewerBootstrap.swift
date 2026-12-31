@@ -53,6 +53,10 @@ public enum ViewerDestination: Hashable, Codable, Sendable {
     case channelPosts(String)
     /// One community post with its comments.
     case post(String)
+    /// A Short in the player, in the list it was opened from.
+    case short(ShortsQueue)
+    /// Every Short, as tall cards.
+    case shortsList
 
     /// Opened at launch, for UI automation.
     public static func launch(_ defaults: UserDefaults = .standard) -> ViewerDestination? {

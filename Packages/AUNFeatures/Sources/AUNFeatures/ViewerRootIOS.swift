@@ -261,6 +261,14 @@
             case .channelPosts(let id):
                 ViewerChannelScreen(id: id, posts: true, core: core) { path.append(ViewerDestination.video($0)) }
             case .post(let id): ViewerPostScreen(id: id, actions: actions) { path.append(ViewerDestination.video($0)) }
+            case .short(let queue):
+                if let service = core.catalog as? any ShortsServing {
+                    ViewerShortsView(
+                        service: service, catalog: core.catalog, environment: core.environment, queue: queue,
+                        openVideo: { path.append(ViewerDestination.video($0)) })
+                }
+            case .shortsList:
+                if let service = core.catalog as? any ShortsServing { ShortsListView(service: service) { path.append($0) } }
             }
         }
     }
