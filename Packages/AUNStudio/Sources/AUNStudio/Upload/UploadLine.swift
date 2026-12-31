@@ -34,6 +34,8 @@ final class UploadLine {
     @ObservationIgnored var finishByAsked: [UUID: Date] = [:]
     /// Where the server last refused a piece with 409.
     @ObservationIgnored var refusedAt: [UUID: Int64] = [:]
+    /// Seconds that only go up. Tests bring their own.
+    @ObservationIgnored var clock: () -> Double = { ProcessInfo.processInfo.systemUptime }
     @ObservationIgnored private var clocks: [UUID: UploadTimeLeft] = [:]
     @ObservationIgnored private var otherSince: Double?
     @ObservationIgnored let backgroundTime = UploadBackgroundTime()
@@ -89,13 +91,25 @@ final class UploadLine {
 
     /// `sent` of `total` bytes have left this device.
     func moved(_ id: UUID, _ sent: Int64, of total: Int64) {
-        let now = ProcessInfo.processInfo.systemUptime
-        let left = clocks[id, default: UploadTimeLeft()].saw(sent, of: total, at: now)
-        if timeLeft[id] != left { timeLeft[id] = left }
-        tellSpeed(at: now)
+        tell(id) { $0.sent(sent, of: total, at: $1) }
+        tellSpeed(at: ProcessInfo.processInfo.systemUptime)
     }
 
-    /// The upload stood still: the time it stood is not speed.
+    /// The server has `bytes` of `total`. `isAnswer`: it said so when a piece arrived, not when it was asked where to go on.
+    func saved(_ id: UUID, _ bytes: Int64, of total: Int64, isAnswer: Bool) {
+        tell(id) { isAnswer ? $0.arrived(bytes, of: total, at: $1) : $0.resumed(bytes, at: $1) }
+    }
+
+    private func tell(_ id: UUID, _ change: (inout UploadTimeLeft, Double) -> Void) {
+        let now = clock()
+        var left = clocks[id] ?? UploadTimeLeft()
+        change(&left, now)
+        let shown = left.shown(at: now)
+        clocks[id] = left
+        if timeLeft[id] != shown { timeLeft[id] = shown }
+    }
+
+    /// Stopped by the user or for good. What was measured does not count for a later start.
     func stopped(_ id: UUID) {
         clocks[id] = nil
         if timeLeft[id] != nil { timeLeft[id] = nil }

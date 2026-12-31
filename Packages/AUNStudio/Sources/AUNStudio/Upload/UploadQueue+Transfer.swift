@@ -178,9 +178,11 @@ extension UploadQueue {
             let piece = try await pieces.write(id, from: file, offset: offset, count: count)
             defer { pieces.remove(piece) }
             line.backgroundTime.renew()
+            let away = line.isAway
             do {
                 let end = try await send(id, piece, to: location, bytes: offset..<offset + count, headers: headers)
-                has(id, end)
+                // While the app sleeps, iOS lets a piece wait: that time is not the line's either.
+                has(id, end, isAnswer: end > offset && !away && !line.isAway)
                 // The server has less than before: it lost something. It is right, and the upload stays the same one; the
                 // short pause keeps the two from going round in circles.
                 guard end > offset else { throw CoreError.http(status: 409) }
@@ -293,8 +295,8 @@ extension UploadQueue {
         transfer.leaveConnections()
     }
 
-    /// What the server has now.
-    private func has(_ id: UUID, _ offset: Int64) {
+    /// What the server has now. `isAnswer`: it said so when a piece arrived with the app open.
+    private func has(_ id: UUID, _ offset: Int64, isAnswer: Bool = false) {
         guard let job = job(id) else { return }
         line.answered()
         if let cut = line.cuts.removeValue(forKey: id) { learn(from: cut, offset) }
@@ -305,6 +307,7 @@ extension UploadQueue {
             line.pace.gotThroughAway()
         }
         line.setWait(id, nil)
+        line.saved(id, offset, of: job.fileSize, isAnswer: isAnswer)
         let before = job.savedFraction
         update(id) {
             $0.offset = offset
