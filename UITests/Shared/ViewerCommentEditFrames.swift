@@ -14,7 +14,7 @@
                         "-AUNFixtureSignedIn", "YES", "-AUNOpenVideo", "fixture-4", "-AUNWindowWidth", "1280",
                         "-AUNWindowHeight", "840", "-AUNWatchWindowHeight", "840",
                     ])
-                activate(app.buttons["watch-comments"].firstMatch)
+                activate(app.buttons["viewer-short-comments"].firstMatch)
                 let text = app.staticTexts["comment-text-c-own"].firstMatch
                 for _ in 0..<5 where !(text.exists && text.isHittable) { scroll(app) }
                 activate(app.descendants(matching: .any)["comment-menu-c-own"].firstMatch)

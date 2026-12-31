@@ -66,6 +66,14 @@ struct ViewerMoreView: View {
                 }
                 Section {
                     destinations(settingsLinks)
+                    #if os(tvOS)
+                        NavigationLink {
+                            TVBlockedList(store: .shared)
+                        } label: {
+                            row("safety.blockedList.title", icon: "hand.raised.slash")
+                        }
+                        .accessibilityIdentifier("tv-blocked-list")
+                    #endif
                     NavigationLink {
                         List {
                             #if os(tvOS)

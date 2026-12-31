@@ -44,22 +44,43 @@
                 let second = app.buttons["short-card-fixture-4"].firstMatch
                 XCTAssertEqual(second.frame.minX > first.frame.minX, language == "en")
                 XCTAssertEqual(second.frame.height, first.frame.height, accuracy: 1)
-                let opened = first.frame.minY
+                #if os(iOS)
+                    // A little to the side: Back keeps that, too.
+                    let area = app.windows.firstMatch
+                    let y = first.frame.midY / area.frame.height
+                    let across = language == "en" ? (from: 0.7, to: 0.4) : (from: 0.3, to: 0.6)
+                    area.coordinate(withNormalizedOffset: .init(dx: across.from, dy: y)).press(
+                        forDuration: 0.05, thenDragTo: area.coordinate(withNormalizedOffset: .init(dx: across.to, dy: y)),
+                        withVelocity: .slow, thenHoldForDuration: 0.2)
+                    XCTAssertTrue(wide.isHittable, app.debugDescription)
+                #endif
+                let opened = wide.frame
                 activate(wide)
                 XCTAssertTrue(
                     app.descendants(matching: .any)["viewer-short-player"].firstMatch.waitForExistence(timeout: 20))
                 XCTAssertTrue(app.staticTexts[title].firstMatch.waitForExistence(timeout: 10))
-                // Back on Home, at the same place.
+                // On to the next Short, then back on Home: at the same place, down the page and along the row.
+                #if os(iOS)
+                    app.descendants(matching: .any)["viewer-short-player"].firstMatch.swipeUp()
+                #else
+                    activate(app.buttons["viewer-short-next"].firstMatch)
+                #endif
+                XCTAssertTrue(app.staticTexts[title].firstMatch.waitForNonExistence(timeout: 15))
                 #if os(macOS)
                     let back = NSPredicate(format: "identifier IN %@", ["chevron.backward", "viewer-short-back"])
                     activate(app.toolbars.buttons.matching(back).firstMatch)
                 #else
-                    // On iPad the bar also holds the sidebar's button.
-                    let back = app.navigationBars.buttons["BackButton"].firstMatch
-                    (back.exists ? back : app.navigationBars.buttons.firstMatch).tap()
+                    if UIDevice.current.userInterfaceIdiom == .phone {
+                        XCTAssertTrue(app.tabBars.buttons[language == "ar" ? "المقاطع القصيرة" : "Shorts"].isSelected)
+                        app.buttons["viewer-short-back"].firstMatch.tap()
+                    } else {
+                        // The bar also holds the sidebar's button.
+                        app.navigationBars.buttons["BackButton"].firstMatch.tap()
+                    }
                 #endif
-                XCTAssertTrue(first.waitForExistence(timeout: 10))
-                XCTAssertEqual(first.frame.minY, opened, accuracy: 4)
+                XCTAssertTrue(wide.waitForExistence(timeout: 10))
+                XCTAssertEqual(wide.frame.minY, opened.minY, accuracy: 4)
+                XCTAssertEqual(wide.frame.minX, opened.minX, accuracy: 4)
                 app.terminate()
             }
         }

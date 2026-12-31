@@ -19,13 +19,23 @@ struct ViewerPosterGrid<Content: View>: View {
     }
 }
 
+/// A video's card. A Short opens in the tall player, whatever the list.
 struct ViewerPosterButton: View {
+    @Environment(\.openViewerDestination) private var openDestination
     let video: Video
     var matchesLiveCards = false
     let action: () -> Void
+    /// A list that knows which Shorts come next.
+    var openShort: ((Video) -> Void)?
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            if video.isShort, let openShort {
+                openShort(video)
+            } else {
+                openDestination(video) { _ in action() }
+            }
+        } label: {
             VideoCardContent(video: video, matchesLiveCards: matchesLiveCards).tvCardInset()
         }
         #if os(tvOS)

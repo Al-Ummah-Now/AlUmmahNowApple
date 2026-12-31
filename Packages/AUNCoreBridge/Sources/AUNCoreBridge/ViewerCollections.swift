@@ -27,15 +27,18 @@ public struct ViewerCollectionEntry: Identifiable, Decodable, Sendable {
     public var madeForKids: Bool?
     public var channelId: String?
     public var channelAvatarUrl: URL?
+    public var isShort: Bool?
 
     public var video: Video {
-        Video(
+        var video = Video(
             id: id, title: title ?? name ?? "", titleLocalized: titleLocalized ?? nameLocalized,
             thumbnailURL: thumbnailUrl, channelName: channelName, channelNameLocalized: channelNameLocalized,
             views: views ?? 0, durationSeconds: duration,
             dateCreated: ServerDate.published(publishedAt, dateCreated)
         )
         .crediting(collaborators, madeForKids: madeForKids, channelID: channelId, avatar: channelAvatarUrl)
+        video.isShort = isShort ?? false
+        return video
     }
 
     public func label(_ language: AppLanguage) -> String {
@@ -292,7 +295,7 @@ extension FixtureCatalogService: ViewerCollectionsServing {
                 channelName: $0.channelName, channelNameLocalized: $0.channelNameLocalized,
                 views: $0.views, duration: $0.durationSeconds, dateCreated: ServerDate($0.dateCreated),
                 collaborators: VideoCredits($0.collaborators), madeForKids: $0.madeForKids, channelId: $0.channelID,
-                channelAvatarUrl: $0.channelAvatarURL)
+                channelAvatarUrl: $0.channelAvatarURL, isShort: Self.shortNames[$0.id] != nil)
         }
     }
 

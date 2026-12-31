@@ -74,14 +74,19 @@ public final class WatchViewModel {
         player.stop()
     }
 
-    /// Loads the page and starts this video. The next video never starts by itself (spec 21.6).
+    /// Loads the page and starts this video, or hands a Short to `openShort` and stays as it is. The next video never starts by itself (spec 21.6).
     public func load(
-        language: AppLanguage, autoplay: Bool = true, includeRecommendations: Bool = true, resume: Bool = true
+        language: AppLanguage, autoplay: Bool = true, includeRecommendations: Bool = true, resume: Bool = true,
+        openShort: ((Video) -> Void)? = nil
     ) async {
         state = .loading
         isHeldBack = false
         do {
             let video = try await catalog.video(id: videoID)
+            // The page was closed, or another video opened, before the answer.
+            try Task.checkCancellation()
+            // A link or a list that does not say so: a Short plays in the tall player, never here.
+            if video.isShort, let openShort { return openShort(video) }
             // Subtitles and chapters are optional extras: the video should still play if they fail.
             async let tracks = try? catalog.subtitles(videoID: videoID)
             async let chapters = try? catalog.chapters(videoID: videoID)

@@ -212,6 +212,8 @@ private struct CreditedChannelRows: View {
     /// Holds the channels of an item and the list they open, for the row inside `content`. A page that lays the row out
     /// one way or another puts this around both: the list stays open, and what was read stays, when the layout changes.
     struct CreditedChannelsHost<Content: View>: View {
+        @Environment(\.fanous) private var theme
+        @Environment(\.sheetTheme) private var sheetTheme
         @Environment(\.viewerSubscriptionSession) private var session
         @Environment(\.openViewerDestination) private var openDestination
         @State private var model: CreditedChannelsModel
@@ -235,7 +237,9 @@ private struct CreditedChannelRows: View {
                 .sheet(isPresented: Bindable(model).isListOpen) {
                     CreditedChannelsSheet(
                         model: model, canFollow: canFollow,
-                        open: openDestination.map { destination in { destination(.channel($0.id)) } })
+                        open: openDestination.map { destination in { destination(.channel($0.id)) } }
+                    )
+                    .environment(\.fanous, sheetTheme ?? theme)
                 }
         }
     }

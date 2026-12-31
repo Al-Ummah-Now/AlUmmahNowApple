@@ -76,7 +76,7 @@
                 SaveToPlaylistSheet(videoID: video.id, actions: actions)
             }
             .sheet(isPresented: $showingComments) {
-                CommentsSheet(videoID: video.id, actions: actions)
+                CommentsSheet(videoID: video.id, actions: actions) {}
             }
         }
 
@@ -310,15 +310,18 @@
         let actions: ViewerActions
 
         var body: some View {
-            if let notice = actions.notice {
+            if let notice = actions.notice ?? ViewerBlockStore.shared.notice {
                 HStack(spacing: FanousScale.spacingMd) {
                     Text(l10n(notice)).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("action-notice")
-                    Button(l10n("common.dismiss")) { actions.notice = nil }
-                        .buttonStyle(FanousButtonStyle(.secondary))
-                        .accessibilityIdentifier("action-notice-dismiss")
+                    Button(l10n("common.dismiss")) {
+                        actions.notice = nil
+                        ViewerBlockStore.shared.notice = nil
+                    }
+                    .buttonStyle(FanousButtonStyle(.secondary))
+                    .accessibilityIdentifier("action-notice-dismiss")
                 }
                 .padding(FanousScale.spacingMd)
                 .fanousMaterial(.raised) { .rounded($0.md) }

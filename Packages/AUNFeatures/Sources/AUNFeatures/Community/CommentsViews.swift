@@ -5,22 +5,28 @@
     import SwiftUI
 
     /// A video's comments in a sheet over its watch page, opened from the Comments button beside Like and Save.
-    struct CommentsSheet: View {
+    struct CommentsSheet<Top: View>: View {
         @Environment(\.l10n) private var l10n
         @State private var model: CommentsModel
         @State private var forms = CommentForms()
         private let actions: ViewerActions
+        /// Above the comments: on a Short, what its player has no room for.
+        private let top: Top
 
-        init(videoID: String, actions: ViewerActions) {
+        init(videoID: String, actions: ViewerActions, @ViewBuilder top: () -> Top) {
             _model = State(initialValue: CommentsModel(service: actions.videoComments(videoID), actions: actions))
             self.actions = actions
+            self.top = top()
         }
 
         var body: some View {
             ActionSheetFrame(title: l10n("viewer.comments.title"), doneIdentifier: "comments-done", fullHeight: true) {
                 ScrollView {
-                    CommentsSection(model: model, forms: forms)
-                        .padding()
+                    VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
+                        top
+                        CommentsSection(model: model, forms: forms)
+                    }
+                    .padding()
                 }
                 // On the page, not the whole sheet: there it took the place of the Mac's Done button's own name.
                 .accessibilityIdentifier("comments-sheet")

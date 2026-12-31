@@ -899,6 +899,9 @@
 "safety.block.channelMessage" = "Videos and live streams from this channel will be hidden on this device. You can unblock it any time in Settings.";
 "safety.block.userTitle" = "Block %@?";
 "safety.block.userMessage" = "Their live chat messages and comments will be hidden on this device. You can unblock them any time in Settings.";
+"safety.block.fullGuest" = "This device keeps up to 50 blocks. Sign in to block more.";
+"safety.block.full" = "Your block list is full. Unblock one to block another.";
+"safety.block.own" = "You can’t block yourself or a channel you manage.";
 "safety.blocked.channelBanner" = "Videos from %@ are hidden on this device.";
 "safety.blocked.homeEmpty" = "Videos from channels you blocked are hidden on this device. You can unblock them in Settings.";
 "safety.blockedList.title" = "Blocked channels and users";
@@ -1844,8 +1847,13 @@
 "viewer.signIn.subscriptions" = "Sign in to see videos from the channels you subscribe to.";
 "viewer.signIn.you" = "Sign in to see your history, playlists and liked videos.";
 "viewer.shorts.seeAll" = "See all: Shorts";
+"viewer.short.back" = "Back";
 "viewer.short.previous" = "Previous Short";
 "viewer.short.next" = "Next Short";
+"viewer.short.failed" = "This Short did not load. It may have been removed, or the connection was lost.";
+"viewer.short.retry" = "Try again";
+"viewer.short.nothingNew" = "Nothing new yet. Press Next to keep looking.";
+"viewer.short.nothingNew.swipe" = "Nothing new yet. Swipe up to keep looking.";
 "viewer.more.studio" = "Studio";
 "viewer.more.invites" = "Channel invitations (%@)";
 "viewer.search.prompt" = "Search for videos, channels or playlists";

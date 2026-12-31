@@ -204,6 +204,7 @@
     /// Watch later or liked videos; removing one takes it out of the list.
     struct VideoListScreen: View {
         @Environment(\.l10n) private var l10n
+        @Environment(\.openViewerDestination) private var openDestination
         @State private var list: LibraryList<Video>
         let titleKey: String
         let emptyKey: String
@@ -236,7 +237,7 @@
                 ) {
                     ForEach(list.items) { video in
                         Button {
-                            openVideo(video.id)
+                            openDestination(video, video: openVideo)
                         } label: {
                             LibraryVideoRow(
                                 title: video.displayTitle(l10n.language), thumbnail: video.thumbnailURL,
@@ -408,6 +409,19 @@
         let actions: ViewerActions
         let openVideo: (String) -> Void
 
+        @Environment(\.openViewerDestination) private var openDestination
+
+        /// A Short goes on through the playlist's other Shorts first.
+        private func open(_ video: Video) {
+            if video.isShort, let openDestination,
+                let queue = ShortsQueue(model.videos.filter(\.isShort), openedID: video.id, source: .list)
+            {
+                openDestination(.short(queue))
+            } else {
+                openVideo(video.id)
+            }
+        }
+
         init(playlist: ViewerPlaylist, actions: ViewerActions, openVideo: @escaping (String) -> Void) {
             self.actions = actions
             _model = State(initialValue: PlaylistModel(playlist: playlist, actions: actions))
@@ -434,7 +448,7 @@
                         }
                         ForEach(model.videos) { video in
                             Button {
-                                openVideo(video.id)
+                                open(video)
                             } label: {
                                 LibraryVideoRow(
                                     title: video.displayTitle(l10n.language), thumbnail: video.thumbnailURL,

@@ -899,6 +899,9 @@
 "safety.block.channelMessage" = "ستُخفى مرئيات هذه القناة وبثوثها المباشرة على هذا الجهاز. يمكنك إلغاء الحظر في أي وقت من الإعدادات.";
 "safety.block.userTitle" = "حظر %@؟";
 "safety.block.userMessage" = "ستُخفى رسائل هذا الشخص في محادثات البث المباشر وتعليقاته على هذا الجهاز، ويمكنك إلغاء الحظر في أي وقت من الإعدادات.";
+"safety.block.fullGuest" = "يحفظ هذا الجهاز ما يصل إلى ٥٠ حظرًا. سجّل الدخول لحظر المزيد.";
+"safety.block.full" = "قائمة الحظر ممتلئة. ألغِ حظرًا لتحظر غيره.";
+"safety.block.own" = "لا يمكنك حظر نفسك أو قناة تديرها.";
 "safety.blocked.channelBanner" = "مرئيات %@ مخفية على هذا الجهاز.";
 "safety.blocked.homeEmpty" = "مرئيات القنوات التي حظرتها مخفية على هذا الجهاز. يمكنك إلغاء حظرها من الإعدادات.";
 "safety.blockedList.title" = "القنوات والمستخدمون المحظورون";
@@ -1844,8 +1847,13 @@
 "viewer.signIn.subscriptions" = "سجّل الدخول لمشاهدة مرئيات القنوات التي تشترك فيها.";
 "viewer.signIn.you" = "سجّل الدخول لعرض سجل المشاهدة وقوائم التشغيل والمرئيات التي أعجبتك.";
 "viewer.shorts.seeAll" = "عرض الكل: المقاطع القصيرة";
+"viewer.short.back" = "رجوع";
 "viewer.short.previous" = "المقطع القصير السابق";
 "viewer.short.next" = "المقطع القصير التالي";
+"viewer.short.failed" = "لم يُحمَّل هذا المقطع القصير. ربما حُذف، أو انقطع الاتصال.";
+"viewer.short.retry" = "حاول مرة أخرى";
+"viewer.short.nothingNew" = "لا جديد بعد. اضغط «التالي» لمتابعة البحث.";
+"viewer.short.nothingNew.swipe" = "لا جديد بعد. اسحب للأعلى لمتابعة البحث.";
 "viewer.more.studio" = "الاستوديو";
 "viewer.more.invites" = "دعوات القنوات (%@)";
 "viewer.search.prompt" = "ابحث عن مرئيات أو قنوات أو قوائم تشغيل";
