@@ -25,11 +25,6 @@
             }
         }
 
-        private func tabs(in view: NSView) -> [NSSegmentedControl] {
-            if let control = view as? NSSegmentedControl { return [control] }
-            return view.subviews.flatMap(tabs)
-        }
-
         /// The window is never shown.
         private func queue(_ model: QueueModel) -> (NSWindow, NSView) {
             _ = NSApplication.shared
@@ -46,33 +41,6 @@
                 view.layoutSubtreeIfNeeded()
                 try await Task.sleep(for: .milliseconds(50))
             }
-        }
-
-        /// SwiftUI's own segmented picker sets its accessibility while the row updates, which is how the hang began.
-        @Test func theTabsAreTheSystemsAndChooseAList() async throws {
-            let model = QueueModel(service: FixtureReviewService(), senior: false)
-            await model.load()
-            let (window, view) = queue(model)
-            defer { window.contentView = nil }
-            try await settle(view)
-            let control = try #require(tabs(in: view).first)
-            #expect(type(of: control) == NSSegmentedControl.self)
-            #expect(control.accessibilityIdentifier() == "queue-tabs")
-            #expect(control.accessibilityLabel()?.isEmpty == false)
-            #expect(control.selectedSegment == 0)
-            #expect(control.selectedSegmentBezelColor == NSColor(Color(FanousTheme(.fallback, dark: true).colors.link)))
-            let width = control.frame.width
-
-            control.selectedSegment = 1
-            #expect(control.sendAction(control.action, to: control.target))
-            #expect(model.tab == .history)
-            model.tab = .recorded
-            try await settle(view)
-            #expect(control.selectedSegment == -1, "a list behind More is none of these")
-            #expect(control.frame.width == width, "the tabs change size with the list")
-            model.tab = .actionNeeded
-            try await settle(view)
-            #expect(control.selectedSegment == 0)
         }
 
         /// The queue once hung for good when another of its lists was chosen.

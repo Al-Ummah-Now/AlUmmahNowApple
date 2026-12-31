@@ -55,6 +55,37 @@ final class AdminMacTests: XCTestCase {
         XCTAssertTrue(app.windows.firstMatch.frame.contains(note.frame), "the note is outside the window")
     }
 
+    /// The names of the lists choose them, the open one says so, and they keep their places while a list behind More is open.
+    @MainActor
+    func testTheNamesOfTheListsChooseThem() {
+        let app = launch()
+        func part(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+        let waiting = part("queue-tab-action_needed")
+        let history = part("queue-tab-history")
+        XCTAssertTrue(row(app, "fx-risk").waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(waiting.isSelected, app.debugDescription)
+        XCTAssertFalse(history.isSelected)
+        let places = [waiting.frame, history.frame]
+
+        history.click()
+        XCTAssertTrue(row(app, "fx-old").waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(history.wait(for: \.isSelected, toEqual: true, timeout: 5))
+        XCTAssertFalse(waiting.isSelected)
+
+        // An open Mac menu may be missing from the accessibility tree; the arrow keys reach its first list.
+        part("queue-more-lists").click()
+        usleep(500_000)
+        app.typeKey(.downArrow, modifierFlags: [])
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(row(app, "fx-recorded").waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertFalse(waiting.isSelected || history.isSelected, "a list behind More is none of these")
+        XCTAssertEqual(places, [waiting.frame, history.frame], "the names move with the list")
+
+        waiting.click()
+        XCTAssertTrue(row(app, "fx-risk").waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(waiting.wait(for: \.isSelected, toEqual: true, timeout: 5))
+    }
+
     @MainActor
     func testArabicQueue() {
         let app = launch("ar")
