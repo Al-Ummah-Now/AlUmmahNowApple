@@ -21,7 +21,7 @@
             each(["-AUNOpenVideo", "fixture-4"]) { page in
                 page.press("watch-comments")
                 XCTAssertTrue(page.part("comments-count").waitForExistence(timeout: 20), page.app.debugDescription)
-                page.bring("comment-menu-c-own")
+                page.bring("comment-menu-c-own", above: "comments-done")
                 page.press("comment-menu-c-own")
                 page.press("comment-edit-c-own")
                 page.write("comment-editor-field", " A useful lesson.", " درس نافع.")
@@ -158,9 +158,18 @@
             }
 
             /// Scrolls the page that holds the part, or the sheet in front, until the part can be pressed.
-            func bring(_ id: String) {
+            /// A Mac calls a part that lies under the bar of its sheet hittable, and the click goes to the bar:
+            /// `bar` names a button of that bar, and the part has to stand above it.
+            func bring(_ id: String, above bar: String? = nil) {
                 let part = part(id)
-                for _ in 0..<12 where !(part.exists && part.isHittable) {
+                func isClear() -> Bool {
+                    guard part.exists, part.isHittable else { return false }
+                    #if os(macOS)
+                        if let bar { return part.frame.maxY < self.part(bar).frame.minY - 12 }
+                    #endif
+                    return true
+                }
+                for _ in 0..<12 where !isClear() {
                     #if os(macOS)
                         let around = app.scrollViews.containing(.any, identifier: id).firstMatch
                         let page = around.exists ? around : app.sheets.scrollViews.firstMatch
@@ -172,13 +181,17 @@
             }
 
             #if os(iOS)
-                /// From the title of the sheet, just above the first field.
+                /// From the title of the sheet, just above the first field. A sheet at its full height may stop
+                /// halfway on the first pull, and only the second one closes it.
                 func pullDown(_ field: String) {
-                    let title = part(field).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
-                        .withOffset(CGVector(dx: 0, dy: -50))
-                    title.press(
-                        forDuration: 0.05, thenDragTo: title.withOffset(CGVector(dx: 0, dy: 500)), withVelocity: .fast,
-                        thenHoldForDuration: 0)
+                    for _ in 0..<2 where part(field).exists {
+                        let title = part(field).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+                            .withOffset(CGVector(dx: 0, dy: -50))
+                        title.press(
+                            forDuration: 0.05, thenDragTo: title.withOffset(CGVector(dx: 0, dy: 500)),
+                            withVelocity: .fast, thenHoldForDuration: 0)
+                        if part(field).waitForNonExistence(timeout: 3) { return }
+                    }
                 }
             #endif
 
