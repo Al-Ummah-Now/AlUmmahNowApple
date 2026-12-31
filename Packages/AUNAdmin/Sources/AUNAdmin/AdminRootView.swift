@@ -19,9 +19,14 @@ public struct AdminRootView: View {
         self.push = push
     }
 
-    public var body: some View {
+    private var loggedPhase: AdminSession.Phase {
         let phase = session.phase
-        let _ = LaunchClock.mark("root read session \(session.launchID) phase \(phase)")
+        LaunchClock.mark("root read session \(session.launchID) phase \(phase)")
+        return phase
+    }
+
+    public var body: some View {
+        let phase = loggedPhase
         Group {
             switch phase {
             case .loading, .checking:
