@@ -19,6 +19,8 @@ struct ViewerSearchView: View {
     @State private var revision = 0
     let service: any ViewerSearching
     let environment: AppEnvironment
+    /// Explore, first on the empty page of a phone, whose bar has no button for it.
+    var openExplore: (() -> Void)?
     let openVideo: (String) -> Void
 
     @ViewBuilder private func collectionResult(_ item: ViewerSearchItem) -> some View {
@@ -73,6 +75,13 @@ struct ViewerSearchView: View {
 
     var body: some View {
         List {
+            if text.isEmpty, let openExplore {
+                Button(action: openExplore) {
+                    Label(l10n("viewer.explore.title"), systemImage: "safari").foregroundStyle(Fanous.textPrimary)
+                }
+                .accessibilityIdentifier("search-explore")
+                .fanousRows()
+            }
             if text.isEmpty && !recent.isEmpty {
                 Section(l10n("viewer.search.recent")) {
                     ForEach(recent, id: \.self) { term in Button(term) { submit(term) } }
@@ -122,7 +131,15 @@ struct ViewerSearchView: View {
             }
         }
         .navigationTitle(l10n("viewer.search.title"))
-        .searchable(text: $text, prompt: l10n("viewer.search.title"))
+        #if os(iOS)
+            // A page over the phone's bar: the field stands under the header, where the system would leave it out of sight.
+            .contentMargins(.top, openExplore == nil ? nil : FanousScale.spacingMd, for: .scrollContent)
+            .searchable(
+                text: $text, placement: openExplore == nil ? .automatic : .navigationBarDrawer(displayMode: .always),
+                prompt: l10n("viewer.search.title"))
+        #else
+            .searchable(text: $text, prompt: l10n("viewer.search.title"))
+        #endif
         .autocorrectionDisabled()
         .onSubmit(of: .search) { submit(text) }
         .task(id: text) {

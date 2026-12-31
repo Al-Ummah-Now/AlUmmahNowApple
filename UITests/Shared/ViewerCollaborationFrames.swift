@@ -147,9 +147,7 @@ enum ViewerCollaborationFrames {
     }
 
     private static func shorts(_ frames: Frames) {
-        let app = frames.launch(on + ["-AUNReviewDestination", "more", "-AUNWindowHeight", "850"])
-        let row = app.buttons[frames.language == "ar" ? "المقاطع القصيرة" : "Shorts"].firstMatch
-        ViewerNavigationFrames.open(row, in: app)
+        let app = frames.launch(on + ["-AUNReviewDestination", "shorts", "-AUNWindowHeight", "850"])
         waitFor(app, "viewer-short-player")
         waitFor(app, "watch-credit-open")
         frames.shoot(app, 9, "short")

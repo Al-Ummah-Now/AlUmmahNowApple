@@ -23,7 +23,7 @@ import SwiftUI
                 // sits at a different height in the Arabic line, so the rows came out a pixel taller in Arabic.
                 HStack(spacing: 8) {
                     // One icon column: every glyph centred in the same width, so labels line up.
-                    Image(systemName: icon)
+                    FanousIcon(icon)
                         .foregroundStyle(selected ? Fanous.part(\.drawerActiveText) : Fanous.part(\.drawerIcon))
                         .frame(width: 20, alignment: .center)
                         .accessibilityHidden(true)

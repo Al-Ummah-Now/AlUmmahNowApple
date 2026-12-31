@@ -15,7 +15,14 @@
         @State private var session = ViewerSubscriptionSession(loading: true)
         @State private var features = UserFeatures.none
         @State private var tab = ViewerBootstrap.reviewDestination
+        /// One more each time Shorts is chosen: it starts at the newest.
+        @State private var shortsVisit = 0
         private let core: CoreBridge
+
+        private func select(_ id: String) {
+            if id == ViewerSection.shorts.id { shortsVisit += 1 }
+            tab = id
+        }
 
         public init(core: CoreBridge, initial: ViewerDestination? = .launch()) {
             self.core = core
@@ -24,9 +31,24 @@
 
         public var body: some View {
             NavigationStack(path: $path) {
-                TabView(selection: $tab) {
+                TabView(selection: Binding(get: { tab }, set: { select($0) })) {
                     TVHomeView(core: core) { path.append($0) }
                         .tabItem { Label(l10n("home.title"), systemImage: "house") }.tag("home")
+                    if let service = core.catalog as? any ShortsServing {
+                        ViewerShortsView(
+                            service: service, catalog: core.catalog, environment: core.environment,
+                            openVideo: { path.append(.video($0)) }
+                        )
+                        .id(shortsVisit)
+                        .tabItem {
+                            Label {
+                                Text(l10n(ViewerSection.shorts.key))
+                            } icon: {
+                                FanousIcon.image(ViewerSection.shorts.icon)
+                            }
+                        }
+                        .tag("shorts")
+                    }
                     if let service = core.catalog as? any ViewerExploring {
                         ViewerExploreView(live: core.live, openLive: { path.append(.live($0)) }, service: service) {
                             path.append(.video($0))
@@ -48,7 +70,7 @@
                     case .channel(let id): ViewerChannelScreen(id: id, core: core) { path.append(.video($0)) }
                     case .channelPosts(let id): ViewerChannelScreen(id: id, core: core) { path.append(.video($0)) }
                     // Apple TV lists no notifications and opens no links, so nothing leads to a post by its id.
-                    case .liveList, .library, .post: EmptyView()
+                    case .liveList, .library, .post, .explore, .search, .subscriptions: EmptyView()
                     case .short(let queue):
                         if let service = core.catalog as? any ShortsServing {
                             ViewerShortsView(

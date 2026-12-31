@@ -19,7 +19,7 @@ struct TVFocusPage {
         let arabic = language == "ar"
         func to(_ destination: String, _ extra: String...) -> [String] { ["-AUNReviewDestination", destination] + extra }
         let more = to("more", "-AUNFixtureSignedIn", "YES", "-AUNFixtureEvents", "YES")
-        let shorts = TVPage.Step.label(en: "Shorts", ar: "المقاطع القصيرة")
+        let help = TVPage.Step.label(en: "About and help", ar: "حول المنصة والمساعدة")
         let filters = TVPage.Step.label(en: "Filters", ar: "المرشحات")
         let date = TVPage.Step.labelPrefix(en: "Upload date", ar: "تاريخ الرفع")
         let playlist = to("search", "-AUNReviewQuery", arabic ? "مرئيات مختارة" : "Selected videos")
@@ -28,9 +28,9 @@ struct TVFocusPage {
             "-AUNFixtureLive", "YES", "-AUNFixturePlayable", "YES", "-AUNOpenLive", FixtureIDs.live,
         ]
         return [
-            .init(80, "more", more, [("subscriptions", .id("viewer-subscriptions")), ("shorts", shorts)]),
+            .init(80, "more", more, [("subscriptions", .id("viewer-subscriptions")), ("help", help)]),
             .init(
-                81, "help", more, through: [.label(en: "About and help", ar: "حول المنصة والمساعدة")],
+                81, "help", more, through: [help],
                 [
                     ("about", .label(en: "About", ar: "حول")),
                     ("contact", .label(en: "Contact", ar: "تواصل معنا")),
@@ -74,7 +74,7 @@ struct TVFocusPage {
                 through: [.idPrefix("section-post-")],
                 [("text", .labelPrefix(en: "A new series starts", ar: "تبدأ سلسلة جديدة"))]),
             .init(
-                89, "short-comments", more, through: [shorts, .id("viewer-short-comments")],
+                89, "short-comments", to("shorts"), through: [.id("viewer-short-comments")],
                 [
                     ("done", .label(en: "Done", ar: "تم")),
                     ("comment", .labelPrefix(en: "Yusuf", ar: "يوسف")),

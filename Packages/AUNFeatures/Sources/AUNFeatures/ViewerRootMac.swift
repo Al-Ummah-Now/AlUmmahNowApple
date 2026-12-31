@@ -22,6 +22,8 @@
         @State private var actions: ViewerActions
         /// The library's own pages, under its list.
         @State private var libraryPath: [LibraryRoute] = []
+        /// One more each time Shorts is pressed.
+        @State private var shortsVisit = 0
         /// The Shorts opened over Home, in this window.
         @State private var homePath: [ViewerDestination] = []
         private let core: CoreBridge
@@ -41,6 +43,14 @@
                         selection = "home"
                     }
                     .accessibilityIdentifier("section-home")
+                    FanousSidebarRow(
+                        l10n(ViewerSection.shorts.key), icon: ViewerSection.shorts.icon, selected: selection == "shorts"
+                    ) {
+                        // From the newest, also when it is open.
+                        shortsVisit += 1
+                        selection = "shorts"
+                    }
+                    .accessibilityIdentifier("section-shorts")
                     if core.catalog is any ViewerExploring {
                         FanousSidebarRow(l10n("viewer.explore.title"), icon: "safari", selected: selection == "explore") {
                             selection = "explore"
@@ -162,7 +172,14 @@
         }
 
         @ViewBuilder private var detail: some View {
-            if selection == "more" {
+            if selection == "shorts", let service = core.catalog as? any ShortsServing {
+                NavigationStack {
+                    ViewerShortsView(
+                        service: service, catalog: core.catalog, environment: core.environment,
+                        openVideo: { open(.video($0)) })
+                }
+                .id(shortsVisit)
+            } else if selection == "more" {
                 NavigationStack {
                     ViewerMoreView(
                         core: core, signedIn: session.isSignedIn, features: features, openLibrary: openLibrary, open: open)
@@ -207,6 +224,9 @@
             switch destination {
             case .liveList: selection = "live"
             case .library: openLibrary(nil)
+            case .explore: selection = "explore"
+            case .search: selection = "search"
+            case .subscriptions: selection = "more"
             case .short, .shortsList:
                 if selection != "home" {
                     homePath = []
@@ -265,7 +285,7 @@
                 case .channelPosts(let id): channel(id, posts: true)
                 case .post(let id): NavigationStack { ViewerPostScreen(id: id, actions: actions, openVideo: openVideo) }
                 // These open in the main window.
-                case .liveList, .library, .short, .shortsList: EmptyView()
+                case .liveList, .library, .short, .shortsList, .explore, .search, .subscriptions: EmptyView()
                 }
             }
             .environment(actions)
