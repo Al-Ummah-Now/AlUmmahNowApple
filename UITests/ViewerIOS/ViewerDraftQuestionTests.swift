@@ -20,9 +20,8 @@
         @MainActor func testAChangedComment() {
             each(["-AUNOpenVideo", "fixture-4"]) { page in
                 page.press("watch-comments")
-                let menu = page.part("comment-menu-c-own")
                 XCTAssertTrue(page.part("comments-count").waitForExistence(timeout: 20), page.app.debugDescription)
-                for _ in 0..<6 where !(menu.exists && menu.isHittable) { page.scroll() }
+                page.bring("comment-menu-c-own")
                 page.press("comment-menu-c-own")
                 page.press("comment-edit-c-own")
                 page.write("comment-editor-field", " A useful lesson.", " درس نافع.")
@@ -43,9 +42,8 @@
                 page.press("watch-comments")
                 page.press("comment-menu-c-2")
                 page.press("comment-report-c-2")
-                let details = page.part("report-details")
                 XCTAssertTrue(page.part("report-send").waitForExistence(timeout: 20), page.app.debugDescription)
-                for _ in 0..<6 where !(details.exists && details.isHittable) { page.scroll() }
+                page.bring("report-details")
                 page.write("report-details", "It is not about the video.", "لا علاقة له بالمرئي.")
                 page.cancelAsks("report-done", holds: "report-details", picture: "discard-report")
             }
@@ -62,25 +60,31 @@
 
         @MainActor func testANewPlaylist() {
             each([]) { page in
-                #if os(macOS)
-                    page.press("library-button")
-                #else
-                    let tab = page.app.tabBars.buttons[page.isArabic ? "المزيد" : "More"]
-                    if tab.waitForExistence(timeout: 5) {
-                        tab.tap()
-                    } else {
-                        let sidebar = page.app.navigationBars.buttons["Show Sidebar"]
-                        if !page.part("section-more").exists, sidebar.exists { sidebar.tap() }
-                        page.press("section-more")
-                    }
-                    page.press("more-library")
-                #endif
-                page.press("library-playlists")
+                page.openPlaylists()
                 page.press("playlists-new")
                 page.write("playlists-new-title", "Ramadan nights", "ليالي رمضان")
                 page.cancelAsks("playlists-new-cancel", holds: "playlists-new-title", picture: "discard-playlist")
             }
         }
+
+        #if os(iOS)
+            /// Pulling the sheet down closes it only while nothing is written in it.
+            @MainActor func testAPullClosesOnlyAnEmptyForm() {
+                each([]) { page in
+                    page.openPlaylists()
+                    page.press("playlists-new")
+                    page.write("playlists-new-title", "Ramadan nights", "ليالي رمضان")
+                    page.pullDown("playlists-new-title")
+                    XCTAssertFalse(page.part("playlists-new-title").waitForNonExistence(timeout: 3), "the text is lost")
+                    page.cancelAsks("playlists-new-cancel", holds: "playlists-new-title", picture: nil)
+
+                    page.press("playlists-new")
+                    XCTAssertTrue(page.part("playlists-new-title").waitForExistence(timeout: 10))
+                    page.pullDown("playlists-new-title")
+                    XCTAssertTrue(page.part("playlists-new-title").waitForNonExistence(timeout: 10), page.app.debugDescription)
+                }
+            }
+        #endif
 
         @MainActor func testANewPost() {
             each([]) { page in
@@ -88,18 +92,16 @@
                 XCTAssertTrue(page.part("identity-fixture-channel-2").waitForNonExistence(timeout: 10))
                 page.press("account-done")
                 page.press(page.app.buttons[page.isArabic ? "شاهد الآن" : "Watch now"].firstMatch)
-                let channel = page.part("watch-channel-link")
-                XCTAssertTrue(channel.waitForExistence(timeout: 20))
-                for _ in 0..<4 where !channel.isHittable { page.scroll() }
+                XCTAssertTrue(page.part("watch-channel-link").waitForExistence(timeout: 20))
+                page.bring("watch-channel-link")
                 page.press("watch-channel-link")
                 let posts = page.part("viewer-channel-tab-posts")
                 let more = page.part("viewer-channel-tab-more")
                 XCTAssertTrue(posts.waitForExistence(timeout: 10) || more.exists)
                 if !(posts.exists && posts.isHittable) { page.press("viewer-channel-tab-more") }
                 page.press("viewer-channel-tab-posts")
-                let new = page.part("post-new")
-                XCTAssertTrue(new.waitForExistence(timeout: 20))
-                for _ in 0..<6 where !new.isHittable { page.scroll() }
+                XCTAssertTrue(page.part("post-new").waitForExistence(timeout: 20))
+                page.bring("post-new")
                 page.press("post-new")
                 page.write("post-draft", "A new lesson tonight.", "درس جديد مساء اليوم.")
                 page.cancelAsks("post-cancel", holds: "post-draft", picture: "discard-post")
@@ -111,8 +113,9 @@
                 let app = StoreScreenshot.launch(
                     language, "dark",
                     extra: [
-                        "-AUNFixtureSignedIn", "YES", "-AUNWindowWidth", "1280", "-AUNWindowHeight", "840",
-                        "-AUNWatchWindowHeight", "840",
+                        // A Mac window that fits the smallest screen the tests run on, 1024 by 768.
+                        "-AUNFixtureSignedIn", "YES", "-AUNWindowWidth", "1000", "-AUNWindowHeight", "680",
+                        "-AUNWatchWindowHeight", "680",
                     ] + extra)
                 body(Page(test: self, app: app, isArabic: language == "ar"))
                 app.terminate()
@@ -128,6 +131,23 @@
 
             func press(_ id: String) { press(part(id)) }
 
+            func openPlaylists() {
+                #if os(macOS)
+                    press("library-button")
+                #else
+                    let tab = app.tabBars.buttons[isArabic ? "المزيد" : "More"]
+                    if tab.waitForExistence(timeout: 5) {
+                        tab.tap()
+                    } else {
+                        let sidebar = app.navigationBars.buttons["Show Sidebar"]
+                        if !part("section-more").exists, sidebar.exists { sidebar.tap() }
+                        press("section-more")
+                    }
+                    press("more-library")
+                #endif
+                press("library-playlists")
+            }
+
             func press(_ element: XCUIElement) {
                 XCTAssertTrue(element.waitForExistence(timeout: 30), "\(element)\n\(app.debugDescription)")
                 #if os(macOS)
@@ -137,13 +157,30 @@
                 #endif
             }
 
-            func scroll() {
-                #if os(macOS)
-                    app.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -200)
-                #else
-                    app.swipeUp(velocity: .slow)
-                #endif
+            /// Scrolls the page that holds the part, or the sheet in front, until the part can be pressed.
+            func bring(_ id: String) {
+                let part = part(id)
+                for _ in 0..<12 where !(part.exists && part.isHittable) {
+                    #if os(macOS)
+                        let around = app.scrollViews.containing(.any, identifier: id).firstMatch
+                        let page = around.exists ? around : app.sheets.scrollViews.firstMatch
+                        page.scroll(byDeltaX: 0, deltaY: -120)
+                    #else
+                        app.swipeUp(velocity: .slow)
+                    #endif
+                }
             }
+
+            #if os(iOS)
+                /// From the title of the sheet, just above the first field.
+                func pullDown(_ field: String) {
+                    let title = part(field).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0))
+                        .withOffset(CGVector(dx: 0, dy: -50))
+                    title.press(
+                        forDuration: 0.05, thenDragTo: title.withOffset(CGVector(dx: 0, dy: 500)), withVelocity: .fast,
+                        thenHoldForDuration: 0)
+                }
+            #endif
 
             /// A field of several lines is a text view on some systems and a text field on others.
             private func field(_ id: String) -> XCUIElement {
@@ -165,7 +202,7 @@
                 #endif
             }
 
-            func cancelAsks(_ cancel: String, holds id: String, picture: String) {
+            func cancelAsks(_ cancel: String, holds id: String, picture: String?) {
                 let keep = answer(isArabic ? "متابعة التعديل" : "Keep editing")
                 let discard = answer(isArabic ? "تجاهل" : "Discard")
                 let written = field(id).value as? String
@@ -175,7 +212,7 @@
                 XCTAssertTrue(keep.waitForExistence(timeout: 10), "no question\n\(app.debugDescription)")
                 // It stays until it is answered: a sheet that is built again takes the question and the text with it.
                 XCTAssertFalse(keep.waitForNonExistence(timeout: 2), "the question went by itself\n\(app.debugDescription)")
-                take(picture)
+                if let picture { take(picture) }
                 press(keep)
                 XCTAssertTrue(keep.waitForNonExistence(timeout: 10), app.debugDescription)
                 XCTAssertTrue(field(id).waitForExistence(timeout: 5), app.debugDescription)
