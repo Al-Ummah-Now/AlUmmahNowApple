@@ -55,7 +55,13 @@
                         #endif
                         HStack(alignment: .top, spacing: FanousScale.spacingSm) {
                             ActingAvatar(actions: actions)
-                            TextEditor(text: $draft).frame(minHeight: 120)
+                            TextEditor(text: $draft)
+                                #if os(macOS)
+                                    // The sheet grew with every line, until its buttons were below the screen.
+                                    .frame(minHeight: 120, maxHeight: 300)
+                                #else
+                                    .frame(minHeight: 120)
+                                #endif
                                 .fanousFieldFont(.body, severalLines: true)
                                 .foregroundStyle(Fanous.textPrimary)
                                 .scrollContentBackground(.hidden)
