@@ -317,6 +317,8 @@ struct QAReadCheckTests {
         await list("NativeLibraryService.watchLater") { try await library.watchLater(cursor: nil).items }
         // Personal playlists only: the seed's belong to channels.
         await list("NativeLibraryService.playlists") { try await library.playlists(cursor: nil).items }
+        let blocks = NativeViewerBlocks(baseURL: api, auth: auth, session: session)
+        await list("NativeViewerBlocks.blocks") { try await blocks.blocks() }
         let feed = NativeSubscriptionFeed(baseURL: api, auth: auth, session: session)
         await list("NativeSubscriptionFeed.feed", seeded: true) { try await feed.feed(cursor: nil).data }
         await list("NativeSubscriptionFeed.channels", seeded: true) { try await feed.channels(.init(), page: 1).data }
