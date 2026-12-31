@@ -188,6 +188,8 @@ public struct CoreBridge: Sendable {
     public var community: any CommunityServicing
     /// Writing in live chats, moderating them and stream reminders.
     public var liveChat: any LiveChatWriting
+    /// The account's blocked channels and people; without it blocks stay on the device.
+    public var viewerBlocks: (any ViewerBlocksServing)?
     public var duplicates: (any DuplicateServicing)?
     public var duplicateLibrary: (any ViewerDuplicateLibraryServicing)?
 
@@ -249,6 +251,7 @@ public struct CoreBridge: Sendable {
         )
         bridge.commentReviews = NativeCommentReviews(url: environment.realtimeURL, auth: auth, session: session)
         bridge.subscriptions = NativeSubscriptionFeed(baseURL: environment.apiBaseURL, auth: auth, session: session)
+        bridge.viewerBlocks = NativeViewerBlocks(baseURL: environment.apiBaseURL, auth: auth, session: session)
         return bridge
     }
 
