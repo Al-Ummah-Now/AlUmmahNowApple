@@ -15,6 +15,7 @@ struct ViewerNotificationTargetTests {
 
     @Test(arguments: [
         ("/video/v1", ViewerDestination.video("v1")),  // newVideo, newComment, uploadReady
+        ("/shorts/s1", .short(ShortsQueue(id: "s1"))),
         ("/live/s1", .live("s1")),  // liveStarted, liveSoon, premiereCancelled
         ("/post/p1", .post("p1")),  // newPost, commentReply on a post
         ("/channels/c1", .channel("c1")),  // newSubscriber, roles and moves

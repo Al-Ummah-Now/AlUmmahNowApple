@@ -5,14 +5,62 @@ import SwiftUI
 /// Every Short, newest first, as tall cards: two in a row on a phone, as many as fit elsewhere. More come while scrolling.
 struct ShortsListView: View {
     @Environment(\.l10n) private var l10n
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var feed: ShortsFeedModel
-    let open: (ViewerDestination) -> Void
 
-    init(service: any ShortsServing, open: @escaping (ViewerDestination) -> Void) {
+    init(service: any ShortsServing) {
         _feed = State(initialValue: ShortsFeedModel(service: service))
-        self.open = open
     }
+
+    var body: some View {
+        let videos = feed.visible
+        ScrollView {
+            VStack(alignment: .leading, spacing: FanousScale.spacingXl) {
+                #if os(tvOS)
+                    TVPageTitle(l10n("viewer.search.short"))
+                #endif
+                ShortsGrid(videos: videos, placeholders: videos.isEmpty && !feed.failed && feed.hasMore && !feed.isPaused ? 6 : 0)
+                if feed.failed {
+                    ErrorStateView { Task { await feed.loadMore() } }
+                } else if videos.isEmpty, !feed.hasMore {
+                    EmptyStateView(title: l10n("viewer.search.empty"), message: nil)
+                } else if feed.isPaused {
+                    Button(l10n("playlistSuggest.loadMore")) { Task { await feed.loadOn() } }
+                        .buttonStyle(FanousButtonStyle(.secondary))
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("shorts-load-more")
+                }
+            }
+            .padding()
+            // In a lazy stack the last line exists only once it is reached.
+            LazyVStack {
+                if feed.hasMore, !feed.failed, !feed.isPaused {
+                    ProgressView().opacity(videos.isEmpty ? 0 : 1).padding(.bottom)
+                        .task(id: feed.pages) { await feed.loadMore() }
+                }
+            }
+        }
+        // The first page without waiting for the last line: on Apple TV nothing takes the remote there before it is read.
+        .task { if feed.videos.isEmpty { await feed.loadMore() } }
+        #if !os(tvOS)
+            .refreshable { await feed.reload() }
+        #endif
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .fanousPage()
+        .barTitle(l10n("viewer.search.short"))
+        #if os(iOS) || os(macOS)
+            .fanousHeaderBar()
+        #endif
+        .accessibilityIdentifier("shorts-list")
+    }
+}
+
+/// Tall cards in lines: two in a line on a phone, as many as fit elsewhere. A card opens the player in this list.
+struct ShortsGrid: View {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.openViewerDestination) private var openDestination
+    let videos: [Video]
+    var source = ShortsQueue.Source.newest
+    var placeholders = 0
 
     private var columns: [GridItem] {
         let size = ShortCardSize.device
@@ -29,48 +77,13 @@ struct ShortsListView: View {
     }
 
     var body: some View {
-        let videos = feed.visible
-        ScrollView {
-            VStack(alignment: .leading, spacing: FanousScale.spacingXl) {
-                #if os(tvOS)
-                    TVPageTitle(l10n("viewer.search.short"))
-                #endif
-                LazyVGrid(columns: columns, alignment: .leading, spacing: FanousScale.spacingXl) {
-                    ForEach(videos) { video in
-                        ShortCardButton(video: video) {
-                            if let queue = ShortsQueue(videos, openedID: video.id) { open(.short(queue)) }
-                        }
-                    }
-                    if videos.isEmpty, !feed.failed, feed.hasMore {
-                        ForEach(0..<6, id: \.self) { _ in ShortCardPlaceholder() }
-                    }
-                }
-                if feed.failed {
-                    ErrorStateView { Task { await feed.loadMore() } }
-                } else if videos.isEmpty, !feed.hasMore {
-                    EmptyStateView(title: l10n("viewer.search.empty"), message: nil)
+        LazyVGrid(columns: columns, alignment: .leading, spacing: FanousScale.spacingXl) {
+            ForEach(videos) { video in
+                ShortCardButton(video: video) {
+                    if let queue = ShortsQueue(videos, openedID: video.id, source: source) { openDestination?(.short(queue)) }
                 }
             }
-            .padding()
-            // In a lazy stack the last line exists only once it is reached.
-            LazyVStack {
-                if feed.hasMore, !feed.failed {
-                    ProgressView().opacity(videos.isEmpty ? 0 : 1).padding(.bottom)
-                        .task(id: feed.videos.count) { await feed.loadMore() }
-                }
-            }
+            ForEach(0..<placeholders, id: \.self) { _ in ShortCardPlaceholder() }
         }
-        // The first page without waiting for the last line: on Apple TV nothing takes the remote there before it is read.
-        .task { if feed.videos.isEmpty { await feed.loadMore() } }
-        #if !os(tvOS)
-            .refreshable { await feed.reload() }
-        #endif
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .fanousPage()
-        .barTitle(l10n("viewer.search.short"))
-        #if os(iOS) || os(macOS)
-            .fanousHeaderBar()
-        #endif
-        .accessibilityIdentifier("shorts-list")
     }
 }

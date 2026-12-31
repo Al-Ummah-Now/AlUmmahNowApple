@@ -9,6 +9,7 @@
         @Environment(\.l10n) private var l10n
         let videos: [Video]
         var collections: (any ViewerCollectionsServing)?
+        @Environment(\.openViewerDestination) private var openDestination
         let openVideo: (String) -> Void
 
         var body: some View {
@@ -23,7 +24,7 @@
                     ForEach(videos) { video in
                         VStack(alignment: .leading, spacing: 3) {
                             Button {
-                                openVideo(video.id)
+                                openDestination(video, video: openVideo)
                             } label: {
                                 VideoCardContent(video: video, showsMeta: false)
                             }
@@ -45,6 +46,7 @@
         @Environment(\.l10n) private var l10n
         let video: Video
         let collections: (any ViewerCollectionsServing)?
+        @Environment(\.openViewerDestination) private var openDestination
         let openVideo: (String) -> Void
 
         var body: some View {

@@ -29,7 +29,8 @@ public enum ViewerNotificationTarget: Equatable, Sendable {
         guard segments.count >= 2 else { return nil }
         let id = segments[1]
         switch (segments[0], segments.dropFirst(2).first) {
-        case ("video", nil), ("shorts", nil): return .video(id)
+        case ("video", nil): return .video(id)
+        case ("shorts", nil): return .short(ShortsQueue(id: id))
         case ("live", nil): return .live(id)
         case ("post", nil): return .post(id)
         // `/channel/<id>` and `/channel/<id>/community`: what notifications stored before December 2026 carry.

@@ -94,4 +94,185 @@ final class ViewerBarTests: XCTestCase {
         shorts.tap()
         XCTAssertTrue(app.staticTexts["Ramadan reminders"].firstMatch.waitForExistence(timeout: 10))
     }
+
+    /// A link opens the tall player with the bar under it; a tap pauses, More ends the column, and Back leads home.
+    @MainActor func testALinkedShortPlaysAboveTheBarAndBackLeadsHome() throws {
+        try XCTSkipUnless(isPhone)
+        let app = launch("en", ["-AUNOpenShort", "fixture-5"])
+        let player = element(app, "viewer-short-player")
+        XCTAssertTrue(player.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.tabBars.buttons["Shorts"].isSelected)
+        let share = element(app, "viewer-short-share")
+        let more = element(app, "viewer-short-more")
+        XCTAssertTrue(more.waitForExistence(timeout: 20))
+        XCTAssertGreaterThan(more.frame.minY, share.frame.minY)
+        XCTAssertLessThanOrEqual(more.frame.maxY, app.tabBars.firstMatch.frame.minY + 1)
+        expectation(for: NSPredicate(format: "label == 'Pause'"), evaluatedWith: player)
+        waitForExpectations(timeout: 20)
+        player.tap()
+        expectation(for: NSPredicate(format: "label == 'Play'"), evaluatedWith: player)
+        waitForExpectations(timeout: 10)
+        element(app, "viewer-short-back").tap()
+        XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.tabBars.buttons["Home"].isSelected)
+    }
+
+    /// On iPad it opens over Home beside the menu, which marks Shorts, and Home closes it.
+    @MainActor func testALinkedShortOpensBesideTheMenu() throws {
+        try XCTSkipIf(isPhone, "The phone has the bar")
+        let app = launch("en", ["-AUNOpenShort", "fixture-5"])
+        let player = element(app, "viewer-short-player")
+        XCTAssertTrue(player.waitForExistence(timeout: 30), app.debugDescription)
+        let home = element(app, "section-home")
+        if !home.waitForExistence(timeout: 5) { app.navigationBars.buttons.firstMatch.tap() }
+        XCTAssertTrue(home.waitForExistence(timeout: 15))
+        XCTAssertTrue(player.exists)
+        home.tap()
+        XCTAssertTrue(player.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 15))
+    }
+
+    /// A normal video link whose video is a Short, too.
+    @MainActor func testAVideoPageOfAShortBecomesTheTallPlayer() {
+        let app = launch("en", ["-AUNOpenVideo", "fixture-5"])
+        XCTAssertTrue(element(app, "viewer-short-player").waitForExistence(timeout: 30))
+        XCTAssertFalse(element(app, "watch-title").exists)
+    }
+
+    /// A channel's Shorts open in the player, and Back returns to that tab of the channel.
+    @MainActor func testAChannelsShortReturnsToTheChannel() throws {
+        try XCTSkipUnless(isPhone)
+        let app = launch("en", ["-AUNOpenChannel", "fixture-channel"])
+        let tab = element(app, "viewer-channel-tab-shorts")
+        if !tab.waitForExistence(timeout: 20) {
+            element(app, "viewer-channel-tab-more").tap()
+            app.buttons["Shorts"].firstMatch.tap()
+        } else {
+            tab.tap()
+        }
+        let card = element(app, "short-card-fixture-5")
+        XCTAssertTrue(card.waitForExistence(timeout: 20))
+        card.tap()
+        XCTAssertTrue(element(app, "viewer-short-player").waitForExistence(timeout: 20))
+        element(app, "viewer-short-back").tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+    }
+
+    /// Comments opens with the description and Watch later above the comments, and no channel picture is in the player.
+    @MainActor func testTheDescriptionStandsAboveTheComments() {
+        let app = launch("en", ["-AUNOpenShort", "fixture-4"])
+        XCTAssertTrue(element(app, "viewer-short-comments").waitForExistence(timeout: 30), app.debugDescription)
+        element(app, "viewer-short-comments").tap()
+        let description = element(app, "short-description")
+        let later = element(app, "short-watch-later")
+        XCTAssertTrue(description.waitForExistence(timeout: 15))
+        XCTAssertTrue(later.waitForExistence(timeout: 5))
+        XCTAssertLessThan(description.frame.minY, later.frame.minY)
+        // The same comments as on a video's page: also to write.
+        let field = element(app, "comment-field")
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertLessThan(later.frame.minY, field.frame.minY)
+    }
+
+    /// A guest blocks from More: the player goes on, and this channel's Shorts are gone.
+    @MainActor func testBlockingFromMoreLeavesTheShort() throws {
+        try XCTSkipUnless(isPhone)
+        let app = launch("en", ["-AUNOpenShort", "fixture-5"])
+        let title = app.staticTexts["Ramadan reminders"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 30))
+        element(app, "viewer-short-more").tap()
+        XCTAssertTrue(element(app, "report-video").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.keyboards.firstMatch.waitForExistence(timeout: 2), "There is nothing to write")
+        element(app, "block-channel").tap()
+        let confirm = element(app, "block-confirm-action")
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        confirm.tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 15))
+    }
+
+    /// A Short that is gone says so in the video's place, and a swipe goes on through the newest ones.
+    @MainActor func testAShortThatIsGoneSaysSoAndSwipesGoOn() {
+        let app = launch("en", ["-AUNFixtureShorts", "12", "-AUNOpenShort", "gone"])
+        let text = app.staticTexts["This Short did not load. It may have been removed, or the connection was lost."].firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 30), app.debugDescription)
+        let again = app.buttons["Try again"].firstMatch
+        XCTAssertTrue(again.isHittable)
+        again.tap()
+        XCTAssertTrue(text.waitForExistence(timeout: 10))
+        element(app, "viewer-short-player").swipeUp()
+        XCTAssertTrue(app.staticTexts["Ramadan reminders"].firstMatch.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertFalse(text.exists)
+    }
+
+    /// Pages with blocked channels alone: the player says so after five, and the next swipe goes on from there.
+    @MainActor func testNothingNewYetAndTheNextSwipeGoesOn() {
+        let app = launch("en", ["-AUNFixtureShorts", "blocked", "-AUNOpenShort", "fixture-4"])
+        let title = element(app, "viewer-short-title")
+        XCTAssertTrue(title.waitForExistence(timeout: 30), app.debugDescription)
+        let first = title.label
+        let player = element(app, "viewer-short-player")
+        let note = app.staticTexts["Nothing new yet. Swipe up to keep looking."].firstMatch
+        XCTAssertFalse(note.exists)
+        player.swipeUp()
+        XCTAssertTrue(note.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertEqual(title.label, first)
+        player.swipeUp()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 15))
+        expectation(for: NSPredicate(format: "label != %@", first), evaluatedWith: title)
+        waitForExpectations(timeout: 15)
+    }
+
+    /// Pressed over a Short that was opened inside Shorts: the newest stands in its place, without Back.
+    @MainActor func testShortsPressedAgainReplacesAnOpenedShort() throws {
+        try XCTSkipUnless(isPhone)
+        let app = launch("en", ["-AUNOpenShort", "fixture-4"])
+        XCTAssertTrue(element(app, "viewer-short-back").waitForExistence(timeout: 30))
+        app.tabBars.buttons["Shorts"].tap()
+        XCTAssertTrue(app.staticTexts["Ramadan reminders"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertFalse(element(app, "viewer-short-back").exists)
+    }
+
+    /// A Short on its way says that, not that it was removed, and a swipe goes on.
+    @MainActor func testAShortBeingProcessedSaysSo() {
+        let app = launch("en", ["-AUNFixtureShorts", "12", "-AUNOpenShort", "fixture-not-ready"])
+        let text = app.staticTexts["This video is still being processed."].firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(app.buttons["Try again"].firstMatch.isHittable)
+        element(app, "viewer-short-player").swipeUp()
+        XCTAssertTrue(app.staticTexts["Ramadan reminders"].firstMatch.waitForExistence(timeout: 15), app.debugDescription)
+    }
+
+    /// With the phone on its side every button is whole, on its own and between the two bars.
+    @MainActor func testOnItsSideTheButtonsKeepClearOfEachOther() throws {
+        try XCTSkipUnless(isPhone)
+        for language in ["en", "ar"] {
+            let app = launch(language, ["-AUNOpenShort", "fixture-4"])
+            let more = element(app, "viewer-short-more")
+            XCTAssertTrue(more.waitForExistence(timeout: 30), app.debugDescription)
+            XCUIDevice.shared.orientation = .landscapeLeft
+            defer { XCUIDevice.shared.orientation = .portrait }
+            expectation(for: NSPredicate { _, _ in app.frame.width > app.frame.height }, evaluatedWith: app)
+            waitForExpectations(timeout: 10)
+            RunLoop.current.run(until: Date().addingTimeInterval(2))
+            let names = [
+                "viewer-short-back", "search-button", "viewer-short-title", "viewer-short-like", "viewer-short-comments",
+                "viewer-short-share", "viewer-short-more",
+            ]
+            let bar = app.tabBars.firstMatch.frame
+            let shown = names.map { ($0, element(app, $0)) }.filter { $0.1.exists }
+            for name in names.suffix(4) { XCTAssertTrue(shown.contains { $0.0 == name }, "\(language) \(name)") }
+            for (index, (name, button)) in shown.enumerated() {
+                XCTAssertTrue(app.frame.contains(button.frame), "\(language) \(name) leaves the screen: \(button.frame)")
+                if bar.minY > app.frame.midY {
+                    XCTAssertLessThanOrEqual(button.frame.maxY, bar.minY + 1, "\(language) \(name) is under the bar")
+                }
+                for (other, second) in shown.dropFirst(index + 1) {
+                    let shared = button.frame.intersection(second.frame)
+                    XCTAssertTrue(
+                        shared.isNull || shared.width < 1 || shared.height < 1, "\(language) \(name) and \(other): \(shared)")
+                }
+            }
+            app.terminate()
+        }
+    }
 }

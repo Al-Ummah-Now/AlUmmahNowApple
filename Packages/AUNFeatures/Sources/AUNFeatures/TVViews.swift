@@ -65,7 +65,10 @@
                 .navigationDestination(for: ViewerDestination.self) { destination in
                     switch destination {
                     case .video(let id):
-                        TVWatchView(videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL)
+                        TVWatchView(videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL) { video in
+                            if !path.isEmpty { path.removeLast() }
+                            path.append(.short(ShortsQueue(video)))
+                        }
                     case .live(let id): TVLiveWatchView(streamID: id, core: core)
                     case .channel(let id): ViewerChannelScreen(id: id, core: core) { path.append(.video($0)) }
                     case .channelPosts(let id): ViewerChannelScreen(id: id, core: core) { path.append(.video($0)) }
@@ -79,7 +82,7 @@
                         }
                     case .shortsList:
                         if let service = core.catalog as? any ShortsServing {
-                            ShortsListView(service: service) { path.append($0) }
+                            ShortsListView(service: service)
                         }
                     }
                 }
@@ -91,6 +94,7 @@
             .task { await core.telemetry.flush() }
             .task {
                 session = ViewerSubscriptionSession(viewerID: try? await core.auth.currentUserID())
+                await ViewerBlockStore.shared.follow(session.viewerID == nil ? nil : core.viewerBlocks, account: session.viewerID)
                 await ViewerOwnershipStore.shared.load(core: core, userID: session.viewerID)
             }
             .task { features = (try? await core.events.viewerFeatures()) ?? .none }
@@ -147,7 +151,7 @@
             return ScrollView {
                 VStack(alignment: .leading, spacing: 40) {
                     if let hero = rails.first?.videos.first {
-                        TVHero(video: hero) { open(.video(hero.id)) }
+                        TVHero(video: hero) { open(ViewerDestination(hero)) }
                             .focused($heroFocused)
                             .onAppear { heroFocused = true }
                     }
@@ -160,7 +164,7 @@
                                 LazyHStack(alignment: .top, spacing: 32) {
                                     ForEach(rails.cards(of: rail)) { video in
                                         Button {
-                                            open(.video(video.id))
+                                            open(ViewerDestination(video))
                                         } label: {
                                             VideoCardContent(video: video).padding(12)
                                                 .containerRelativeFrame(.horizontal, count: 4, spacing: 32)
@@ -297,8 +301,11 @@
         @State private var showingChannels = false
         private let webBaseURL: URL
         private let catalog: any CatalogServicing
+        private let openShort: ((Video) -> Void)?
 
-        init(videoID: String, catalog: any CatalogServicing, webBaseURL: URL) {
+        /// `openShort` takes this page's place with the tall player when its video is a Short.
+        init(videoID: String, catalog: any CatalogServicing, webBaseURL: URL, openShort: ((Video) -> Void)? = nil) {
+            self.openShort = openShort
             self.catalog = catalog
             _model = State(initialValue: WatchViewModel(videoID: videoID, catalog: catalog))
             self.webBaseURL = webBaseURL
@@ -322,7 +329,7 @@
                 case .loading:
                     ProgressView(l10n("common.loading"))
                 case .failed:
-                    ErrorStateView { Task { await model.load(language: l10n.language) } }
+                    ErrorStateView { Task { await model.load(language: l10n.language, openShort: openShort) } }
                 case .loaded(let content):
                     Group {
                         if content.video.isPlayable {
@@ -357,7 +364,7 @@
                 }
             }
             .task(id: l10n.language) {
-                await model.load(language: l10n.language)
+                await model.load(language: l10n.language, openShort: openShort)
                 guard case .loaded(let content) = model.state else { return }
                 let channels = content.video.credits(l10n.language)
                 credits =

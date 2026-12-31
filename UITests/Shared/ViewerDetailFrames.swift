@@ -31,7 +31,7 @@ enum ViewerDetailFrames {
                 XCTAssertTrue(
                     app.descendants(matching: .any)["viewer-short-player"].firstMatch.waitForExistence(timeout: 30),
                     app.debugDescription)
-                #if !os(iOS)
+                #if os(macOS)
                     XCTAssertTrue(
                         app.buttons["viewer-short-next"].firstMatch.waitForExistence(timeout: 30),
                         app.debugDescription)
@@ -99,7 +99,7 @@ enum ViewerDetailFrames {
         let arabic = language == "ar"
         var tabs = [
             ("videos", "video-card-fixture-7"),
-            ("shorts", "video-card-fixture-5"),
+            ("shorts", "short-card-fixture-5"),
             ("playlists", "viewer-collection-card-fixture-playlist"),
         ]
         #if !os(tvOS)

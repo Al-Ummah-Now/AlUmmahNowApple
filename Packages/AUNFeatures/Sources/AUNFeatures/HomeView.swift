@@ -257,7 +257,7 @@
                             openLive: { open(.live($0.id)) },
                             seeAllLive: { open(.liveList) },
                             shorts: shorts.shown(blockStore), openShort: { open(.short($0)) },
-                            seeAllShorts: { open(.shortsList) }, openExplore: openExplore, open: { open(.video($0.id)) }
+                            seeAllShorts: { open(.shortsList) }, openExplore: openExplore, open: { open(ViewerDestination($0)) }
                         )
                         .refreshable {
                             await refresh()

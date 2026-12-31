@@ -20,12 +20,12 @@
         @State private var badge = NotificationBadge()
         @State private var features = UserFeatures.none
         @State private var actions: ViewerActions
-        /// The library's own pages, under its list.
-        @State private var libraryPath: [LibraryRoute] = []
+        /// The pages over the open section: the library's own, all Shorts and the player.
+        @State private var path = NavigationPath()
+        /// How deep the Short on screen is in the path.
+        @State private var shortDepth: Int?
         /// One more each time Shorts is pressed.
         @State private var shortsVisit = 0
-        /// The Shorts opened over Home, in this window.
-        @State private var homePath: [ViewerDestination] = []
         private let core: CoreBridge
         private let session: ViewerSession
 
@@ -38,35 +38,34 @@
         public var body: some View {
             TurningSplitView {
                 List {
-                    FanousSidebarRow(l10n("home.title"), icon: "house", selected: selection == "home") {
-                        homePath = []
-                        selection = "home"
+                    FanousSidebarRow(l10n("home.title"), icon: "house", selected: marked == "home") {
+                        select("home")
                     }
                     .accessibilityIdentifier("section-home")
                     FanousSidebarRow(
-                        l10n(ViewerSection.shorts.key), icon: ViewerSection.shorts.icon, selected: selection == "shorts"
+                        l10n(ViewerSection.shorts.key), icon: ViewerSection.shorts.icon, selected: marked == "shorts"
                     ) {
                         // From the newest, also when it is open.
                         shortsVisit += 1
-                        selection = "shorts"
+                        select("shorts")
                     }
                     .accessibilityIdentifier("section-shorts")
                     if core.catalog is any ViewerExploring {
-                        FanousSidebarRow(l10n("viewer.explore.title"), icon: "safari", selected: selection == "explore") {
-                            selection = "explore"
+                        FanousSidebarRow(l10n("viewer.explore.title"), icon: "safari", selected: marked == "explore") {
+                            select("explore")
                         }
                     }
                     if core.catalog is any ViewerSearching {
-                        FanousSidebarRow(l10n("viewer.search.title"), icon: "magnifyingglass", selected: selection == "search") {
-                            selection = "search"
+                        FanousSidebarRow(l10n("viewer.search.title"), icon: "magnifyingglass", selected: marked == "search") {
+                            select("search")
                         }
                     }
-                    FanousSidebarRow(l10n("viewer.more.title"), icon: "ellipsis", selected: selection == "more") {
-                        selection = "more"
+                    FanousSidebarRow(l10n("viewer.more.title"), icon: "ellipsis", selected: marked == "more") {
+                        select("more")
                     }
                     if session.isSignedIn {
                         FanousSidebarRow(
-                            l10n("viewer.library.title"), icon: "play.square.stack", selected: selection == "library"
+                            l10n("viewer.library.title"), icon: "play.square.stack", selected: marked == "library"
                         ) {
                             openLibrary(nil)
                         }
@@ -74,9 +73,9 @@
                     }
                     if hasLive || selection == "live" {
                         FanousSidebarRow(
-                            l10n("live.title"), icon: "dot.radiowaves.left.and.right", selected: selection == "live"
+                            l10n("live.title"), icon: "dot.radiowaves.left.and.right", selected: marked == "live"
                         ) {
-                            selection = "live"
+                            select("live")
                         }
                         .accessibilityIdentifier("section-live")
                     }
@@ -144,11 +143,12 @@
             .opensSystemNotifications(core: core, open: open) { badge = $0 }
             // Again after every sign-in and sign-out.
             .task(id: session.generation) {
-                if !session.isSignedIn, selection == "library" { selection = "home" }
+                if !session.isSignedIn, selection == "library" { select("home") }
                 if let loaded = try? await core.events.viewerFeatures() { features = loaded }
                 badge = NotificationBadge()
                 if session.isSignedIn, let loaded = try? await core.notifications.badge() { badge = loaded }
             }
+            .task(id: session.generation) { await ViewerBlockStore.shared.follow(core, session) }
             .task(id: session.generation) {
                 await ViewerOwnershipStore.shared.load(core: core, userID: session.isSignedIn ? session.account?.id : nil)
             }
@@ -171,68 +171,82 @@
             }
         }
 
-        @ViewBuilder private var detail: some View {
-            if selection == "shorts", let service = core.catalog as? any ShortsServing {
-                NavigationStack {
-                    ViewerShortsView(
-                        service: service, catalog: core.catalog, environment: core.environment,
-                        openVideo: { open(.video($0)) })
-                }
-                .id(shortsVisit)
+        private var detail: some View {
+            NavigationStack(path: $path) {
+                section
+                    .navigationDestination(for: ViewerDestination.self, destination: shorts)
+                    .libraryDestinations(actions: actions) { open(.video($0)) }
+            }
+            .id(stackID)
+            .onChange(of: path.count) { _, count in
+                if let shortDepth, count < shortDepth { self.shortDepth = nil }
+            }
+        }
+
+        /// Each section starts its own stack: Shorts at every press, More with every account.
+        private var stackID: String {
+            switch selection {
+            case "shorts": "shorts-\(shortsVisit)"
+            case "more": "more-\(session.generation)"
+            default: selection ?? "home"
+            }
+        }
+
+        @ViewBuilder private var section: some View {
+            if selection == "shorts" {
+                player(nil)
             } else if selection == "more" {
-                NavigationStack {
-                    ViewerMoreView(
-                        core: core, signedIn: session.isSignedIn, features: features, openLibrary: openLibrary, open: open)
-                }
-                .id(session.generation)
+                ViewerMoreView(
+                    core: core, signedIn: session.isSignedIn, features: features, openLibrary: openLibrary, open: open)
             } else if selection == "library", session.isSignedIn {
-                NavigationStack(path: $libraryPath) {
-                    ViewerLibraryView(actions: actions) { open(.video($0)) }
-                        .libraryDestinations(actions: actions) { open(.video($0)) }
-                }
+                ViewerLibraryView(actions: actions) { open(.video($0)) }
             } else if selection == "explore", let service = core.catalog as? any ViewerExploring {
-                NavigationStack {
-                    ViewerExploreView(live: core.live, openLive: { open(.live($0)) }, service: service) { open(.video($0)) }
-                }
+                ViewerExploreView(live: core.live, openLive: { open(.live($0)) }, service: service) { open(.video($0)) }
             } else if selection == "search", let search = core.catalog as? any ViewerSearching {
-                NavigationStack {
-                    ViewerSearchView(service: search, environment: core.environment) { open(.video($0)) }
-                }
+                ViewerSearchView(service: search, environment: core.environment) { open(.video($0)) }
             } else if selection == "live" {
                 LiveListView(live: core.live) { open(.live($0.id)) }
             } else {
-                NavigationStack(path: $homePath) {
-                    HomeView(core: core, hasLive: $hasLive, open: open)
-                        .navigationDestination(for: ViewerDestination.self, destination: shorts)
-                }
+                HomeView(core: core, hasLive: $hasLive, open: open)
             }
         }
 
         @ViewBuilder private func shorts(_ destination: ViewerDestination) -> some View {
-            if let service = core.catalog as? any ShortsServing {
-                if case .short(let queue) = destination {
-                    ViewerShortsView(
-                        service: service, catalog: core.catalog, environment: core.environment, queue: queue,
-                        openVideo: { open(.video($0)) })
-                } else {
-                    ShortsListView(service: service, open: open)
-                }
+            if case .short(let queue) = destination {
+                player(queue)
+            } else if let service = core.catalog as? any ShortsServing {
+                ShortsListView(service: service)
             }
+        }
+
+        @ViewBuilder private func player(_ queue: ShortsQueue?) -> some View {
+            if let service = core.catalog as? any ShortsServing {
+                ViewerShortsView(
+                    service: service, catalog: core.catalog, environment: core.environment, queue: queue,
+                    openVideo: { open(.video($0)) })
+            }
+        }
+
+        /// The section the sidebar marks: Shorts while a Short is on screen, wherever it was opened.
+        private var marked: String? { shortDepth == path.count ? "shorts" : selection }
+
+        private func select(_ section: String) {
+            path = NavigationPath()
+            shortDepth = nil
+            selection = section
         }
 
         private func open(_ destination: ViewerDestination) {
             switch destination {
-            case .liveList: selection = "live"
+            case .liveList: select("live")
             case .library: openLibrary(nil)
-            case .explore: selection = "explore"
-            case .search: selection = "search"
-            case .subscriptions: selection = "more"
-            case .short, .shortsList:
-                if selection != "home" {
-                    homePath = []
-                    selection = "home"
-                }
-                homePath.append(destination)
+            case .explore: select("explore")
+            case .search: select("search")
+            case .subscriptions: select("more")
+            case .short:
+                path.append(destination)
+                shortDepth = path.count
+            case .shortsList: path.append(destination)
             case .video, .live, .channel, .channelPosts, .post: openWindow(id: Self.watchWindowID, value: destination)
             }
         }
@@ -244,8 +258,8 @@
         }
 
         private func openLibrary(_ route: LibraryRoute?) {
-            libraryPath = route.map { [$0] } ?? []
-            selection = "library"
+            select("library")
+            if let route { path.append(route) }
         }
 
         public static let watchWindowID = "watch"
@@ -255,7 +269,11 @@
     public struct WatchWindow: View {
         @Environment(\.l10n) private var l10n
         @Environment(\.openWindow) private var openWindow
+        @Environment(\.dismiss) private var dismiss
         @State private var actions: ViewerActions
+        @State private var path: [ViewerDestination] = []
+        /// The Short that this window's video turned out to be.
+        @State private var short: ShortsQueue?
         private let session: ViewerSession
         private let destination: ViewerDestination
         private let core: CoreBridge
@@ -270,22 +288,15 @@
 
         public var body: some View {
             Group {
-                switch destination {
-                case .video(let id):
+                if case .live(let id) = destination {
+                    LiveWatchView(streamID: id, core: core)
+                } else {
                     // In a stack, so the channel row and the Up next cards' channel names open the channel here.
-                    NavigationStack {
-                        WatchView(
-                            videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL,
-                            siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads,
-                            auth: core.auth,
-                            openVideo: { openWindow(id: ViewerRootView.watchWindowID, value: ViewerDestination.video($0)) })
+                    NavigationStack(path: $path) {
+                        page.navigationDestination(for: ViewerDestination.self) { opened in
+                            if case .short(let queue) = opened { player(queue, back: nil) }
+                        }
                     }
-                case .live(let id): LiveWatchView(streamID: id, core: core)
-                case .channel(let id): channel(id, posts: false)
-                case .channelPosts(let id): channel(id, posts: true)
-                case .post(let id): NavigationStack { ViewerPostScreen(id: id, actions: actions, openVideo: openVideo) }
-                // These open in the main window.
-                case .liveList, .library, .short, .shortsList, .explore, .search, .subscriptions: EmptyView()
                 }
             }
             .environment(actions)
@@ -298,7 +309,7 @@
                 }
             }
             .environment(
-                \.openViewerDestination, OpenViewerDestination { openWindow(id: ViewerRootView.watchWindowID, value: $0) }
+                \.openViewerDestination, OpenViewerDestination { open($0) }
             )
             .environment(\.channelLive, core.live)
             .environment(\.viewerSubscriptions, .init(core))
@@ -312,8 +323,41 @@
             .fanousHeaderBar()
         }
 
-        private func channel(_ id: String, posts: Bool) -> some View {
-            NavigationStack { ViewerChannelScreen(id: id, posts: posts, core: core, openVideo: openVideo) }
+        @ViewBuilder private var page: some View {
+            switch destination {
+            case .video(let id):
+                if let short {
+                    player(short, back: { dismiss() })
+                } else {
+                    WatchView(
+                        videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL,
+                        siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads,
+                        auth: core.auth, openVideo: openVideo, openShort: { short = ShortsQueue($0) })
+                }
+            case .short(let queue): player(queue, back: { dismiss() })
+            case .channel(let id): ViewerChannelScreen(id: id, posts: false, core: core, openVideo: openVideo)
+            case .channelPosts(let id): ViewerChannelScreen(id: id, posts: true, core: core, openVideo: openVideo)
+            case .post(let id): ViewerPostScreen(id: id, actions: actions, openVideo: openVideo)
+            // These open in the main window.
+            case .live, .liveList, .library, .shortsList, .explore, .search, .subscriptions: EmptyView()
+            }
+        }
+
+        @ViewBuilder private func player(_ queue: ShortsQueue, back: (() -> Void)?) -> some View {
+            if let service = core.catalog as? any ShortsServing {
+                ViewerShortsView(
+                    service: service, catalog: core.catalog, environment: core.environment, queue: queue, back: back,
+                    openVideo: openVideo)
+            }
+        }
+
+        /// A Short plays in this window, over the page it was opened from; everything else has its own.
+        private func open(_ opened: ViewerDestination) {
+            if opened.isShort {
+                path.append(opened)
+            } else {
+                openWindow(id: ViewerRootView.watchWindowID, value: opened)
+            }
         }
 
         private func openVideo(_ id: String) {

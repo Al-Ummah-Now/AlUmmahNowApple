@@ -39,7 +39,7 @@ final class ViewerSheetEndTests: XCTestCase {
     func testTheCommentEditorEndsWithItsAction() {
         for language in ["en", "ar"] {
             let app = launch(language, ["-AUNOpenVideo", "fixture-4"])
-            press(app, "watch-comments")
+            press(app, "viewer-short-comments")
             let own = element(app, "comment-menu-c-own")
             XCTAssertTrue(element(app, "comments-count").waitForExistence(timeout: 20))
             for _ in 0..<6 where !(own.exists && own.isHittable) { app.swipeUp(velocity: .slow) }

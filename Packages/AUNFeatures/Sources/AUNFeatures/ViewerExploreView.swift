@@ -4,6 +4,7 @@ import SwiftUI
 
 struct ViewerExploreView: View {
     @Environment(\.l10n) private var l10n
+    @Environment(\.openViewerDestination) private var openDestination
     @State private var language = ""
     @State private var page: ViewerExplorePage?
     @State private var failed = false
@@ -98,7 +99,7 @@ struct ViewerExploreView: View {
             LazyHStack(alignment: .top, spacing: 16) {
                 ForEach(videos) { video in
                     Button {
-                        openVideo(video.id)
+                        openDestination(video.card, video: openVideo)
                     } label: {
                         VideoCardContent(video: video.card).tvCardInset()
                     }

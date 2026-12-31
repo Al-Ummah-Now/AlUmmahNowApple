@@ -85,31 +85,84 @@ final class MacViewerTests: XCTestCase {
         }
     }
 
-    /// Space and the arrows belong to the comment being written, not to the player behind it.
+    /// A Short that is gone says so in the video's place; Next and the arrow keys go on, also past blocked channels.
     @MainActor
-    func testACommentKeepsItsSpaces() {
+    func testNextGoesOnFromAShortThatIsGoneAndPastBlockedChannels() {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-AUNUseFixtures", "YES", "-AUNLanguage", "en", "-ApplePersistenceIgnoreState", "YES",
-            "-AUNFixtureSignedIn", "YES", "-AUNOpenVideo", "fixture-4",
+            "-AUNUseFixtures", "YES", "-AUNLanguage", "en", "-ApplePersistenceIgnoreState", "YES", "-AUNFixturePlayable", "YES",
+        ]
+        let given = app.launchArguments
+        app.launchArguments = given + ["-AUNFixtureShorts", "12", "-AUNOpenShort", "gone"]
+        app.launch()
+        let text = app.staticTexts["This Short did not load. It may have been removed, or the connection was lost."].firstMatch
+        XCTAssertTrue(text.waitForExistence(timeout: 30), app.debugDescription)
+        XCTAssertTrue(app.buttons["Try again"].firstMatch.exists)
+        let next = app.buttons["viewer-short-next"].firstMatch
+        XCTAssertTrue(next.isEnabled)
+        next.click()
+        let title = app.descendants(matching: .any)["viewer-short-title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 15))
+        XCTAssertFalse(text.exists)
+        app.terminate()
+
+        app.launchArguments = given + ["-AUNFixtureShorts", "blocked", "-AUNOpenShort", "fixture-4"]
+        app.launch()
+        XCTAssertTrue(title.waitForExistence(timeout: 30), app.debugDescription)
+        app.typeKey(.downArrow, modifierFlags: [])
+        let note = app.staticTexts["Nothing new yet. Press Next to keep looking."].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 15), app.debugDescription)
+        next.click()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 15))
+        XCTAssertTrue(title.waitForExistence(timeout: 15))
+    }
+
+    /// With Comments open the arrow keys do not move on behind it, which would close it with what is written there.
+    @MainActor
+    func testArrowKeysLeaveAnOpenSheetAlone() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AUNUseFixtures", "YES", "-AUNLanguage", "en", "-ApplePersistenceIgnoreState", "YES", "-AUNFixtureShorts", "12",
+            "-AUNOpenShort", "fixture-4",
         ]
         app.launch()
-        let open = app.buttons["watch-comments"].firstMatch
-        XCTAssertTrue(open.waitForExistence(timeout: 30), app.debugDescription)
-        open.click()
-        let field = app.descendants(matching: .any)["comment-field"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 20), app.debugDescription)
-        field.click()
-        field.typeText("A useful lesson")
-        let holds = { (text: String) in
-            self.wait(
-                for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: field)],
-                timeout: 10)
+        let comments = app.buttons["viewer-short-comments"].firstMatch
+        XCTAssertTrue(comments.waitForExistence(timeout: 30), app.debugDescription)
+        comments.click()
+        let description = app.descendants(matching: .any)["short-description"].firstMatch
+        XCTAssertTrue(description.waitForExistence(timeout: 15), app.debugDescription)
+        app.typeKey(.downArrow, modifierFlags: [])
+        XCTAssertFalse(description.waitForNonExistence(timeout: 4), "Comments closed")
+    }
+
+    /// Space and the arrows belong to the comment being written, not to the player behind it: on a video's page and on a Short.
+    @MainActor
+    func testACommentKeepsItsSpaces() {
+        for (video, comments) in [("fixture-1", "watch-comments"), ("fixture-4", "viewer-short-comments")] {
+            let app = XCUIApplication()
+            app.launchArguments = [
+                "-AUNUseFixtures", "YES", "-AUNLanguage", "en", "-ApplePersistenceIgnoreState", "YES",
+                "-AUNFixtureSignedIn", "YES", "-AUNOpenVideo", video,
+            ]
+            app.launch()
+            let open = app.buttons[comments].firstMatch
+            XCTAssertTrue(open.waitForExistence(timeout: 30), app.debugDescription)
+            open.click()
+            let field = app.descendants(matching: .any)["comment-field"].firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 20), app.debugDescription)
+            field.click()
+            field.typeText("A useful lesson")
+            let holds = { (text: String) in
+                self.wait(
+                    for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", text), object: field)],
+                    timeout: 10)
+            }
+            holds("A useful lesson")
+            app.typeKey(.leftArrow, modifierFlags: [])
+            app.typeText("s ")
+            holds("A useful lessos n")
+            app.terminate()
         }
-        holds("A useful lesson")
-        app.typeKey(.leftArrow, modifierFlags: [])
-        app.typeText("s ")
-        holds("A useful lessos n")
     }
 
     @MainActor

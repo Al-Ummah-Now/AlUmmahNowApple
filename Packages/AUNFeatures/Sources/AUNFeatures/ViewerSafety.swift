@@ -1,3 +1,4 @@
+import AUNAccount
 import AUNCoreBridge
 import AUNDesign
 import Foundation
@@ -93,7 +94,7 @@ public struct ViewerReportRequest: Identifiable, Equatable, Sendable {
     }
 }
 
-/// One blocked channel or person stored on this device. The videos API has no viewer blocks yet; see `ViewerBlockSyncing`.
+/// One blocked channel or person, as this device keeps it.
 public struct BlockedEntry: Identifiable, Hashable, Codable, Sendable {
     /// `chatUser` and `person` share one key per account (`user:id:`): a person blocked in a chat is blocked in comments
     /// and posts too, and the other way round. `person` is one blocked from a comment or a post.
@@ -112,32 +113,34 @@ public struct BlockedEntry: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
-/// Sends a block or an unblock to the server once the videos API keeps viewer blocks (only channel-to-person blocks
-/// exist there today, for a channel's moderators). Until then blocks stay on the device and nothing is sent.
-public protocol ViewerBlockSyncing: Sendable {
-    func blocked(_ entry: BlockedEntry) async
-    func unblocked(id: String) async
-}
-
-public struct NoViewerBlockSync: ViewerBlockSyncing {
-    public init() {}
-    public func blocked(_ entry: BlockedEntry) async {}
-    public func unblocked(id: String) async {}
-}
-
-/// Device-local block list for the Viewer apps (App Store 1.2, AlUmmahNowApple#91). Hides videos and live streams from
+/// The viewer's block list (App Store 1.2, AlUmmahNowApple#91; wiki AUN-VIEWER-BLOCKS). Hides videos and live streams from
 /// blocked channels, and the chat messages, comments and post comments of blocked people, immediately.
+///
+/// A guest's list stays on the device. At sign-in it joins the account's, and from then on the device holds a copy of that:
+/// a change shows here at once and is sent, or kept to be sent when the server cannot be reached.
 @MainActor @Observable
 public final class ViewerBlockStore {
     public static let shared = ViewerBlockStore()
+    /// The most a device keeps for a guest.
+    public nonisolated static let guestLimit = 50
 
     public private(set) var entries: [BlockedEntry] = []
-    /// The server hook; a no-op until the API keeps viewer blocks.
-    @ObservationIgnored public var sync: any ViewerBlockSyncing = NoViewerBlockSync()
+    /// The L10n key that says why the last block was not kept, until dismissed.
+    public var notice: String?
 
+    /// Whose list this is; nil for a guest's.
+    @ObservationIgnored private(set) var account: String?
+    /// Changes the server has not answered yet: an entry's id, and whether it is blocked.
+    @ObservationIgnored private(set) var pending: [String: Bool] = [:]
+    @ObservationIgnored private var service: (any ViewerBlocksServing)?
+    @ObservationIgnored private var sending = false
+    /// The whole list is on its way to the account: its entries are not sent one by one as well.
+    @ObservationIgnored private var merging = false
     private let defaults: UserDefaults
     private let persists: Bool
     private let key = "AUNViewerBlockedEntries"
+    private let accountKey = "AUNViewerBlocksAccount"
+    private let pendingKey = "AUNViewerBlocksPending"
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -147,86 +150,189 @@ public final class ViewerBlockStore {
             let decoded = try? JSONDecoder().decode([BlockedEntry].self, from: data)
         {
             entries = decoded
+            account = defaults.string(forKey: accountKey)
+            pending = defaults.dictionary(forKey: pendingKey) as? [String: Bool] ?? [:]
         }
     }
 
-    public func blockChannel(id: String?, name: String) {
-        let keyID = Self.channelKey(id: id, name: name)
-        guard !entries.contains(where: { $0.id == keyID }) else { return }
-        let entry = BlockedEntry(id: keyID, kind: .channel, name: name)
-        entries.insert(entry, at: 0)
-        save()
-        synced(entry)
+    /// False when the list is full (`notice` says so).
+    @discardableResult
+    public func blockChannel(id: String?, name: String) -> Bool {
+        add(BlockedEntry(id: Self.channelKey(id: id, name: name), kind: .channel, name: name))
     }
 
     /// Blocks a live-chat user by stable user ID only (parity with Android #70; never falls back to display name).
     public func blockChatUser(id: String?, name: String) {
-        add(id: id, kind: .chatUser, name: name)
+        if let key = Self.chatUserKey(id: id) { add(BlockedEntry(id: key, kind: .chatUser, name: name)) }
     }
 
     /// Blocks the author of a comment or a post comment by their account id: their comments and chat messages
     /// disappear everywhere at once.
     public func blockPerson(id: String?, name: String) {
-        add(id: id, kind: .person, name: name)
+        if let key = Self.chatUserKey(id: id) { add(BlockedEntry(id: key, kind: .person, name: name)) }
     }
 
-    private func add(id: String?, kind: BlockedEntry.Kind, name: String) {
-        guard let keyID = Self.chatUserKey(id: id) else { return }
-        guard !entries.contains(where: { $0.id == keyID }) else { return }
-        let entry = BlockedEntry(id: keyID, kind: kind, name: name)
+    @discardableResult
+    private func add(_ entry: BlockedEntry) -> Bool {
+        guard !entries.contains(where: { $0.id == entry.id }) else { return true }
+        guard entries.count < (account == nil ? Self.guestLimit : NativeViewerBlocks.limit) else {
+            notice = fullNotice
+            return false
+        }
         entries.insert(entry, at: 0)
-        save()
-        synced(entry)
+        changed(entry.id, blocked: true)
+        return true
+    }
+
+    private var fullNotice: String {
+        #if os(tvOS)
+            "safety.block.full"
+        #else
+            account == nil ? "safety.block.fullGuest" : "safety.block.full"
+        #endif
     }
 
     public func unblock(id: String) {
         entries.removeAll { $0.id == id }
-        save()
-        let sync = sync
-        Task { await sync.unblocked(id: id) }
-    }
-
-    private func synced(_ entry: BlockedEntry) {
-        let sync = sync
-        Task { await sync.blocked(entry) }
+        changed(id, blocked: false)
     }
 
     /// Removes any blocked channel entry matching `id` or fallback `name` (handles entries saved before a channel ID was present).
     public func unblockChannel(id: String?, name: String?) {
-        let cleanID = id?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let byID = (cleanID?.isEmpty == false) ? Self.channelKey(id: cleanID, name: name ?? "") : nil
-        let cleanName = name?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let byName = (cleanName?.isEmpty == false) ? Self.channelKey(id: nil, name: cleanName!) : nil
-        entries.removeAll { entry in
-            guard entry.kind == .channel else { return false }
-            if let byID, entry.id == byID { return true }
-            if byID != nil && entry.id.hasPrefix("channel:id:") { return false }
-            if let byName, entry.id == byName { return true }
-            if let cleanName, !cleanName.isEmpty, entry.name.caseInsensitiveCompare(cleanName) == .orderedSame {
-                return true
-            }
-            return false
+        for entry in entries where Self.matches(entry, id: id, name: name) { unblock(id: entry.id) }
+    }
+
+    private func changed(_ id: String, blocked: Bool) {
+        if account != nil, Self.target(of: id) != nil { pending[id] = blocked }
+        save()
+        Task { await send() }
+    }
+
+    // MARK: The account's list
+
+    /// At the start, and after every sign-in and sign-out. A guest's list joins the account's; signing out takes the
+    /// account's list off the device.
+    public func follow(_ service: (any ViewerBlocksServing)?, account id: String?) async {
+        guard let service, let id else {
+            self.service = nil
+            if account != nil { belong(to: nil) }
+            return
         }
+        self.service = service
+        if account != id {
+            let guest = account == nil ? entries.map(\.id) : []
+            if account != nil { belong(to: nil) }
+            account = id
+            for key in guest where Self.target(of: key) != nil { pending[key] = true }
+            save()
+        }
+        let waiting = entries.filter { pending[$0.id] == true }.compactMap { Self.target(of: $0.id) }
+        do {
+            // One call for a device's whole list; what the server refuses is left out by it.
+            if waiting.count > 1 {
+                merging = true
+                defer { merging = false }
+                try await service.merge(waiting)
+                guard account == id else { return }
+                for block in waiting where pending[Self.key(of: block)] == true { pending[Self.key(of: block)] = nil }
+            }
+            await send()
+            let list = try await service.blocks()
+            guard account == id else { return }
+            take(list)
+        } catch {
+            AUNLog.network.error("Blocks not read: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// Only what never was the account's stays: channels known by name alone.
+    private func belong(to id: String?) {
+        entries.removeAll { Self.target(of: $0.id) != nil }
+        pending = [:]
+        account = id
         save()
     }
 
+    /// The account's list, with the changes it does not know of yet.
+    private func take(_ list: [ViewerBlock]) {
+        let known = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let listed = Set(list.map(Self.key))
+        let own = entries.filter { !listed.contains($0.id) && (Self.target(of: $0.id) == nil || pending[$0.id] == true) }
+        entries =
+            own
+            + list.filter { pending[Self.key(of: $0)] != false }.map { block in
+                let key = Self.key(of: block)
+                return known[key]
+                    ?? BlockedEntry(id: key, kind: block.kind == .channel ? .channel : .person, name: block.displayName ?? "")
+            }
+        save()
+    }
+
+    /// Sends what waits, one after the other. One that fails waits for the next change or the next start.
+    private func send() async {
+        guard !sending, !merging else { return }
+        sending = true
+        defer { sending = false }
+        var failed: Set<String> = []
+        while let service, let account, let (key, blocked) = pending.first(where: { !failed.contains($0.key) }),
+            let block = Self.target(of: key)
+        {
+            var refusal: ViewerBlockRefusal?
+            do {
+                if blocked {
+                    try await service.block(block)
+                    if block.kind == .channel { SubscriptionChanges.shared.tell(.left(block.id)) }
+                } else {
+                    try await service.unblock(block)
+                }
+            } catch {
+                refusal = ViewerBlockRefusal(error)
+                if refusal == nil {
+                    AUNLog.network.error("Block not sent: \(String(describing: error), privacy: .public)")
+                    failed.insert(key)
+                }
+            }
+            guard self.account == account, !failed.contains(key), pending[key] == blocked else { continue }
+            pending[key] = nil
+            if let refusal {
+                entries.removeAll { $0.id == key }
+                notice = refusal == .limitReached ? "safety.block.full" : "safety.block.own"
+            }
+            save()
+        }
+    }
+
+    private static func key(of block: ViewerBlock) -> String {
+        "\(block.kind.rawValue):id:\(block.id)"
+    }
+
+    /// What the server knows an entry as; nil for a channel known by name alone.
+    private static func target(of key: String) -> ViewerBlock? {
+        for kind in [ViewerBlock.Kind.channel, .user] {
+            let prefix = "\(kind.rawValue):id:"
+            guard key.hasPrefix(prefix) else { continue }
+            let id = String(key.dropFirst(prefix.count))
+            return id.range(of: "^[A-Za-z0-9_-]{1,128}$", options: .regularExpression) == nil ? nil : .init(kind: kind, id: id)
+        }
+        return nil
+    }
+
     public func isChannelBlocked(id: String?, name: String?) -> Bool {
-        let cleanID = id?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let byID = (cleanID?.isEmpty == false) ? Self.channelKey(id: cleanID, name: name ?? "") : nil
-        let cleanName = name?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let byName = (cleanName?.isEmpty == false) ? Self.channelKey(id: nil, name: cleanName!) : nil
-        return entries.contains { entry in
-            guard entry.kind == .channel else { return false }
-            if let byID, entry.id == byID { return true }
+        entries.contains { Self.matches($0, id: id, name: name) }
+    }
+
+    private static func matches(_ entry: BlockedEntry, id: String?, name: String?) -> Bool {
+        guard entry.kind == .channel else { return false }
+        let cleanID = id?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let cleanName = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !cleanID.isEmpty {
+            if entry.id == channelKey(id: cleanID, name: "") { return true }
             // When both the stored block and the queried channel carry a stable ID, match by ID only so
             // two distinct channels that happen to share a display name never collide.
-            if byID != nil && entry.id.hasPrefix("channel:id:") { return false }
-            if let byName, entry.id == byName { return true }
-            if let cleanName, !cleanName.isEmpty, entry.name.caseInsensitiveCompare(cleanName) == .orderedSame {
-                return true
-            }
-            return false
+            if entry.id.hasPrefix("channel:id:") { return false }
         }
+        guard !cleanName.isEmpty else { return false }
+        return entry.id == channelKey(id: nil, name: cleanName) || entry.name.caseInsensitiveCompare(cleanName) == .orderedSame
     }
 
     public func isChatUserBlocked(id: String? = nil, name: String? = nil) -> Bool {
@@ -302,285 +408,19 @@ public final class ViewerBlockStore {
         guard persists else { return }
         if let data = try? JSONEncoder().encode(entries) {
             defaults.set(data, forKey: key)
+            defaults.set(account, forKey: accountKey)
+            defaults.set(pending, forKey: pendingKey)
         }
     }
 }
 
-/// Accessible in-app confirmation for blocking a channel or chat user (never a system alert).
-struct ViewerBlockConfirmSheet: View {
-    @Environment(\.l10n) private var l10n
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @FocusState private var cancelFocused: Bool
-    @AccessibilityFocusState private var cancelSpoken: Bool
-    @ScaledMetric(relativeTo: .title2) private var titleSize: CGFloat = 20
-    @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 15
-    @ScaledMetric(relativeTo: .subheadline) private var labelSize: CGFloat = 15
-    @State private var contentHeight: CGFloat = 240
-
-    let title: String
-    let message: String
-    let onConfirm: () -> Void
-
-    var body: some View {
-        Group {
-            #if os(macOS)
-                page.fanousSheetHeight()
-            #else
-                ScrollView { page }
-            #endif
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .onAppear {
-            cancelFocused = true
-            cancelSpoken = true
-        }
-        #if !os(macOS)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        #endif
-        .fanousPage()
-        .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
-        #if os(iOS)
-            .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(contentHeight)])
-            .presentationBackground { FanousSurfaceKind(kind: .page, shape: .rect) }
-        #elseif os(macOS)
-            .frame(width: 460)
-        #endif
-    }
-
-    private var page: some View {
-        VStack(spacing: FanousScale.spacingLg) {
-            Image(systemName: "hand.raised.slash")
-                .font(.title)
-                .foregroundStyle(Fanous.errorText)
-                .accessibilityHidden(true)
-            Text(title)
-                .font(.system(size: titleSize, weight: .bold))
-                .foregroundStyle(Fanous.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(message)
-                .font(.system(size: bodySize))
-                .foregroundStyle(Fanous.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            ViewThatFits {
-                HStack(spacing: FanousScale.spacingMd) { buttons }
-                VStack(spacing: FanousScale.spacingMd) { buttons }
-            }
-        }
-        .multilineTextAlignment(.center)
-        .padding(FanousScale.spacingXl)
-        .frame(maxWidth: 460)
-        .frame(maxWidth: .infinity)
-        #if os(iOS)
-            .onGeometryChange(for: CGFloat.self) {
-                $0.size.height
-            } action: { height in
-                if height > 0 { contentHeight = ceil(height) }
-            }
-        #endif
-    }
-
-    /// Large text fills the button's own height: its marks and tails stay clear of the edge.
-    private var labelInsets: EdgeInsets {
-        dynamicTypeSize.isAccessibilitySize
-            ? EdgeInsets(top: 8, leading: 6, bottom: 8, trailing: 6) : EdgeInsets()
-    }
-
-    @ViewBuilder private var buttons: some View {
-        let cancel = Button {
-            dismiss()
-        } label: {
-            Text(l10n("common.cancel"))
-                .font(.system(size: labelSize, weight: .semibold))
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(labelInsets)
-        }
-        .buttonStyle(FanousButtonStyle(.primary))
-        .focused($cancelFocused)
-        .accessibilityFocused($cancelSpoken)
-        .accessibilityIdentifier("block-confirm-cancel")
-        #if !os(tvOS)
-            cancel.keyboardShortcut(.cancelAction)
-        #else
-            cancel
-        #endif
-        Button(role: .destructive) {
-            onConfirm()
-            dismiss()
-        } label: {
-            Text(l10n("safety.block.confirm"))
-                .font(.system(size: labelSize, weight: .semibold))
-                .foregroundStyle(Fanous.errorText)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(labelInsets)
-        }
-        .buttonStyle(FanousButtonStyle(.secondary))
-        .accessibilityIdentifier("block-confirm-action")
+extension ViewerBlockStore {
+    /// The list of whoever is signed in, once that is known.
+    func follow(_ core: CoreBridge, _ session: ViewerSession) async {
+        guard session.phase != .loading else { return }
+        await follow(core.viewerBlocks, account: session.isSignedIn ? session.account?.id : nil)
     }
 }
-
-/// Full-width blocked-channel placeholder with wrapped message and Unblock action (scales with Dynamic Type).
-struct BlockedChannelCard: View {
-    @Environment(\.l10n) private var l10n
-    @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 16
-    @ScaledMetric(relativeTo: .subheadline) private var labelSize: CGFloat = 15
-
-    let channelDisplayName: String
-    let cardIdentifier: String
-    let unblockIdentifier: String
-    let onUnblock: () -> Void
-
-    var body: some View {
-        VStack(spacing: FanousScale.spacingMd) {
-            Image(systemName: "hand.raised.slash")
-                .font(.title2)
-                .foregroundStyle(Fanous.textSecondary)
-                .accessibilityHidden(true)
-            Text(l10n("safety.blocked.channelBanner", channelDisplayName))
-                .font(.system(size: bodySize))
-                .foregroundStyle(Fanous.textPrimary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            Button {
-                onUnblock()
-            } label: {
-                Text(l10n("safety.unblock"))
-                    .font(.system(size: labelSize, weight: .semibold))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.vertical, 8)
-                    .padding(.horizontal, 6)
-            }
-            .buttonStyle(FanousButtonStyle(.secondary))
-            .accessibilityIdentifier(unblockIdentifier)
-        }
-        .padding(FanousScale.spacingXl)
-        .frame(maxWidth: 640, minHeight: 220)
-        .frame(maxWidth: .infinity)
-        .fanousMaterial(.hero) { .rounded($0.lg) }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier(cardIdentifier)
-    }
-}
-
-#if os(iOS) || os(macOS)
-    /// Manage channels and live-chat users blocked on this device.
-    struct BlockedListSheet: View {
-        @Environment(\.l10n) private var l10n
-        @Environment(\.dismiss) private var dismiss
-        @ScaledMetric(relativeTo: .body) private var bodySize: CGFloat = 16
-        @ScaledMetric(relativeTo: .caption) private var captionSize: CGFloat = 13
-        @ScaledMetric(relativeTo: .subheadline) private var labelSize: CGFloat = 15
-        let store: ViewerBlockStore
-
-        var body: some View {
-            SheetStack {
-                Group {
-                    if store.entries.isEmpty {
-                        EmptyStateView(
-                            title: l10n("safety.blockedList.emptyTitle"),
-                            message: l10n("safety.blockedList.emptyMessage")
-                        )
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("blocked-list-empty")
-                    } else {
-                        List {
-                            ForEach(store.entries) { entry in
-                                ViewThatFits(in: .horizontal) {
-                                    HStack(spacing: FanousScale.spacingMd) {
-                                        entryLabels(entry)
-                                        Spacer(minLength: 0)
-                                        unblockButton(entry)
-                                    }
-                                    VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
-                                        entryLabels(entry)
-                                        unblockButton(entry)
-                                    }
-                                }
-                                .padding(.vertical, 4)
-                                .listRowBackground(Rectangle().fill(Fanous.surfaceRaised))
-                            }
-                        }
-                        .scrollContentBackground(.hidden)
-                    }
-                }
-                #if os(macOS)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .fanousPage()
-                    .macSheetTitle(l10n("safety.blockedList.title"))
-                    .macSheetDone(l10n("common.dismiss"), id: "blocked-list-done") { dismiss() }
-                #else
-                    .fanousPage()
-                    .navigationTitle(l10n("safety.blockedList.title"))
-                    .fanousHeaderBar()
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .principal) {
-                            Text(l10n("safety.blockedList.title"))
-                            .fanousFont(.headline)
-                            .foregroundStyle(Fanous.textPrimary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.75)
-                        }
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(l10n("common.dismiss")) { dismiss() }
-                            .foregroundStyle(Fanous.textPrimary)
-                            .accessibilityIdentifier("blocked-list-done")
-                        }
-                    }
-                #endif
-            }
-            .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
-            #if os(macOS)
-                .frame(minWidth: 420, minHeight: 360)
-            #endif
-        }
-
-        private func displayName(for entry: BlockedEntry) -> String {
-            let trimmed = entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty { return trimmed }
-            return l10n(Self.kindKey(entry.kind))
-        }
-
-        static func kindKey(_ kind: BlockedEntry.Kind) -> String {
-            switch kind {
-            case .channel: "safety.blockedList.kind.channel"
-            case .chatUser: "safety.blockedList.kind.user"
-            case .person: "safety.blockedList.kind.person"
-            }
-        }
-
-        private func entryLabels(_ entry: BlockedEntry) -> some View {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(displayName(for: entry))
-                    .font(.system(size: bodySize, weight: .medium))
-                    .foregroundStyle(Fanous.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(l10n(Self.kindKey(entry.kind)))
-                    .font(.system(size: captionSize))
-                    .foregroundStyle(Fanous.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-
-        private func unblockButton(_ entry: BlockedEntry) -> some View {
-            Button {
-                store.unblock(id: entry.id)
-            } label: {
-                Text(l10n("safety.unblock"))
-                    .font(.system(size: labelSize, weight: .semibold))
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(Fanous.accent)
-            .frame(minHeight: 44)
-            .accessibilityLabel(l10n("safety.unblockFor", displayName(for: entry)))
-            .accessibilityIdentifier("unblock-\(entry.id)")
-        }
-    }
-#endif
 
 extension ViewerChannelSection {
     /// The creator's title, or the type's own words; the page's title for a type this app does not know.

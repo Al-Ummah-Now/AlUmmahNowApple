@@ -243,23 +243,6 @@ struct ViewerCommunityTests {
         #expect(store.filterComments(comments).count == comments.count)
     }
 
-    @Test func blocksReachTheSyncHook() async {
-        actor Seen: ViewerBlockSyncing {
-            var blocked: [String] = []
-            var unblocked: [String] = []
-            func blocked(_ entry: BlockedEntry) { blocked.append(entry.id) }
-            func unblocked(id: String) { unblocked.append(id) }
-        }
-        let seen = Seen()
-        let store = ViewerBlockStore(defaults: UserDefaults(suiteName: "blocks-\(UUID().uuidString)")!)
-        store.sync = seen
-        store.blockPerson(id: "u1", name: "One")
-        store.unblock(id: "user:id:u1")
-        for _ in 0..<20 where await seen.unblocked.isEmpty { await Task.yield() }
-        #expect(await seen.blocked == ["user:id:u1"])
-        #expect(await seen.unblocked == ["user:id:u1"])
-    }
-
     // MARK: Community
 
     @Test func aPostLikeAndAPollVoteShowAtOnce() async {
