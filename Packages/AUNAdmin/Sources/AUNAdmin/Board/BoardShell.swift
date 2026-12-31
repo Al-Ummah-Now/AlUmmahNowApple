@@ -42,6 +42,7 @@ struct BoardShell: View {
             .environment(\.widgetTheme, WidgetTheme(theme))
             .onChange(of: l10n.language) { _, language in Task { await model.reload(language) } }
             .onAppear {
+                LaunchClock.mark("board shell appeared for session \(session.launchID)")
                 let review = session.services.review
                 let install = session.installID
                 capture.onEvent = { [model] event in

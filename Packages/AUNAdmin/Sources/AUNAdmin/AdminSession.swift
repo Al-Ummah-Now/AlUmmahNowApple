@@ -14,8 +14,12 @@ public final class AdminSession {
         case needsPasskey
     }
 
+    let launchID = UUID()
+
     public private(set) var phase: Phase = .loading {
-        didSet { if phase != oldValue { LaunchClock.phase(phase) } }
+        didSet {
+            if phase != oldValue { LaunchClock.mark("session \(launchID) phase \(oldValue) -> \(phase)") }
+        }
     }
     public private(set) var account: StudioAccount?
     public private(set) var profile: StaffProfile?
@@ -55,7 +59,7 @@ public final class AdminSession {
         self.lock = lock
         self.installID = installID
         self.now = now
-        LaunchClock.mark("session created")
+        LaunchClock.mark("session \(launchID) created")
     }
 
     public var isSenior: Bool { profile?.isSeniorReviewer ?? false }
@@ -63,7 +67,7 @@ public final class AdminSession {
     public var isOffline: Bool { !network.isOnline }
 
     public func start() async {
-        LaunchClock.mark("start")
+        LaunchClock.mark("session \(launchID) start")
         do {
             account = try await services.accounts.activeAccount()
             LaunchClock.mark("account read")

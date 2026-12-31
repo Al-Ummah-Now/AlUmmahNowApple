@@ -47,11 +47,6 @@ public enum LaunchClock {
 
     static func seconds() -> Double { processStart.map { Date().timeIntervalSince($0) } ?? -1 }
 
-    static func phase(_ phase: AdminSession.Phase) {
-        let name = String(describing: phase)
-        AUNLog.admin.notice("Launch: \(name, privacy: .public) at \(seconds(), format: .fixed(precision: 2)) s")
-    }
-
     /// Call from the root view's `onAppear`; later calls keep the first time.
     static func rootAppeared() {
         guard rootAppearedAt == nil else { return }
