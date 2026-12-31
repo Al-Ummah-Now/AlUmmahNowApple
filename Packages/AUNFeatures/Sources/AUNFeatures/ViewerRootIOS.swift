@@ -18,7 +18,9 @@
         @State private var showNotifications = false
         @State private var showEvents = false
         @Environment(\.horizontalSizeClass) private var sizeClass
-        @State private var section: String? = ViewerBootstrap.reviewDestination
+        @State private var section = ViewerBootstrap.reviewDestination
+        /// One more each time Shorts is pressed.
+        @State private var shortsVisit = 0
         @State private var actions: ViewerActions
         private let core: CoreBridge
         private let session: ViewerSession
@@ -38,7 +40,7 @@
             Group {
                 if sizeClass == .regular {
                     NavigationSplitView {
-                        List(selection: $section) {
+                        List(selection: menuChoice) {
                             ForEach(sections, id: \.id) { item in
                                 sidebarRow(item)
                             }
@@ -50,14 +52,20 @@
                         // sidebar: in light mode the battery was black on the dark header beside it, 1.43:1.
                         .fanousHeaderBar()
                     } detail: {
-                        sectionStack(section ?? "home")
+                        sectionStack(section)
                     }
                 } else {
-                    TabView(selection: $section) {
+                    TabView(selection: Binding(get: { section }, set: { select($0) })) {
                         ForEach(sections, id: \.id) { item in
                             sectionStack(item.id)
-                                .tabItem { Label(l10n(item.key), systemImage: item.icon) }
-                                .tag(Optional(item.id))
+                                .tabItem {
+                                    Label {
+                                        Text(l10n(item.key))
+                                    } icon: {
+                                        FanousIcon.image(item.icon)
+                                    }
+                                }
+                                .tag(item.id)
                         }
                     }
                 }
@@ -124,8 +132,11 @@
             }
             // Signing out closes the library and every page under it.
             .onChange(of: session.isSignedIn) { _, signedIn in
-                if !signedIn, section == "more" { path = NavigationPath() }
+                if !signedIn, [ViewerSection.more, .you, .subscriptions].contains(where: { $0.id == section }) {
+                    path = NavigationPath()
+                }
             }
+            .onChange(of: sizeClass, initial: true) { fitSections() }
             .onOpenURL { url in
                 if let destination = ViewerLinks.destination(for: url) { show(destination) }
             }
@@ -155,25 +166,53 @@
             }
         }
 
-        private var sections: [(id: String, key: String, icon: String)] {
-            var items = [("home", "home.title", "house")]
-            if core.catalog is any ViewerExploring { items.append(("explore", "viewer.explore.title", "safari")) }
-            if core.catalog is any ViewerSearching { items.append(("search", "viewer.search.title", "magnifyingglass")) }
-            items.append(("more", "viewer.more.title", "ellipsis"))
-            return items
+        /// The phone's bar; a window with room has the side menu instead.
+        private var hasPhoneBar: Bool { sizeClass != .regular }
+
+        private var sections: [ViewerSection] { hasPhoneBar ? ViewerSection.phoneBar : ViewerSection.menu }
+
+        /// Shorts starts at the newest every time it is pressed, in place of what is open over it.
+        private func select(_ id: String) {
+            if id == ViewerSection.shorts.id { shortsVisit += 1 }
+            if id != section || id == ViewerSection.shorts.id { path = NavigationPath() }
+            section = id
+        }
+
+        /// What the arrow keys choose in the side menu; a tap goes through its row.
+        private var menuChoice: Binding<String?> {
+            Binding {
+                section
+            } set: { id in
+                if let id, id != section { select(id) }
+            }
+        }
+
+        /// Moves the open page to where this layout has it.
+        private func fitSections() {
+            let place = ViewerSection.place(section, inPhoneBar: hasPhoneBar)
+            section = place.section
+            if let page = place.page, path.isEmpty { path = NavigationPath([page]) }
         }
 
         /// iPad's sidebar row, selected in the theme's active-drawer colours. The system selection fills the row with
         /// the tint, which is gold in the dark themes, and writes white on it (about 1.6:1).
-        private func sidebarRow(_ item: (id: String, key: String, icon: String)) -> some View {
-            let selected = (section ?? "home") == item.id
-            return Label(l10n(item.key), systemImage: item.icon)
-                .foregroundStyle(selected ? AnyShapeStyle(Fanous.part(\.drawerActiveText)) : AnyShapeStyle(Fanous.textPrimary))
-                .listRowBackground(
-                    Rectangle().fill(selected ? AnyShapeStyle(Fanous.part(\.drawerActiveBg)) : AnyShapeStyle(Color.clear))
-                )
-                .tag(item.id)
-                .accessibilityIdentifier("section-\(item.id)")
+        private func sidebarRow(_ item: ViewerSection) -> some View {
+            let selected = section == item.id
+            return Label {
+                Text(l10n(item.key))
+            } icon: {
+                FanousIcon(item.icon)
+            }
+            .foregroundStyle(selected ? AnyShapeStyle(Fanous.part(\.drawerActiveText)) : AnyShapeStyle(Fanous.textPrimary))
+            .listRowBackground(
+                Rectangle().fill(selected ? AnyShapeStyle(Fanous.part(\.drawerActiveBg)) : AnyShapeStyle(Color.clear))
+            )
+            .tag(item.id)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            // The list tells nothing when its chosen row is pressed again, and nothing of a row that hears taps itself.
+            .simultaneousGesture(TapGesture().onEnded { select(item.id) })
+            .accessibilityIdentifier("section-\(item.id)")
         }
 
         @ViewBuilder private func sectionStack(_ id: String) -> some View {
@@ -182,19 +221,13 @@
             ) {
                 Group {
                     switch id {
-                    case "search":
-                        if let service = core.catalog as? any ViewerSearching {
-                            ViewerSearchView(service: service, environment: core.environment) {
-                                path.append(ViewerDestination.video($0))
-                            }
-                        }
-                    case "explore":
-                        if let service = core.catalog as? any ViewerExploring {
-                            ViewerExploreView(
-                                live: core.live, openLive: { path.append(ViewerDestination.live($0)) }, service: service
-                            ) {
-                                path.append(ViewerDestination.video($0))
-                            }
+                    case "search": search
+                    case "explore": explore
+                    case "shorts": shorts(nil).id(shortsVisit)
+                    case "subscriptions": account(.subscriptions) { subscriptions }
+                    case "you":
+                        account(.you) {
+                            ViewerLibraryView(actions: actions) { path.append(ViewerDestination.video($0)) }
                         }
                     case "more":
                         ViewerMoreView(
@@ -202,15 +235,33 @@
                             openLibrary: { route in
                                 path.append(ViewerDestination.library)
                                 if let route { path.append(route) }
-                            }
+                            },
+                            openExplore: hasPhoneBar ? { path.append(ViewerDestination.explore) } : nil
                         ) { path.append($0) }
                         .id(session.generation)
-                    default: HomeView(core: core) { path.append($0) }
+                    default:
+                        HomeView(
+                            core: core, openExplore: hasPhoneBar ? { path.append(ViewerDestination.explore) } : nil
+                        ) { path.append($0) }
                     }
                 }
                 .navigationTitle(l10n(sections.first { $0.id == id }?.key ?? "home.title"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
+                    if hasPhoneBar {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button {
+                                path.append(ViewerDestination.search)
+                            } label: {
+                                Image(systemName: "magnifyingglass")
+                                    .font(.system(size: 17, weight: .medium))
+                                    .foregroundStyle(Fanous.part(\.navIcon))
+                                    .accessibilityLabel(l10n("viewer.search.title"))
+                            }
+                            .accessibilityIdentifier("search-button")
+                        }
+                        if #available(iOS 26.0, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
+                    }
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         if features.isOn(.eventCalendar) {
                             Button {
@@ -242,7 +293,50 @@
                 }
                 .libraryDestinations(actions: actions) { path.append(ViewerDestination.video($0)) }
             }
-            .onChange(of: section) { path = NavigationPath() }
+        }
+
+        @ViewBuilder private var search: some View {
+            if let service = core.catalog as? any ViewerSearching {
+                ViewerSearchView(
+                    service: service, environment: core.environment,
+                    openExplore: hasPhoneBar ? { path.append(ViewerDestination.explore) } : nil
+                ) { path.append(ViewerDestination.video($0)) }
+            }
+        }
+
+        @ViewBuilder private var explore: some View {
+            if let service = core.catalog as? any ViewerExploring {
+                ViewerExploreView(
+                    live: core.live, openLive: { path.append(ViewerDestination.live($0)) }, service: service
+                ) { path.append(ViewerDestination.video($0)) }
+            }
+        }
+
+        @ViewBuilder private func shorts(_ queue: ShortsQueue?) -> some View {
+            if let service = core.catalog as? any ShortsServing {
+                ViewerShortsView(
+                    service: service, catalog: core.catalog, environment: core.environment, queue: queue,
+                    openVideo: { path.append(ViewerDestination.video($0)) })
+            }
+        }
+
+        @ViewBuilder private var subscriptions: some View {
+            if let service = core.subscriptions {
+                SubscriptionFeedView(service: service, catalog: core.catalog as? any ViewerCollectionsServing) {
+                    path.append(ViewerDestination.video($0))
+                }
+            }
+        }
+
+        /// A page of the signed-in viewer; a guest signs in on it.
+        @ViewBuilder private func account(_ section: ViewerSection, @ViewBuilder page: () -> some View) -> some View {
+            if session.isSignedIn {
+                page().id(session.generation)
+            } else if session.phase == .loading {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity).fanousPage()
+            } else {
+                ViewerSignInPage(section: section, session: session)
+            }
         }
 
         @ViewBuilder private func screen(_ destination: ViewerDestination) -> some View {
@@ -261,12 +355,10 @@
             case .channelPosts(let id):
                 ViewerChannelScreen(id: id, posts: true, core: core) { path.append(ViewerDestination.video($0)) }
             case .post(let id): ViewerPostScreen(id: id, actions: actions) { path.append(ViewerDestination.video($0)) }
-            case .short(let queue):
-                if let service = core.catalog as? any ShortsServing {
-                    ViewerShortsView(
-                        service: service, catalog: core.catalog, environment: core.environment, queue: queue,
-                        openVideo: { path.append(ViewerDestination.video($0)) })
-                }
+            case .short(let queue): shorts(queue)
+            case .explore: explore
+            case .search: search
+            case .subscriptions: account(.subscriptions) { subscriptions }
             case .shortsList:
                 if let service = core.catalog as? any ShortsServing { ShortsListView(service: service) { path.append($0) } }
             }

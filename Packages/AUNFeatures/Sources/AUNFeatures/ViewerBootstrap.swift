@@ -57,6 +57,10 @@ public enum ViewerDestination: Hashable, Codable, Sendable {
     case short(ShortsQueue)
     /// Every Short, as tall cards.
     case shortsList
+    /// Pages the phone's bar has no button for, or the larger screens' menu.
+    case explore
+    case search
+    case subscriptions
 
     /// Opened at launch, for UI automation.
     public static func launch(_ defaults: UserDefaults = .standard) -> ViewerDestination? {

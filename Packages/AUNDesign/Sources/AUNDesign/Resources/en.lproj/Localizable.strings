@@ -1840,6 +1840,9 @@
 "viewer.filter.clear" = "Clear filters";
 "viewer.filter.apply" = "Show results";
 "viewer.search.post" = "Posts";
+"viewer.tab.you" = "You";
+"viewer.signIn.subscriptions" = "Sign in to see videos from the channels you subscribe to.";
+"viewer.signIn.you" = "Sign in to see your history, playlists and liked videos.";
 "viewer.shorts.seeAll" = "See all: Shorts";
 "viewer.short.previous" = "Previous Short";
 "viewer.short.next" = "Next Short";

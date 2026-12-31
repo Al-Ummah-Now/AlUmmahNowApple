@@ -198,8 +198,7 @@ final class ViewerSheetFrames: XCTestCase {
     }
 
     @MainActor func testShortComments() {
-        each(["-AUNReviewDestination", "more"]) { page in
-            page.press(page.app.buttons[page.isArabic ? "المقاطع القصيرة" : "Shorts"].firstMatch)
+        each(["-AUNReviewDestination", "shorts"]) { page in
             page.press("viewer-short-comments")
             RunLoop.current.run(until: Date().addingTimeInterval(1))
             page.keep("short-comments", showing: "viewer-short-player")

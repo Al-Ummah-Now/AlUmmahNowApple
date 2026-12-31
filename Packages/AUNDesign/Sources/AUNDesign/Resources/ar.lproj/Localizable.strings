@@ -1840,6 +1840,9 @@
 "viewer.filter.clear" = "مسح المرشحات";
 "viewer.filter.apply" = "عرض النتائج";
 "viewer.search.post" = "منشورات";
+"viewer.tab.you" = "أنت";
+"viewer.signIn.subscriptions" = "سجّل الدخول لمشاهدة مرئيات القنوات التي تشترك فيها.";
+"viewer.signIn.you" = "سجّل الدخول لعرض سجل المشاهدة وقوائم التشغيل والمرئيات التي أعجبتك.";
 "viewer.shorts.seeAll" = "عرض الكل: المقاطع القصيرة";
 "viewer.short.previous" = "المقطع القصير السابق";
 "viewer.short.next" = "المقطع القصير التالي";

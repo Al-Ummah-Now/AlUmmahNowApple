@@ -55,8 +55,7 @@ enum ViewerPlayerPageFrames {
     }
 
     static func openShorts(_ language: String, _ theme: String) -> XCUIApplication {
-        let app = StoreScreenshot.launch(language, theme, extra: ["-AUNReviewDestination", "more"])
-        ViewerNavigationFrames.open(app.buttons[language == "ar" ? "المقاطع القصيرة" : "Shorts"].firstMatch, in: app)
+        let app = StoreScreenshot.launch(language, theme, extra: ["-AUNReviewDestination", "shorts"])
         XCTAssertTrue(
             app.descendants(matching: .any)["viewer-short-player"].firstMatch.waitForExistence(timeout: 30),
             app.debugDescription)
