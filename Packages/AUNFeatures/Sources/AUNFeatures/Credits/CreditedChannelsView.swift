@@ -165,7 +165,7 @@ private struct CreditedChannelRows: View {
         var body: some View {
             #if os(macOS)
                 MacActionSheet(title: l10n("collab.sheetTitle")) {
-                    rows.padding(.horizontal, FanousScale.spacingMd)
+                    rows.padding(.horizontal, FanousScale.spacingLg)
                 } footer: {
                     MacSheetDone(l10n("common.done"), id: "credited-done") { dismiss() }
                 }

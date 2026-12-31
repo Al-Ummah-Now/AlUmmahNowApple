@@ -120,7 +120,7 @@
             let title: String
             @ViewBuilder let content: () -> Content
             @ViewBuilder let footer: () -> Footer
-            @State private var parentHeight: CGFloat = 440
+            @State private var windowHeight: CGFloat = 440
             @State private var contentHeight: CGFloat = 160
 
             var body: some View {
@@ -135,28 +135,26 @@
                                 if height > 0 { contentHeight = ceil(height) }
                             }
                     }
-                    .frame(height: min(contentHeight, max(160, parentHeight - 136)))
+                    .frame(height: min(contentHeight, max(160, windowHeight - 136)))
                     .scrollBounceBehavior(.basedOnSize)
-                    HStack(spacing: FanousScale.spacingSm) {
+                    MacSheetButtons {
                         Spacer(minLength: 0)
                         footer()
                     }
-                    .padding(.horizontal, FanousScale.spacingLg)
-                    .padding(.vertical, FanousScale.spacingMd)
-                    .sheetBand()
                 }
                 .frame(width: 460)
                 .fanousPage()
                 .background(
-                    ParentWindowHeight { height in
-                        if parentHeight != height { parentHeight = height }
+                    MainWindowHeight { height in
+                        if windowHeight != height { windowHeight = height }
                     }
                 )
                 .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
             }
         }
 
-        private struct ParentWindowHeight: NSViewRepresentable {
+        /// The window under every sheet: over a small sheet, a page as tall as that sheet cut its last field in two.
+        private struct MainWindowHeight: NSViewRepresentable {
             let update: (CGFloat) -> Void
 
             func makeNSView(context: Context) -> Reader {
@@ -177,14 +175,20 @@
                     reportHeight()
                 }
 
+                private var main: NSWindow? {
+                    var below = window?.sheetParent
+                    while let next = below?.sheetParent { below = next }
+                    return below
+                }
+
                 @objc func windowResized(_ notification: Notification) {
-                    if let parent = window?.sheetParent, notification.object as? NSWindow === parent { reportHeight() }
+                    if let main, notification.object as? NSWindow === main { reportHeight() }
                 }
 
                 func reportHeight() {
                     DispatchQueue.main.async { [weak self] in
-                        guard let self, let parent = window?.sheetParent else { return }
-                        update?(parent.contentLayoutRect.height)
+                        guard let self, let main else { return }
+                        update?(main.contentLayoutRect.height)
                     }
                 }
             }
@@ -239,8 +243,7 @@
                             VStack(alignment: .leading, spacing: FanousScale.spacingMd) { playlistCreation }
                                 .padding(.vertical, creating ? FanousScale.spacingMd : 0)
                         }
-                        .padding(.horizontal, FanousScale.spacingMd)
-                        .background(Fanous.surfaceRaised)
+                        .padding(.horizontal, FanousScale.spacingLg)
                     #else
                         List {
                             Section { destinations }
@@ -384,10 +387,11 @@
                         reportContent
                     } footer: {
                         Button(l10n(editing ? "common.cancel" : "common.done")) { dismiss() }
+                            .buttonStyle(FanousButtonStyle(.secondary))
                             .keyboardShortcut(.cancelAction)
                             .accessibilityIdentifier("report-done")
                         if editing {
-                            sendButton.keyboardShortcut(.defaultAction)
+                            sendButton.buttonStyle(MacSheetActionStyle()).keyboardShortcut(.defaultAction)
                         }
                     }
                 #else
@@ -439,8 +443,8 @@
                     details
                     explanation
                 }
-                .padding(FanousScale.spacingMd)
-                .background(Fanous.surfaceRaised)
+                .padding(.horizontal, FanousScale.spacingLg)
+                .padding(.vertical, FanousScale.spacingMd)
             #else
                 List {
                     Section {

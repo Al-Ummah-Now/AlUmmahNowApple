@@ -32,6 +32,7 @@ public struct DiagnosticsConsentView: View {
                         .foregroundStyle(Fanous.textSecondary)
                         .accessibilityHidden(true)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .tint(Fanous.link)
             .accessibilityLabel(l10n("diagnostics.toggle"))
@@ -68,6 +69,8 @@ public struct DiagnosticsConsentSheet: View {
     public var body: some View {
         #if os(macOS)
             DiagnosticsConsentView(telemetry: telemetry, identifier: identifier)
+                // As in Search's filters: the empty checkbox could hardly be seen on the light page.
+                .toggleStyle(.switch)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(FanousScale.spacingLg)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

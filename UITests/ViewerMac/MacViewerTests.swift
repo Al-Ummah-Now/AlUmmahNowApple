@@ -127,4 +127,31 @@ final class MacViewerTests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 20))
         XCTAssertGreaterThan(app.windows.count, windows)
     }
+
+    /// A report's note is in sight above the buttons, and a question ends after its buttons.
+    @MainActor
+    func testASheetIsAsTallAsItsPage() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AUNUseFixtures", "YES", "-AUNLanguage", "en", "-ApplePersistenceIgnoreState", "YES",
+            "-AUNFixtureSignedIn", "YES", "-AUNOpenVideo", "fixture-1", "-AUNWatchWindowHeight", "840",
+        ]
+        app.launch()
+        let part = { (id: String) in app.descendants(matching: .any).matching(identifier: id).firstMatch }
+        let press = { (id: String) in
+            XCTAssertTrue(part(id).waitForExistence(timeout: 30), "\(id)\n\(app.debugDescription)")
+            part(id).click()
+        }
+        for id in ["watch-comments", "comment-menu-c-2", "comment-report-c-2"] { press(id) }
+        XCTAssertTrue(part("report-send").waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(part("report-details").isHittable, app.debugDescription)
+        XCTAssertLessThan(part("report-details").frame.maxY, part("report-send").frame.minY)
+        XCTAssertEqual(part("report-send").frame.height, part("report-done").frame.height, accuracy: 1)
+        for id in ["report-done", "comment-menu-c-2", "comment-block-c-2"] { press(id) }
+        let block = part("block-confirm-action")
+        XCTAssertTrue(block.waitForExistence(timeout: 10), app.debugDescription)
+        let sheets = app.sheets.containing(.button, identifier: "block-confirm-action").allElementsBoundByIndex
+        let end = sheets.map(\.frame).min { $0.height < $1.height }?.maxY ?? .infinity
+        XCTAssertLessThan(end - block.frame.maxY, 48, app.debugDescription)
+    }
 }

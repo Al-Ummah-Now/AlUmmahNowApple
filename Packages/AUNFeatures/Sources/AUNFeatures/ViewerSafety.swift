@@ -322,36 +322,11 @@ struct ViewerBlockConfirmSheet: View {
     let onConfirm: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: FanousScale.spacingLg) {
-                Image(systemName: "hand.raised.slash")
-                    .font(.title)
-                    .foregroundStyle(Fanous.errorText)
-                    .accessibilityHidden(true)
-                Text(title)
-                    .font(.system(size: titleSize, weight: .bold))
-                    .foregroundStyle(Fanous.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(message)
-                    .font(.system(size: bodySize))
-                    .foregroundStyle(Fanous.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                ViewThatFits {
-                    HStack(spacing: FanousScale.spacingMd) { buttons }
-                    VStack(spacing: FanousScale.spacingMd) { buttons }
-                }
-            }
-            .multilineTextAlignment(.center)
-            .padding(FanousScale.spacingXl)
-            .frame(maxWidth: 460)
-            .frame(maxWidth: .infinity)
-            #if os(iOS)
-                .onGeometryChange(for: CGFloat.self) {
-                    $0.size.height
-                } action: { height in
-                    if height > 0 { contentHeight = ceil(height) }
-                }
+        Group {
+            #if os(macOS)
+                page.fanousSheetHeight()
+            #else
+                ScrollView { page }
             #endif
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -359,14 +334,49 @@ struct ViewerBlockConfirmSheet: View {
             cancelFocused = true
             cancelSpoken = true
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #if !os(macOS)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #endif
         .fanousPage()
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         #if os(iOS)
             .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(contentHeight)])
             .presentationBackground { FanousSurfaceKind(kind: .page, shape: .rect) }
         #elseif os(macOS)
-            .frame(minWidth: 400, minHeight: 280)
+            .frame(width: 460)
+        #endif
+    }
+
+    private var page: some View {
+        VStack(spacing: FanousScale.spacingLg) {
+            Image(systemName: "hand.raised.slash")
+                .font(.title)
+                .foregroundStyle(Fanous.errorText)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.system(size: titleSize, weight: .bold))
+                .foregroundStyle(Fanous.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(message)
+                .font(.system(size: bodySize))
+                .foregroundStyle(Fanous.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ViewThatFits {
+                HStack(spacing: FanousScale.spacingMd) { buttons }
+                VStack(spacing: FanousScale.spacingMd) { buttons }
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(FanousScale.spacingXl)
+        .frame(maxWidth: 460)
+        .frame(maxWidth: .infinity)
+        #if os(iOS)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: { height in
+                if height > 0 { contentHeight = ceil(height) }
+            }
         #endif
     }
 

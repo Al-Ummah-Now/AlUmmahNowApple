@@ -39,12 +39,11 @@
 
         #if os(macOS)
             private var bar: some View {
-                HStack {
-                    Spacer()
-                    cancel.keyboardShortcut(.cancelAction)
-                    action.keyboardShortcut(returnActs ? .defaultAction : nil)
+                MacSheetButtons {
+                    Spacer(minLength: 0)
+                    cancel.buttonStyle(FanousButtonStyle(.secondary)).keyboardShortcut(.cancelAction)
+                    action.buttonStyle(MacSheetActionStyle()).keyboardShortcut(returnActs ? .defaultAction : nil)
                 }
-                .padding().sheetBand()
             }
         #else
             private var bar: some View {

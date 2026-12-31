@@ -60,6 +60,7 @@
                                 .foregroundStyle(Fanous.textPrimary)
                                 .scrollContentBackground(.hidden)
                                 #if os(macOS)
+                                    .scrollBarOnlyWhenNeeded()
                                     .fanousFieldBox()
                                 #else
                                     .padding(FanousScale.spacingSm)
