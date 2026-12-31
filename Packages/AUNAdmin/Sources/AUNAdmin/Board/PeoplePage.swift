@@ -127,13 +127,7 @@ private struct AccountActions: View {
     let actions: [AdminAccountAction]
     let target: AccountTarget
     var tier: String?
-    let people: PeopleModel
-    @State private var asked: Asked?
-
-    private struct Asked: Identifiable {
-        let action: AdminAccountAction
-        var id: String { action.rawValue }
-    }
+    @Binding var asked: AskedAccount?
 
     var body: some View {
         if !actions.isEmpty {
@@ -143,14 +137,29 @@ private struct AccountActions: View {
                         if action != actions.first { BoardDivider() }
                         BoardRow(
                             icon: action.icon, title: l10n(target.key(action)), detail: l10n(target.key(action) + ".about"),
-                            isAlert: action == .ban || action == .suspend, action: { asked = Asked(action: action) }
+                            isAlert: action == .ban || action == .suspend,
+                            action: { asked = AskedAccount(action: action, target: target, tier: tier) }
                         )
                         .accessibilityIdentifier("do-\(action.rawValue)")
                     }
                 }
             }
-            .sheet(item: $asked) { AccountSheet(action: $0.action, target: target, tier: tier, people: people) }
         }
+    }
+}
+
+/// What was chosen for a person or a channel, and is asked about in a sheet.
+private struct AskedAccount: Identifiable {
+    let action: AdminAccountAction
+    let target: AccountTarget
+    let tier: String?
+    var id: String { action.rawValue }
+}
+
+extension View {
+    /// Goes after the page's `refreshable`: inside it the sheet takes a pull as "refresh", not as "close".
+    fileprivate func accountSheet(_ asked: Binding<AskedAccount?>, people: PeopleModel) -> some View {
+        sheet(item: asked) { AccountSheet(action: $0.action, target: $0.target, tier: $0.tier, people: people) }
     }
 }
 
@@ -168,6 +177,7 @@ extension AdminAccountAction {
 
 struct PersonPage: View {
     @Environment(\.l10n) private var l10n
+    @State private var asked: AskedAccount?
     let id: String
     let model: BoardModel
 
@@ -181,6 +191,7 @@ struct PersonPage: View {
             }
         }
         .refreshable { await model.people.loadPerson(id) }
+        .accountSheet($asked, people: model.people)
         .task(id: l10n.language) { await model.people.loadPerson(id) }
         .accessibilityElement(children: .contain).accessibilityIdentifier("page-person")
     }
@@ -223,12 +234,13 @@ struct PersonPage: View {
             }
         }
         AccountActions(
-            actions: model.people.actions(person), target: AccountTarget(person), tier: person.tierID, people: model.people)
+            actions: model.people.actions(person), target: AccountTarget(person), tier: person.tierID, asked: $asked)
     }
 }
 
 struct ChannelPage: View {
     @Environment(\.l10n) private var l10n
+    @State private var asked: AskedAccount?
     let id: String
     let model: BoardModel
 
@@ -242,6 +254,7 @@ struct ChannelPage: View {
             }
         }
         .refreshable { await model.people.loadChannel(id) }
+        .accountSheet($asked, people: model.people)
         .task(id: l10n.language) { await model.people.loadChannel(id) }
         .accessibilityElement(children: .contain).accessibilityIdentifier("page-channel")
     }
@@ -292,6 +305,6 @@ struct ChannelPage: View {
                 BoardRow(title: owner.name, detail: owner.email, action: { model.show(.person(owner.id)) })
             }
         }
-        AccountActions(actions: model.people.actions(channel), target: AccountTarget(channel), people: model.people)
+        AccountActions(actions: model.people.actions(channel), target: AccountTarget(channel), asked: $asked)
     }
 }

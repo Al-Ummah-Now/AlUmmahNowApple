@@ -34,4 +34,27 @@ final class AdminSheetEndTests: AdminUITestCase {
             app.terminate()
         }
     }
+
+    /// Pulling the form down closes it while nothing is written in it. The person's page refreshes on a pull, and the
+    /// form must not take the pull for that.
+    @MainActor
+    func testAPullClosesAnEmptyAccountForm() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "YES", "-AUNFixtureRole", "admin", "-AUNAdminPage", "person/p-2",
+            "-AUNLanguage", "en", "-AUNTheme", "dark", "-ApplePersistenceIgnoreState", "YES",
+        ]
+        app.launch()
+        let warn = app.descendants(matching: .any).matching(identifier: "do-warn").firstMatch
+        XCTAssertTrue(warn.waitForExistence(timeout: 30), app.debugDescription)
+        for _ in 0..<6 where !warn.isHittable { app.swipeUp(velocity: .slow) }
+        warn.tap()
+        let form = app.descendants(matching: .any).matching(identifier: "account-sheet").firstMatch
+        XCTAssertTrue(form.waitForExistence(timeout: 15), app.debugDescription)
+        let top = form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 50))
+        top.press(
+            forDuration: 0.05, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 600)), withVelocity: .fast,
+            thenHoldForDuration: 0)
+        XCTAssertTrue(form.waitForNonExistence(timeout: 10), app.debugDescription)
+    }
 }
