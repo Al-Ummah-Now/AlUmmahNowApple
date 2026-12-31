@@ -86,4 +86,13 @@ extension XCUIApplication {
         let card = buttons["create-upload"].firstMatch
         if card.waitForExistence(timeout: 5) { card.tap() }
     }
+
+    /// Who can watch the uploads. A swipe stops where it likes, at times with these buttons under a bar.
+    @MainActor
+    func chooseUploadVisibility(_ name: String) {
+        let choice = segmentedControls["upload-visibility"].buttons[name]
+        SheetEnd.bringClear(choice, in: self, above: buttons["tab-create"].firstMatch)
+        choice.tap()
+        XCTAssertTrue(choice.wait(for: \.isSelected, toEqual: true, timeout: 5), "\(name) is not chosen")
+    }
 }
