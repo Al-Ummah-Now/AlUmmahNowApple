@@ -27,7 +27,7 @@ struct QueueTabs: View {
     }
 
     private var withMore: some View {
-        HStack(spacing: FanousScale.spacingSm) {
+        HStack(spacing: QueueChip.gap) {
             chips(ReviewTab.main)
             menu(ReviewTab.more, title: l10n("admin.more"), isChosen: ReviewTab.more.contains(tab))
         }
@@ -72,6 +72,15 @@ struct QueueTabs: View {
 
 /// One list's name: raised from the page, and in the theme's gold when it is the one shown.
 private struct QueueChip: View {
+    /// The Mac's column is as narrow as its longest Arabic names allow: there the names stand closer.
+    #if os(macOS)
+        static let gap: CGFloat = 6
+        private static let side: CGFloat = 10
+    #else
+        static let gap = FanousScale.spacingSm
+        private static let side: CGFloat = 14
+    #endif
+
     let title: String
     let isChosen: Bool
     var opensMenu = false
@@ -79,15 +88,18 @@ private struct QueueChip: View {
     var body: some View {
         HStack(spacing: 4) {
             // As wide as when it is chosen: the names beside it moved with every choice.
-            Text(title).fontWeight(.semibold).hidden()
-                .overlay { Text(title).fontWeight(isChosen ? .semibold : .regular).fixedSize() }
+            // On one line, and never wider than its button.
+            Text(title).fontWeight(.semibold).lineLimit(1).hidden()
+                .overlay {
+                    Text(title).fontWeight(isChosen ? .semibold : .regular).lineLimit(1).minimumScaleFactor(0.75)
+                }
             if opensMenu {
                 Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true)
             }
         }
         .fanousFont(.label)
         .foregroundStyle(isChosen ? AnyShapeStyle(Fanous.part(\.drawerActiveText)) : AnyShapeStyle(Fanous.textPrimary))
-        .padding(.horizontal, 14).frame(minHeight: 38)
+        .padding(.horizontal, Self.side).frame(minHeight: 38)
         .background { FanousSurfaceKind(kind: isChosen ? .active : .card, shape: .rounded(19)) }
         .contentShape(Capsule())
     }

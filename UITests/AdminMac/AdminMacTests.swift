@@ -91,6 +91,11 @@ final class AdminMacTests: XCTestCase {
         let app = launch("ar")
         XCTAssertTrue(row(app, "fx-risk").waitForExistence(timeout: 30))
         XCTAssertTrue(app.descendants(matching: .any)["بانتظارك"].firstMatch.exists)
+        // The longest of the names was in two lines in a taller button, and its text on the button's edges.
+        let names = ["queue-tab-action_needed", "queue-tab-history"].map {
+            app.descendants(matching: .any).matching(identifier: $0).firstMatch.frame
+        }
+        XCTAssertEqual(names[0].height, names[1].height, accuracy: 1, "\(names)")
     }
 
     /// An alert tapped while the window is closed brings it back, on the review.
