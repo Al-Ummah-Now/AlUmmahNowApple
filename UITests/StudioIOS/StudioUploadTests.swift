@@ -30,10 +30,10 @@ final class StudioUploadTests: XCTestCase {
         pattern.typeText("Tafsir {{episode}}")
         XCTAssertEqual(app.textFields["upload-title-1"].placeholderValue, "Tafsir 2")
 
-        app.swipeUp()
-        let playlist = app.switches["upload-playlist-fixture-playlist-1"]
-        XCTAssertTrue(playlist.waitForExistence(timeout: 10))
-        playlist.firstMatch.tap()
+        app.chooseUploadVisibility("Private")
+        let playlist = app.switches["upload-playlist-fixture-playlist-1"].firstMatch
+        SheetEnd.bringClear(playlist, in: app, above: app.buttons["tab-create"].firstMatch)
+        playlist.tap()
 
         let send = app.buttons["upload-send"]
         SheetEnd.bringClear(send, in: app, above: app.buttons["tab-create"].firstMatch)

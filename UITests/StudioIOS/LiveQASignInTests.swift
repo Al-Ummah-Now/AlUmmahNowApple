@@ -91,9 +91,8 @@ final class LiveQAUploadTests: StudioLiveQATestCase {
         pattern.press(forDuration: 1.2)
         if app.menuItems["Select All"].waitForExistence(timeout: 3) { app.menuItems["Select All"].tap() }
         pattern.typeText("\(marker) upload {{date}} {{n}}\n")
-        app.swipeUp()
+        app.chooseUploadVisibility("Private")
         keep("upload-form-en")
-        app.segmentedControls["upload-visibility"].buttons["Private"].tap()
         assertPlaylistsLoad(app, language: "en")
         let send = app.buttons["upload-send"]
         SheetEnd.bringClear(send, in: app, above: app.buttons["tab-create"].firstMatch)
