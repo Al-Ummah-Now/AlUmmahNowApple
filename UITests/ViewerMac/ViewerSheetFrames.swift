@@ -172,7 +172,7 @@ final class ViewerSheetFrames: XCTestCase {
             page.press("post-new")
             page.type("post-draft", "A new lesson tonight.", "درس جديد مساء اليوم.")
             page.keep("new-post", showing: "post-publish")
-            for _ in 0..<8 { page.part("post-draft").typeText("\n" + (page.isArabic ? "بعد صلاة المغرب." : "After Maghrib.")) }
+            for _ in 0..<24 { page.part("post-draft").typeText("\n" + (page.isArabic ? "بعد صلاة المغرب." : "After Maghrib.")) }
             page.keep("new-post-long", showing: "post-publish")
         }
     }
