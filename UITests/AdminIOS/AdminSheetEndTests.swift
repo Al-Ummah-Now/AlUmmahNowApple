@@ -25,7 +25,8 @@ final class AdminSheetEndTests: AdminUITestCase {
             reason.tap()
             let text = app.textViews["decision-note"].firstMatch
             let note = text.exists ? text : app.textFields["decision-note"].firstMatch
-            for _ in 0..<8 where !(note.exists && note.isHittable) { app.swipeUp(velocity: .slow) }
+            // Clear of the bar: a tap in the middle of a field that only shows above it lands on Send.
+            SheetEnd.bringClear(note, in: app, below: app.staticTexts["decision-title"], above: app.buttons["sheet-send"])
             note.tap()
             note.typeText(language == "ar" ? "يُرجى تغيير العنوان." : "Please change the title.")
             SheetEnd.checkAboveKeyboard(app, "sheet-send", after: "sheet-cancel", field: note, "reject \(language)")
