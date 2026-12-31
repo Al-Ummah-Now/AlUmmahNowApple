@@ -654,7 +654,10 @@ targets:
   ViewerMacUITests:
     type: bundle.ui-testing
     platform: macOS
-    sources: [UITests/ViewerMac, UITests/Shared]
+    sources:
+      - UITests/ViewerMac
+      - UITests/ViewerIOS/ViewerTooOftenTests.swift
+      - UITests/Shared
     settings: {base: {GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: ViewerMac}}
     dependencies: [{target: ViewerMac}]
   StudioIOSUITests:
