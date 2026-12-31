@@ -264,6 +264,7 @@ struct QAReadCheckTests {
         let catalog = NativeCatalogService(baseURL: Self.qa.apiBaseURL, session: session, auth: auth)
         await list("NativeCatalogService.homeRails", seeded: true) { try await catalog.homeRails(limit: 12) }
         await list("NativeCatalogService.rankedHome") { try await catalog.rankedHome(language: .en, limit: 12) }
+        await list("NativeCatalogService.shorts") { try await catalog.shorts(after: nil, limit: 12).items }
         await list("NativeCatalogService.trending", seeded: true) { try await catalog.trending(language: nil).videos }
         await list("NativeCatalogService.explore", seeded: true) { try await catalog.explore(language: nil).categories }
         for type in ["video", "channel", "playlist"] {

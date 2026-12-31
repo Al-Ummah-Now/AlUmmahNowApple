@@ -8,6 +8,8 @@ public struct FixtureCatalogService: CatalogServicing {
 
     public init(playable: Bool = false) { self.playable = playable }
 
+    var isPlayable: Bool { playable }
+
     /// Videos that stream their own title card, in the app's language, instead of the plain clip.
     static let titleCardClips = ["fixture-7": "kahf"]
 
@@ -59,7 +61,7 @@ public struct FixtureCatalogService: CatalogServicing {
 
     /// Trending: most viewed first. Recently added: newest first.
     public func homeRails(limit: Int) async throws -> [HomeRail] {
-        let videos = Self.videos
+        let videos = Self.videos.filter { !Self.leavesShortsOutOfHome || Self.shortNames[$0.id] == nil }
         let recent = videos.sorted { ($0.dateCreated ?? .distantPast) > ($1.dateCreated ?? .distantPast) }
         return [
             HomeRail(kind: .trending, videos: videos.prefix(limit).map(served)),
@@ -68,6 +70,7 @@ public struct FixtureCatalogService: CatalogServicing {
     }
 
     public func video(id: String) async throws -> Video {
+        if let short = extraShort(id: id) { return short }
         if let name = Self.shortNames[id], var video = Self.videos.first(where: { $0.id == id }) {
             video.isShort = true
             video.thumbnailURL = Self.channelArtwork(name)

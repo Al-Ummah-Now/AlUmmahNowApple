@@ -2,7 +2,7 @@ import Foundation
 
 /// Calls the current api-videos endpoints. Replaced by `aun-api` when the core ships.
 public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHomeServing, ViewerCollectionsServing,
-    ViewerShortEngagementServing
+    ViewerShortEngagementServing, ShortsServing
 {
     private let baseURL: URL
     private let session: URLSession
@@ -277,6 +277,20 @@ public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHom
             rail.categoryLabel = row.categoryLabel
             return rail
         }
+    }
+
+    /// Read as the viewer: the server then leaves out what an account blocked or marked "Not interested".
+    public func shorts(after: String?, limit: Int) async throws -> ShortsPage {
+        struct Page: Decodable {
+            let items: [ShortEntry]
+            let next: String?
+        }
+        var query = [URLQueryItem(name: "limit", value: String(limit))]
+        if let after { query.append(URLQueryItem(name: "after", value: after)) }
+        let page = try await decode(Page.self, from: get("/api/v1/shorts", query: query, asViewer: true))
+        return ShortsPage(
+            items: page.items.map(\.video), next: page.next.flatMap { $0.isEmpty ? nil : $0 },
+            expiresAt: page.items.compactMap(\.expiresAt).min())
     }
 
     public func homeRails(limit: Int) async throws -> [HomeRail] {
