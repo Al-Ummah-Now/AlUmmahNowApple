@@ -400,6 +400,7 @@
     struct PostCommentsSheet: View {
         @Environment(\.l10n) private var l10n
         @State private var model: CommentsModel
+        @State private var forms = CommentForms()
         let changed: (Int) -> Void
 
         init(post: CommunityPost, actions: ViewerActions, changed: @escaping (Int) -> Void) {
@@ -410,10 +411,11 @@
         var body: some View {
             ActionSheetFrame(title: l10n("viewer.comments.title"), doneIdentifier: "post-comments-done", fullHeight: true) {
                 ScrollView {
-                    CommentsSection(model: model, reportTarget: .comment).padding()
+                    CommentsSection(model: model, forms: forms).padding()
                 }
                 .overlay(alignment: .bottom) { ViewerActionToast(actions: model.actions) }
             }
+            .commentForms(forms, model: model)
             .onChange(of: model.count) { _, count in changed(count) }
         }
     }

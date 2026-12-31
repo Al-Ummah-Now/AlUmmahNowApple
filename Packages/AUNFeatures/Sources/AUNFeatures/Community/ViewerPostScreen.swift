@@ -87,6 +87,7 @@
     /// One post's comments under it, on its own page.
     struct PostCommentsBlock: View {
         @State private var model: CommentsModel
+        @State private var forms = CommentForms()
         private let changed: (Int) -> Void
 
         init(post: CommunityPost, actions: ViewerActions, changed: @escaping (Int) -> Void) {
@@ -95,7 +96,8 @@
         }
 
         var body: some View {
-            CommentsSection(model: model, reportTarget: .comment)
+            CommentsSection(model: model, forms: forms)
+                .commentForms(forms, model: model)
                 .onChange(of: model.count) { _, count in if model.phase == .loaded { changed(count) } }
         }
     }
