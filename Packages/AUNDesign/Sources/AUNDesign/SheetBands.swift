@@ -120,14 +120,24 @@
                 find()
             }
 
+            override func layout() {
+                super.layout()
+                find()
+            }
+
             override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
             func find() {
-                // The editor beside this view is not in the window yet.
+                // The editor beside this view is not in the window yet, or not in its place.
                 DispatchQueue.main.async { [weak self] in
                     guard let self, let content = window?.contentView else { return }
                     let place = convert(bounds, to: nil)
-                    editor(in: content, at: CGPoint(x: place.midX, y: place.midY))?.autohidesScrollers = true
+                    guard let scroll = editor(in: content, at: CGPoint(x: place.midX, y: place.midY)) else { return }
+                    guard !scroll.autohidesScrollers else { return }
+                    scroll.autohidesScrollers = true
+                    // The empty bar stayed until the field had another size.
+                    scroll.tile()
+                    scroll.reflectScrolledClipView(scroll.contentView)
                 }
             }
 

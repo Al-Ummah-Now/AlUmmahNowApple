@@ -18,9 +18,7 @@
             window.layoutIfNeeded()
             try await Task.sleep(for: .milliseconds(300))
             let scroll = try #require(editor(in: window.contentView))
-            scroll.scrollerStyle = .legacy
-            scroll.tile()
-            scroll.reflectScrolledClipView(scroll.contentView)
+            if scroll.scrollerStyle != .legacy { scroll.scrollerStyle = .legacy }
             #expect(scroll.autohidesScrollers)
             return scroll.hasVerticalScroller && scroll.verticalScroller?.isHidden == false
         }
