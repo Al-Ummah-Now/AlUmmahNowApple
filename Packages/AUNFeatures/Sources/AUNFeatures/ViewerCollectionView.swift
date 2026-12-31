@@ -110,7 +110,7 @@ struct ViewerCollectionView: View {
                     ForEach(ViewerChannelShelf.allCases, id: \.rawValue) { shelf in
                         if let entries = homeShelves[shelf], !entries.isEmpty {
                             Section(l10n("viewer.channel.tab." + shelf.rawValue)) {
-                                if shelf == .playlists { nested(entries, playlist: true) } else { videoButtons(entries) }
+                                if shelf == .playlists { nested(entries, playlist: true) } else { cards(entries, of: shelf) }
                             }
                         }
                     }
@@ -141,11 +141,11 @@ struct ViewerCollectionView: View {
                             .accessibilityIdentifier("viewer-playlist-play-all")
                         }
                         #if os(tvOS)
-                            videoButtons(playlistDetails.videoItems)
+                            videoButtons(playlistDetails.videoItems, source: .list)
                         #else
                             ForEach(Array(playlistDetails.videoItems.enumerated()), id: \.offset) { offset, entry in
                                 Button {
-                                    openVideo(entry.id)
+                                    open(entry.video, in: playlistDetails.videoItems, source: .list)
                                 } label: {
                                     HStack(spacing: 12) {
                                         Text(DisplayFormat.number(offset + 1, l10n.language)).monospacedDigit()
@@ -179,7 +179,7 @@ struct ViewerCollectionView: View {
                         } else {
                             Section(section.heading(l10n, fallback: title)) {
                                 videoButtons([content.spotlight?.trailer ?? content.spotlight?.returning].compactMap { $0 })
-                                videoButtons(content.videos ?? [])
+                                cards(content.videos ?? [], of: section.type == "shorts" ? .shorts : .videos)
                                     #if os(tvOS)
                                         .padding(.bottom, 24)
                                     #endif
@@ -463,6 +463,8 @@ extension ViewerCollectionView {
     @ViewBuilder private func shelfContent(_ shelf: ViewerChannelShelf) -> some View {
         if shelf == .playlists {
             nested(shelfEntries, playlist: true)
+        } else if shelf == .shorts {
+            shortCards(shelfEntries, source: .channel(id: id, next: shelfCursor))
         } else if !shelfEntries.isEmpty {
             videoButtons(shelfEntries)
         }
@@ -510,12 +512,41 @@ extension ViewerCollectionView {
         return profile.nameLocalized?.value(for: l10n.language, fallback: profile.name ?? "") ?? profile.name ?? ""
     }
 
-    @ViewBuilder private func videoButtons(_ entries: [ViewerCollectionEntry]) -> some View {
+    /// Opens a video. A Short goes on through the list's other Shorts first.
+    private func open(_ video: Video, in entries: [ViewerCollectionEntry], source: ShortsQueue.Source) {
+        let shorts = entries.map(\.video).filter { $0.isShort || $0.id == video.id }
+        if video.isShort, let openDestination, let queue = ShortsQueue(shorts, openedID: video.id, source: source) {
+            openDestination(.short(queue))
+        } else {
+            openVideo(video.id)
+        }
+    }
+
+    @ViewBuilder private func cards(_ entries: [ViewerCollectionEntry], of shelf: ViewerChannelShelf) -> some View {
+        if shelf == .shorts { shortCards(entries) } else { videoButtons(entries) }
+    }
+
+    /// A channel's Shorts as tall cards.
+    @ViewBuilder private func shortCards(_ entries: [ViewerCollectionEntry], source: ShortsQueue.Source? = nil) -> some View {
+        if !entries.isEmpty {
+            ShortsGrid(
+                videos: ViewerBlockStore.shared.filterVideos(entries.map(\.video)),
+                source: source ?? .channel(id: id, next: nil))
+        }
+    }
+
+    @ViewBuilder private func videoButtons(
+        _ entries: [ViewerCollectionEntry], source: ShortsQueue.Source? = nil
+    ) -> some View {
         // An empty grid would still leave its space between a section's title and its cards.
         if !entries.isEmpty {
             ViewerPosterGrid {
                 ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
-                    ViewerPosterButton(video: entry.video) { openVideo(entry.id) }
+                    ViewerPosterButton(video: entry.video) {
+                        openVideo(entry.id)
+                    } openShort: { video in
+                        open(video, in: entries, source: source ?? .channel(id: id, next: nil))
+                    }
                 }
             }
         }
@@ -561,22 +592,6 @@ extension ViewerCollectionView {
                     .accessibilityIdentifier("viewer-collection-card-\(entry.id)")
                 }
             }
-        }
-    }
-}
-
-/// A channel's page opened by id: from the watch page's channel row, a post, or a channel link.
-struct ViewerChannelScreen: View {
-    let id: String
-    /// Opens on the Posts tab.
-    var posts = false
-    let core: CoreBridge
-    let openVideo: (String) -> Void
-
-    var body: some View {
-        if let service = core.catalog as? any ViewerCollectionsServing {
-            ViewerCollectionView(
-                id: id, title: "", playlist: false, tab: posts ? "posts" : "home", service: service, openVideo: openVideo)
         }
     }
 }

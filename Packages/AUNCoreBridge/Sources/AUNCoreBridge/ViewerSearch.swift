@@ -61,13 +61,15 @@ public struct ViewerSearchItem: Decodable, Sendable {
         public var channelAvatarUrl: URL?
 
         public func card(id: String) -> Video {
-            Video(
+            var video = Video(
                 id: id, title: title ?? "", titleLocalized: titleLocalized,
                 thumbnailURL: thumbnailUrl, channelName: channelName, channelNameLocalized: channelNameLocalized,
                 views: views ?? 0, durationSeconds: duration,
                 dateCreated: ServerDate.published(publishedAt, dateCreated)
             )
             .crediting(collaborators, madeForKids: madeForKids, channelID: channelId, avatar: channelAvatarUrl)
+            video.isShort = isShort ?? false
+            return video
         }
     }
 }

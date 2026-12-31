@@ -170,6 +170,8 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
     }
 
     public var isPlayable: Bool { uploadStatus == "ready" && playURL != nil }
+    /// Uploaded, and not ready to play yet; it did not fail either.
+    public var isBeingProcessed: Bool { uploadStatus.map { !["ready", "failed", "error"].contains($0) } ?? false }
 
     /// This card with the channels a list credits on it (the lists' own row types carry them separately).
     func crediting(_ credits: VideoCredits?, madeForKids: Bool?, channelID: String?, avatar: URL?) -> Video {

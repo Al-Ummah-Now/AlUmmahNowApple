@@ -1,5 +1,6 @@
 import AUNAccount
 import AUNCoreBridge
+import AUNPlayer
 import Foundation
 import Observation
 
@@ -165,6 +166,38 @@ public final class ViewerActions {
         case .conflict(let code, _)? where code == "already_voted": return "viewer.post.alreadyVoted"
         case .notFound?: return "viewer.refusal.gone"
         default: return "viewer.refusal.failed"
+        }
+    }
+}
+
+extension ViewerActions {
+    /// Saves the watch as the web does (`HistoryCadence`): when playback starts, every 30 seconds of playback, and the last
+    /// position when the page closes. Nothing is saved for a guest; the server skips a paused history.
+    func recordHistory(of video: Video, on player: PlayerController) async {
+        var cadence = HistoryCadence()
+        var position = player.currentTime
+        while !Task.isCancelled {
+            try? await Task.sleep(for: .seconds(5))
+            guard !Task.isCancelled else { break }
+            position = player.currentTime
+            if cadence.tick(time: position, isPlaying: player.isPlaying) {
+                await saveWatch(video, at: position, duration: player.duration)
+            }
+        }
+        // The page closed and the player stopped: the last save runs on its own, at the last position read.
+        if cadence.leaves() {
+            Task { [position] in await saveWatch(video, at: position, duration: video.durationSeconds ?? position) }
+        }
+    }
+
+    private func saveWatch(_ video: Video, at position: Double, duration: Double) async {
+        guard isSignedIn, !isHidden(.history) else { return }
+        do {
+            try await library.recordWatch(
+                videoID: video.id, durationSeconds: video.durationSeconds ?? duration, progressSeconds: position)
+        } catch {
+            if (error as? CoreError)?.hidesEntryPoint == true { await failed(error, .history) }
+            AUNLog.network.error("Watch history not saved: \(String(describing: error), privacy: .public)")
         }
     }
 }

@@ -31,12 +31,15 @@
         private let auth: (any AuthSessionProviding)?
         private let isKidsModeOverride: Bool
         private let openVideo: (String) -> Void
+        private let openShort: ((Video) -> Void)?
 
-        /// `openVideo` shows another video's page, from "Up next".
+        /// `openVideo` shows another video's page, from "Up next"; `openShort` takes this page's place with the tall
+        /// player when its video is a Short.
         public init(
             videoID: String, catalog: any CatalogServicing, webBaseURL: URL, siteOrigin: URL? = nil,
             offlineDownloads: (any OfflineDownloadsServicing)? = nil, auth: (any AuthSessionProviding)? = nil,
-            isKidsMode: Bool = false, openVideo: @escaping (String) -> Void = { _ in }
+            isKidsMode: Bool = false, openVideo: @escaping (String) -> Void = { _ in },
+            openShort: ((Video) -> Void)? = nil
         ) {
             _model = State(initialValue: WatchViewModel(videoID: videoID, catalog: catalog))
             self.webBaseURL = webBaseURL
@@ -45,6 +48,7 @@
             self.auth = auth
             self.isKidsModeOverride = isKidsMode
             self.openVideo = openVideo
+            self.openShort = openShort
         }
 
         /// Channel pages, where the catalog has them (the native catalog and the fixtures do).
@@ -84,7 +88,7 @@
                 case .loading:
                     ThemeLoader()
                 case .failed:
-                    ErrorStateView { Task { await model.load(language: l10n.language) } }
+                    ErrorStateView { Task { await load(autoplay: true) } }
                 case .loaded(let content):
                     if isChannelBlocked(content) {
                         blockedPage(content)
@@ -127,14 +131,14 @@
             }
             .task {
                 listenMode.attach(controller: model.player)
-                await model.load(language: l10n.language, autoplay: !Self.opensOnPoster)
+                await load()
                 await refreshListenContext()
             }
             .onChange(of: blocked, initial: true) { _, nowBlocked in
                 if nowBlocked { model.holdBack() }
             }
             .onChange(of: model.isHeldBack && !blocked, initial: true) { _, isFree in
-                if isFree { Task { await model.load(language: l10n.language, autoplay: !Self.opensOnPoster) } }
+                if isFree { Task { await load() } }
             }
             .onChange(of: effectiveKidsMode) { _, nowKidsMode in
                 listenMode.setKidsMode(nowKidsMode, controller: model.player)
@@ -161,10 +165,14 @@
             #endif
         }
 
+        private func load(autoplay: Bool = !Self.opensOnPoster) async {
+            await model.load(language: l10n.language, autoplay: autoplay, openShort: openShort)
+        }
+
         #if os(macOS)
             /// The page also hears the keys of a comment being written, in its sheets too: there Space and the arrows
             /// belong to the text.
-            private static var isTyping: Bool { NSApp.keyWindow?.firstResponder is NSTextView }
+            static var isTyping: Bool { NSApp.keyWindow?.firstResponder is NSTextView }
 
             private func skip(isRightArrow: Bool) -> KeyPress.Result {
                 if Self.isTyping { return .ignored }
@@ -304,37 +312,9 @@
             return nil
         }
 
-        /// Saves the watch as the web does (`HistoryCadence`): when playback starts, every 30 seconds of playback, and
-        /// the last position when the page closes. Nothing is saved for a guest; the server skips a paused history.
         private func recordHistory() async {
             guard let actions, case .loaded(let content) = model.state, content.video.isPlayable else { return }
-            var cadence = HistoryCadence()
-            var position = model.player.currentTime
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(5))
-                guard !Task.isCancelled else { break }
-                position = model.player.currentTime
-                if cadence.tick(time: position, isPlaying: model.player.isPlaying) {
-                    await saveWatch(content.video, at: position, actions: actions)
-                }
-            }
-            // The page closed and the player stopped: the last save runs on its own, at the last position read.
-            if cadence.leaves() {
-                let video = content.video
-                Task { [position] in await saveWatch(video, at: position, actions: actions) }
-            }
-        }
-
-        private func saveWatch(_ video: Video, at position: Double, actions: ViewerActions) async {
-            guard actions.isSignedIn, !actions.isHidden(.history) else { return }
-            let duration = video.durationSeconds ?? model.player.duration
-            do {
-                try await actions.library.recordWatch(
-                    videoID: video.id, durationSeconds: duration, progressSeconds: position)
-            } catch {
-                if (error as? CoreError)?.hidesEntryPoint == true { await actions.failed(error, .history) }
-                AUNLog.network.error("Watch history not saved: \(String(describing: error), privacy: .public)")
-            }
+            await actions.recordHistory(of: content.video, on: model.player)
         }
 
         private func refreshListenContext() async {

@@ -32,6 +32,14 @@ final class StoreScreenshots: XCTestCase {
     }
 
     @MainActor
+    func testPlayerFrames() throws {
+        try XCTSkipUnless(StoreScreenshot.reviewShots)
+        for language in StoreScreenshot.languages {
+            for theme in StoreScreenshot.themes { ViewerPlayerFrames.record(self, language: language, theme: theme) }
+        }
+    }
+
+    @MainActor
     func testExploreReviewFrames() throws {
         try XCTSkipUnless(StoreScreenshot.reviewShots)
         for language in StoreScreenshot.languages {

@@ -18,8 +18,9 @@
         }
 
         @MainActor func testAChangedComment() {
+            // A Short: it opens in the tall player.
             each(["-AUNOpenVideo", "fixture-4"]) { page in
-                page.press("watch-comments")
+                page.press("viewer-short-comments")
                 XCTAssertTrue(page.part("comments-count").waitForExistence(timeout: 20), page.app.debugDescription)
                 page.bring("comment-menu-c-own", above: "comments-done")
                 page.press("comment-menu-c-own")

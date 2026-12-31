@@ -53,7 +53,8 @@ struct ShortEntry: ServerRow {
 
 extension FixtureCatalogService: ShortsServing {
     /// `-AUNFixtureShorts <n>`: the first `n` of these are published (12 at most), and Home's rows leave Shorts out, as the
-    /// server's do; `fail` answers with an error. Without it there are two, too few for the row on Home.
+    /// server's do; `fail` answers with an error; `blocked`: two, then twelve pages of blocked channels alone, then the
+    /// rest. Without it there are two, too few for the row on Home.
     private static var published: String { UserDefaults.standard.string(forKey: "AUNFixtureShorts") ?? "2" }
     static var leavesShortsOutOfHome: Bool { UserDefaults.standard.string(forKey: "AUNFixtureShorts") != nil }
 
@@ -98,11 +99,21 @@ extension FixtureCatalogService: ShortsServing {
     }
 
     public func shorts(after: String?, limit: Int) async throws -> ShortsPage {
+        if Self.published == "blocked" { return Self.pastTheBlocked(after: after) }
         guard let count = Int(Self.published) else { throw CoreError.http(status: 503) }
         let all = Array(Self.allShorts.prefix(count))
         let start = after.flatMap { id in all.firstIndex { $0.id == id } }.map { $0 + 1 } ?? 0
         let page = Array(all.dropFirst(start).prefix(limit))
         return ShortsPage(items: page, next: start + page.count < all.count ? page.last?.id : nil)
+    }
+
+    /// The server leaves a blocked channel's Shorts out of its pages, which can leave a page empty.
+    private static func pastTheBlocked(after: String?) -> ShortsPage {
+        let all = allShorts
+        let quiet = after.flatMap { $0.hasPrefix("blocked-") ? Int($0.dropFirst("blocked-".count)) : nil } ?? 0
+        if quiet == 12 { return ShortsPage(items: Array(all.dropFirst(2)), next: nil) }
+        guard quiet == 0, after != all[1].id else { return ShortsPage(items: [], next: "blocked-\(quiet + 1)") }
+        return ShortsPage(items: Array(all.prefix(2).drop { after == all[0].id && $0.id == after }), next: all[1].id)
     }
 
     /// A Short that only this list has, as its own page answers.

@@ -21,16 +21,33 @@
         @State private var section = ViewerBootstrap.reviewDestination
         /// One more each time Shorts is pressed.
         @State private var shortsVisit = 0
+        /// The Short opened in the phone's Shorts tab, and the page Back returns to. Without them the tab was pressed.
+        @State private var shortsQueue: ShortsQueue?
+        @State private var origin: Origin?
+        /// How deep the Short on screen is in the path, where it opened over another section.
+        @State private var shortDepth: Int?
         @State private var actions: ViewerActions
         private let core: CoreBridge
         private let session: ViewerSession
+        private let initialShort: ShortsQueue?
+
+        /// A page as it was left, to come back to.
+        private struct Origin {
+            let section: String
+            var path: NavigationPath
+        }
 
         /// `initial` opens a page at launch (`-AUNOpenVideo <id>`, `-AUNOpenLive <id>`), for UI automation.
         public init(core: CoreBridge, session: ViewerSession, initial: ViewerDestination? = .launch()) {
             self.core = core
             self.session = session
             _actions = State(initialValue: ViewerActions(core: core, session: session))
-            _path = State(initialValue: NavigationPath(initial.map { [$0] } ?? []))
+            if case .short(let queue) = initial {
+                initialShort = queue
+            } else {
+                initialShort = nil
+                _path = State(initialValue: NavigationPath(initial.map { [$0] } ?? []))
+            }
         }
 
         /// Room for iPadOS's window resize corner under scrolled content.
@@ -46,7 +63,7 @@
                             }
                         }
                         // The selected row's outline is drawn in the tint: in its fill's colour it is part of the fill.
-                        .tint(Fanous.part(\.drawerActiveBg))
+                        .tint(marked == section ? AnyShapeStyle(Fanous.part(\.drawerActiveBg)) : AnyShapeStyle(Color.clear))
                         .contentMargins(.top, FanousScale.spacingMd, for: .scrollContent)
                         // The header across the whole window. The status bar has one look for all of it, taken from the
                         // sidebar: in light mode the battery was black on the dark header beside it, 1.43:1.
@@ -72,7 +89,7 @@
             }
             .environment(\.viewerSubscriptionSession, .init(session) { showingAccount = true })
             .environment(actions)
-            .environment(\.openViewerDestination, OpenViewerDestination { path.append($0) })
+            .environment(\.openViewerDestination, OpenViewerDestination { open($0) })
             .environment(\.channelLive, core.live)
             .environment(\.viewerSubscriptions, .init(core))
             .sheet(isPresented: $showingBlocked) {
@@ -88,7 +105,7 @@
                 NotificationsSheetView(
                     service: core.notifications,
                     quietHoursEnabled: features.isOn(.quietHours),
-                    onOpenItem: { open(notification: $0.action) { path.append($0) } }
+                    onOpenItem: { open(notification: $0.action) { open($0) } }
                 ) { badge = $0 }
             }
             .sheet(isPresented: $showEvents) {
@@ -118,6 +135,7 @@
                     badge = loadedBadge
                 }
             }
+            .task(id: session.generation) { await ViewerBlockStore.shared.follow(core, session) }
             .task(id: session.generation) {
                 await ViewerOwnershipStore.shared.load(core: core, userID: session.isSignedIn ? session.account?.id : nil)
             }
@@ -132,14 +150,19 @@
             }
             // Signing out closes the library and every page under it.
             .onChange(of: session.isSignedIn) { _, signedIn in
-                if !signedIn, [ViewerSection.more, .you, .subscriptions].contains(where: { $0.id == section }) {
-                    path = NavigationPath()
-                }
+                guard !signedIn else { return }
+                let personal = [ViewerSection.more, .you, .subscriptions].map(\.id)
+                if personal.contains(section) { path = NavigationPath() }
+                if let origin, personal.contains(origin.section) { self.origin?.path = NavigationPath() }
+            }
+            .onChange(of: path.count) { _, count in
+                if let shortDepth, count < shortDepth { self.shortDepth = nil }
             }
             .onChange(of: sizeClass, initial: true) { fitSections() }
             .onOpenURL { url in
                 if let destination = ViewerLinks.destination(for: url) { show(destination) }
             }
+            .task { if let initialShort { openShort(initialShort) } }
             .task { OpenedNotification.shared.openForAutomation() }
             // A tap on a system notification, also the one that started the app.
             .onChange(of: OpenedNotification.shared.item, initial: true) {
@@ -153,7 +176,35 @@
         /// From outside the app: over whatever is open.
         private func show(_ destination: ViewerDestination) {
             (showNotifications, showEvents, showingAccount, showingBlocked) = (false, false, false, false)
+            if case .short(let queue) = destination { return openShort(queue) }
             path = NavigationPath([destination])
+        }
+
+        /// Every page a card, a list or a notification leads to.
+        private func open(_ destination: ViewerDestination) {
+            if case .short(let queue) = destination { openShort(queue) } else { path.append(destination) }
+        }
+
+        /// On a phone the player is the Shorts tab, with the way back to the page it was opened from. With a side menu, and
+        /// from a page inside Shorts, it opens over that page.
+        private func openShort(_ queue: ShortsQueue) {
+            if hasPhoneBar, section != ViewerSection.shorts.id {
+                origin = Origin(section: section, path: path)
+                shortsQueue = queue
+                shortsVisit += 1
+                path = NavigationPath()
+                section = ViewerSection.shorts.id
+            } else {
+                path.append(ViewerDestination.short(queue))
+                if section != ViewerSection.shorts.id { shortDepth = path.count }
+            }
+        }
+
+        /// From the player back to the page the Short was opened from, as it was.
+        private func leaveShorts() {
+            guard let origin else { return }
+            (section, path) = (origin.section, origin.path)
+            self.origin = nil
         }
 
         private func open(notification action: String, screen: (ViewerDestination) -> Void) {
@@ -173,12 +224,17 @@
 
         /// Shorts starts at the newest every time it is pressed, in place of what is open over it.
         private func select(_ id: String) {
-            if id == ViewerSection.shorts.id { shortsVisit += 1 }
-            if id != section || id == ViewerSection.shorts.id { path = NavigationPath() }
+            if id == ViewerSection.shorts.id {
+                shortsVisit += 1
+                shortsQueue = nil
+            }
+            if id != section || id == ViewerSection.shorts.id || shortDepth != nil { path = NavigationPath() }
+            (origin, shortDepth) = (nil, nil)
             section = id
         }
 
-        /// What the arrow keys choose in the side menu; a tap goes through its row.
+        /// The section the page beside the menu belongs to. It stays as a Short opens over that page, though the menu then marks
+        /// Shorts: a change here makes the system empty the page's stack, and the Short was gone before it was seen.
         private var menuChoice: Binding<String?> {
             Binding {
                 section
@@ -186,6 +242,9 @@
                 if let id, id != section { select(id) }
             }
         }
+
+        /// The section the side menu marks: Shorts while a Short is on screen, wherever it was opened.
+        private var marked: String { shortDepth == path.count ? ViewerSection.shorts.id : section }
 
         /// Moves the open page to where this layout has it.
         private func fitSections() {
@@ -197,7 +256,7 @@
         /// iPad's sidebar row, selected in the theme's active-drawer colours. The system selection fills the row with
         /// the tint, which is gold in the dark themes, and writes white on it (about 1.6:1).
         private func sidebarRow(_ item: ViewerSection) -> some View {
-            let selected = section == item.id
+            let selected = marked == item.id
             return Label {
                 Text(l10n(item.key))
             } icon: {
@@ -212,18 +271,71 @@
             .contentShape(Rectangle())
             // The list tells nothing when its chosen row is pressed again, and nothing of a row that hears taps itself.
             .simultaneousGesture(TapGesture().onEnded { select(item.id) })
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityRemoveTraits(selected ? [] : .isSelected)
             .accessibilityIdentifier("section-\(item.id)")
         }
 
+        /// The player on a phone has only its own two buttons.
+        private func hasHeader(_ id: String) -> Bool { !hasPhoneBar || id != ViewerSection.shorts.id }
+
+        private var wayBack: (() -> Void)? { origin == nil ? nil : { leaveShorts() } }
+
+        /// The page behind the player stays as it was, down to its scroll position.
+        private func stackPath(_ id: String) -> Binding<NavigationPath> {
+            Binding {
+                if section == id { return path }
+                guard let origin, origin.section == id else { return NavigationPath() }
+                return origin.path
+            } set: {
+                if section == id { path = $0 }
+            }
+        }
+
+        @ToolbarContentBuilder private var headerButtons: some ToolbarContent {
+            if hasPhoneBar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        path.append(ViewerDestination.search)
+                    } label: {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundStyle(Fanous.part(\.navIcon))
+                            .accessibilityLabel(l10n("viewer.search.title"))
+                    }
+                    .accessibilityIdentifier("search-button")
+                }
+                if #available(iOS 26.0, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
+            }
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if features.isOn(.eventCalendar) {
+                    Button {
+                        showEvents = true
+                    } label: {
+                        Image(systemName: "calendar")
+                            .font(.system(size: 17, weight: .medium))
+                            .foregroundStyle(Fanous.part(\.navIcon))
+                            .accessibilityLabel(l10n("events.title"))
+                    }
+                    .accessibilityIdentifier("events-button")
+                }
+                if session.isSignedIn {
+                    NotificationBellButton(unseenCount: badge.unseenCount) {
+                        showNotifications = true
+                    }
+                }
+                SettingsMenu(environment: core.environment, telemetry: core.telemetry) { showingBlocked = true }
+                ViewerAccountButton(session: session, showingAccount: $showingAccount)
+            }
+        }
+
         @ViewBuilder private func sectionStack(_ id: String) -> some View {
-            NavigationStack(
-                path: Binding(get: { section == id ? path : NavigationPath() }, set: { if section == id { path = $0 } })
-            ) {
+            NavigationStack(path: stackPath(id)) {
                 Group {
                     switch id {
                     case "search": search
                     case "explore": explore
-                    case "shorts": shorts(nil).id(shortsVisit)
+                    case "shorts": shorts(shortsQueue, back: wayBack).id(shortsVisit)
                     case "subscriptions": account(.subscriptions) { subscriptions }
                     case "you":
                         account(.you) {
@@ -237,58 +349,23 @@
                                 if let route { path.append(route) }
                             },
                             openExplore: hasPhoneBar ? { path.append(ViewerDestination.explore) } : nil
-                        ) { path.append($0) }
+                        ) { open($0) }
                         .id(session.generation)
                     default:
                         HomeView(
                             core: core, openExplore: hasPhoneBar ? { path.append(ViewerDestination.explore) } : nil
-                        ) { path.append($0) }
+                        ) { open($0) }
                     }
                 }
                 .navigationTitle(l10n(sections.first { $0.id == id }?.key ?? "home.title"))
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    if hasPhoneBar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button {
-                                path.append(ViewerDestination.search)
-                            } label: {
-                                Image(systemName: "magnifyingglass")
-                                    .font(.system(size: 17, weight: .medium))
-                                    .foregroundStyle(Fanous.part(\.navIcon))
-                                    .accessibilityLabel(l10n("viewer.search.title"))
-                            }
-                            .accessibilityIdentifier("search-button")
-                        }
-                        if #available(iOS 26.0, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
-                    }
-                    ToolbarItemGroup(placement: .topBarTrailing) {
-                        if features.isOn(.eventCalendar) {
-                            Button {
-                                showEvents = true
-                            } label: {
-                                Image(systemName: "calendar")
-                                    .font(.system(size: 17, weight: .medium))
-                                    .foregroundStyle(Fanous.part(\.navIcon))
-                                    .accessibilityLabel(l10n("events.title"))
-                            }
-                            .accessibilityIdentifier("events-button")
-                        }
-                        if session.isSignedIn {
-                            NotificationBellButton(unseenCount: badge.unseenCount) {
-                                showNotifications = true
-                            }
-                        }
-                        SettingsMenu(environment: core.environment, telemetry: core.telemetry) { showingBlocked = true }
-                        ViewerAccountButton(session: session, showingAccount: $showingAccount)
-                    }
-                }
-                .fanousHeaderBar()
+                .toolbar { if hasHeader(id) { headerButtons } }
+                .modifier(HeaderBar(isShown: hasHeader(id)))
                 .fanousBottomEdge(corner: Self.corner)
                 .navigationDestination(for: ViewerDestination.self) { destination in
                     screen(destination)
                         .navigationBarTitleDisplayMode(.inline)
-                        .fanousHeaderBar()
+                        .modifier(HeaderBar(isShown: !hasPhoneBar || !destination.isShort))
                         .fanousBottomEdge(corner: Self.corner)
                 }
                 .libraryDestinations(actions: actions) { path.append(ViewerDestination.video($0)) }
@@ -312,10 +389,11 @@
             }
         }
 
-        @ViewBuilder private func shorts(_ queue: ShortsQueue?) -> some View {
+        @ViewBuilder private func shorts(_ queue: ShortsQueue?, back: (() -> Void)? = nil) -> some View {
             if let service = core.catalog as? any ShortsServing {
                 ViewerShortsView(
                     service: service, catalog: core.catalog, environment: core.environment, queue: queue,
+                    back: back, search: hasPhoneBar ? { path.append(ViewerDestination.search) } : nil,
                     openVideo: { path.append(ViewerDestination.video($0)) })
             }
         }
@@ -345,7 +423,11 @@
                 WatchView(
                     videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL,
                     siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads, auth: core.auth,
-                    openVideo: { path.append(ViewerDestination.video($0)) }
+                    openVideo: { path.append(ViewerDestination.video($0)) },
+                    openShort: { video in
+                        if !path.isEmpty { path.removeLast() }
+                        openShort(ShortsQueue(video))
+                    }
                 )
                 .toolbar(.hidden, for: .tabBar)
             case .live(let id): LiveWatchView(streamID: id, core: core)
@@ -360,8 +442,15 @@
             case .search: search
             case .subscriptions: account(.subscriptions) { subscriptions }
             case .shortsList:
-                if let service = core.catalog as? any ShortsServing { ShortsListView(service: service) { path.append($0) } }
+                if let service = core.catalog as? any ShortsServing { ShortsListView(service: service) }
             }
         }
+    }
+
+    /// The app's header, which the phone's player goes without.
+    private struct HeaderBar: ViewModifier {
+        let isShown: Bool
+
+        func body(content: Content) -> some View { if isShown { content.fanousHeaderBar() } else { content } }
     }
 #endif

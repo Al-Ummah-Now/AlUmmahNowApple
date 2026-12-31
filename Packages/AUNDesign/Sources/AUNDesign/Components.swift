@@ -342,11 +342,20 @@ public struct ErrorStateView: View {
     @Environment(\.fanous) private var theme
     private let textRole: FanousTextRole
     private let buttonTextRole: FanousTextRole
+    private let message: String?
+    /// Another icon than this one stands for something that did not go wrong.
+    public static let errorIcon = "exclamationmark.triangle"
+    private let icon: String
+    private let retryTitle: String?
     private let retry: () -> Void
 
     public init(
-        textRole: FanousTextRole = .body, buttonTextRole: FanousTextRole = .label, retry: @escaping () -> Void
+        textRole: FanousTextRole = .body, buttonTextRole: FanousTextRole = .label, message: String? = nil,
+        icon: String = ErrorStateView.errorIcon, retryTitle: String? = nil, retry: @escaping () -> Void
     ) {
+        self.message = message
+        self.icon = icon
+        self.retryTitle = retryTitle
         self.textRole = textRole
         self.buttonTextRole = buttonTextRole
         self.retry = retry
@@ -354,13 +363,14 @@ public struct ErrorStateView: View {
 
     public var body: some View {
         VStack(spacing: 16) {
-            Image(systemName: "exclamationmark.triangle")
+            Image(systemName: icon)
                 .font(.system(size: 28, weight: .medium))
-                .foregroundStyle(Fanous.errorText)
+                .foregroundStyle(icon == Self.errorIcon ? Fanous.errorText : Fanous.textSecondary)
                 .accessibilityHidden(true)
-            Text(l10n("common.error.load")).fanousFont(textRole).foregroundStyle(Fanous.textPrimary)
+            Text(message ?? l10n("common.error.load")).fanousFont(textRole).foregroundStyle(Fanous.textPrimary)
                 .multilineTextAlignment(.center)
-            Button(l10n("common.retry"), action: retry).buttonStyle(FanousButtonStyle(.primary, textRole: buttonTextRole))
+            Button(retryTitle ?? l10n("common.retry"), action: retry)
+                .buttonStyle(FanousButtonStyle(.primary, textRole: buttonTextRole))
                 .accessibilityIdentifier("retry")
         }
         .padding(FanousScale.spacingXl)

@@ -299,3 +299,15 @@ extension View {
             #endif
     }
 }
+
+#if os(iOS)
+    extension View {
+        /// The bar over a full-screen player: only its buttons, white on the black page, with a light status bar.
+        public func fanousPlayerBar() -> some View {
+            toolbarBackground(Color.clear, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+                .toolbarColorScheme(.dark, for: .navigationBar)
+                .lightStatusBar()
+        }
+    }
+#endif

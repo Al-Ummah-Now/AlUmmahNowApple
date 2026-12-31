@@ -62,17 +62,23 @@ public enum ViewerDestination: Hashable, Codable, Sendable {
     case search
     case subscriptions
 
+    /// Where a card leads: a Short plays in the tall player, never on the normal page.
+    init(_ video: Video) { self = video.isShort ? .short(ShortsQueue(video)) : .video(video.id) }
+
+    var isShort: Bool { if case .short = self { true } else { false } }
+
     /// Opened at launch, for UI automation.
     public static func launch(_ defaults: UserDefaults = .standard) -> ViewerDestination? {
         if let id = defaults.string(forKey: "AUNOpenLive") { return .live(id) }
         if let id = defaults.string(forKey: "AUNOpenChannel") { return .channel(id) }
         if let id = defaults.string(forKey: "AUNOpenPost") { return .post(id) }
+        if let id = defaults.string(forKey: "AUNOpenShort") { return .short(ShortsQueue(id: id)) }
         return defaults.string(forKey: "AUNOpenVideo").map { .video($0) }
     }
 }
 
-/// Universal links the viewer opens (videos host, `/{en,ar}/video/…`, `/shorts/…`, `/live/…`; AppLink). Videos and Shorts
-/// open their watch page, live streams and premieres theirs, a channel's short link (`/c/<id>`) its page, and a post's
+/// Universal links the viewer opens (videos host, `/{en,ar}/video/…`, `/shorts/…`, `/live/…`; AppLink). A video
+/// opens its watch page, a Short the tall player, live streams and premieres theirs, a channel's short link (`/c/<id>`) its page, and a post's
 /// link (`/post/<id>`, `/p/<id>`) the post; playlists and channel handles have no screen in this app yet, so the app opens
 /// on Home.
 public enum ViewerLinks {
@@ -81,6 +87,7 @@ public enum ViewerLinks {
         if case .live(let id) = link { return .live(id) }
         if case .channelID(let id) = link { return .channel(id) }
         if case .post(let id) = link { return .post(id) }
+        if case .short(let id) = link { return .short(ShortsQueue(id: id)) }
         if let id = link.videoID { return .video(id) }
         AUNLog.network.info("Universal link without a viewer screen, opening Home")
         return nil

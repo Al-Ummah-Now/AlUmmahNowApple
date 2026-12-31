@@ -30,6 +30,7 @@ import SwiftUI
         #if os(tvOS)
             var credit: PlayerCredit?
         #endif
+        var isPicture = false
         @Environment(\.fanous) private var theme
         @Environment(\.l10n) private var l10n
 
@@ -52,6 +53,13 @@ import SwiftUI
             }
         #endif
 
+        /// Only the moving picture: no controls, no captions, and nothing to touch or focus. The page around it has them.
+        public func picture() -> PlayerSurface {
+            var surface = self
+            surface.isPicture = true
+            return surface
+        }
+
         public func makeCoordinator() -> Coordinator { Coordinator(controller: controller) }
 
         public func makeUIViewController(context: Context) -> AVPlayerViewController {
@@ -65,6 +73,12 @@ import SwiftUI
                 view.delegate = context.coordinator
                 context.coordinator.attach(view)
             #endif
+            if isPicture {
+                view.showsPlaybackControls = false
+                view.view.isUserInteractionEnabled = false
+                view.view.backgroundColor = .black
+                return view
+            }
             #if os(iOS)
                 let container = SubtitleTouchView(frame: view.view.bounds)
                 container.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -116,6 +130,7 @@ import SwiftUI
                 overlay.rootView.hostedTheme = theme
             }
             #if os(tvOS)
+                if isPicture { return }
                 view.transportBarCustomMenuItems = TransportMenus.items(
                     controller: controller, l10n: l10n, reportTitle: reportTitle,
                     reportIdentifier: reportIdentifier, onReport: onReport, credit: credit)

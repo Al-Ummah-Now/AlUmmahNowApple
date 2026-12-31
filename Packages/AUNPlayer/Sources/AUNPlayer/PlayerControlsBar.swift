@@ -71,11 +71,7 @@ func speedLabel(_ speed: Float, _ l10n: L10n) -> String {
 
         private var qualityMenu: some View {
             Menu {
-                ForEach(controller.qualityOptions, id: \.self) { option in
-                    Toggle(
-                        option.label(l10n),
-                        isOn: Binding(get: { controller.quality == option }, set: { _ in controller.setQuality(option) }))
-                }
+                QualityChoices(controller: controller)
             } label: {
                 Image(systemName: "slider.horizontal.3").accessibilityLabel(l10n("player.quality"))
             }
@@ -84,39 +80,11 @@ func speedLabel(_ speed: Float, _ l10n: L10n) -> String {
 
         private var subtitleMenu: some View {
             Menu {
-                Toggle(
-                    l10n("player.subtitles.off"),
-                    isOn: Binding(get: { controller.selectedSubtitleID == nil }, set: { _ in controller.selectSubtitle(id: nil) })
-                )
-                ForEach(controller.item?.subtitles ?? []) { track in
-                    Toggle(
-                        track.label,
-                        isOn: Binding(
-                            get: { controller.selectedSubtitleID == track.id },
-                            set: { _ in controller.selectSubtitle(id: track.id) }))
-                }
-                if controller.hasArabicSubtitles { captionFontSection }
+                SubtitleChoices(controller: controller)
             } label: {
                 Image(systemName: "captions.bubble").accessibilityLabel(l10n("player.subtitles"))
             }
             .accessibilityIdentifier("subtitles-menu")
-        }
-
-        private var captionFontSection: some View {
-            Section(l10n("player.captionFont")) {
-                Toggle(
-                    l10n("player.captionFont.usual"),
-                    isOn: Binding(
-                        get: { !CaptionFont.shared.addsVowelMarks }, set: { _ in CaptionFont.shared.addsVowelMarks = false }))
-                Toggle(
-                    isOn: Binding(
-                        get: { CaptionFont.shared.addsVowelMarks }, set: { _ in CaptionFont.shared.addsVowelMarks = true })
-                ) {
-                    // A menu shows the second text as a line under the first
-                    Text(l10n("player.captionFont.vowelMarks"))
-                    Text(l10n("player.captionFont.vowelMarks.note"))
-                }
-            }
         }
     }
 

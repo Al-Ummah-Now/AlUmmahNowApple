@@ -183,11 +183,12 @@ private func page(_ range: ClosedRange<Int>, next: String? = nil, expiresAt: Dat
 
     @Test func theEndStaysOnTheLastShort() async throws {
         let queue = try #require(ShortsQueue([short(1), short(2)], openedID: "s2"))
-        let feed = ShortsFeedModel(service: ShortsCatalog(page(1...2, next: "s2")), queue: queue, isShown: { _ in true })
+        let feed = ShortsFeedModel(service: ShortsCatalog(page(1...2)), queue: queue, isShown: { _ in true })
         await feed.fill()
-        // The answer had nothing new: reading on would never end.
         #expect(!feed.hasMore)
+        #expect(!feed.hasNext)
         feed.next()
+        #expect(!feed.awaitsNext)
         #expect(feed.current?.id == "s2")
         #expect(feed.videos.count == 2)
     }
