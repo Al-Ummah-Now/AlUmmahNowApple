@@ -83,7 +83,9 @@
                     #if os(macOS)
                         .macSheetTitle(l10n(editedPost == nil ? "viewer.post.new" : "viewer.comments.edit"))
                     #endif
-                    .sheetActions(cancelIdentifier: "post-cancel", hasDraft: sending || draft != (editedPost?.content ?? "")) {
+                    .sheetActions(
+                        cancelIdentifier: "post-cancel", hasDraft: draft != (editedPost?.content ?? ""), isSending: sending
+                    ) {
                         Button(l10n("viewer.post.publish")) { Task { await savePost() } }
                             .disabled(
                                 sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || draft.count > 5000

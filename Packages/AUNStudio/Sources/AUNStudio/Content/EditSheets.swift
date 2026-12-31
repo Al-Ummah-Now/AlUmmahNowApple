@@ -151,7 +151,7 @@ struct VideoEditView: View {
             #else
                 .navigationTitle(l10n("studio.edit.heading"))
             #endif
-            .sheetActions(cancelIdentifier: "edit-cancel", hasDraft: hasChanges || saving) { saveButton }
+            .sheetActions(cancelIdentifier: "edit-cancel", hasDraft: hasChanges, isSending: saving) { saveButton }
         }
         .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         .task { await collaborators?.load() }
@@ -298,8 +298,19 @@ struct BulkScheduleView: View {
     @Environment(\.l10n) private var l10n
     @Environment(\.dismiss) private var dismiss
     let model: ContentModel
-    @State private var start = UploadComposer.earliestSchedule()
+    /// The time it opened with.
+    @State private var offered: Date
+    @State private var start: Date
     @State private var intervalHours = 24
+
+    init(model: ContentModel) {
+        self.model = model
+        let offered = UploadComposer.earliestSchedule()
+        _offered = State(initialValue: offered)
+        _start = State(initialValue: offered)
+    }
+
+    private var hasChanges: Bool { start != offered || intervalHours != 24 }
 
     var body: some View {
         NavigationStack {
@@ -323,7 +334,7 @@ struct BulkScheduleView: View {
             .scrollContentBackground(.hidden)
             .fanousPage()
             .navigationTitle(l10n("studio.content.bulkSchedule"))
-            .sheetActions(cancelIdentifier: "bulk-schedule-cancel") {
+            .sheetActions(cancelIdentifier: "bulk-schedule-cancel", hasDraft: hasChanges) {
                 Button(l10n("studio.bulk.apply")) {
                     let (start, minutes) = (start, intervalHours * 60)
                     dismiss()

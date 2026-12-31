@@ -21,9 +21,19 @@ struct PublishTimeView: View {
     @Environment(\.dismiss) private var dismiss
     let job: UploadJob
     let queue: UploadQueue
-    @State private var date = UploadComposer.earliestSchedule()
+    /// The time it opened with.
+    @State private var offered: Date
+    @State private var date: Date
     @State private var isSaving = false
     @State private var problem: String?
+
+    init(job: UploadJob, queue: UploadQueue) {
+        self.job = job
+        self.queue = queue
+        let offered = UploadComposer.earliestSchedule()
+        _offered = State(initialValue: offered)
+        _date = State(initialValue: offered)
+    }
 
     var body: some View {
         NavigationStack {
@@ -51,7 +61,7 @@ struct PublishTimeView: View {
             .scrollContentBackground(.hidden)
             .fanousPage()
             .navigationTitle(l10n("studio.upload.chooseTime"))
-            .sheetActions(cancelIdentifier: "upload-new-time-cancel") {
+            .sheetActions(cancelIdentifier: "upload-new-time-cancel", hasDraft: date != offered, isSending: isSaving) {
                 Button(l10n("studio.upload.schedule")) { Task { await save() } }
                     .disabled(isSaving)
                     .accessibilityIdentifier("upload-new-time-save")

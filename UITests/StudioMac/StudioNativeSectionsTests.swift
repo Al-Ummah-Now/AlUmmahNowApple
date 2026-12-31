@@ -288,6 +288,40 @@ final class StudioNativeSectionsTests: XCTestCase {
         app.terminate()
     }
 
+    /// Cancel closes a title that was not changed at once, and asks before it throws an edit away. Escape keeps the edit.
+    @MainActor
+    func testATitlesCancelAsksBeforeAnEditIsLost() {
+        for (language, title, discard) in [
+            ("en", "Discard changes?", "Discard"), ("ar", "تجاهل التغييرات؟", "تجاهل"),
+        ] {
+            let app = launch("editor", language, "dark")
+            XCTAssertTrue(element(app, "title-1").waitForExistence(timeout: 60))
+            let add = element(app, "editor-add-lower-third")
+            element(app, "editor-ruler").coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(
+                CGVector(dx: 600, dy: 0)
+            ).click()
+            XCTAssertTrue(add.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+            add.click()
+            let english = element(app, "title-text-en")
+            XCTAssertTrue(english.waitForExistence(timeout: 10))
+            english.click()
+            english.typeKey("a", modifierFlags: .command)
+            english.typeText("Second line")
+            element(app, "title-cancel").click()
+            let question = app.staticTexts[title].firstMatch
+            XCTAssertTrue(question.waitForExistence(timeout: 10))
+            keep(app, "discard-title-\(language)-dark")
+            app.typeKey(.escape, modifierFlags: [])
+            XCTAssertTrue(question.waitForNonExistence(timeout: 10))
+            XCTAssertEqual(english.value as? String, "Second line")
+            element(app, "title-cancel").click()
+            XCTAssertTrue(question.waitForExistence(timeout: 10))
+            app.buttons[discard].firstMatch.click()
+            XCTAssertTrue(english.waitForNonExistence(timeout: 10))
+            app.terminate()
+        }
+    }
+
     /// Pre-encode renditions (19.3) is offered at upload, off by default, and shows its state per file.
     @MainActor
     func testPreEncodeAtUploadInEveryLanguageAndTheme() {

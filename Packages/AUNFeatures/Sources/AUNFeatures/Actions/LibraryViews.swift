@@ -363,7 +363,7 @@
                 .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
                 .fanousPage()
                 .fanousPageSheetTitle(l10n("viewer.playlist.new"))
-                .sheetActions(cancelIdentifier: "playlists-new-cancel", hasDraft: !title.isEmpty) {
+                .sheetActions(cancelIdentifier: "playlists-new-cancel", hasDraft: !title.isEmpty, isSending: isCreating) {
                     Button(l10n("viewer.playlist.create")) { Task { await create() } }
                         .disabled(isCreating || ViewerText.trimmed(title).isEmpty)
                         .accessibilityIdentifier("playlists-create")

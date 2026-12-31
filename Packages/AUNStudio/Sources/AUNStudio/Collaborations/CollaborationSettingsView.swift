@@ -114,6 +114,7 @@ struct CollaborationSettingsView: View {
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .fanousPage()
+        .holdsDraft(model.hasChanges && !model.isSaving)
         .task { await model.load() }
     }
 

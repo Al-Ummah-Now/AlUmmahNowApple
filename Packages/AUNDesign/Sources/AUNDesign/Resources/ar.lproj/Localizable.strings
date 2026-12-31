@@ -92,6 +92,10 @@
 "common.cancel" = "إلغاء";
 "menu.destructive.hint" = "يطلب منك التأكيد أولًا";
 "common.dismiss" = "إغلاق";
+"common.discard" = "تجاهل";
+"common.discard.title" = "تجاهل التغييرات؟";
+"common.discard.body" = "لن يُحفظ ما أدخلته.";
+"common.discard.keep" = "متابعة التعديل";
 "studio.signIn.title" = "سجّل الدخول إلى الاستوديو";
 "studio.signIn.message" = "ارفع مرئياتك وأدِرها في قنواتك.";
 "studio.signIn.button" = "تسجيل الدخول";

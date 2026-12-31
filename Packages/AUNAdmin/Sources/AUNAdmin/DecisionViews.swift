@@ -136,7 +136,7 @@ struct RejectSheet: View {
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif
-            .sheetActions(cancelIdentifier: "sheet-cancel") {
+            .sheetActions(cancelIdentifier: "sheet-cancel", hasDraft: !note.isEmpty) {
                 Button(l10n("admin.sheet.send")) {
                     dismiss()
                     submit(reason, note)

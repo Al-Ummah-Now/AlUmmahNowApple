@@ -39,6 +39,8 @@ private struct TeamSheets: ViewModifier {
     @Environment(StudioWindowState.self) private var window
     let session: StudioSession
     @State private var openedRequest = false
+    @State private var hasDraft = false
+    @State private var asksToDiscard = false
 
     func body(content: Content) -> some View {
         @Bindable var window = window
@@ -88,6 +90,9 @@ private struct TeamSheets: ViewModifier {
     private func page(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
         NavigationStack {
             content()
+                .hearsDraft($hasDraft)
+                .interactiveDismissDisabled(hasDraft)
+                .discardQuestion(isAsked: $asksToDiscard) { window.teamSheet = nil }
                 .navigationTitle(l10n(title))
                 #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
@@ -99,7 +104,10 @@ private struct TeamSheets: ViewModifier {
                         }
                     #endif
                     ToolbarItem(placement: .cancellationAction) {
-                        Button(l10n("common.done")) { window.teamSheet = nil }.accessibilityIdentifier("team-done")
+                        Button(l10n("common.done")) {
+                            if hasDraft { asksToDiscard = true } else { window.teamSheet = nil }
+                        }
+                        .accessibilityIdentifier("team-done")
                     }
                 }
         }

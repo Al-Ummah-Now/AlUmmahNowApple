@@ -119,6 +119,9 @@
         let title: EditorTitle
         @State private var english: String
         @State private var arabic: String
+        @State private var asksToDiscard = false
+
+        private var hasChanges: Bool { english != (title.text["en"] ?? "") || arabic != (title.text["ar"] ?? "") }
 
         init(model: EditorModel, title: EditorTitle) {
             self.model = model
@@ -145,8 +148,11 @@
                 }
                 HStack {
                     Spacer()
-                    Button(l10n("common.cancel"), role: .cancel) { dismiss() }
-                        .keyboardShortcut(.cancelAction)
+                    Button(l10n("common.cancel"), role: .cancel) {
+                        if hasChanges { asksToDiscard = true } else { dismiss() }
+                    }
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("title-cancel")
                     Button(l10n("studio.editor.titles.save")) {
                         var text = title.text
                         text["en"] = english
@@ -160,6 +166,7 @@
                     .accessibilityIdentifier("title-save")
                 }
             }
+            .discardQuestion(isAsked: $asksToDiscard) { dismiss() }
             .padding(FanousScale.spacingLg)
             .frame(width: 460)
             .background(Fanous.surface)

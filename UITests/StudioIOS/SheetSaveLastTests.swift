@@ -133,6 +133,42 @@ final class SheetSaveLastTests: XCTestCase {
         }
     }
 
+    /// Cancel asks before it throws changes away; "Keep editing" leaves the page as it was, "Discard" closes it. Without a
+    /// change it closes at once: `testTheEditPageEndsWithSave`.
+    @MainActor
+    func testCancelAsksBeforeChangesAreLost() {
+        for (language, title, keep, discard) in [
+            ("en", "Discard changes?", "Keep editing", "Discard"),
+            ("ar", "تجاهل التغييرات؟", "متابعة التعديل", "تجاهل"),
+        ] {
+            var app = openEdit(language)
+            let question = app.alerts[title]
+            let field = app.textFields["edit-title"]
+            field.tap()
+            field.typeText(" 2")
+            let typed = field.value as? String
+            XCTAssertTrue(typed?.contains("2") == true, "\(typed ?? "")")
+            app.buttons["edit-cancel"].tap()
+            XCTAssertTrue(question.waitForExistence(timeout: 10))
+            SheetEnd.keep(self, "discard-edit-\(language)-dark")
+            question.buttons[keep].tap()
+            XCTAssertTrue(question.waitForNonExistence(timeout: 10))
+            XCTAssertEqual(field.value as? String, typed)
+            app.buttons["edit-cancel"].tap()
+            XCTAssertTrue(question.waitForExistence(timeout: 10))
+            question.buttons[discard].tap()
+            XCTAssertTrue(app.buttons["edit-save"].waitForNonExistence(timeout: 10))
+            app.terminate()
+
+            app = openBulk(language, "bulk-edit")
+            XCTAssertTrue(app.buttons["bulk-cancel"].waitForExistence(timeout: 10))
+            app.buttons["bulk-cancel"].tap()
+            XCTAssertTrue(app.buttons["bulk-cancel"].waitForNonExistence(timeout: 10), "nothing was changed")
+            XCTAssertFalse(app.alerts.firstMatch.exists)
+            app.terminate()
+        }
+    }
+
     @MainActor
     func testSaveStaysInReachAtTheLargestTextSize() {
         for language in ["en", "ar"] {
