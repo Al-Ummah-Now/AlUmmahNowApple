@@ -31,22 +31,12 @@
 
         public var body: some View {
             ScrollViewReader { scroll in
-                ScrollView {
-                    VStack(spacing: FanousScale.spacingLg) {
-                        heading
-                        consequences
-                        wordField
-                        status.id("status")
-                        ViewThatFits {
-                            HStack(spacing: FanousScale.spacingMd) { buttons }
-                            VStack(spacing: FanousScale.spacingMd) { buttons }
-                        }
-                        .id("buttons")
-                    }
-                    .multilineTextAlignment(.center)
-                    .padding(FanousScale.spacingXl)
-                    .frame(maxWidth: 480)
-                    .frame(maxWidth: .infinity)
+                Group {
+                    #if os(macOS)
+                        page.fanousSheetHeight()
+                    #else
+                        ScrollView { page }
+                    #endif
                 }
                 // What happens is said at the end: at a large text size that is below the fold.
                 .onChange(of: model.message) { _, _ in scroll.scrollTo("buttons", anchor: .bottom) }
@@ -63,15 +53,35 @@
                 dismiss()
                 if end == .deleted { onDeleted() }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            #if os(iOS)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            #endif
             .fanousPage()
             .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
             #if os(iOS)
                 .presentationDetents([.large])
                 .presentationBackground { FanousSurfaceKind(kind: .page, shape: .rect) }
             #elseif os(macOS)
-                .frame(minWidth: 440, minHeight: 560)
+                .frame(width: 460)
             #endif
+        }
+
+        private var page: some View {
+            VStack(spacing: FanousScale.spacingLg) {
+                heading
+                consequences
+                wordField
+                status.id("status")
+                ViewThatFits {
+                    HStack(spacing: FanousScale.spacingMd) { buttons }
+                    VStack(spacing: FanousScale.spacingMd) { buttons }
+                }
+                .id("buttons")
+            }
+            .multilineTextAlignment(.center)
+            .padding(FanousScale.spacingXl)
+            .frame(maxWidth: 480)
+            .frame(maxWidth: .infinity)
         }
 
         @ViewBuilder private var heading: some View {

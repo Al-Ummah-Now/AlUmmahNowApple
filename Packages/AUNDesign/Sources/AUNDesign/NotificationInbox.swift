@@ -260,8 +260,12 @@
                                 }
                             }
                         }
-                        .fanousFont(.caption)
-                        .foregroundStyle(Fanous.link)
+                        #if os(macOS)
+                            .buttonStyle(FanousButtonStyle(.secondary, textRole: .caption))
+                        #else
+                            .fanousFont(.caption)
+                            .foregroundStyle(Fanous.link)
+                        #endif
                         .accessibilityIdentifier("notifications-mark-all-read")
                     }
                 }

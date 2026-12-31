@@ -30,6 +30,9 @@
 #endif
 
 #if os(macOS)
+    import AppKit
+    import SwiftUI
+
     extension View {
         /// The surface of a Mac sheet's title and of its buttons: the same at both ends.
         public func sheetBand() -> some View {
@@ -53,11 +56,88 @@
         /// A Mac sheet's buttons, in the band below the page.
         public func macSheetFooter(@ViewBuilder buttons: () -> some View) -> some View {
             let buttons = buttons()
-            return safeAreaInset(edge: .bottom, spacing: 0) {
-                HStack(spacing: FanousScale.spacingSm) { buttons }
-                    .padding(.horizontal, FanousScale.spacingLg)
-                    .padding(.vertical, FanousScale.spacingSm)
-                    .sheetBand()
+            return safeAreaInset(edge: .bottom, spacing: 0) { MacSheetButtons { buttons } }
+        }
+
+        /// The scroll bar of a text editor on the Mac, only while the text is longer than the field. SwiftUI's editor keeps
+        /// an empty bar where the system always shows scroll bars.
+        public func scrollBarOnlyWhenNeeded() -> some View { background(EditorScrollBar()) }
+    }
+
+    /// The band of a Mac sheet's buttons, for the sheets that lay out their own page.
+    public struct MacSheetButtons<Buttons: View>: View {
+        private let buttons: Buttons
+
+        public init(@ViewBuilder buttons: () -> Buttons) { self.buttons = buttons() }
+
+        public var body: some View {
+            HStack(spacing: FanousScale.spacingSm) { buttons }
+                .padding(.horizontal, FanousScale.spacingLg)
+                .padding(.vertical, FanousScale.spacingSm)
+                .sheetBand()
+        }
+    }
+
+    /// The main button of a Mac sheet: gold, and sunk into the band with quiet text while it cannot be used. The faded gold
+    /// of the shared style still looked like a button to press.
+    public struct MacSheetActionStyle: ButtonStyle {
+        public init() {}
+
+        public func makeBody(configuration: Configuration) -> some View { MacSheetAction(configuration: configuration) }
+    }
+
+    private struct MacSheetAction: View {
+        @Environment(\.fanous) private var theme
+        @Environment(\.isEnabled) private var enabled
+        let configuration: ButtonStyleConfiguration
+
+        var body: some View {
+            if enabled {
+                FanousButtonStyle(.primary).makeBody(configuration: configuration)
+            } else {
+                let shape = FanousShape.rounded(theme.radius.pill)
+                configuration.label
+                    .fanousFont(.label)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Fanous.textSecondary)
+                    .padding(.horizontal, 18)
+                    .frame(minHeight: 44)
+                    .background(Fanous.background, in: shape)
+                    .overlay { shape.strokeBorder(Fanous.divider, lineWidth: 1) }
+            }
+        }
+    }
+
+    /// Finds the editor it lies behind and lets its scroll bar hide.
+    private struct EditorScrollBar: NSViewRepresentable {
+        func makeNSView(context: Context) -> Finder { Finder() }
+
+        func updateNSView(_ view: Finder, context: Context) { view.find() }
+
+        final class Finder: NSView {
+            override func viewDidMoveToWindow() {
+                super.viewDidMoveToWindow()
+                find()
+            }
+
+            override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+            func find() {
+                // The editor beside this view is not in the window yet.
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, let content = window?.contentView else { return }
+                    let place = convert(bounds, to: nil)
+                    editor(in: content, at: CGPoint(x: place.midX, y: place.midY))?.autohidesScrollers = true
+                }
+            }
+
+            private func editor(in view: NSView, at point: CGPoint) -> NSScrollView? {
+                if let scroll = view as? NSScrollView, scroll.documentView is NSTextView,
+                    scroll.convert(scroll.bounds, to: nil).contains(point)
+                {
+                    return scroll
+                }
+                return view.subviews.lazy.compactMap { self.editor(in: $0, at: point) }.first
             }
         }
     }
