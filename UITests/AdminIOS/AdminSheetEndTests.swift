@@ -41,8 +41,8 @@ final class AdminSheetEndTests: AdminUITestCase {
     func testAPullClosesAnEmptyAccountForm() {
         let app = XCUIApplication()
         app.launchArguments = [
-            "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "YES", "-AUNFixtureRole", "admin", "-AUNAdminPage", "person/p-2",
-            "-AUNLanguage", "en", "-AUNTheme", "dark", "-ApplePersistenceIgnoreState", "YES",
+            "-AUNUseFixtures", "YES", "-AUNFixtureSignedIn", "YES", "-AUNFixtureRole", "admin", "-AUNFixtureBoard", "usual",
+            "-AUNAdminPage", "person/p-2", "-AUNLanguage", "en", "-AUNTheme", "dark", "-ApplePersistenceIgnoreState", "YES",
         ]
         app.launch()
         let warn = app.descendants(matching: .any).matching(identifier: "do-warn").firstMatch
