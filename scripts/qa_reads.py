@@ -53,6 +53,7 @@ NOT_CHECKED = {
         "NativeSubscriptionFeed": "markAllVisited markVisited resubscribe unsubscribe",
         "NativeTUSUploadEngine": "*", "TUSTransfer": "*",
         "NativeVideosProfileService": "create",
+        "NativeViewerBlocks": "block merge unblock",
         "NativeAttestationService": "*",
     },
     "part of deleting the account": {"AccountDeletion": "*", "DeletionDevice": "*", "NativeDeletionService": "*"},
