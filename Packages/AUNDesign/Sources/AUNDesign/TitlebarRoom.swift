@@ -11,6 +11,9 @@
     @MainActor enum TitlebarRoom {
         private static var isTurned = false
         private static var watches = false
+        /// The windows that were given the room. No other is asked for its title bar's parts: AppKit raises an exception for
+        /// a window without a title bar, such as a popover or the one the system opens beside a text field.
+        private static let given = NSHashTable<NSWindow>.weakObjects()
 
         /// Swaps the two ends back in every window, or leaves them to AppKit when its headers have the direction the app
         /// started in.
@@ -33,6 +36,8 @@
         }
 
         private static func clear(_ window: NSWindow) {
+            guard given.contains(window) else { return }
+            given.remove(window)
             for at in window.titlebarAccessoryViewControllers.indices.reversed()
             where window.titlebarAccessoryViewControllers[at] is Accessory {
                 window.removeTitlebarAccessoryViewController(at: at)
@@ -44,6 +49,7 @@
             guard window.toolbar != nil, !window.styleMask.contains(.fullScreen),
                 !window.titlebarAccessoryViewControllers.contains(where: { $0 is Accessory }), let room = lightsRoom(window)
             else { return }
+            given.add(window)
             window.addTitlebarAccessoryViewController(Accessory(room, at: .trailing))
             window.addTitlebarAccessoryViewController(Accessory(-room, at: .leading))
         }

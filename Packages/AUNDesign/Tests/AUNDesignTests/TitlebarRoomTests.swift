@@ -35,6 +35,20 @@
             #expect(window.titlebarAccessoryViewControllers.isEmpty)
         }
 
+        /// The system opens such a window beside a text field, and a popover is one. AppKit raises an exception when it is
+        /// asked for its title bar's parts.
+        @Test func aWindowWithoutATitleBarIsNotAskedForOne() {
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 80, height: 40), styleMask: [.borderless], backing: .buffered, defer: true)
+            window.isReleasedWhenClosed = false
+            defer { TitlebarRoom.match(isTurned: false) }
+            for isTurned in [true, false] {
+                TitlebarRoom.match(isTurned: isTurned)
+                TitlebarRoom.match(window)
+            }
+            #expect(window.toolbar == nil)
+        }
+
         @Test func aWindowWithoutAHeaderIsLeftAlone() {
             let window = makeWindow(toolbar: false)
             defer { TitlebarRoom.match(isTurned: false) }
