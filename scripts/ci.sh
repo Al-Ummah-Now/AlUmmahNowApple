@@ -417,12 +417,14 @@ case "${1:-}" in
     # Build the live QA apps and tests before the private test step, in public: no QA secret is set here, and a slow
     # or stuck build is visible in the job log with its own limit. On 2026-12-19 (run 50500895955) the build ran
     # inside the private 30-minute step and no test had started when it timed out.
+    # Only for the runner's own processor, as build-ios-tests.sh: it compiled everything twice, and the viewer's build
+    # ran out of its 30 minutes on 2026-12-31 (run 52864895389).
     schemes=$(live_qa_schemes "${2:-all}")
     for scheme in $schemes; do
       echo "Live QA build: $scheme ($(date -u +%T) UTC)"
       status=0
       watched_xcodebuild "$(mktemp -t aun-live-qa-build)" build-for-testing "${COMMON[@]}" -scheme "$scheme" \
-        -destination "generic/platform=iOS Simulator" "${ADHOC[@]}" || status=$?
+        -destination "generic/platform=iOS Simulator" ARCHS="$(uname -m)" "${ADHOC[@]}" || status=$?
       if ((status == 124)); then echo "::error::The live QA build of $scheme wrote nothing for $STALL_LIMIT s and was stopped."; fi
       if ((status != 0)); then exit "$status"; fi
       echo "Live QA build: $scheme done ($(date -u +%T) UTC)"
