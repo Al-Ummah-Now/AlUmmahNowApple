@@ -212,9 +212,7 @@
                     MacActionSheet(title: l10n("viewer.save.title")) {
                         saveContent
                     } footer: {
-                        Button(l10n("common.done")) { dismiss() }
-                            .keyboardShortcut(.cancelAction)
-                            .accessibilityIdentifier("save-done")
+                        MacSheetDone(l10n("common.done"), id: "save-done") { dismiss() }
                     }
                 #else
                     ActionSheetFrame(title: l10n("viewer.save.title"), doneIdentifier: "save-done") {
@@ -238,7 +236,8 @@
                         VStack(alignment: .leading, spacing: 0) {
                             destinations
                             Divider()
-                            playlistCreation
+                            VStack(alignment: .leading, spacing: FanousScale.spacingMd) { playlistCreation }
+                                .padding(.vertical, creating ? FanousScale.spacingMd : 0)
                         }
                         .padding(.horizontal, FanousScale.spacingMd)
                         .background(Fanous.surfaceRaised)
@@ -322,6 +321,10 @@
             .fanousFieldFont(.body)
             .foregroundStyle(Fanous.textPrimary)
             .macFieldBox()
+            #if os(macOS)
+                // A Form drew the placeholder again as a label in the box, at the wrong end in Arabic.
+                .labelsHidden()
+            #endif
             .onChange(of: title) { _, new in
                 if ViewerText.length(new) > ViewerText.playlistTitleLimit {
                     title = String(new.unicodeScalars.prefix(ViewerText.playlistTitleLimit))

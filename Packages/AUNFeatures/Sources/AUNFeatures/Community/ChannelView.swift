@@ -49,16 +49,22 @@
                 .task(id: [actions.identityKey ?? "", "\(refresh)"]) { await model.loadPosts() }
                 .sheet(isPresented: $composing) {
                     VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
-                        Text(l10n(editedPost == nil ? "viewer.post.new" : "viewer.comments.edit")).fanousFont(.title)
-                            .foregroundStyle(Fanous.textPrimary)
+                        #if os(iOS)
+                            Text(l10n(editedPost == nil ? "viewer.post.new" : "viewer.comments.edit")).fanousFont(.title)
+                                .foregroundStyle(Fanous.textPrimary)
+                        #endif
                         HStack(alignment: .top, spacing: FanousScale.spacingSm) {
                             ActingAvatar(actions: actions)
                             TextEditor(text: $draft).frame(minHeight: 120)
                                 .fanousFieldFont(.body, severalLines: true)
                                 .foregroundStyle(Fanous.textPrimary)
                                 .scrollContentBackground(.hidden)
-                                .padding(FanousScale.spacingSm)
-                                .fanousMaterial(.control) { .rounded($0.md) }
+                                #if os(macOS)
+                                    .fanousFieldBox()
+                                #else
+                                    .padding(FanousScale.spacingSm)
+                                    .fanousMaterial(.control) { .rounded($0.md) }
+                                #endif
                                 .accessibilityLabel(l10n(editedPost == nil ? "viewer.post.new" : "viewer.comments.edit"))
                                 .accessibilityIdentifier("post-draft")
                         }
@@ -67,6 +73,9 @@
                     .padding()
                     .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
                     .fanousPage()
+                    #if os(macOS)
+                        .macSheetTitle(l10n(editedPost == nil ? "viewer.post.new" : "viewer.comments.edit"))
+                    #endif
                     .sheetActions(cancelIdentifier: "post-cancel") {
                         Button(l10n("viewer.post.publish")) { Task { await savePost() } }
                             .disabled(

@@ -466,7 +466,7 @@ struct BlockedChannelCard: View {
         let store: ViewerBlockStore
 
         var body: some View {
-            NavigationStack {
+            SheetStack {
                 Group {
                     if store.entries.isEmpty {
                         EmptyStateView(
@@ -496,30 +496,31 @@ struct BlockedChannelCard: View {
                         .scrollContentBackground(.hidden)
                     }
                 }
-                .fanousPage()
-                .navigationTitle(l10n("safety.blockedList.title"))
-                #if os(iOS) || os(macOS)
+                #if os(macOS)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .fanousPage()
+                    .macSheetTitle(l10n("safety.blockedList.title"))
+                    .macSheetDone(l10n("common.dismiss"), id: "blocked-list-done") { dismiss() }
+                #else
+                    .fanousPage()
+                    .navigationTitle(l10n("safety.blockedList.title"))
                     .fanousHeaderBar()
-                #endif
-                #if os(iOS)
                     .navigationBarTitleDisplayMode(.inline)
-                #endif
-                .toolbar {
-                    #if os(iOS)
+                    .toolbar {
                         ToolbarItem(placement: .principal) {
                             Text(l10n("safety.blockedList.title"))
-                                .fanousFont(.headline)
-                                .foregroundStyle(Fanous.textPrimary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
+                            .fanousFont(.headline)
+                            .foregroundStyle(Fanous.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                         }
-                    #endif
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(l10n("common.dismiss")) { dismiss() }
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(l10n("common.dismiss")) { dismiss() }
                             .foregroundStyle(Fanous.textPrimary)
                             .accessibilityIdentifier("blocked-list-done")
+                        }
                     }
-                }
+                #endif
             }
             .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
             #if os(macOS)

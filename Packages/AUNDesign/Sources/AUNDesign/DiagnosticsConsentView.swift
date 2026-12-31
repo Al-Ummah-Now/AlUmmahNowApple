@@ -66,11 +66,22 @@ public struct DiagnosticsConsentSheet: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
+        #if os(macOS)
             DiagnosticsConsentView(telemetry: telemetry, identifier: identifier)
-            Button(l10n("common.dismiss")) { dismiss() }
-        }
-        .padding(FanousScale.spacingLg)
-        .frame(idealWidth: 360)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(FanousScale.spacingLg)
+                .frame(width: 420)
+                .fanousPage()
+                .macSheetTitle(l10n("common.settings"))
+                .macSheetDone(l10n("common.dismiss"), id: "\(identifier)-done") { dismiss() }
+                .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
+        #else
+            VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
+                DiagnosticsConsentView(telemetry: telemetry, identifier: identifier)
+                Button(l10n("common.dismiss")) { dismiss() }
+            }
+            .padding(FanousScale.spacingLg)
+            .frame(idealWidth: 360)
+        #endif
     }
 }

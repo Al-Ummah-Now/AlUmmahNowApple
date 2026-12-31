@@ -214,7 +214,7 @@
         }
 
         public var body: some View {
-            NavigationStack {
+            SheetStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
                         inboxSection
@@ -227,15 +227,14 @@
                     .tint(Fanous.link)
                 }
                 .fanousPage()
-                .navigationTitle(l10n("notifications.title"))
-                // A sheet's large title never showed on the dark header; the header draws it, as Search's filters.
-                #if os(iOS)
-                    .navigationBarTitleDisplayMode(.inline)
-                #endif
-                .fanousHeaderBar(title: l10n("notifications.title"))
                 #if os(macOS)
-                    .safeAreaInset(edge: .bottom, spacing: 0) { NotificationsDoneBar() }
+                    .macSheetTitle(l10n("notifications.title"))
+                    .macSheetDone(l10n("common.done"), id: "notifications-done") { dismiss() }
                 #else
+                    .navigationTitle(l10n("notifications.title"))
+                    // A sheet's large title never showed on the dark header; the header draws it, as Search's filters.
+                    .navigationBarTitleDisplayMode(.inline)
+                    .fanousHeaderBar(title: l10n("notifications.title"))
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button(l10n("common.done")) { dismiss() }
@@ -510,29 +509,6 @@
         }
 
     }
-
-    #if os(macOS)
-        /// The Mac sheet's Done bar on the page's colour: the sheet's own toolbar draws a system bar instead (white, or
-        /// grey in dark mode).
-        private struct NotificationsDoneBar: View {
-            @Environment(\.l10n) private var l10n
-            @Environment(\.dismiss) private var dismiss
-
-            var body: some View {
-                HStack {
-                    Spacer()
-                    Button(l10n("common.done")) { dismiss() }
-                        .buttonStyle(FanousButtonStyle(.primary))
-                        .keyboardShortcut(.defaultAction)
-                        .accessibilityIdentifier("notifications-done")
-                }
-                .padding(.horizontal, FanousScale.spacingLg)
-                .padding(.vertical, FanousScale.spacingMd)
-                .background(Fanous.background)
-                .overlay(alignment: .top) { Rectangle().fill(Fanous.divider).frame(height: 1) }
-            }
-        }
-    #endif
 
     /// One quiet-hours time picker. A menu-style `Picker` on iOS/iPadOS draws only its value, so the
     /// "From"/"Until" label is shown above it (as on the web); the Mac keeps the picker's own inline label.

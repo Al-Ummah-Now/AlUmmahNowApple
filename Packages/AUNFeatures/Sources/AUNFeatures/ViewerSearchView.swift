@@ -199,41 +199,64 @@ struct ViewerSearchView: View {
     }
 
     private var filterForm: some View {
-        NavigationStack {
-            Form {
-                #if os(tvOS)
-                    TVPageTitle(l10n("viewer.filter.title"))
-                #endif
-                Group {
-                    filterPicker("date", ["hour", "today", "week", "month", "year"], selection: $filters.date)
-                    if ["all", "video", "short"].contains(kind) {
-                        filterPicker("duration", ["short", "medium", "long"], selection: $filters.duration)
-                    }
-                    filterPicker("language", ["en", "ar"], selection: $filters.language)
-                    choice(
-                        "category",
-                        categories.map { ($0.label.value(for: l10n.language, fallback: $0.value), Optional($0.value)) },
-                        selection: $filters.category)
-                    filterPicker("sort", ["relevance", "date", "popular"], selection: $filters.sort)
-                    Toggle(l10n("viewer.filter.verified"), isOn: $filters.verified)
+        #if os(macOS)
+            filterPage
+                .formStyle(.grouped)
+                .macSheetTitle(l10n("viewer.filter.title"))
+                .macSheetFooter {
+                    Button(l10n("viewer.filter.clear")) { filters = Self.noFilters }
+                        .buttonStyle(FanousButtonStyle(.secondary))
+                    Spacer(minLength: 0)
+                    Button(l10n("viewer.filter.apply")) { showingFilters = false }
+                        .buttonStyle(FanousButtonStyle(.primary))
+                        .keyboardShortcut(.defaultAction)
+                }
+                .onExitCommand { showingFilters = false }
+                .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
+                .frame(width: 440, height: 440)
+        #else
+            NavigationStack {
+                filterPage
+                    .barTitle(l10n("viewer.filter.title"))
+                    #if os(iOS)
+                        .navigationBarTitleDisplayMode(.inline)
+                    #endif
+                    .fanousHeaderBar(title: l10n("viewer.filter.title"))
+            }
+        #endif
+    }
+
+    private var filterPage: some View {
+        Form {
+            #if os(tvOS)
+                TVPageTitle(l10n("viewer.filter.title"))
+            #endif
+            Group {
+                filterPicker("date", ["hour", "today", "week", "month", "year"], selection: $filters.date)
+                if ["all", "video", "short"].contains(kind) {
+                    filterPicker("duration", ["short", "medium", "long"], selection: $filters.duration)
+                }
+                filterPicker("language", ["en", "ar"], selection: $filters.language)
+                choice(
+                    "category",
+                    categories.map { ($0.label.value(for: l10n.language, fallback: $0.value), Optional($0.value)) },
+                    selection: $filters.category)
+                filterPicker("sort", ["relevance", "date", "popular"], selection: $filters.sort)
+                Toggle(l10n("viewer.filter.verified"), isOn: $filters.verified)
+                #if !os(macOS)
                     Button(l10n("viewer.filter.clear")) { filters = Self.noFilters }
                     Button(l10n("viewer.filter.apply")) { showingFilters = false }
-                }
-                #if os(tvOS)
-                    .buttonStyle(TVRowButtonStyle(fullWidth: true, raised: true))
                 #endif
-                .fanousRows()
             }
-            .fanousListPage()
-            .barTitle(l10n("viewer.filter.title"))
-            #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
+            #if os(tvOS)
+                .buttonStyle(TVRowButtonStyle(fullWidth: true, raised: true))
             #endif
-            .fanousHeaderBar(title: l10n("viewer.filter.title"))
-            .task {
-                if let explore = service as? any ViewerExploring {
-                    categories = (try? await explore.explore(language: nil).categories) ?? []
-                }
+            .fanousRows()
+        }
+        .fanousListPage()
+        .task {
+            if let explore = service as? any ViewerExploring {
+                categories = (try? await explore.explore(language: nil).categories) ?? []
             }
         }
     }
