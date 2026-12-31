@@ -82,19 +82,22 @@
         }
 
         public var body: some View {
-            NavigationStack {
+            SheetStack {
                 sections
-                    .navigationTitle(l10n("viewer.account.title"))
-                    .fanousHeaderBar()
-                    #if os(iOS)
-                        .navigationBarTitleDisplayMode(.inline)
-                    #endif
                     .task { await session.refreshChannels() }
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button(l10n("common.dismiss")) { dismiss() }.accessibilityIdentifier("account-done")
+                    #if os(macOS)
+                        .macSheetTitle(l10n("viewer.account.title"))
+                        .macSheetDone(l10n("common.dismiss"), id: "account-done") { dismiss() }
+                    #else
+                        .navigationTitle(l10n("viewer.account.title"))
+                        .fanousHeaderBar()
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button(l10n("common.dismiss")) { dismiss() }.accessibilityIdentifier("account-done")
+                            }
                         }
-                    }
+                    #endif
             }
             .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
             .sheet(isPresented: $leaving) {

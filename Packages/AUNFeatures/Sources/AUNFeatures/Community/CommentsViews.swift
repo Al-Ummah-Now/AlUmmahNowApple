@@ -157,14 +157,11 @@
                 HStack(alignment: .bottom, spacing: FanousScale.spacingSm) {
                     ActingAvatar(actions: actions).padding(.bottom, 6)
                     TextField(l10n("viewer.comments.placeholder"), text: $draft, axis: .vertical)
-                        .withoutSystemFieldBox()
                         .lineLimit(1...6)
                         .fanousFieldFont(.body, severalLines: true)
                         .foregroundStyle(Fanous.textPrimary)
                         .focused($composerFocused)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
-                        .fanousMaterial(.control) { .rounded($0.md) }
+                        .sheetFieldBox(vertical: 10)
                         .accessibilityLabel(l10n("viewer.comments.placeholder"))
                         .accessibilityIdentifier("comment-field")
                     Button {
@@ -462,13 +459,11 @@
                         HStack(alignment: .top, spacing: FanousScale.spacingSm) {
                             ActingAvatar(actions: actions).padding(.top, 6)
                             TextField(l10n("viewer.comments.replyPlaceholder"), text: $text, axis: .vertical)
-                                .withoutSystemFieldBox()
                                 .lineLimit(3...12)
                                 .fanousFieldFont(.body, severalLines: true)
                                 .foregroundStyle(Fanous.textPrimary)
                                 .focused($focused)
-                                .padding(12)
-                                .fanousMaterial(.control) { .rounded($0.md) }
+                                .sheetFieldBox()
                                 .accessibilityLabel(title)
                                 .accessibilityIdentifier("comment-editor-field")
                         }

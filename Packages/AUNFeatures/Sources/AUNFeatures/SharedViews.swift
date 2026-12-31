@@ -190,6 +190,7 @@ struct SettingsMenu: View {
                             + l10n(settings.telemetryEnabled ? "diagnostics.on" : "diagnostics.off"),
                         systemImage: "waveform.path.ecg")
                 }
+                .accessibilityIdentifier("settings-diagnostics-open")
                 supportLinks
             } label: {
                 settingsLabel

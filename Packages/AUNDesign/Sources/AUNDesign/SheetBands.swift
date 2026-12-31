@@ -44,18 +44,41 @@
 
         /// The one button of a Mac sheet that is only closed, at the end of the band below the page. Escape presses it too.
         public func macSheetDone(_ title: String, id: String, close: @escaping () -> Void) -> some View {
-            safeAreaInset(edge: .bottom, spacing: 0) {
-                HStack {
-                    Spacer(minLength: 0)
-                    Button(title, action: close)
-                        .buttonStyle(FanousButtonStyle(.secondary))
-                        .keyboardShortcut(.cancelAction)
-                        .accessibilityIdentifier(id)
-                }
-                .padding(.horizontal, FanousScale.spacingLg)
-                .padding(.vertical, FanousScale.spacingSm)
-                .sheetBand()
+            macSheetFooter {
+                Spacer(minLength: 0)
+                MacSheetDone(title, id: id, close: close)
             }
+        }
+
+        /// A Mac sheet's buttons, in the band below the page.
+        public func macSheetFooter(@ViewBuilder buttons: () -> some View) -> some View {
+            let buttons = buttons()
+            return safeAreaInset(edge: .bottom, spacing: 0) {
+                HStack(spacing: FanousScale.spacingSm) { buttons }
+                    .padding(.horizontal, FanousScale.spacingLg)
+                    .padding(.vertical, FanousScale.spacingSm)
+                    .sheetBand()
+            }
+        }
+    }
+
+    /// The button that only closes a Mac sheet. Escape presses it too.
+    public struct MacSheetDone: View {
+        private let title: String
+        private let id: String
+        private let close: () -> Void
+
+        public init(_ title: String, id: String, close: @escaping () -> Void) {
+            self.title = title
+            self.id = id
+            self.close = close
+        }
+
+        public var body: some View {
+            Button(title, action: close)
+                .buttonStyle(FanousButtonStyle(.secondary))
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier(id)
         }
     }
 
@@ -94,6 +117,15 @@ extension View {
             textFieldStyle(.plain).fanousFieldBox()
         #else
             self
+        #endif
+    }
+
+    /// The box of a field that lies on a sheet's page: a form's own box on the Mac, a raised control on iPhone and iPad.
+    @ViewBuilder public func sheetFieldBox(vertical: CGFloat = 12) -> some View {
+        #if os(macOS)
+            macFieldBox()
+        #else
+            padding(.horizontal, 12).padding(.vertical, vertical).fanousMaterial(.control) { .rounded($0.md) }
         #endif
     }
 }

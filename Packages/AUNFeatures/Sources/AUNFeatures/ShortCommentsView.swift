@@ -23,8 +23,16 @@ struct ShortCommentsView: View {
         #endif
     }
 
+    private func stack(@ViewBuilder _ content: () -> some View) -> some View {
+        #if os(tvOS)
+            NavigationStack(root: content)
+        #else
+            SheetStack(content: content)
+        #endif
+    }
+
     var body: some View {
-        NavigationStack {
+        stack {
             List {
                 #if os(tvOS)
                     TVPageTitle(l10n("viewer.short.comments"))
@@ -71,15 +79,16 @@ struct ShortCommentsView: View {
                 .padding(.horizontal, FanousScale.spacingLg)
             #endif
             .fanousListPage()
-            .barTitle(l10n("viewer.short.comments"))
-            // A sheet's large title never shows on the dark header; inline, the header draws it.
+            #if os(macOS)
+                .macSheetTitle(l10n("viewer.short.comments"))
+                .macSheetDone(l10n("common.done"), id: "short-comments-done") { dismiss() }
+            #else
+                .barTitle(l10n("viewer.short.comments"))
+            #endif
             #if os(iOS)
+                // A sheet's large title never shows on the dark header; inline, the header draws it.
                 .navigationBarTitleDisplayMode(.inline)
-            #endif
-            #if os(iOS) || os(macOS)
                 .fanousHeaderBar(title: l10n("viewer.short.comments"))
-            #endif
-            #if !os(tvOS)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button(l10n("common.done")) { dismiss() }

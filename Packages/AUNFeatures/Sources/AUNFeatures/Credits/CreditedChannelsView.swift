@@ -167,9 +167,7 @@ private struct CreditedChannelRows: View {
                 MacActionSheet(title: l10n("collab.sheetTitle")) {
                     rows.padding(.horizontal, FanousScale.spacingMd)
                 } footer: {
-                    Button(l10n("common.done")) { dismiss() }
-                        .keyboardShortcut(.cancelAction)
-                        .accessibilityIdentifier("credited-done")
+                    MacSheetDone(l10n("common.done"), id: "credited-done") { dismiss() }
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("credited-sheet")

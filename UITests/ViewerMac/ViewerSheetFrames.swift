@@ -135,6 +135,14 @@ final class ViewerSheetFrames: XCTestCase {
         }
     }
 
+    @MainActor func testDiagnostics() {
+        each([]) { page in
+            page.press("settings-menu")
+            page.press("settings-diagnostics-open")
+            page.keep("diagnostics", showing: "settings-diagnostics-done")
+        }
+    }
+
     @MainActor func testNotifications() {
         each(["-AUNFixtureNotifications", "YES"]) { page in
             page.press("notifications-bell")
