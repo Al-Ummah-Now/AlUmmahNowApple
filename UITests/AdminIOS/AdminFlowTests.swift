@@ -40,11 +40,26 @@ final class AdminFlowTests: AdminUITestCase {
         XCTAssertTrue(element.isHittable, "\(element) is on screen")
     }
 
-    /// Taps the part of `element` that is on screen below the navigation bar, once a scroll has come to rest. A row
-    /// taller than the screen can rest with its top under the bar: a tap near its top then lands on the bar, and the
-    /// review page never opens.
+    /// Taps the part of a queue row that is on screen below the names of the lists, once a scroll has come to rest. A row
+    /// taller than the screen can rest with its top under them: a tap near its top then lands there, and the review page
+    /// never opens. A row that only begins at the bottom edge is brought up first.
     @MainActor
     private func tapVisiblePart(of element: XCUIElement, in app: XCUIApplication) {
+        let lists = app.descendants(matching: .any).matching(identifier: "queue-tabs").firstMatch
+        var (frame, top, bottom) = visiblePart(of: element, below: lists, in: app)
+        for _ in 0..<4 where bottom - top <= 44 {
+            app.collectionViews.firstMatch.swipeUp(velocity: .slow)
+            (frame, top, bottom) = visiblePart(of: element, below: lists, in: app)
+        }
+        XCTAssertGreaterThan(bottom - top, 44, "\(element) has a visible part below the names of the lists")
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: frame.minX + frame.width * 0.3, dy: (top + bottom) / 2)).tap()
+    }
+
+    @MainActor
+    private func visiblePart(
+        of element: XCUIElement, below lists: XCUIElement, in app: XCUIApplication
+    ) -> (frame: CGRect, top: CGFloat, bottom: CGFloat) {
         var frame = element.frame
         for _ in 0..<10 {
             Thread.sleep(forTimeInterval: 0.3)
@@ -53,13 +68,9 @@ final class AdminFlowTests: AdminUITestCase {
             frame = now
         }
         let window = app.windows.firstMatch.frame
-        let bar = app.navigationBars.firstMatch
-        let top = max(frame.minY, bar.exists ? bar.frame.maxY : window.minY)
         // Keep clear of the bottom edge, where the home indicator and the list's bottom inset sit.
         let bottom = min(frame.maxY, window.maxY - window.height * 0.15)
-        XCTAssertGreaterThan(bottom - top, 44, "\(element) has a visible part below the navigation bar")
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        origin.withOffset(CGVector(dx: frame.minX + frame.width * 0.3, dy: (top + bottom) / 2)).tap()
+        return (frame, max(frame.minY, lists.frame.maxY), bottom)
     }
 
     @MainActor
@@ -139,8 +150,11 @@ final class AdminFlowTests: AdminUITestCase {
             theme: "light", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         // At this size the row is below the fold of the queue (its list is lazy), so scroll to it
         let item = row(app, "fx-risk")
-        XCTAssertTrue(item.waitForExistence(timeout: 30))
-        scrollTo(item, in: app)
+        XCTAssertTrue(row(app, "fx-nsfw").waitForExistence(timeout: 30))
+        for _ in 0..<12 where !(item.exists && item.isHittable) {
+            app.collectionViews.firstMatch.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(item.isHittable, app.debugDescription)
         // A row taller than the screen: tap the part of it that is on screen, not its centre
         tapVisiblePart(of: item, in: app)
         // The decision buttons are pinned under the review page, so they exist as soon as it opens.

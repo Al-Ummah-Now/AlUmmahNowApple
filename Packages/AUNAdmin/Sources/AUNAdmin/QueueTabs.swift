@@ -78,12 +78,14 @@ private struct QueueChip: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Text(title)
+            // As wide as when it is chosen: the names beside it moved with every choice.
+            Text(title).fontWeight(.semibold).hidden()
+                .overlay { Text(title).fontWeight(isChosen ? .semibold : .regular).fixedSize() }
             if opensMenu {
                 Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).accessibilityHidden(true)
             }
         }
-        .fanousFont(.label).fontWeight(isChosen ? .semibold : .regular)
+        .fanousFont(.label)
         .foregroundStyle(isChosen ? AnyShapeStyle(Fanous.part(\.drawerActiveText)) : AnyShapeStyle(Fanous.textPrimary))
         .padding(.horizontal, 14).frame(minHeight: 38)
         .background { FanousSurfaceKind(kind: isChosen ? .active : .card, shape: .rounded(19)) }
