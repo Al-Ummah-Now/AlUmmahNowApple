@@ -213,7 +213,7 @@ struct ViewerSearchView: View {
                 }
                 .onExitCommand { showingFilters = false }
                 .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
-                .frame(width: 440, height: 440)
+                .frame(width: 440, height: 390)
         #else
             NavigationStack {
                 filterPage

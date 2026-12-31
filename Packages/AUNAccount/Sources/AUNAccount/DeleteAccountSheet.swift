@@ -141,6 +141,8 @@
                     prompt: fanousPrompt(l10n("studio.deleteAccount.confirmWord"))
                 )
                 #if os(macOS)
+                    // The sheet's text is centered, and with it the empty field's insertion point.
+                    .multilineTextAlignment(.leading)
                     .fanousFieldFont(.body)
                     .foregroundStyle(Fanous.part(\.formInputText))
                 #else

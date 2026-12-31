@@ -70,10 +70,11 @@ public struct DiagnosticsConsentSheet: View {
             DiagnosticsConsentView(telemetry: telemetry, identifier: identifier)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(FanousScale.spacingLg)
-                .frame(width: 420)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .fanousPage()
                 .macSheetTitle(l10n("common.settings"))
                 .macSheetDone(l10n("common.dismiss"), id: "\(identifier)-done") { dismiss() }
+                .frame(width: 480)
                 .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
         #else
             VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
