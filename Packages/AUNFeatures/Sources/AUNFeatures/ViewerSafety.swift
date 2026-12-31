@@ -249,8 +249,9 @@ public final class ViewerBlockStore {
 
     public func filterRails(_ rails: [HomeRail]) -> [HomeRail] {
         rails.compactMap { rail in
-            let kept = filterVideos(rail.videos)
-            return kept.isEmpty ? nil : HomeRail(kind: rail.kind, videos: kept)
+            var kept = rail
+            kept.videos = filterVideos(rail.videos)
+            return kept.videos.isEmpty ? nil : kept
         }
     }
 
