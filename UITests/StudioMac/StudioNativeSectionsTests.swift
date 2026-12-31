@@ -316,7 +316,8 @@ final class StudioNativeSectionsTests: XCTestCase {
             XCTAssertEqual(english.value as? String, "Second line")
             element(app, "title-cancel").click()
             XCTAssertTrue(question.waitForExistence(timeout: 10))
-            app.buttons[discard].firstMatch.click()
+            // Not the same button on the Touch Bar, which cannot be clicked.
+            app.sheets.buttons[discard].firstMatch.click()
             XCTAssertTrue(english.waitForNonExistence(timeout: 10))
             app.terminate()
         }

@@ -50,10 +50,12 @@ final class UploadStatesUITests: XCTestCase {
     private func says(_ app: XCUIApplication, _ index: Int) -> String {
         let state = element(app, "upload-state-\(index)")
         XCTAssertTrue(state.waitForExistence(timeout: 20))
-        // Without the marks that keep a number's direction in Arabic.
-        return (state.value as? String ?? "").filter {
-            !["\u{061C}", "\u{200E}", "\u{200F}", "\u{2068}", "\u{2069}"].contains($0)
-        }
+        return unmarked(state.value as? String ?? "")
+    }
+
+    /// Without the marks that keep the direction of a number or a title in Arabic.
+    private func unmarked(_ text: String) -> String {
+        text.filter { !["\u{061C}", "\u{200E}", "\u{200F}", "\u{2068}", "\u{2069}"].contains($0) }
     }
 
     @MainActor
@@ -111,7 +113,7 @@ final class UploadStatesUITests: XCTestCase {
         XCTAssertFalse(app.buttons["upload-edit-2"].exists, "a deleted video has no editor")
         let edit = app.buttons["upload-edit-0"]
         reveal(edit, in: app)
-        XCTAssertEqual(edit.label, "تعديل خطبة الجمعة: الصبر")
+        XCTAssertEqual(unmarked(edit.label), "تعديل خطبة الجمعة: الصبر")
         edit.tap()
         XCTAssertTrue(element(app, "edit-title").waitForExistence(timeout: 20), "its editor opens")
     }
