@@ -4,34 +4,76 @@
     import AUNDesign
     import SwiftUI
 
-    /// A video's comments on its watch page.
-    struct VideoCommentsSection: View {
-        @State private var model: CommentsModel
-
-        init(videoID: String, actions: ViewerActions) {
-            _model = State(initialValue: CommentsModel(service: actions.videoComments(videoID), actions: actions))
-        }
-
-        var body: some View {
-            CommentsSection(model: model, reportTarget: .comment)
-        }
-    }
-
     /// A video's comments in a sheet over its watch page, opened from the Comments button beside Like and Save.
     struct CommentsSheet: View {
         @Environment(\.l10n) private var l10n
-        let videoID: String
-        let actions: ViewerActions
+        @State private var model: CommentsModel
+        @State private var forms = CommentForms()
+        private let actions: ViewerActions
+
+        init(videoID: String, actions: ViewerActions) {
+            _model = State(initialValue: CommentsModel(service: actions.videoComments(videoID), actions: actions))
+            self.actions = actions
+        }
 
         var body: some View {
             ActionSheetFrame(title: l10n("viewer.comments.title"), doneIdentifier: "comments-done", fullHeight: true) {
                 ScrollView {
-                    VideoCommentsSection(videoID: videoID, actions: actions)
+                    CommentsSection(model: model, forms: forms)
                         .padding()
                 }
+                // On the page, not the whole sheet: there it took the place of the Mac's Done button's own name.
+                .accessibilityIdentifier("comments-sheet")
                 .overlay(alignment: .bottom) { ViewerActionToast(actions: actions) }
             }
-            .accessibilityIdentifier("comments-sheet")
+            .commentForms(forms, model: model)
+        }
+    }
+
+    /// The sheets a comments page opens: the reply and edit form, a report, a block, and the guidelines.
+    @MainActor @Observable
+    final class CommentForms {
+        let gate = TermsGate()
+        fileprivate(set) var editing: CommentEditor?
+        fileprivate(set) var reporting: ReportSubject?
+        fileprivate(set) var blocking: ViewerComment?
+    }
+
+    extension View {
+        /// Opens the sheets of the `CommentsSection` inside. Where the comments are a sheet themselves this stands around
+        /// its `ActionSheetFrame`, never within: on iPhone and iPad a sheet that is opened from inside another sheet's
+        /// navigation stack is built again as soon as the keyboard closes, and what was typed in it is gone.
+        func commentForms(_ forms: CommentForms, model: CommentsModel) -> some View {
+            modifier(CommentFormSheets(forms: forms, model: model))
+        }
+    }
+
+    private struct CommentFormSheets: ViewModifier {
+        @Environment(\.l10n) private var l10n
+        @Bindable var forms: CommentForms
+        let model: CommentsModel
+
+        func body(content: Content) -> some View {
+            content
+                .termsGate(forms.gate, actions: model.actions)
+                .sheet(item: $forms.editing) { editor in
+                    CommentEditorSheet(editor: editor, actions: model.actions, isTooOften: { model.tooOften == .reply }) { text in
+                        switch editor.mode {
+                        case .reply(let parent): return await model.post(text, replyTo: parent)
+                        case .edit(let comment): return await model.edit(comment, text: text)
+                        }
+                    }
+                }
+                .sheet(item: $forms.reporting) { subject in ReportSheet(subject: subject, actions: model.actions) }
+                .sheet(item: $forms.blocking) { comment in
+                    ViewerBlockConfirmSheet(
+                        title: l10n("safety.block.userTitle", comment.author.name(l10n.language)),
+                        message: l10n("viewer.comments.blockMessage")
+                    ) {
+                        ViewerBlockStore.shared.blockPerson(
+                            id: comment.author.userID, name: comment.author.name(l10n.language))
+                    }
+                }
         }
     }
 
@@ -39,15 +81,12 @@
     /// a sign-in and, once per account, the community guidelines.
     struct CommentsSection: View {
         @Environment(\.l10n) private var l10n
-        @State private var gate = TermsGate()
         @State private var draft = ""
-        @State private var editing: CommentEditor?
         @State private var deleting: ViewerComment?
-        @State private var reporting: ReportSubject?
-        @State private var blocking: ViewerComment?
         @FocusState private var composerFocused: Bool
         let model: CommentsModel
-        let reportTarget: ReportTarget
+        /// Opened by `commentForms` around the page.
+        let forms: CommentForms
 
         private var blockStore: ViewerBlockStore { .shared }
         private var actions: ViewerActions { model.actions }
@@ -82,24 +121,6 @@
             .task(id: actions.identityKey) { await model.load() }
             // A live connection only while one of the viewer's own comments here waits.
             .task(id: model.isWaiting) { if model.isWaiting { await model.followReviews() } }
-            .termsGate(gate, actions: actions)
-            .sheet(item: $editing) { editor in
-                CommentEditorSheet(editor: editor, actions: actions, isTooOften: { model.tooOften == .reply }) { text in
-                    switch editor.mode {
-                    case .reply(let parent): return await model.post(text, replyTo: parent)
-                    case .edit(let comment): return await model.edit(comment, text: text)
-                    }
-                }
-            }
-            .sheet(item: $reporting) { subject in ReportSheet(subject: subject, actions: actions) }
-            .sheet(item: $blocking) { comment in
-                ViewerBlockConfirmSheet(
-                    title: l10n("safety.block.userTitle", comment.author.name(l10n.language)),
-                    message: l10n("viewer.comments.blockMessage")
-                ) {
-                    blockStore.blockPerson(id: comment.author.userID, name: comment.author.name(l10n.language))
-                }
-            }
             .confirmationDialog(
                 l10n("viewer.comments.deleteTitle"),
                 isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
@@ -184,7 +205,7 @@
         private var isTooLong: Bool { ViewerText.length(ViewerText.trimmed(draft)) > ViewerText.commentLimit }
 
         private func send() async {
-            guard await gate.allow(actions) else { return }
+            guard await forms.gate.allow(actions) else { return }
             if await model.post(draft) {
                 draft = ""
                 composerFocused = false
@@ -261,20 +282,20 @@
                 like: { Task { await model.toggleLike(comment) } },
                 reply: {
                     Task {
-                        guard await gate.allow(actions) else { return }
+                        guard await forms.gate.allow(actions) else { return }
                         model.startReply()
-                        editing = CommentEditor(mode: .reply(comment.replyTo.flatMap(parent) ?? comment))
+                        forms.editing = CommentEditor(mode: .reply(comment.replyTo.flatMap(parent) ?? comment))
                     }
                 },
-                edit: { editing = CommentEditor(mode: .edit(comment)) },
+                edit: { forms.editing = CommentEditor(mode: .edit(comment)) },
                 delete: { deleting = comment },
                 report: {
                     Task {
                         guard await actions.ensureSignedIn() else { return }
-                        reporting = ReportSubject(target: reportTarget, id: comment.id)
+                        forms.reporting = ReportSubject(target: .comment, id: comment.id)
                     }
                 },
-                block: { blocking = comment })
+                block: { forms.blocking = comment })
         }
 
         /// Replies answer the top-level comment, as on the web: a reply to a reply goes under the same comment.
