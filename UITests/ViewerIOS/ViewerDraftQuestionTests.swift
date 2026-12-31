@@ -68,7 +68,8 @@
         }
 
         #if os(iOS)
-            /// Pulling the sheet down closes it only while nothing is written in it.
+            /// Pulling the sheet down closes it only while nothing is written in it. The page behind refreshes on a
+            /// pull, and the sheet once took the pull for that and stayed open.
             @MainActor func testAPullClosesOnlyAnEmptyForm() {
                 each([]) { page in
                     page.openPlaylists()
@@ -181,7 +182,7 @@
             }
 
             #if os(iOS)
-                /// From the title of the sheet, just above the first field. A sheet at its full height may stop
+                /// From the page of the sheet, just above the first field. A sheet at its full height may stop
                 /// halfway on the first pull, and only the second one closes it.
                 func pullDown(_ field: String) {
                     for _ in 0..<2 where part(field).exists {

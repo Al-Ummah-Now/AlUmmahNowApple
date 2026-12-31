@@ -176,6 +176,8 @@
                     .accessibilityIdentifier("history-clear")
                 }
             }
+            // Before the sheet: a sheet inside a page that refreshes takes a pull as "refresh", not as "close".
+            .refreshable { await model.load() }
             .sheet(isPresented: $confirmClear) {
                 ConfirmSheet(
                     title: l10n("viewer.history.clearTitle"), message: l10n("viewer.history.clearMessage"),
@@ -185,7 +187,6 @@
                 }
             }
             .task { await model.load() }
-            .refreshable { await model.load() }
         }
 
         private func reload() { Task { await model.load() } }
@@ -336,9 +337,10 @@
                     .accessibilityIdentifier("playlists-new")
                 }
             }
+            // Before the sheet: a sheet inside a page that refreshes takes a pull as "refresh", not as "close".
+            .refreshable { await list.load() }
             .sheet(isPresented: $creating) { NewPlaylistSheet(actions: actions) { list.insert($0) } }
             .task { await list.load() }
-            .refreshable { await list.load() }
         }
     }
 
