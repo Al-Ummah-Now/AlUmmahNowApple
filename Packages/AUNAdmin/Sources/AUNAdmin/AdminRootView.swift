@@ -20,8 +20,10 @@ public struct AdminRootView: View {
     }
 
     public var body: some View {
+        let phase = session.phase
+        let _ = LaunchClock.mark("root read session \(session.launchID) phase \(phase)")
         Group {
-            switch session.phase {
+            switch phase {
             case .loading, .checking:
                 ThemeLoader().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityIdentifier("loading")
             case .signedOut: AdminSignInView(session: session)
@@ -71,7 +73,8 @@ public struct AdminRootView: View {
             default: break
             }
         }
-        .onChange(of: session.phase) { _, phase in
+        .onChange(of: phase) { _, phase in
+            LaunchClock.mark("root applied session \(session.launchID) phase \(phase)")
             if phase == .ready { push.attach(session, language: settings.language) }
             if phase == .signedOut { push.clearAll() }
         }
@@ -267,7 +270,7 @@ struct AdminShell: View {
             #endif
         }
         .overlay(alignment: .bottom) { ToastView(center: toasts) }
-        .onAppear { LaunchClock.mark("shell appeared") }
+        .onAppear { LaunchClock.mark("shell appeared for session \(session.launchID)") }
         .onAppear {
             let review = session.services.review
             let install = session.installID
