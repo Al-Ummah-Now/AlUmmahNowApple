@@ -1,6 +1,6 @@
-#if os(iOS) || os(macOS)
-    import SwiftUI
+import SwiftUI
 
+#if os(iOS) || os(macOS)
     /// The navigation stack of a sheet of one page. On the Mac the stack's title bar and buttons are drawn by the system, in
     /// plain grey between the theme's surfaces, so there the page stands alone and has `macSheetTitle` and `macSheetDone`.
     public struct SheetStack<Content: View>: View {
@@ -31,7 +31,6 @@
 
 #if os(macOS)
     import AppKit
-    import SwiftUI
 
     extension View {
         /// The surface of a Mac sheet's title and of its buttons: the same at both ends.
