@@ -151,6 +151,27 @@ struct ViewerSafetyTests {
         #expect(store.filterRails(rails).isEmpty)
     }
 
+    @Test @MainActor func filterRailsKeepsEachRailsRankingAndHeading() {
+        let suite = "AUNViewerSafetyTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = ViewerBlockStore(defaults: defaults)
+        store.blockChannel(id: "c1", name: "Blocked Channel")
+        var rail = HomeRail(
+            kind: .trending,
+            videos: [
+                Video(id: "v1", title: "Hidden", channelID: "c1", channelName: "Blocked Channel"),
+                Video(id: "v2", title: "Shown", channelID: "c2", channelName: "Other"),
+            ])
+        rail.rankingID = "top:quran"
+        rail.rankingLabel = "top"
+        rail.categoryLabel = LocalizedText(en: "Quran", ar: "القرآن")
+        var expected = rail
+        expected.videos.removeFirst()
+        #expect(store.filterRails([rail]) == [expected])
+    }
+
     @Test func appEnvironmentWebBaseURLCoversQAStageProdAndFallback() {
         let qa = AppEnvironment.qa.webBaseURL
         let stage = AppEnvironment(name: "stage", apiBaseURL: URL(string: "https://videos.api.stage.alummahnow.net")!).webBaseURL
