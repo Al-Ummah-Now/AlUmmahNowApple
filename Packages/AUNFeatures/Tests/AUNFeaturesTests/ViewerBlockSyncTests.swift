@@ -1,3 +1,4 @@
+import AUNAccount
 import AUNCoreBridge
 import AUNDesign
 import Foundation
@@ -44,6 +45,35 @@ private actor BlocksServer: ViewerBlocksServing {
         try await Task.sleep(for: .milliseconds(50))
         list += blocks.filter { !list.contains($0) }
     }
+}
+
+/// An account the device holds and cannot read, and who signs in next.
+private actor LockedAccounts: AccountServicing {
+    private var stored: [StudioAccount]
+    private let next: StudioAccount
+    private var isLocked = true
+
+    init(_ held: String, next: String) {
+        stored = [.init(id: held)]
+        self.next = .init(id: next)
+    }
+
+    func accounts() -> [StudioAccount] { stored }
+    func activeAccount() throws -> StudioAccount? {
+        if isLocked { throw CoreError.offline }
+        return stored.last
+    }
+    func beginSignIn(_ prompt: SignInPrompt) async -> SignInRequest { await FixtureAccountService().beginSignIn(prompt) }
+    func completeSignIn(redirect: URL) -> StudioAccount {
+        isLocked = false
+        stored.removeAll { $0.id == next.id }
+        stored.append(next)
+        return next
+    }
+    func switchAccount(to id: String) throws -> StudioAccount { throw CoreError.offline }
+    func signOut(_ id: String) { stored.removeAll { $0.id == id } }
+    func setActiveChannel(_ channelID: String?) {}
+    func accessToken() -> String? { nil }
 }
 
 @MainActor @Suite struct ViewerBlockSyncTests {
@@ -98,6 +128,39 @@ private actor BlocksServer: ViewerBlocksServing {
         #expect(store.isChannelBlocked(id: "c1", name: nil))
         await store.follow(nil, account: nil)
         #expect(store.entries.isEmpty)
+    }
+
+    /// An account that could not be read keeps its list, until someone signs in: then the list is theirs.
+    @Test(arguments: ["a", "b"], [false, true])
+    func afterAFailedReadTheListIsOfWhoSignsIn(who: String, fresh: Bool) async throws {
+        let store = ViewerBlockStore(defaults: defaults)
+        let first = BlocksServer([.init(kind: .channel, id: "of-a")])
+        await store.follow(first, account: "a")
+        let session = ViewerSession(
+            services: ViewerAccountServices(environment: .qa, accounts: LockedAccounts("a", next: who)),
+            authenticator: FixtureWebAuthenticator())
+        await session.start()
+        var core = CoreBridge.fixtures()
+        let server = who == "a" ? first : BlocksServer([.init(kind: .channel, id: "of-b")])
+        core.viewerBlocks = server
+        await store.follow(core, session)
+        #expect(session.isUnread)
+        #expect(store.entries.map(\.id) == ["channel:id:of-a"])
+
+        let reads = await server.calls.count
+        // `fresh`: the sign-in before an account is deleted, which can come back as someone else.
+        if fresh { _ = await session.stepUp(for: "other") } else { await session.signIn() }
+        #expect(session.isSignedIn)
+        await store.follow(core, session)
+        #expect(await server.calls.count == reads + 1)
+        #expect(store.entries.map(\.id) == ["channel:id:of-\(who)"])
+        store.blockChannel(id: "new", name: "New")
+        try await until { await server.list.map(\.id) == ["new", "of-\(who)"] }
+
+        await session.signOut()
+        await store.follow(core, session)
+        #expect(store.entries.isEmpty)
+        #expect(await first.list.contains { $0.id == "of-a" })
     }
 
     /// A guest's blocks are this device's; an account's are everywhere, and end its subscription.
