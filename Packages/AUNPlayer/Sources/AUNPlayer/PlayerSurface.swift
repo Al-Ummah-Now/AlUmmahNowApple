@@ -29,8 +29,8 @@ import SwiftUI
         let onReport: (@MainActor () -> Void)?
         #if os(tvOS)
             var credit: PlayerCredit?
+            var isPicture = false
         #endif
-        var isPicture = false
         @Environment(\.fanous) private var theme
         @Environment(\.l10n) private var l10n
 
@@ -51,14 +51,15 @@ import SwiftUI
                 surface.credit = credit
                 return surface
             }
-        #endif
 
-        /// Only the moving picture: no controls, no captions, and nothing to touch or focus. The page around it has them.
-        public func picture() -> PlayerSurface {
-            var surface = self
-            surface.isPicture = true
-            return surface
-        }
+            /// Only the moving picture: no controls, no captions, and nothing to focus. The page around it has them
+            /// (`FilmPicture` on iPhone and iPad).
+            public func picture() -> PlayerSurface {
+                var surface = self
+                surface.isPicture = true
+                return surface
+            }
+        #endif
 
         public func makeCoordinator() -> Coordinator { Coordinator(controller: controller) }
 
@@ -73,12 +74,14 @@ import SwiftUI
                 view.delegate = context.coordinator
                 context.coordinator.attach(view)
             #endif
-            if isPicture {
-                view.showsPlaybackControls = false
-                view.view.isUserInteractionEnabled = false
-                view.view.backgroundColor = .black
-                return view
-            }
+            #if os(tvOS)
+                if isPicture {
+                    view.showsPlaybackControls = false
+                    view.view.isUserInteractionEnabled = false
+                    view.view.backgroundColor = .black
+                    return view
+                }
+            #endif
             #if os(iOS)
                 let container = SubtitleTouchView(frame: view.view.bounds)
                 container.autoresizingMask = [.flexibleWidth, .flexibleHeight]
