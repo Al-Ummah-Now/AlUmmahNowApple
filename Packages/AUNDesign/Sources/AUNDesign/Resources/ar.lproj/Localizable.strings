@@ -64,6 +64,7 @@
 "player.error" = "تعذّر تشغيل هذا المرئي الآن. تحقق من اتصالك وحاول مجددًا.";
 "watch.upNext" = "التالي";
 "player.position" = "موضع التشغيل";
+"player.pictureInPicture" = "صورة داخل صورة";
 "player.time" = "%1$@ / %2$@";
 "studio.upload.title" = "رفع";
 "studio.upload.add" = "إضافة مرئيات";
@@ -897,16 +898,21 @@
 "safety.block.confirm" = "حظر";
 "safety.block.channelTitle" = "حظر %@؟";
 "safety.block.channelMessage" = "ستُخفى مرئيات هذه القناة وبثوثها المباشرة على هذا الجهاز. يمكنك إلغاء الحظر في أي وقت من الإعدادات.";
+"safety.block.channelMessage.account" = "لن ترى مرئيات هذه القناة ولا مقاطعها القصيرة ولا بثوثها المباشرة ولا منشوراتها ولا تعليقاتها على أي جهاز سجّلت الدخول فيه. وإن كنت مشتركًا فيها فسيُلغى اشتراكك. يمكنك إلغاء الحظر في أي وقت من الإعدادات.";
 "safety.block.userTitle" = "حظر %@؟";
 "safety.block.userMessage" = "ستُخفى رسائل هذا الشخص في محادثات البث المباشر وتعليقاته على هذا الجهاز، ويمكنك إلغاء الحظر في أي وقت من الإعدادات.";
+"safety.block.userMessage.account" = "ستُخفى رسائل هذا الشخص في محادثات البث المباشر وتعليقاته على كل جهاز سجّلت الدخول فيه، ويمكنك إلغاء الحظر في أي وقت من الإعدادات.";
 "safety.block.fullGuest" = "يحفظ هذا الجهاز ما يصل إلى ٥٠ حظرًا. سجّل الدخول لحظر المزيد.";
 "safety.block.full" = "قائمة الحظر ممتلئة. ألغِ حظرًا لتحظر غيره.";
 "safety.block.own" = "لا يمكنك حظر نفسك أو قناة تديرها.";
 "safety.blocked.channelBanner" = "مرئيات %@ مخفية على هذا الجهاز.";
+"safety.blocked.channelBanner.account" = "لقد حظرت %@، ومرئياتها مخفية عنك.";
 "safety.blocked.homeEmpty" = "مرئيات القنوات التي حظرتها مخفية على هذا الجهاز. يمكنك إلغاء حظرها من الإعدادات.";
+"safety.blocked.homeEmpty.account" = "مرئيات القنوات التي حظرتها مخفية عنك. يمكنك إلغاء حظرها من الإعدادات.";
 "safety.blockedList.title" = "القنوات والمستخدمون المحظورون";
 "safety.blockedList.emptyTitle" = "لا يوجد محظورون";
 "safety.blockedList.emptyMessage" = "تظهر هنا القنوات ومستخدمو محادثة البث المباشر الذين حظرتهم على هذا الجهاز.";
+"safety.blockedList.emptyMessage.account" = "تظهر هنا القنوات والأشخاص الذين تحظرهم، على كل جهاز سجّلت الدخول فيه.";
 "safety.blockedList.kind.channel" = "قناة";
 "safety.blockedList.kind.user" = "مستخدم في المحادثة";
 "safety.unblock" = "إلغاء الحظر";
@@ -1854,6 +1860,7 @@
 "viewer.short.retry" = "حاول مرة أخرى";
 "viewer.short.nothingNew" = "لا جديد بعد. اضغط «التالي» لمتابعة البحث.";
 "viewer.short.nothingNew.swipe" = "لا جديد بعد. اسحب للأعلى لمتابعة البحث.";
+"viewer.short.nothingNew.remote" = "لا جديد بعد. اضغط للأسفل لمتابعة البحث.";
 "viewer.more.studio" = "الاستوديو";
 "viewer.more.invites" = "دعوات القنوات (%@)";
 "viewer.search.prompt" = "ابحث عن مرئيات أو قنوات أو قوائم تشغيل";
@@ -2023,6 +2030,7 @@
 "viewer.chat.subscribersOnly" = "المحادثة هنا للمشتركين فقط.";
 "viewer.comments.block" = "حظر هذا الشخص";
 "viewer.comments.blockMessage" = "ستُخفى تعليقاته ورسائله في محادثات البث المباشر على هذا الجهاز، ويمكنك إلغاء الحظر في أي وقت من الإعدادات.";
+"viewer.comments.blockMessage.account" = "ستُخفى تعليقاته ورسائله في محادثات البث المباشر على كل جهاز سجّلت الدخول فيه، ويمكنك إلغاء الحظر في أي وقت من الإعدادات.";
 "viewer.comments.delete" = "حذف";
 "viewer.comments.deleteMessage" = "سيُحذف عند الجميع مع ردوده.";
 "viewer.comments.deleteTitle" = "أتريد حذف تعليقك؟";

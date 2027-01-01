@@ -184,6 +184,10 @@ public final class ViewerBlockStore {
         return true
     }
 
+    /// What a text says of these blocks: on this device for a guest, and everywhere for an account, which also loses its
+    /// subscription to a blocked channel.
+    func text(_ key: String) -> String { account == nil ? key : key + ".account" }
+
     private var fullNotice: String {
         #if os(tvOS)
             "safety.block.full"
@@ -213,19 +217,15 @@ public final class ViewerBlockStore {
     /// At the start, and after every sign-in and sign-out. A guest's list joins the account's; signing out takes the
     /// account's list off the device.
     public func follow(_ service: (any ViewerBlocksServing)?, account id: String?) async {
-        guard let service, let id else {
+        guard let id else {
             self.service = nil
             if account != nil { belong(to: nil) }
             return
         }
+        // An account without a way to read its list keeps what the device has.
+        guard let service else { return }
         self.service = service
-        if account != id {
-            let guest = account == nil ? entries.map(\.id) : []
-            if account != nil { belong(to: nil) }
-            account = id
-            for key in guest where Self.target(of: key) != nil { pending[key] = true }
-            save()
-        }
+        if account != id { join(id) }
         let waiting = entries.filter { pending[$0.id] == true }.compactMap { Self.target(of: $0.id) }
         do {
             // One call for a device's whole list; what the server refuses is left out by it.
@@ -243,6 +243,15 @@ public final class ViewerBlockStore {
         } catch {
             AUNLog.network.error("Blocks not read: \(String(describing: error), privacy: .public)")
         }
+    }
+
+    /// Another account's list leaves the device, and a guest's goes to the new account.
+    private func join(_ id: String) {
+        let guest = account == nil ? entries.map(\.id) : []
+        if account != nil { belong(to: nil) }
+        account = id
+        for key in guest where Self.target(of: key) != nil { pending[key] = true }
+        save()
     }
 
     /// Only what never was the account's stays: channels known by name alone.
@@ -417,7 +426,8 @@ public final class ViewerBlockStore {
 extension ViewerBlockStore {
     /// The list of whoever is signed in, once that is known.
     func follow(_ core: CoreBridge, _ session: ViewerSession) async {
-        guard session.phase != .loading else { return }
+        // An account that could not be read is no sign-out: its list and unsent changes stay.
+        guard session.phase != .loading, !session.isUnread else { return }
         await follow(core.viewerBlocks, account: session.isSignedIn ? session.account?.id : nil)
     }
 }
