@@ -364,7 +364,23 @@ public final class PlayerController {
         }
     }
 
+    #if os(macOS)
+        /// The last one that started, in whichever window it is.
+        private static weak var lastStarted: PlayerController?
+
+        /// One video is heard at a time: the one that starts pauses the one before.
+        private func pauseTheOther() {
+            guard !isPrivateMedia, Self.lastStarted !== self else { return }
+            Self.lastStarted?.pause()
+            Self.lastStarted = self
+        }
+    #endif
+
     private func handle(timeControl status: AVPlayer.TimeControlStatus) {
+        #if os(macOS)
+            // The news can be older than a pause.
+            if !isPlaying, status != .paused, player.timeControlStatus != .paused { pauseTheOther() }
+        #endif
         isPlaying = status != .paused
         if !isPlaying { savePosition() }
         #if os(iOS) || os(macOS)

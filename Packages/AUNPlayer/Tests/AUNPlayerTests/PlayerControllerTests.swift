@@ -64,6 +64,23 @@ private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
         #expect(sut.phase == .idle)
     }
 
+    #if os(macOS)
+        /// Two windows: the one that starts is heard, and going on with the other one turns it round.
+        @Test func theOneThatStartsPausesTheOther() async throws {
+            let (first, second) = (controller(), controller())
+            for sut in [first, second] {
+                sut.player.isMuted = true
+                sut.load(PlaybackItem(url: try localVideo(), title: "T"))
+                try await waitUntil { sut.isPlaying }
+            }
+            try await waitUntil { !first.isPlaying && second.isPlaying }
+            first.play()
+            try await waitUntil { first.isPlaying && !second.isPlaying }
+            first.stop()
+            second.stop()
+        }
+    #endif
+
     @Test func missingMediaFails() async throws {
         let sut = controller()
         sut.load(PlaybackItem(url: URL(fileURLWithPath: "/nonexistent.mp4"), title: "T"), autoplay: false)
