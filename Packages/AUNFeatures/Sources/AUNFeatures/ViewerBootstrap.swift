@@ -30,7 +30,7 @@ public enum ViewerBootstrap {
                 duplicateLibraryEnabled: !featuresOff.contains("duplicates"),
                 additionalViewerPlaylist: defaults.bool(forKey: "AUNFixtureAdditionalPlaylist"), auth: auth)
             if let auth { bridge.auth = auth }
-            if defaults.string(forKey: "AUNFixtureBlocks") == "late" { bridge.viewerBlocks = LateFixtureBlocks() }
+            if defaults.string(forKey: "AUNFixtureBlocks") == "late" { bridge.viewerBlocks = FixtureLateBlocks() }
             if defaults.bool(forKey: "AUNFixtureNotifications") { bridge.notifications = FixtureNotificationsService.viewer() }
             return bridge
         }

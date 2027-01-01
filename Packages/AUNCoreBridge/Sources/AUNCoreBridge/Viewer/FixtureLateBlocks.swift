@@ -1,7 +1,7 @@
 import Foundation
 
 /// `-AUNFixtureBlocks late`: an account's block list that answers only after a while, with the channel of the sample Shorts.
-public struct LateFixtureBlocks: ViewerBlocksServing {
+public struct FixtureLateBlocks: ViewerBlocksServing {
     public init() {}
 
     public func blocks() async throws -> [ViewerBlock] {

@@ -59,8 +59,10 @@ final class ViewerPlayerStateTests: XCTestCase {
         let comments = element(app, "viewer-short-comments")
         XCTAssertTrue(comments.waitForExistence(timeout: 15))
         comments.tap()
-        let field = element(app, "comment-field")
-        XCTAssertTrue(field.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(element(app, "comment-field").waitForExistence(timeout: 15), app.debugDescription)
+        // The box around it has the same name.
+        let box = app.textViews["comment-field"].firstMatch
+        let field = box.exists ? box : app.textFields["comment-field"].firstMatch
         field.tap()
         field.typeText("A useful lesson")
 
