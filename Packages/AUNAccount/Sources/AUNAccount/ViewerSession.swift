@@ -9,7 +9,11 @@ import Observation
 public final class ViewerSession {
     public enum Phase: Equatable, Sendable { case loading, signedOut, signedIn }
 
-    public private(set) var phase: Phase = .loading
+    private let phaseState = StoredFirst(Phase.loading)
+    public private(set) var phase: Phase {
+        get { phaseState.value }
+        set { phaseState.value = newValue }
+    }
     public private(set) var account: StudioAccount?
     public private(set) var isSigningIn = false
     public var isDeletingAccount = false
@@ -18,7 +22,11 @@ public final class ViewerSession {
     /// A message for the person, by L10n key.
     public var notice: String?
     /// Changes with every sign-in and sign-out, so screens read their signed-in state again.
-    public private(set) var generation = 0
+    public private(set) var generation: Int {
+        get { generationState.value }
+        set { generationState.value = newValue }
+    }
+    private let generationState = StoredFirst(0)
 
     public let services: ViewerAccountServices
     /// The bearer token for every viewer service (`CoreBridge.auth`).
