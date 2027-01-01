@@ -16,9 +16,13 @@ public final class AdminSession {
 
     let launchID = UUID()
 
-    public private(set) var phase: Phase = .loading {
-        didSet {
-            if phase != oldValue { LaunchClock.mark("session \(launchID) phase \(oldValue) -> \(phase)") }
+    private let phaseState = StoredFirst(Phase.loading)
+    public private(set) var phase: Phase {
+        get { phaseState.value }
+        set {
+            let oldValue = phaseState.value
+            phaseState.value = newValue
+            if newValue != oldValue { LaunchClock.mark("session \(launchID) phase \(oldValue) -> \(newValue)") }
         }
     }
     public private(set) var account: StudioAccount?

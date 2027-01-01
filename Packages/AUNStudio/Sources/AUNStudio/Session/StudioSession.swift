@@ -8,7 +8,7 @@ public final class StudioSession {
     public enum Phase: Equatable { case loading, signedOut, signedIn }
     public enum ChannelsState: Equatable { case idle, loading, loaded, failed }
 
-    public private(set) var phase: Phase = .loading
+    let phaseState = StoredFirst(Phase.loading)
     public internal(set) var accounts: [StudioAccount] = []
     public private(set) var account: StudioAccount? { didSet { if account?.id != oldValue?.id { onAccountChange?() } } }
     /// Every channel the account can work in, owned first.
