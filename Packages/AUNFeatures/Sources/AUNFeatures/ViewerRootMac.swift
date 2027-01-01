@@ -268,7 +268,6 @@
         }
 
         public static let watchWindowID = "watch"
-        public static let mainWindowID = "main"
     }
 
     /// One video window. Space plays or pauses, and arrow keys skip in the reading direction.
@@ -278,6 +277,8 @@
         @Environment(\.dismiss) private var dismiss
         @State private var actions: ViewerActions
         @State private var path: [ViewerDestination] = []
+        /// The Short that this window's video turned out to be, while no window with the menu is open.
+        @State private var short: ShortsQueue?
         @State private var shortSheets = ShortSheets()
         private let session: ViewerSession
         private let destination: ViewerDestination
@@ -338,11 +339,15 @@
         @ViewBuilder private var page: some View {
             switch destination {
             case .video(let id):
-                WatchView(
-                    videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL,
-                    siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads,
-                    auth: core.auth, openVideo: openVideo, openShort: { playInMainWindow(ShortsQueue($0)) })
-            case .short(let queue): Color.clear.fanousPage().onAppear { playInMainWindow(queue) }
+                if let short {
+                    player(short, back: { dismiss() })
+                } else {
+                    WatchView(
+                        videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL,
+                        siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads,
+                        auth: core.auth, openVideo: openVideo, openShort: { play(ShortsQueue($0)) })
+                }
+            case .short(let queue): player(queue, back: { dismiss() })
             case .channel(let id): ViewerChannelScreen(id: id, posts: false, core: core, openVideo: openVideo)
             case .channelPosts(let id): ViewerChannelScreen(id: id, posts: true, core: core, openVideo: openVideo)
             case .post(let id): ViewerPostScreen(id: id, actions: actions, openVideo: openVideo)
@@ -351,15 +356,12 @@
             }
         }
 
-        /// The window's video is a Short: it plays beside the menu, and this window has nothing left to show.
-        private func playInMainWindow(_ queue: ShortsQueue) {
+        /// The window's video is a Short: it plays beside the menu, and this window has nothing left to show. Without a window
+        /// that has the menu it plays here.
+        private func play(_ queue: ShortsQueue) {
+            guard let main = VideoWindows.main else { return short = queue }
             VideoWindows.shared.short = queue
-            // Asking for a window by this id always makes a new one.
-            if let main = VideoWindows.main {
-                main.makeKeyAndOrderFront(nil)
-            } else {
-                openWindow(id: ViewerRootView.mainWindowID)
-            }
+            main.makeKeyAndOrderFront(nil)
             dismiss()
         }
 
@@ -394,11 +396,12 @@
         /// A Short for the main window, the one with the menu.
         var short: ShortsQueue?
 
-        /// SwiftUI names a window after its group.
+        /// The window with the menu. SwiftUI names a window after its group; the main group has no id of its own:
+        /// with one, macOS remembers a closed menu for the next launch.
         static var main: NSWindow? {
             NSApp.windows.first {
-                ($0.isVisible || $0.isMiniaturized)
-                    && $0.identifier?.rawValue.hasPrefix(ViewerRootView.mainWindowID + "-") == true
+                guard $0.isVisible || $0.isMiniaturized, let name = $0.identifier?.rawValue else { return false }
+                return name.contains("AppWindow") && !name.hasPrefix(ViewerRootView.watchWindowID)
             }
         }
 
