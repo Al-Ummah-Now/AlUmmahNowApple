@@ -51,7 +51,7 @@ public enum FixtureCollaborations {
     static func credit(_ video: Video) -> Video {
         var video = video
         video.collaborators = listed(on: video.id)
-        video.madeForKids = isForKids && !video.collaborators.isEmpty
+        video.madeForKids = isForKids
         return video
     }
 
