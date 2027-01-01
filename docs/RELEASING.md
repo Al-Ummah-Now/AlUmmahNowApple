@@ -379,8 +379,8 @@ name and the matching `store/apple/<app>/metadata/*/name.txt` in a PR.
 Per production record, once (CI does not set these):
 - **TestFlight**: an internal group with the testers. External testers need Beta App Review of the first build.
 - **App Privacy**: enter the answers from [`store/apple/app-privacy.md`](../store/apple/app-privacy.md)
-  (viewer: five types linked to a signed-in account, plus Device ID not linked; Studio: six linked types, plus Device
-  ID on iOS).
+  (viewer: six types linked to a signed-in account, Device ID among them; on Apple TV only Device ID, not linked; Studio:
+  seven linked types). A change to that file needs the same change here, by hand, in every app record.
 - **App Information**: categories (Photo & Video; secondary Entertainment, Studio none), content rights, and the age
   rating questionnaire from [`store/apple/age-rating.md`](../store/apple/age-rating.md). Re-check the answers at every
   release; a new answer goes in that file first.

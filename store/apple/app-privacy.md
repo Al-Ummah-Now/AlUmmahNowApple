@@ -29,8 +29,10 @@ You**, used for **App Functionality** only, none for tracking (iPhone, iPad and 
 | Identifiers → **User ID** | Signed in, every viewer request carries the account's token; the account id keys its tokens in the Keychain | `ViewerAccount.swift`, `Packages/AUNCoreKit/Sources/AUNCoreKit/KeychainStorage.swift` |
 | Usage Data → **Product Interaction** | Signed in: the videos watched (watch history, unless the viewer pauses it), likes, subscriptions and notification bells are saved to the account, so the library and the site show them | `Packages/AUNCoreBridge/Sources/AUNCoreBridge/Viewer/Library.swift`, `Viewer/Engagement.swift`, `Packages/AUNFeatures/Sources/AUNFeatures/WatchView.swift` |
 | User Content → **Other User Content** | Signed in: comments and replies on videos and community posts, live chat messages, poll votes, playlists the viewer makes (title, privacy, videos) and reports with their optional details. Comments and chat messages are public and scanned for the community guidelines | `Viewer/Library.swift`, `Viewer/Comments.swift`, `Viewer/Community.swift`, `Viewer/LiveChatWriting.swift`, `Packages/AUNFeatures/Sources/AUNFeatures/Actions/ActionSheets.swift` |
+| Identifiers → **Device ID** | Signed in, with notifications allowed: the APNs device token, a random install id, language, platform and app version are saved for the account (`PUT /api/devices/:installId`) so notifications can reach the device; removed at sign-out. The live-viewer id below goes under this answer too: App Store Connect has one answer per data type, and the linked one counts | `AppPushController.swift`, `NotificationsAndEvents.swift`, `Apps/ViewerIOS/App.swift`, `Apps/ViewerMac/ViewerMacPush.swift` |
 
-**Data Not Linked to You**, used for **App Functionality** only, none for tracking:
+On **Apple TV** everything is **Data Not Linked to You**, used for **App Functionality** only, none for tracking. It has no
+sign-in and no notifications, so this is its only data type:
 
 | App Store Connect data type | Why | Source |
 |---|---|---|
@@ -43,7 +45,7 @@ Not collected:
 | Account, name, email, user ID (Apple TV) | None: Apple TV has no sign-in (`GuestAuthSession`) | `Packages/AUNCoreBridge/Sources/AUNCoreBridge/Services.swift` |
 | Watch history and usage while signed out | Not sent: a guest reads the catalog and subtitles with GETs without an account; history is saved only for a signed-in account (Product Interaction above) | `NativeCatalogService.swift`, `Packages/AUNPlayer/Sources/AUNPlayer/PlayerController.swift` |
 | Site theme | Read from the public admin-api endpoint; nothing sent | `SiteTheme.swift` |
-| App Attest / hardware device IDs | None: the viewer uses no App Attest, IDFV, or IDFA | `Packages/AUNFeatures/Sources/AUNFeatures/ViewerBootstrap.swift` |
+| App Attest, IDFV, IDFA | None in the viewer. Its only device IDs are the notification token and install id, and the live-viewer id | `Packages/AUNFeatures/Sources/AUNFeatures/ViewerBootstrap.swift` |
 | Crash and diagnostic data | Not sent: `AUNLog` writes to the device's own log only | `AppEnvironment.swift` |
 | Settings (language, theme) | Kept on the device | `Packages/AUNDesign/Sources/AUNDesign/AppSettings.swift` |
 | Where the last video stopped | Kept on the device, one entry, for coming back to it | `Packages/AUNPlayer/Sources/AUNPlayer/PlaybackPositionStore.swift` |
@@ -60,11 +62,11 @@ Not collected:
 | User Content → **Photos or Videos** | Videos the creator picks are uploaded to their channel; the camera picture is sent while they are live | `Studio/TUSTransfer.swift`, `AUNStudio/Upload/UploadView.swift`, `AUNStudioCapture/LiveCamera.swift`, `AUNStudio/Live/LiveBroadcaster.swift` |
 | User Content → **Audio Data** | The microphone’s sound is sent while the creator is live, from Go live until End stream | `AUNStudioCapture/LiveCamera.swift`, `AUNStudio/Live/LiveBroadcaster.swift` |
 | User Content → **Other User Content** | Titles, descriptions, tags, categories, playlists, schedules | `Studio/UploadModels.swift`, `Studio/ContentModels.swift` |
-| Identifiers → **Device ID** (iPhone and iPad only) | Only once videos admin turns Apple attestation on: an App Attest key id and assertions prove writes come from the genuine app (fraud prevention); the proof is bound to the signed-in account | `AUNCoreBridge/Attestation.swift`, `AUNCoreKit/StudioBootstrap.swift` |
+| Identifiers → **Device ID** | Signed in, with notifications allowed: the APNs device token, a random install id, language, platform and app version are saved for the account (`PUT /api/devices/:installId`) so notifications can reach the device; removed at sign-out. On iPhone and iPad also, once videos admin turns Apple attestation on: an App Attest key id and assertions prove writes come from the genuine app (fraud prevention); the proof is bound to the signed-in account | `AppPushController.swift`, `NotificationsAndEvents.swift`, `Apps/StudioIOS/App.swift`, `Apps/StudioMac/App.swift`, `AUNCoreBridge/Attestation.swift`, `AUNCoreKit/StudioBootstrap.swift` |
 
 Not collected: **Search History** (Studio's suggestions are answered in real time; api-videos `search.router.ts` stores no
 query: `CoreSearchService.swift`), **Usage Data** (Analytics reads the channel's own numbers; the app reports no usage:
 `Studio/AnalyticsModels.swift`), **Diagnostics** (device log only), **Location, Contacts, Health, Financial, Browsing
-History, Purchases** (never read). Studio for Mac has no App Attest, so no Device ID.
+History, Purchases** (never read). Studio for Mac has no App Attest; its Device ID is the notification token and install id.
 
 Paths without a folder are under `Packages/AUNCoreBridge/Sources/AUNCoreBridge/`.
