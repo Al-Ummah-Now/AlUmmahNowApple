@@ -7,14 +7,13 @@ import SwiftUI
 struct ShortButtons<Extra: View>: View {
     @Environment(\.l10n) private var l10n
     @Environment(ViewerActions.self) private var actions: ViewerActions?
-    @State private var comments = false
     @State private var blocking = false
     #if os(tvOS)
+        @State private var comments = false
         @State private var sharing = false
         @State private var reporting: ViewerReportRequest?
     #else
-        @State private var saving = false
-        @State private var reporting: ReportSubject?
+        @Environment(ShortSheets.self) private var sheets: ShortSheets?
     #endif
 
     let video: Video
@@ -26,6 +25,8 @@ struct ShortButtons<Extra: View>: View {
     let reactionReady: Bool
     /// On the picture itself: white in dark circles.
     let isOverVideo: Bool
+    /// In one row without the counts, on a phone on its side; a screen reader still says them.
+    let isRow: Bool
     let onReaction: (Bool, Int) -> Void
     let onBlock: () -> Void
     /// A sheet opened over the player, or closed.
@@ -36,46 +37,41 @@ struct ShortButtons<Extra: View>: View {
         #if os(tvOS)
             comments || blocking || sharing || reporting != nil
         #else
-            comments || blocking || saving || reporting != nil
+            blocking || sheets?.open != nil
         #endif
     }
 
     var body: some View {
-        ShortColumn(spacing: FanousScale.spacingMd) {
+        ShortColumn(spacing: FanousScale.spacingMd, isRow: isRow) {
             if let engagement {
                 ShortLikeButton(
                     id: video.id, engagement: engagement, liked: liked, count: likesCount ?? video.likesCount,
-                    ready: reactionReady, isOverVideo: isOverVideo, onReaction: onReaction)
+                    ready: reactionReady, isOverVideo: isOverVideo, hidesCount: isRow, onReaction: onReaction)
                 Button {
-                    comments = true
+                    #if os(tvOS)
+                        comments = true
+                    #else
+                        sheets?.open = .comments(video)
+                    #endif
                 } label: {
                     ShortButtonLabel(
                         icon: "text.bubble", title: l10n("viewer.short.comments"),
-                        value: DisplayFormat.compact(Double(video.commentsCount), l10n.language), isOverVideo: isOverVideo)
+                        value: DisplayFormat.compact(Double(video.commentsCount), l10n.language), isOverVideo: isOverVideo,
+                        hidesValue: isRow)
                 }
                 .shortColumnButton()
                 .accessibilityIdentifier("viewer-short-comments")
-                .sheet(isPresented: $comments) {
-                    #if os(tvOS)
-                        ShortCommentsView(video: video, service: engagement)
-                    #else
-                        if let actions { ShortCommentsSheet(video: video, actions: actions) }
-                    #endif
-                }
+                #if os(tvOS)
+                    .sheet(isPresented: $comments) { ShortCommentsView(video: video, service: engagement) }
+                #endif
             }
             if let url = shareURL { share(url) }
             extra()
             if !choices.isEmpty { more }
         }
-        .onChange(of: isCovering) { _, covers in onCover(covers) }
+        .onChange(of: isCovering, initial: true) { _, covers in onCover(covers) }
         #if os(iOS) || os(macOS)
             .buttonStyle(.plain)
-            .sheet(item: $reporting) { subject in
-                if let actions { ReportSheet(subject: subject, actions: actions) }
-            }
-            .sheet(isPresented: $saving) {
-                if let actions { SaveToPlaylistSheet(videoID: video.id, actions: actions) }
-            }
             .sheet(isPresented: $blocking) { blockSheet }
         #else
             .buttonStyle(.borderless)
@@ -103,7 +99,8 @@ struct ShortButtons<Extra: View>: View {
 
     private var blockSheet: some View {
         ViewerBlockConfirmSheet(
-            title: l10n("safety.block.channelTitle", channelName ?? ""), message: l10n("safety.block.channelMessage"),
+            title: l10n("safety.block.channelTitle", channelName ?? ""),
+            message: l10n(ViewerBlockStore.shared.text("safety.block.channelMessage")),
             onConfirm: onBlock)
     }
 
@@ -131,7 +128,7 @@ struct ShortButtons<Extra: View>: View {
                 case .save:
                     #if !os(tvOS)
                         Button {
-                            Task { if await actions?.ensureSignedIn() == true { saving = true } }
+                            Task { if await actions?.ensureSignedIn() == true { sheets?.open = .save(video.id) } }
                         } label: {
                             Label(l10n("viewer.actions.save"), systemImage: "text.badge.plus")
                         }
@@ -172,7 +169,7 @@ struct ShortButtons<Extra: View>: View {
         #else
             ReportMenuItems(
                 videoID: video.id, channelID: video.channelID, webBaseURL: environment.webBaseURL, actions: actions,
-                reporting: $reporting)
+                reporting: Binding(get: { nil }, set: { sheets?.open = $0.map { .report($0) } }))
         #endif
     }
 
@@ -239,6 +236,7 @@ private struct ShortLikeButton: View {
     let count: Int
     let ready: Bool
     let isOverVideo: Bool
+    let hidesCount: Bool
     let onReaction: (Bool, Int) -> Void
 
     var body: some View {
@@ -248,7 +246,7 @@ private struct ShortLikeButton: View {
             ShortButtonLabel(
                 icon: liked ? "hand.thumbsup.fill" : "hand.thumbsup",
                 title: l10n(liked ? "viewer.short.unlike" : "viewer.short.like"),
-                value: DisplayFormat.compact(Double(count), l10n.language), isOverVideo: isOverVideo)
+                value: DisplayFormat.compact(Double(count), l10n.language), isOverVideo: isOverVideo, hidesValue: hidesCount)
         }
         .shortColumnButton()
         .disabled(!ready || busy)
@@ -283,17 +281,20 @@ struct ShortButtonLabel: View {
     let title: String
     var value: String?
     let isOverVideo: Bool
+    var hidesValue = false
+    /// The round button's size.
+    static let overVideo: CGFloat = 48
 
     var body: some View {
         VStack(spacing: 4) {
             if isOverVideo {
                 Image(systemName: icon).font(.system(size: 20, weight: .semibold))
-                    .frame(width: 48, height: 48)
+                    .frame(width: Self.overVideo, height: Self.overVideo)
                     .background(Circle().fill(.black.opacity(0.45)))
             } else {
                 Image(systemName: icon).font(.title2).frame(minHeight: 28)
             }
-            if let value { Text(value).font(.caption.monospacedDigit()).lineLimit(1).fixedSize() }
+            if let value, !hidesValue { Text(value).font(.caption.monospacedDigit()).lineLimit(1).fixedSize() }
         }
         .foregroundStyle(isOverVideo ? AnyShapeStyle(.white) : AnyShapeStyle(Fanous.textPrimary))
         .frame(minWidth: 44, minHeight: 44)

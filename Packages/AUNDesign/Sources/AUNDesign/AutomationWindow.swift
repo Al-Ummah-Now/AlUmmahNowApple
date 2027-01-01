@@ -77,6 +77,35 @@ public enum AutomationWindow {
     }
 }
 
+#if os(iOS)
+    import SwiftUI
+
+    /// UI automation (`-AUNNarrowUpright YES`): an iPad window is narrow while it is upright, as one made smaller is. A test
+    /// turns the device, as it cannot drag a window's edge.
+    public struct AutomationNarrow: ViewModifier {
+        private static let isOn = UserDefaults.standard.bool(forKey: "AUNNarrowUpright")
+
+        public init() {}
+
+        public func body(content: Content) -> some View {
+            if Self.isOn {
+                content.onGeometryChange(for: Bool.self) {
+                    $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing
+                        < $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom
+                } action: { isUpright in
+                    for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                        for window in scene.windows {
+                            window.traitOverrides.horizontalSizeClass = isUpright ? .compact : .regular
+                        }
+                    }
+                }
+            } else {
+                content
+            }
+        }
+    }
+#endif
+
 /// UI automation (`-AUNHideScrollIndicators YES`, set by every screenshot run): scroll views draw no indicators. A
 /// landing scroll (`-AUNScrollTo`) shows the overlay scroller, and a frame could catch it mid-fade.
 public enum AutomationScrollIndicators {

@@ -17,8 +17,19 @@ public struct ShortsQueue: Hashable, Codable, Sendable {
         case newest
         /// A playlist: when it ends, the Shorts after the opened one.
         case list
-        /// A channel's Shorts: first the rest of them from `next` on, then all Shorts from the newest.
-        case channel(id: String, next: String?)
+        /// A channel's Shorts: first the rest of them, then all Shorts from the newest.
+        case channel(id: String, rest: ChannelRest)
+    }
+
+    /// The channel's Shorts after the entries.
+    public enum ChannelRest: Hashable, Codable, Sendable {
+        /// The entries are only some of them: the channel's list is read from its start, without the ones already here.
+        case unread
+        case from(String)
+        case none
+
+        /// After a page of the channel's list that names `next`.
+        init(after next: String?) { self = next.flatMap { $0.isEmpty ? nil : .from($0) } ?? .none }
     }
 
     public let entries: [Entry]

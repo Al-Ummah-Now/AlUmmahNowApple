@@ -1,4 +1,5 @@
 import AUNCoreBridge
+import AUNPlayer
 import Foundation
 import Testing
 
@@ -246,23 +247,92 @@ private struct BlockedStretch: ShortsServing {
 }
 
 @MainActor @Suite struct ShortsStayInTheirListTests {
-    /// Next pressed before the channel answered, and again after it failed: never out of the channel.
+    private func page(_ ids: [String], cursor: String? = nil) throws -> ViewerChannelPage {
+        let items = ids.map { #"{"id":"\#($0)","isShort":true}"# }.joined(separator: ",")
+        let next = cursor.map { #","cursor":"\#($0)""# } ?? ""
+        return try JSONDecoder().decode(ViewerChannelPage.self, from: Data(#"{"data":[\#(items)]\#(next)}"#.utf8))
+    }
+
+    private func feed(_ service: HeldChannel, _ rest: ShortsQueue.ChannelRest) throws -> ShortsFeedModel {
+        let queue = try #require(ShortsQueue([short("a")], openedID: "a", source: .channel(id: "c", rest: rest)))
+        return ShortsFeedModel(service: service, queue: queue, isShown: { _ in true })
+    }
+
+    /// Next pressed before the channel answered: not out of the channel.
     @Test func nextWaitsForTheListItIsIn() async throws {
         let service = HeldChannel()
-        let queue = try #require(ShortsQueue([short("a")], openedID: "a", source: .channel(id: "c", next: "n")))
-        let feed = ShortsFeedModel(service: service, queue: queue, isShown: { _ in true })
+        let feed = try feed(service, .from("n"))
         feed.read()
         feed.next()
         #expect(feed.current?.id == "a")
-        await service.answer(.failure(CoreError.http(status: 500)))
-        #expect(feed.current?.id == "a")
-        feed.next()
-        let page = try JSONDecoder().decode(ViewerChannelPage.self, from: Data(#"{"data":[{"id":"b","isShort":true}]}"#.utf8))
-        await service.answer(.success(page))
+        await service.answer(.success(try page(["b"])))
         #expect(feed.current?.id == "b")
-        #expect(service.asked == ["channel n", "channel n", "public"])
+        #expect(service.asked == ["channel n", "public"])
         feed.next()
         #expect(feed.current?.id == "public")
+    }
+
+    /// A channel's Home tab and its sections show only some of its Shorts: the whole list is read, without those again.
+    @Test func aFewOfAChannelsShortsGoOnThroughAllOfThem() async throws {
+        let service = HeldChannel()
+        let feed = try feed(service, .unread)
+        feed.read()
+        await service.answer(.success(try page(["z", "a", "b"], cursor: "2")))
+        await service.answer(.success(try page(["c"])))
+        #expect(service.asked == ["channel -", "channel 2"])
+        #expect(feed.videos.map(\.id) == ["a", "z", "b", "c"])
+    }
+
+    /// A channel's list that cannot be read: on with all Shorts, as on the website, and never asked again.
+    @Test func anUnreadableChannelGivesWayToAllShorts() async throws {
+        let service = HeldChannel()
+        let feed = try feed(service, .from("n"))
+        feed.next()
+        await service.answer(.failure(CoreError.http(status: 500)))
+        #expect(feed.current?.id == "public")
+        #expect(!feed.failed)
+        #expect(service.asked == ["channel n", "public"])
+    }
+}
+
+/// One player goes on with what another one showed, as the window changes its layout.
+@MainActor @Suite struct ShortsStageTests {
+    private let catalog = FixtureCatalogService()
+
+    private func playing(_ stage: ShortsStage, in player: UUID) throws -> WatchViewModel {
+        stage.appear(player)
+        let model = try #require(stage.start("s1", catalog: catalog))
+        model.player.load(PlaybackItem(url: URL(string: "https://fixtures.invalid/a.m3u8")!, title: "S"), autoplay: false)
+        return model
+    }
+
+    @Test func aMovedShortGoesOnInTheNextPlayer() throws {
+        for nextIsFirst in [true, false] {
+            let stage = ShortsStage(service: catalog, queue: ShortsQueue(id: "s1"))
+            let (old, new) = (UUID(), UUID())
+            let model = try playing(stage, in: old)
+            stage.move()
+            if nextIsFirst { stage.appear(new) }
+            #expect(!stage.disappear(old))
+            if !nextIsFirst { stage.appear(new) }
+            #expect(stage.playing === model)
+            #expect(model.player.item != nil)
+            #expect(stage.start("s1", catalog: catalog) == nil, "it is not read again")
+            #expect(stage.disappear(new))
+            #expect(model.player.item == nil)
+        }
+    }
+
+    @Test func aClosedPlayerStopsAndOpensAgainFromTheStart() throws {
+        let stage = ShortsStage(service: catalog, queue: ShortsQueue(id: "s1"))
+        let player = UUID()
+        let model = try playing(stage, in: player)
+        #expect(stage.disappear(player))
+        #expect(model.player.item == nil)
+        // Nothing was on screen: this move hands nothing over.
+        stage.move()
+        stage.appear(player)
+        #expect(try #require(stage.start("s1", catalog: catalog)) !== model)
     }
 }
 

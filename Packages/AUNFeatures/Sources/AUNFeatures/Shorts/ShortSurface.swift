@@ -31,6 +31,8 @@ struct OnBlack: ViewModifier {
 }
 
 extension EnvironmentValues {
+    /// Whether the app shows its bar at the bottom; nil where nobody says.
+    @Entry var hasPhoneBar: Bool?
     /// The app's theme, where a part of a page has another one.
     @Entry var sheetTheme: FanousTheme?
 }
@@ -38,6 +40,9 @@ extension EnvironmentValues {
 /// The moving picture, whole on black, and a play mark while it is paused.
 struct ShortSurface: View {
     let playing: WatchViewModel
+    #if os(iOS)
+        let window: PictureWindow
+    #endif
 
     var body: some View {
         if playing.shortOnScreen != nil, !playing.isHeldBack {
@@ -45,8 +50,11 @@ struct ShortSurface: View {
                 #if os(macOS)
                     PlayerSurface(controller: playing.player)
                 #else
-                    PlayerSurface(controller: playing.player).picture()
-                        .accessibilityHidden(true)
+                    #if os(iOS)
+                        FilmPicture(controller: playing.player, window: window).accessibilityHidden(true)
+                    #else
+                        PlayerSurface(controller: playing.player).picture().accessibilityHidden(true)
+                    #endif
                     if playing.player.phase == .ready, !playing.player.isPlaying {
                         Image(systemName: "play.fill")
                             .font(.system(size: 34, weight: .semibold))
@@ -117,7 +125,6 @@ struct ShortSurface: View {
                 .accessibilityIdentifier("viewer-short-player")
                 if hasNext { line(.below) }
             }
-            .onPlayPauseCommand { player?.toggleShort() }
             .onChange(of: focus) { from, now in
                 guard now == .above || now == .below else { return }
                 // From anywhere else the line only leads to the video.

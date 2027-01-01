@@ -19,6 +19,20 @@
         @State private var shortsVisit = 0
         private let core: CoreBridge
 
+        /// An account that could not be read is no sign-out: its blocks stay, and it is read again when the app comes back.
+        private func readAccount() async {
+            do {
+                let id = try await core.auth.currentUserID()
+                session = ViewerSubscriptionSession(viewerID: id)
+                await ViewerBlockStore.shared.follow(core.viewerBlocks, account: id)
+            } catch {
+                if Task.isCancelled { return }
+                AUNLog.network.error("The viewer could not be read: \(String(describing: error), privacy: .public)")
+                session = ViewerSubscriptionSession(viewerID: nil)
+            }
+            await ViewerOwnershipStore.shared.load(core: core, userID: session.viewerID)
+        }
+
         private func select(_ id: String) {
             if id == ViewerSection.shorts.id { shortsVisit += 1 }
             tab = id
@@ -87,20 +101,43 @@
                     }
                 }
             }
+            .overlay(alignment: .bottom) { TVBlockNotice() }
             .environment(\.viewerSubscriptionSession, session)
             .environment(\.openViewerDestination, OpenViewerDestination { path.append($0) })
             .environment(\.channelLive, core.live)
             .environment(\.viewerSubscriptions, .init(core))
             .task { await core.telemetry.flush() }
-            .task {
-                session = ViewerSubscriptionSession(viewerID: try? await core.auth.currentUserID())
-                await ViewerBlockStore.shared.follow(session.viewerID == nil ? nil : core.viewerBlocks, account: session.viewerID)
-                await ViewerOwnershipStore.shared.load(core: core, userID: session.viewerID)
+            .task(id: scenePhase == .active) {
+                if session.viewerID == nil { await readAccount() }
             }
             .task { features = (try? await core.events.viewerFeatures()) ?? .none }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { core.telemetry.persist() }
                 if phase == .active { Task { await core.telemetry.flush() } }
+            }
+        }
+    }
+
+    /// Why a block was not kept, for a few seconds: a remote has nothing to dismiss it with.
+    private struct TVBlockNotice: View {
+        @Environment(\.l10n) private var l10n
+
+        var body: some View {
+            ZStack {
+                if let notice = ViewerBlockStore.shared.notice {
+                    Text(l10n(notice)).font(.body).foregroundStyle(Fanous.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .padding(32)
+                        .fanousMaterial(.raised) { .rounded($0.md) }
+                        .frame(maxWidth: 1_100)
+                        .padding(40)
+                        .accessibilityIdentifier("action-notice")
+                        .task(id: notice) {
+                            AccessibilityNotification.Announcement(l10n(notice)).post()
+                            try? await Task.sleep(for: .seconds(8))
+                            if !Task.isCancelled { ViewerBlockStore.shared.notice = nil }
+                        }
+                }
             }
         }
     }

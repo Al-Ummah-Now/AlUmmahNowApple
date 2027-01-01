@@ -464,7 +464,7 @@ extension ViewerCollectionView {
         if shelf == .playlists {
             nested(shelfEntries, playlist: true)
         } else if shelf == .shorts {
-            shortCards(shelfEntries, source: .channel(id: id, next: shelfCursor))
+            shortCards(shelfEntries, source: .channel(id: id, rest: .init(after: shelfCursor)))
         } else if !shelfEntries.isEmpty {
             videoButtons(shelfEntries)
         }
@@ -531,7 +531,7 @@ extension ViewerCollectionView {
         if !entries.isEmpty {
             ShortsGrid(
                 videos: ViewerBlockStore.shared.filterVideos(entries.map(\.video)),
-                source: source ?? .channel(id: id, next: nil))
+                source: source ?? .channel(id: id, rest: .unread))
         }
     }
 
@@ -545,7 +545,7 @@ extension ViewerCollectionView {
                     ViewerPosterButton(video: entry.video) {
                         openVideo(entry.id)
                     } openShort: { video in
-                        open(video, in: entries, source: source ?? .channel(id: id, next: nil))
+                        open(video, in: entries, source: source ?? .channel(id: id, rest: .unread))
                     }
                 }
             }
