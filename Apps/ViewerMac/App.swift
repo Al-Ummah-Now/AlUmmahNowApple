@@ -43,7 +43,7 @@ struct ViewerMacApp: App {
     }
 
     var body: some Scene {
-        WindowGroup(id: ViewerRootView.mainWindowID) {
+        WindowGroup {
             ViewerRootView(core: core, session: session)
                 .background {
                     AutomationWindow.reviewPlacement(height: AutomationWindow.height(700), rightToLeft: settings.language.isRTL)
