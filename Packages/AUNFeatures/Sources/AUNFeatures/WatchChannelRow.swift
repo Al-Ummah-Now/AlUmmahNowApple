@@ -86,11 +86,11 @@
                 HStack(spacing: FanousScale.spacingMd) {
                     identity(name).fixedSize(horizontal: true, vertical: false)
                     Spacer(minLength: FanousScale.spacingSm)
-                    trailing
+                    if !video.madeForKids { trailing }
                 }
                 VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
                     identity(name)
-                    trailing
+                    if !video.madeForKids { trailing }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -102,15 +102,18 @@
             }
         }
 
+        /// On a video made for kids the logo and the name are no links.
+        private var linkedID: String? { video.madeForKids ? nil : channelID }
+
         /// The logo, and the name over the subscriber count: each opens the channel's page.
         private func identity(_ name: String) -> some View {
             HStack(spacing: FanousScale.spacingMd) {
-                ChannelLink(channelID: channelID, name: name, collections: collections, openVideo: openVideo) {
+                ChannelLink(channelID: linkedID, name: name, collections: collections, openVideo: openVideo) {
                     ChannelAvatar(url: video.channelAvatarURL ?? profile?.avatarUrl, name: name)
                 }
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    ChannelLink(channelID: channelID, name: name, collections: collections, openVideo: openVideo) {
+                    ChannelLink(channelID: linkedID, name: name, collections: collections, openVideo: openVideo) {
                         Text(name)
                             .fanousFont(.label)
                             .fontWeight(.semibold)

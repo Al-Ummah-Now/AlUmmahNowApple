@@ -2,7 +2,8 @@ import AUNCoreBridge
 import AUNDesign
 import SwiftUI
 
-/// The channel of the Short on screen, or its several channels, for each place of the tall player.
+/// The channel of the Short on screen, or its several channels, for each place of the tall player. On a Short made for kids
+/// the names are text, without a link or Subscribe.
 struct ShortChannel: View {
     @Environment(\.l10n) private var l10n
     enum Place { case overVideo, line, buttons }
@@ -22,7 +23,9 @@ struct ShortChannel: View {
             #if os(tvOS)
                 line
             #else
-                if video.credits(l10n.language).isEmpty, let id = video.channelID, let service, profile != nil {
+                if video.credits(l10n.language).isEmpty, !video.madeForKids, let id = video.channelID, let service,
+                    profile != nil
+                {
                     name(id: id, service).foregroundStyle(Fanous.textSecondary)
                 } else {
                     line
@@ -35,7 +38,7 @@ struct ShortChannel: View {
     #if !os(tvOS)
         /// The channel's name, which opens its page, with Subscribe: in one line where both fit.
         @ViewBuilder private var overVideo: some View {
-            if !video.credits(l10n.language).isEmpty {
+            if !video.credits(l10n.language).isEmpty || video.madeForKids {
                 line
             } else if let id = video.channelID, let service, let profile {
                 let name = name(id: id, service)
@@ -79,7 +82,7 @@ struct ShortChannel: View {
             #if os(tvOS)
                 line
             #endif
-        } else if let id = video.channelID, let service, let profile {
+        } else if !video.madeForKids, let id = video.channelID, let service, let profile {
             #if os(tvOS)
                 NavigationLink {
                     page(id: id, service)
