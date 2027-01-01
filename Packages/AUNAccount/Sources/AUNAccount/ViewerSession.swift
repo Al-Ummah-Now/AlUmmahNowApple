@@ -122,6 +122,7 @@ public final class ViewerSession {
             }
             account = signedIn
             await refreshChannels()
+            isUnread = false
             phase = .signedIn
             generation += 1
             await profileGate.check(account: signedIn)
@@ -155,6 +156,7 @@ public final class ViewerSession {
         profilePhotoURL = nil
         channels = []
         account = nil
+        isUnread = false
         phase = .signedOut
         generation += 1
     }
@@ -274,6 +276,8 @@ extension ViewerSession: AccountDeletionHost {
             }
             account = signedIn
             await refreshChannels()
+            isUnread = false
+            phase = .signedIn
             generation += 1
             await profileGate.check(account: signedIn)
             return .other(restored: false)
