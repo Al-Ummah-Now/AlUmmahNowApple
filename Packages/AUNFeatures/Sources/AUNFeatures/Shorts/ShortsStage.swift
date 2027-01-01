@@ -10,6 +10,8 @@ final class ShortsStage {
     let feed: ShortsFeedModel
     /// What plays: made anew for each Short.
     var playing: WatchViewModel?
+    /// The likes of each Short as the viewer's own like changed them.
+    var reactionCounts: [String: Int] = [:]
     /// The player that shows it; only that one may end it.
     @ObservationIgnored private var holder: UUID?
     @ObservationIgnored private var isMoving = false
@@ -45,6 +47,9 @@ final class ShortsStage {
         playing = model
         return model
     }
+
+    /// What may be read and played again: nothing while no player shows it.
+    var again: WatchViewModel? { holder == nil ? nil : playing }
 
     func end() {
         playing?.player.stop()

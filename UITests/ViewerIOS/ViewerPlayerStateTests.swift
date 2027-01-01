@@ -76,11 +76,13 @@ final class ViewerPlayerStateTests: XCTestCase {
         XCTAssertEqual(title.label, second)
     }
 
-    /// A Short over Home beside the menu becomes the bar's Shorts, and Back still leads Home.
+    /// A Short over Home beside the menu becomes the bar's Shorts with its likes, and Back still leads Home.
     @MainActor func testAShortBesideTheMenuGoesOnAboveTheBar() throws {
         try XCTSkipIf(isPhone, "A phone keeps its bar")
         XCUIDevice.shared.orientation = .landscapeLeft
-        let app = launch(["-AUNNarrowUpright", "YES", "-AUNFixtureShorts", "12", "-AUNOpenShort", "fixture-4"])
+        let app = launch([
+            "-AUNNarrowUpright", "YES", "-AUNFixtureSignedIn", "YES", "-AUNFixtureShorts", "12", "-AUNOpenShort", "fixture-4",
+        ])
         let title = element(app, "viewer-short-title")
         XCTAssertTrue(title.waitForExistence(timeout: 30), app.debugDescription)
         XCTAssertFalse(app.tabBars.buttons["Shorts"].exists)
@@ -88,10 +90,17 @@ final class ViewerPlayerStateTests: XCTestCase {
         element(app, "viewer-short-player").swipeUp()
         expect(title, "label != %@", first)
         let second = title.label
+        let like = element(app, "viewer-short-like")
+        expect(like, "value != %@", "")
+        let before = like.value as? String ?? ""
+        like.tap()
+        expect(like, "value != %@", before)
+        let liked = like.value as? String ?? ""
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.tabBars.buttons["Shorts"].waitForExistence(timeout: 20), app.debugDescription)
         XCTAssertTrue(app.tabBars.buttons["Shorts"].isSelected)
         XCTAssertEqual(title.label, second)
+        XCTAssertEqual(like.value as? String, liked)
         element(app, "viewer-short-back").tap()
         XCTAssertTrue(app.navigationBars["Home"].waitForExistence(timeout: 15))
     }
