@@ -18,14 +18,19 @@
         @State private var showNotifications = false
         @State private var showEvents = false
         @Environment(\.horizontalSizeClass) private var sizeClass
+        @Environment(\.fanous) private var theme
+        /// The layout on screen, a step behind `sizeClass`: what is open is handed over first.
+        @State private var isWide: Bool?
         @State private var section = ViewerBootstrap.reviewDestination
         /// One more each time Shorts is pressed.
         @State private var shortsVisit = 0
         /// The Short opened in the phone's Shorts tab, and the page Back returns to. Without them the tab was pressed.
         @State private var shortsQueue: ShortsQueue?
         @State private var origin: Origin?
-        /// How deep the Short on screen is in the path, where it opened over another section.
-        @State private var shortDepth: Int?
+        /// What plays in the Shorts section, and in each Short opened over a page.
+        @State private var shortsStage: ShortsStage?
+        @State private var openShorts: [OpenShort] = []
+        @State private var shortSheets = ShortSheets()
         @State private var actions: ViewerActions
         private let core: CoreBridge
         private let session: ViewerSession
@@ -37,11 +42,19 @@
             var path: NavigationPath
         }
 
+        /// A Short over a page, and how deep it is in the path.
+        private struct OpenShort {
+            let depth: Int
+            let queue: ShortsQueue
+            let stage: ShortsStage?
+        }
+
         /// `initial` opens a page at launch (`-AUNOpenVideo <id>`, `-AUNOpenLive <id>`), for UI automation.
         public init(core: CoreBridge, session: ViewerSession, initial: ViewerDestination? = .launch()) {
             self.core = core
             self.session = session
             _actions = State(initialValue: ViewerActions(core: core, session: session))
+            _shortsStage = State(initialValue: Self.stage(core, queue: nil))
             if case .short(let queue) = initial {
                 initialShort = queue
             } else {
@@ -54,8 +67,9 @@
         private static var corner: CGFloat { UIDevice.current.userInterfaceIdiom == .pad ? 12 : 0 }
 
         public var body: some View {
-            Group {
-                if sizeClass == .regular {
+            // Not a group: what stands around it, as an open sheet, stays when the layout changes.
+            ZStack {
+                if !hasPhoneBar {
                     NavigationSplitView {
                         List(selection: menuChoice) {
                             ForEach(sections, id: \.id) { item in
@@ -75,6 +89,7 @@
                     TabView(selection: Binding(get: { section }, set: { select($0) })) {
                         ForEach(sections, id: \.id) { item in
                             sectionStack(item.id)
+                                .tint(Fanous.link)
                                 .tabItem {
                                     Label {
                                         Text(l10n(item.key))
@@ -85,8 +100,12 @@
                                 .tag(item.id)
                         }
                     }
+                    // The chosen section's name, which is on black while a Short plays.
+                    .tint(barColor)
                 }
             }
+            .environment(\.hasPhoneBar, hasPhoneBar)
+            .shortSheets(shortSheets, actions: actions)
             .environment(\.viewerSubscriptionSession, .init(session) { showingAccount = true })
             .environment(actions)
             .environment(\.openViewerDestination, OpenViewerDestination { open($0) })
@@ -156,9 +175,9 @@
                 if let origin, personal.contains(origin.section) { self.origin?.path = NavigationPath() }
             }
             .onChange(of: path.count) { _, count in
-                if let shortDepth, count < shortDepth { self.shortDepth = nil }
+                openShorts.removeAll { $0.depth > count }
             }
-            .onChange(of: sizeClass, initial: true) { fitSections() }
+            .onChange(of: sizeClass, initial: true) { adapt() }
             .onOpenURL { url in
                 if let destination = ViewerLinks.destination(for: url) { show(destination) }
             }
@@ -176,6 +195,7 @@
         /// From outside the app: over whatever is open.
         private func show(_ destination: ViewerDestination) {
             (showNotifications, showEvents, showingAccount, showingBlocked) = (false, false, false, false)
+            shortSheets.open = nil
             if case .short(let queue) = destination { return openShort(queue) }
             path = NavigationPath([destination])
         }
@@ -188,16 +208,45 @@
         /// On a phone the player is the Shorts tab, with the way back to the page it was opened from. With a side menu, and
         /// from a page inside Shorts, it opens over that page.
         private func openShort(_ queue: ShortsQueue) {
+            let stage = Self.stage(core, queue: queue)
             if hasPhoneBar, section != ViewerSection.shorts.id {
-                origin = Origin(section: section, path: path)
-                shortsQueue = queue
-                shortsVisit += 1
-                path = NavigationPath()
-                section = ViewerSection.shorts.id
+                playInBar(queue, stage)
             } else {
+                openShorts.append(OpenShort(depth: path.count + 1, queue: queue, stage: stage))
                 path.append(ViewerDestination.short(queue))
-                if section != ViewerSection.shorts.id { shortDepth = path.count }
             }
+        }
+
+        private func playInBar(_ queue: ShortsQueue, _ stage: ShortsStage?) {
+            origin = Origin(section: section, path: path)
+            (shortsQueue, shortsStage) = (queue, stage)
+            shortsVisit += 1
+            path = NavigationPath()
+            section = ViewerSection.shorts.id
+        }
+
+        private static func stage(_ core: CoreBridge, queue: ShortsQueue?) -> ShortsStage? {
+            (core.catalog as? any ShortsServing).map { ShortsStage(service: $0, queue: queue) }
+        }
+
+        /// The window has become wide or narrow: what is open goes on in the other layout.
+        private func adapt() {
+            let wide = Self.isWide(sizeClass)
+            guard wide != isWide else { return }
+            if isWide != nil { ([shortsStage] + openShorts.map(\.stage)).forEach { $0?.move() } }
+            isWide = wide
+            let short = openShorts.last { $0.depth == path.count }
+            guard !wide, let short, section != ViewerSection.shorts.id else { return fitSections() }
+            // On a phone the Short over a page is the Shorts section, with the way back to that page.
+            path.removeLast()
+            openShorts.removeLast()
+            fitSections()
+            playInBar(short.queue, short.stage)
+        }
+
+        /// A phone on its side is as wide as some of these, and keeps its bar.
+        private static func isWide(_ sizeClass: UserInterfaceSizeClass?) -> Bool {
+            sizeClass == .regular && UIDevice.current.userInterfaceIdiom != .phone
         }
 
         /// From the player back to the page the Short was opened from, as it was.
@@ -205,6 +254,7 @@
             guard let origin else { return }
             (section, path) = (origin.section, origin.path)
             self.origin = nil
+            fitSections()
         }
 
         private func open(notification action: String, screen: (ViewerDestination) -> Void) {
@@ -218,7 +268,7 @@
         }
 
         /// The phone's bar; a window with room has the side menu instead.
-        private var hasPhoneBar: Bool { sizeClass != .regular }
+        private var hasPhoneBar: Bool { !(isWide ?? Self.isWide(sizeClass)) }
 
         private var sections: [ViewerSection] { hasPhoneBar ? ViewerSection.phoneBar : ViewerSection.menu }
 
@@ -227,9 +277,10 @@
             if id == ViewerSection.shorts.id {
                 shortsVisit += 1
                 shortsQueue = nil
+                shortsStage = Self.stage(core, queue: nil)
             }
-            if id != section || id == ViewerSection.shorts.id || shortDepth != nil { path = NavigationPath() }
-            (origin, shortDepth) = (nil, nil)
+            if id != section || id == ViewerSection.shorts.id || !openShorts.isEmpty { path = NavigationPath() }
+            (origin, openShorts) = (nil, [])
             section = id
         }
 
@@ -244,7 +295,14 @@
         }
 
         /// The section the side menu marks: Shorts while a Short is on screen, wherever it was opened.
-        private var marked: String { shortDepth == path.count ? ViewerSection.shorts.id : section }
+        private var marked: String { hasShortOnTop ? ViewerSection.shorts.id : section }
+
+        private var hasShortOnTop: Bool { openShorts.contains { $0.depth == path.count } }
+
+        private var barColor: Color {
+            let isPlaying = hasShortOnTop || (section == ViewerSection.shorts.id && path.isEmpty)
+            return Color((isPlaying ? FanousTheme(theme.id, dark: true) : theme).colors.link)
+        }
 
         /// Moves the open page to where this layout has it.
         private func fitSections() {
@@ -291,7 +349,11 @@
                 if section == id { path = $0 }
             }
         }
+    }
 
+    // MARK: Its pages
+
+    extension ViewerRootView {
         @ToolbarContentBuilder private var headerButtons: some ToolbarContent {
             if hasPhoneBar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -335,7 +397,7 @@
                     switch id {
                     case "search": search
                     case "explore": explore
-                    case "shorts": shorts(shortsQueue, back: wayBack).id(shortsVisit)
+                    case "shorts": shorts(shortsQueue, stage: shortsStage, back: wayBack).id(shortsVisit)
                     case "subscriptions": account(.subscriptions) { subscriptions }
                     case "you":
                         account(.you) {
@@ -389,11 +451,11 @@
             }
         }
 
-        @ViewBuilder private func shorts(_ queue: ShortsQueue?, back: (() -> Void)? = nil) -> some View {
+        @ViewBuilder private func shorts(_ queue: ShortsQueue?, stage: ShortsStage?, back: (() -> Void)? = nil) -> some View {
             if let service = core.catalog as? any ShortsServing {
                 ViewerShortsView(
                     service: service, catalog: core.catalog, environment: core.environment, queue: queue,
-                    back: back, search: hasPhoneBar ? { path.append(ViewerDestination.search) } : nil,
+                    stage: stage, back: back, search: hasPhoneBar ? { path.append(ViewerDestination.search) } : nil,
                     openVideo: { path.append(ViewerDestination.video($0)) })
             }
         }
@@ -437,7 +499,7 @@
             case .channelPosts(let id):
                 ViewerChannelScreen(id: id, posts: true, core: core) { path.append(ViewerDestination.video($0)) }
             case .post(let id): ViewerPostScreen(id: id, actions: actions) { path.append(ViewerDestination.video($0)) }
-            case .short(let queue): shorts(queue)
+            case .short(let queue): shorts(queue, stage: openShorts.last { $0.queue == queue }?.stage)
             case .explore: explore
             case .search: search
             case .subscriptions: account(.subscriptions) { subscriptions }

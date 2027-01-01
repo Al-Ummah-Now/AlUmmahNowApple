@@ -26,6 +26,7 @@
         @State private var shortDepth: Int?
         /// One more each time Shorts is pressed.
         @State private var shortsVisit = 0
+        @State private var shortSheets = ShortSheets()
         private let core: CoreBridge
         private let session: ViewerSession
 
@@ -102,10 +103,14 @@
                     .fanousHeaderBar()
             }
             .environment(\.viewerSubscriptionSession, .init(session) { showingAccount = true })
+            .shortSheets(shortSheets, actions: actions)
             .environment(actions)
             .environment(\.openViewerDestination, OpenViewerDestination { open($0) })
             .environment(\.channelLive, core.live)
             .environment(\.viewerSubscriptions, .init(core))
+            .onChange(of: VideoWindows.shared.short, initial: true) {
+                if let queue = VideoWindows.shared.takeShort() { open(.short(queue)) }
+            }
             .sheet(isPresented: $showingBlocked) {
                 BlockedListSheet(store: .shared)
             }
@@ -263,6 +268,7 @@
         }
 
         public static let watchWindowID = "watch"
+        public static let mainWindowID = "main"
     }
 
     /// One video window. Space plays or pauses, and arrow keys skip in the reading direction.
@@ -272,8 +278,7 @@
         @Environment(\.dismiss) private var dismiss
         @State private var actions: ViewerActions
         @State private var path: [ViewerDestination] = []
-        /// The Short that this window's video turned out to be.
-        @State private var short: ShortsQueue?
+        @State private var shortSheets = ShortSheets()
         private let session: ViewerSession
         private let destination: ViewerDestination
         private let core: CoreBridge
@@ -299,8 +304,15 @@
                     }
                 }
             }
+            .shortSheets(shortSheets, actions: actions)
             .environment(actions)
             .environment(\.viewerSubscriptionSession, .init(session))
+            .onAppear {
+                switch destination {
+                case .video, .live: VideoWindows.shared.opened += 1
+                default: break
+                }
+            }
             .task(id: session.generation) {
                 // A restored watch window can be the only open window.
                 let userID = actions.currentUserID
@@ -326,21 +338,29 @@
         @ViewBuilder private var page: some View {
             switch destination {
             case .video(let id):
-                if let short {
-                    player(short, back: { dismiss() })
-                } else {
-                    WatchView(
-                        videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL,
-                        siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads,
-                        auth: core.auth, openVideo: openVideo, openShort: { short = ShortsQueue($0) })
-                }
-            case .short(let queue): player(queue, back: { dismiss() })
+                WatchView(
+                    videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL,
+                    siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads,
+                    auth: core.auth, openVideo: openVideo, openShort: { playInMainWindow(ShortsQueue($0)) })
+            case .short(let queue): Color.clear.fanousPage().onAppear { playInMainWindow(queue) }
             case .channel(let id): ViewerChannelScreen(id: id, posts: false, core: core, openVideo: openVideo)
             case .channelPosts(let id): ViewerChannelScreen(id: id, posts: true, core: core, openVideo: openVideo)
             case .post(let id): ViewerPostScreen(id: id, actions: actions, openVideo: openVideo)
             // These open in the main window.
             case .live, .liveList, .library, .shortsList, .explore, .search, .subscriptions: EmptyView()
             }
+        }
+
+        /// The window's video is a Short: it plays beside the menu, and this window has nothing left to show.
+        private func playInMainWindow(_ queue: ShortsQueue) {
+            VideoWindows.shared.short = queue
+            // Asking for a window by this id always makes a new one.
+            if let main = VideoWindows.main {
+                main.makeKeyAndOrderFront(nil)
+            } else {
+                openWindow(id: ViewerRootView.mainWindowID)
+            }
+            dismiss()
         }
 
         @ViewBuilder private func player(_ queue: ShortsQueue, back: (() -> Void)?) -> some View {
@@ -362,6 +382,30 @@
 
         private func openVideo(_ id: String) {
             openWindow(id: ViewerRootView.watchWindowID, value: ViewerDestination.video(id))
+        }
+    }
+
+    /// What the app's windows tell each other.
+    @MainActor @Observable
+    final class VideoWindows {
+        static let shared = VideoWindows()
+        /// One more for each window that opens with a video of its own: a Short that plays elsewhere pauses.
+        var opened = 0
+        /// A Short for the main window, the one with the menu.
+        var short: ShortsQueue?
+
+        /// SwiftUI names a window after its group.
+        static var main: NSWindow? {
+            NSApp.windows.first {
+                ($0.isVisible || $0.isMiniaturized)
+                    && $0.identifier?.rawValue.hasPrefix(ViewerRootView.mainWindowID + "-") == true
+            }
+        }
+
+        /// Only one of several main windows gets it.
+        func takeShort() -> ShortsQueue? {
+            defer { short = nil }
+            return short
         }
     }
 

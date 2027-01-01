@@ -30,7 +30,7 @@ final class ShortsFeedModel {
     @ObservationIgnored private var reading: Task<Void, Never>?
     @ObservationIgnored private var cursor: String?
     /// The channel whose Shorts are not all read yet, and where they go on.
-    @ObservationIgnored private var channel: (id: String, next: String)?
+    @ObservationIgnored private var channel: (id: String, next: String?)?
     private let service: any ShortsServing
     private let isShown: (Video) -> Bool
 
@@ -47,8 +47,13 @@ final class ShortsFeedModel {
         case .newest?, nil: cursor = queue?.entries.last?.id
         case .list?: cursor = queue.map { $0.entries[$0.index].id }
         // After the channel's last one the public list starts at the newest: the cursor stays empty.
-        case .channel(let id, let next)?:
-            channel = next.flatMap { $0.isEmpty ? nil : (id, $0) }
+        case .channel(let id, let rest)?:
+            channel =
+                switch rest {
+                case .unread: (id, nil)
+                case .from(let next): (id, next)
+                case .none: nil
+                }
         }
     }
 
@@ -151,11 +156,10 @@ final class ShortsFeedModel {
         defer { if visit == self.visit { isLoading = false } }
         do {
             if let channel, let catalog = service as? any ViewerCollectionsServing {
-                let page = try await catalog.channelPage(id: channel.id, shelf: .shorts, cursor: channel.next)
+                let page = await read(channel, from: catalog)
                 guard visit == self.visit, !Task.isCancelled else { return }
-                add(page.data.map(\.video))
-                self.channel = page.cursor.flatMap { $0.isEmpty || $0 == channel.next ? nil : (channel.id, $0) }
-                return
+                self.channel = page?.cursor.flatMap { $0.isEmpty || $0 == channel.next ? nil : (channel.id, $0) }
+                if let page { return add(page.data.map(\.video)) }
             }
             let page = try await service.shorts(after: cursor, limit: Self.pageSize)
             guard visit == self.visit, !Task.isCancelled else { return }
@@ -167,6 +171,18 @@ final class ShortsFeedModel {
             if Task.isCancelled || visit != self.visit { return }
             AUNLog.network.error("Shorts failed: \(error)")
             failed = true
+        }
+    }
+
+    /// Nil where the channel's list cannot be read: the public one follows at once, as on the website.
+    private func read(
+        _ channel: (id: String, next: String?), from catalog: any ViewerCollectionsServing
+    ) async -> ViewerChannelPage? {
+        do {
+            return try await catalog.channelPage(id: channel.id, shelf: .shorts, cursor: channel.next)
+        } catch {
+            if !Task.isCancelled { AUNLog.network.error("A channel's Shorts failed: \(error)") }
+            return nil
         }
     }
 

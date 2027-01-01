@@ -52,7 +52,8 @@ struct ShortEntry: ServerRow {
 }
 
 extension FixtureCatalogService: ShortsServing {
-    /// `-AUNFixtureShorts <n>`: the first `n` of these are published (12 at most), and Home's rows leave Shorts out, as the
+    /// `-AUNFixtureShorts <n>`: the first `n` of these are published (past 12 they come again
+    /// under other ids), and Home's rows leave Shorts out, as the
     /// server's do; `fail` answers with an error; `blocked`: two, then twelve pages of blocked channels alone, then the
     /// rest. Without it there are two, too few for the row on Home.
     private static var published: String { UserDefaults.standard.string(forKey: "AUNFixtureShorts") ?? "2" }
@@ -81,8 +82,10 @@ extension FixtureCatalogService: ShortsServing {
                 return video
             }
         }
-        let extra = extraShorts.enumerated().map { index, short in
-            Video(
+        let count = max(extraShorts.count, (Int(published) ?? 0) - named.count)
+        let extra = (0..<count).map { index in
+            let short = extraShorts[index % extraShorts.count]
+            return Video(
                 id: "fixture-short-\(index + 3)", title: short.en, titleLocalized: LocalizedText(en: short.en, ar: short.ar),
                 thumbnailURL: short.art == "kahf1"
                     ? FixtureLibrary.thumbnail(short.art)
