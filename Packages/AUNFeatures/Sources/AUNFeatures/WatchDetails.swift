@@ -124,7 +124,7 @@
                 if let label = blockLabel {
                     ViewerBlockConfirmSheet(
                         title: l10n("safety.block.channelTitle", label),
-                        message: l10n("safety.block.channelMessage")
+                        message: l10n(ViewerBlockStore.shared.text("safety.block.channelMessage"))
                     ) {
                         blockStore.blockChannel(id: content.video.channelID, name: channelName ?? "")
                     }

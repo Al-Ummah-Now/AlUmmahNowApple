@@ -1,4 +1,5 @@
 import AUNCoreBridge
+import AUNDesign
 import Foundation
 import Testing
 
@@ -83,6 +84,35 @@ private actor BlocksServer: ViewerBlocksServing {
         await store.follow(second, account: "second")
         #expect(await second.calls == ["list"])
         #expect(store.entries.isEmpty)
+    }
+
+    /// Without a way to read the account's list, the device's copy stays. Only signing out takes it away.
+    @Test func aListThatCannotBeReadStays() async {
+        let store = ViewerBlockStore(defaults: defaults)
+        let server = BlocksServer([.init(kind: .channel, id: "c1")])
+        await store.follow(server, account: "me")
+        await store.follow(nil, account: "me")
+        #expect(store.isChannelBlocked(id: "c1", name: nil))
+        await server.set(down: true)
+        await store.follow(server, account: "me")
+        #expect(store.isChannelBlocked(id: "c1", name: nil))
+        await store.follow(nil, account: nil)
+        #expect(store.entries.isEmpty)
+    }
+
+    /// A guest's blocks are this device's; an account's are everywhere, and end its subscription.
+    @Test func theTextsSayWhereTheBlocksHold() async {
+        let store = ViewerBlockStore(defaults: defaults)
+        let message = "safety.block.channelMessage"
+        #expect(store.text(message) == message)
+        await store.follow(BlocksServer(), account: "me")
+        for (language, device, ends) in [(AppLanguage.en, "this device", "subscri"), (.ar, "هذا الجهاز", "اشتراك")] {
+            let l10n = L10n(language)
+            #expect(l10n(message).contains(device))
+            #expect(!l10n(store.text(message)).contains(device))
+            #expect(l10n(store.text(message)).contains(ends), "\(l10n(store.text(message)))")
+            #expect(!l10n(store.text("safety.blocked.channelBanner"), "x").contains(device))
+        }
     }
 
     @Test func eachChangeIsSent() async throws {

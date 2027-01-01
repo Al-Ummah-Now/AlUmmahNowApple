@@ -301,7 +301,7 @@ struct LiveChatView: View {
                 if let msg = blockingMessage {
                     ViewerBlockConfirmSheet(
                         title: l10n("safety.block.userTitle", msg.authorName),
-                        message: l10n("safety.block.userMessage")
+                        message: l10n(ViewerBlockStore.shared.text("safety.block.userMessage"))
                     ) {
                         blockStore.blockChatUser(id: msg.userID, name: msg.authorName)
                     }
@@ -556,7 +556,7 @@ struct LiveDetails: View {
                 if let label = blockLabel {
                     ViewerBlockConfirmSheet(
                         title: l10n("safety.block.channelTitle", label),
-                        message: l10n("safety.block.channelMessage")
+                        message: l10n(ViewerBlockStore.shared.text("safety.block.channelMessage"))
                     ) {
                         blockStore.blockChannel(id: content.stream.channelID, name: channelName ?? "")
                     }

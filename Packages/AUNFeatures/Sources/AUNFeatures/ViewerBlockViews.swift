@@ -134,7 +134,7 @@ struct BlockedChannelCard: View {
                 .font(.title2)
                 .foregroundStyle(Fanous.textSecondary)
                 .accessibilityHidden(true)
-            Text(l10n("safety.blocked.channelBanner", channelDisplayName))
+            Text(l10n(ViewerBlockStore.shared.text("safety.blocked.channelBanner"), channelDisplayName))
                 .font(.system(size: bodySize))
                 .foregroundStyle(Fanous.textPrimary)
                 .multilineTextAlignment(.center)
@@ -177,7 +177,7 @@ struct BlockedChannelCard: View {
                     if store.entries.isEmpty {
                         EmptyStateView(
                             title: l10n("safety.blockedList.emptyTitle"),
-                            message: l10n("safety.blockedList.emptyMessage")
+                            message: l10n(ViewerBlockStore.shared.text("safety.blockedList.emptyMessage"))
                         )
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("blocked-list-empty")
@@ -288,7 +288,8 @@ struct BlockedChannelCard: View {
                 TVPageTitle(l10n("safety.blockedList.title"))
                 if store.entries.isEmpty {
                     EmptyStateView(
-                        title: l10n("safety.blockedList.emptyTitle"), message: l10n("safety.blockedList.emptyMessage")
+                        title: l10n("safety.blockedList.emptyTitle"),
+                        message: l10n(ViewerBlockStore.shared.text("safety.blockedList.emptyMessage"))
                     )
                     .focusable()
                     .accessibilityIdentifier("blocked-list-empty")

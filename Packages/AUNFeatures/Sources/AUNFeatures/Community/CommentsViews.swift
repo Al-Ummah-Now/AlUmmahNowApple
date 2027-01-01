@@ -74,7 +74,7 @@
                 .sheet(item: $forms.blocking) { comment in
                     ViewerBlockConfirmSheet(
                         title: l10n("safety.block.userTitle", comment.author.name(l10n.language)),
-                        message: l10n("viewer.comments.blockMessage")
+                        message: l10n(ViewerBlockStore.shared.text("viewer.comments.blockMessage"))
                     ) {
                         ViewerBlockStore.shared.blockPerson(
                             id: comment.author.userID, name: comment.author.name(l10n.language))

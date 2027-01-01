@@ -417,6 +417,9 @@ struct ViewerSafetyTests {
             "safety.blocked.channelBanner", "safety.blocked.homeEmpty", "safety.blockedList.title",
             "safety.blockedList.emptyTitle", "safety.blockedList.emptyMessage", "safety.blockedList.kind.channel",
             "safety.blockedList.kind.user", "safety.unblock", "safety.unblockFor",
+            "safety.block.channelMessage.account", "safety.blocked.channelBanner.account", "safety.block.userMessage.account",
+            "safety.blocked.homeEmpty.account", "safety.blockedList.emptyMessage.account", "viewer.comments.blockMessage.account",
+            "viewer.short.nothingNew.remote", "player.pictureInPicture",
         ]
         for language in AppLanguage.allCases {
             let l10n = L10n(language)
