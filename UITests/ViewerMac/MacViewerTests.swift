@@ -175,9 +175,9 @@ final class MacViewerTests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [one], timeout: 10), .completed, app.debugDescription)
     }
 
-    /// A video opened in its own window pauses the Short that plays in another.
+    /// One video is heard at a time: a Short pauses the one in another window, and a video in its own window pauses both.
     @MainActor
-    func testAVideoWindowPausesTheShort() {
+    func testTheWindowThatStartsPausesTheOthers() {
         let app = XCUIApplication()
         app.launchArguments = [
             "-AUNUseFixtures", "YES", "-AUNLanguage", "en", "-ApplePersistenceIgnoreState", "YES", "-AUNFixturePlayable", "YES",
@@ -186,23 +186,34 @@ final class MacViewerTests: XCTestCase {
         app.launch()
         let player = app.descendants(matching: .any)["viewer-short-player"].firstMatch
         XCTAssertTrue(player.waitForExistence(timeout: 40), app.debugDescription)
+        let says = { (label: String, player: XCUIElement) in
+            XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: player)
+        }
+        XCTAssertEqual(XCTWaiter().wait(for: [says("Pause", player)], timeout: 20), .completed, app.debugDescription)
         // The second window opens the same Short; on Home it has the video to open.
         app.typeKey("n", modifierFlags: .command)
         let windows = app.windows
         let two = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: windows)
         XCTAssertEqual(XCTWaiter().wait(for: [two], timeout: 15), .completed, app.debugDescription)
         let front = windows.element(boundBy: 0)
-        XCTAssertTrue(front.descendants(matching: .any)["viewer-short-player"].firstMatch.waitForExistence(timeout: 20))
+        let second = front.descendants(matching: .any)["viewer-short-player"].firstMatch
+        XCTAssertTrue(second.waitForExistence(timeout: 20))
+        let first = windows.element(boundBy: 1).descendants(matching: .any)["viewer-short-player"].firstMatch
+        let turned = [says("Pause", second), says("Play", first)]
+        XCTAssertEqual(XCTWaiter().wait(for: turned, timeout: 20), .completed, app.debugDescription)
         front.descendants(matching: .any)["section-home"].firstMatch.click()
         let watch = front.buttons["Watch now"].firstMatch
         XCTAssertTrue(watch.waitForExistence(timeout: 20), app.debugDescription)
-        let says = { (label: String) in
-            XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: player)
-        }
-        XCTAssertEqual(XCTWaiter().wait(for: [says("Pause")], timeout: 20), .completed, app.debugDescription)
+        // The first window to the front, to go on with its Short, and back.
+        app.typeKey("`", modifierFlags: .command)
+        XCTAssertTrue(front.descendants(matching: .any)["viewer-short-player"].firstMatch.waitForExistence(timeout: 15))
+        player.click()
+        XCTAssertEqual(XCTWaiter().wait(for: [says("Pause", player)], timeout: 20), .completed, app.debugDescription)
+        app.typeKey("`", modifierFlags: .command)
+        XCTAssertTrue(front.buttons["Watch now"].firstMatch.waitForExistence(timeout: 15), app.debugDescription)
         watch.click()
         XCTAssertTrue(app.staticTexts["watch-title"].waitForExistence(timeout: 20), app.debugDescription)
-        XCTAssertEqual(XCTWaiter().wait(for: [says("Play")], timeout: 15), .completed, app.debugDescription)
+        XCTAssertEqual(XCTWaiter().wait(for: [says("Play", player)], timeout: 15), .completed, app.debugDescription)
     }
 
     /// Space and the arrows belong to the comment being written, not to the player behind it: on a video's page and on a Short.

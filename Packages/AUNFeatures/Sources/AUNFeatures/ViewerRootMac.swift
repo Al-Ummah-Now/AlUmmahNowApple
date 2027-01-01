@@ -308,12 +308,6 @@
             .shortSheets(shortSheets, actions: actions)
             .environment(actions)
             .environment(\.viewerSubscriptionSession, .init(session))
-            .onAppear {
-                switch destination {
-                case .video, .live: VideoWindows.shared.opened += 1
-                default: break
-                }
-            }
             .task(id: session.generation) {
                 // A restored watch window can be the only open window.
                 let userID = actions.currentUserID
@@ -391,8 +385,6 @@
     @MainActor @Observable
     final class VideoWindows {
         static let shared = VideoWindows()
-        /// One more for each window that opens with a video of its own: a Short that plays elsewhere pauses.
-        var opened = 0
         /// A Short for the main window, the one with the menu.
         var short: ShortsQueue?
 
