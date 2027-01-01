@@ -135,6 +135,76 @@ final class MacViewerTests: XCTestCase {
         XCTAssertFalse(description.waitForNonExistence(timeout: 4), "Comments closed")
     }
 
+    /// The list of a Short's channels takes the arrow keys as well.
+    @MainActor
+    func testArrowKeysLeaveTheListOfChannelsAlone() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AUNUseFixtures", "YES", "-AUNLanguage", "en", "-ApplePersistenceIgnoreState", "YES", "-AUNFixtureShorts", "12",
+            "-AUNFixtureCollaborations", "YES", "-AUNOpenShort", "fixture-5",
+        ]
+        app.launch()
+        let title = app.descendants(matching: .any)["viewer-short-title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 30), app.debugDescription)
+        let opened = title.label
+        let channels = app.descendants(matching: .any)["watch-credit-open"].firstMatch
+        XCTAssertTrue(channels.waitForExistence(timeout: 10), app.debugDescription)
+        channels.click()
+        let done = app.descendants(matching: .any)["credited-done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 15), app.debugDescription)
+        app.typeKey(.downArrow, modifierFlags: [])
+        XCTAssertFalse(done.waitForNonExistence(timeout: 4), "The list closed")
+        done.click()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 10))
+        XCTAssertEqual(title.label, opened)
+    }
+
+    /// A video's link whose video is a Short: it plays in the window with the menu, and no other one stays open.
+    @MainActor
+    func testAVideoLinkOfAShortPlaysBesideTheMenu() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AUNUseFixtures", "YES", "-AUNLanguage", "en", "-ApplePersistenceIgnoreState", "YES", "-AUNFixturePlayable", "YES",
+            "-AUNOpenVideo", "fixture-5",
+        ]
+        app.launch()
+        let player = app.descendants(matching: .any)["viewer-short-player"].firstMatch
+        XCTAssertTrue(player.waitForExistence(timeout: 40), app.debugDescription)
+        XCTAssertTrue(app.descendants(matching: .any)["section-shorts"].firstMatch.exists, app.debugDescription)
+        let one = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: app.windows)
+        XCTAssertEqual(XCTWaiter().wait(for: [one], timeout: 10), .completed, app.debugDescription)
+    }
+
+    /// A video opened in its own window pauses the Short that plays in another.
+    @MainActor
+    func testAVideoWindowPausesTheShort() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AUNUseFixtures", "YES", "-AUNLanguage", "en", "-ApplePersistenceIgnoreState", "YES", "-AUNFixturePlayable", "YES",
+            "-AUNOpenShort", "fixture-5",
+        ]
+        app.launch()
+        let player = app.descendants(matching: .any)["viewer-short-player"].firstMatch
+        XCTAssertTrue(player.waitForExistence(timeout: 40), app.debugDescription)
+        // The second window opens the same Short; on Home it has the video to open.
+        app.typeKey("n", modifierFlags: .command)
+        let windows = app.windows
+        let two = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: windows)
+        XCTAssertEqual(XCTWaiter().wait(for: [two], timeout: 15), .completed, app.debugDescription)
+        let front = windows.element(boundBy: 0)
+        XCTAssertTrue(front.descendants(matching: .any)["viewer-short-player"].firstMatch.waitForExistence(timeout: 20))
+        front.descendants(matching: .any)["section-home"].firstMatch.click()
+        let watch = front.buttons["Watch now"].firstMatch
+        XCTAssertTrue(watch.waitForExistence(timeout: 20), app.debugDescription)
+        let says = { (label: String) in
+            XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: player)
+        }
+        XCTAssertEqual(XCTWaiter().wait(for: [says("Pause")], timeout: 20), .completed, app.debugDescription)
+        watch.click()
+        XCTAssertTrue(app.staticTexts["watch-title"].waitForExistence(timeout: 20), app.debugDescription)
+        XCTAssertEqual(XCTWaiter().wait(for: [says("Play")], timeout: 15), .completed, app.debugDescription)
+    }
+
     /// Space and the arrows belong to the comment being written, not to the player behind it: on a video's page and on a Short.
     @MainActor
     func testACommentKeepsItsSpaces() {

@@ -242,7 +242,7 @@ final class ViewerBarTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Ramadan reminders"].firstMatch.waitForExistence(timeout: 15), app.debugDescription)
     }
 
-    /// With the phone on its side every button is whole, on its own and between the two bars.
+    /// With the phone on its side every button is whole and on its own, in one row at the top without counts.
     @MainActor func testOnItsSideTheButtonsKeepClearOfEachOther() throws {
         try XCTSkipUnless(isPhone)
         for language in ["en", "ar"] {
@@ -256,11 +256,17 @@ final class ViewerBarTests: XCTestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(2))
             let names = [
                 "viewer-short-back", "search-button", "viewer-short-title", "viewer-short-like", "viewer-short-comments",
-                "viewer-short-share", "viewer-short-more",
+                "viewer-short-share", "viewer-short-more", "player-scrubber", "film-airplay",
             ]
             let bar = app.tabBars.firstMatch.frame
             let shown = names.map { ($0, element(app, $0)) }.filter { $0.1.exists }
-            for name in names.suffix(4) { XCTAssertTrue(shown.contains { $0.0 == name }, "\(language) \(name)") }
+            let search = element(app, "search-button").frame
+            for name in ["viewer-short-back"] + names[3...6] {
+                let frame = element(app, name).frame
+                XCTAssertEqual(frame.midY, search.midY, accuracy: 2, "\(language) \(name)")
+                XCTAssertEqual(frame.height, search.height, accuracy: 2, "\(language) \(name) has a count")
+            }
+            for name in names { XCTAssertTrue(shown.contains { $0.0 == name }, "\(language) \(name)") }
             for (index, (name, button)) in shown.enumerated() {
                 XCTAssertTrue(app.frame.contains(button.frame), "\(language) \(name) leaves the screen: \(button.frame)")
                 if bar.minY > app.frame.midY {
