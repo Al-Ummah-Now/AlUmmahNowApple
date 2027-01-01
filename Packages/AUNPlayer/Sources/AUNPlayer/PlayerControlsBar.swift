@@ -241,8 +241,15 @@ func speedLabel(_ speed: Float, _ l10n: L10n) -> String {
     }
 
     #if os(iOS)
-        private struct RoutePicker: UIViewRepresentable {
-            func makeUIView(context: Context) -> AVRoutePickerView { AVRoutePickerView() }
+        struct RoutePicker: UIViewRepresentable {
+            /// The system's own without one.
+            var color: UIColor?
+
+            func makeUIView(context: Context) -> AVRoutePickerView {
+                let view = AVRoutePickerView()
+                if let color { view.tintColor = color }
+                return view
+            }
             func updateUIView(_ view: AVRoutePickerView, context: Context) {}
         }
     #else
