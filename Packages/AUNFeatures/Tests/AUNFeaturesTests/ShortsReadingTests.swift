@@ -329,9 +329,13 @@ private struct BlockedStretch: ShortsServing {
         let model = try playing(stage, in: player)
         #expect(stage.disappear(player))
         #expect(model.player.item == nil)
+        // Unblocked from another page: nothing starts behind it.
+        #expect(stage.playing === model)
+        #expect(stage.again == nil)
         // Nothing was on screen: this move hands nothing over.
         stage.move()
         stage.appear(player)
+        #expect(stage.again === model)
         #expect(try #require(stage.start("s1", catalog: catalog)) !== model)
     }
 }

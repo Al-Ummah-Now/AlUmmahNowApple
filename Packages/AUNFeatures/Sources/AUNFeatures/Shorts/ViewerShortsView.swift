@@ -21,7 +21,6 @@ struct ViewerShortsView: View {
         @State private var window = PictureWindow()
     #endif
     @State private var likedIDs: Set<String> = []
-    @State private var reactionCounts: [String: Int] = [:]
     @State private var reactionReady = false
     @State private var stage: ShortsStage
     /// This player, where another one goes on with the same stage.
@@ -112,9 +111,7 @@ struct ViewerShortsView: View {
                 if isFree { retry() }
             }
             .task(id: spoken) { await say() }
-            #if os(macOS)
-                .onChange(of: VideoWindows.shared.opened) { playing?.player.pause() }
-            #elseif os(tvOS)
+            #if os(tvOS)
                 // Wherever the remote is, also on a button beside the video.
                 .onPlayPauseCommand { if !isCovered { playing?.player.toggleShort() } }
             #endif
@@ -356,11 +353,11 @@ struct ViewerShortsView: View {
         #endif
         return ShortButtons(
             video: video, player: playing?.player, engagement: engagement, environment: environment,
-            liked: likedIDs.contains(video.id), likesCount: reactionCounts[video.id], reactionReady: reactionReady,
+            liked: likedIDs.contains(video.id), likesCount: stage.reactionCounts[video.id], reactionReady: reactionReady,
             isOverVideo: isOverVideo, isRow: isRow,
             onReaction: { liked, count in
                 if liked { likedIDs.insert(video.id) } else { likedIDs.remove(video.id) }
-                reactionCounts[video.id] = count
+                stage.reactionCounts[video.id] = count
             }, onBlock: { block(video) },
             onCover: { covers in
                 isCovered = covers
@@ -448,9 +445,9 @@ extension ViewerShortsView {
     func next() { feed.next() }
 
     func retry() {
-        guard let playing else { return }
+        guard let model = stage.again else { return }
         retrying?.cancel()
-        retrying = Task { await load(playing) }
+        retrying = Task { await load(model) }
     }
 
     private func play() async {
