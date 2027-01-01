@@ -76,7 +76,7 @@ private struct OneVideo: CatalogServicing {
     /// After a channel's last Short all Shorts follow, from the newest one and without the ones already there.
     @Test func afterAChannelComesThePublicListFromTheNewest() async throws {
         let queue = try #require(
-            ShortsQueue([short("a"), short("b"), short("c")], openedID: "b", source: .channel(id: "c", next: nil)))
+            ShortsQueue([short("a"), short("b"), short("c")], openedID: "b", source: .channel(id: "c", rest: .none)))
         let feed = ShortsFeedModel(service: PublicShorts(), queue: queue, isShown: { _ in true })
         var seen: [String?] = []
         for _ in 0..<5 {

@@ -53,7 +53,7 @@ public final class WatchViewModel {
     public private(set) var state: LoadState<WatchContent> = .loading
     public let player: PlayerController
     let catalog: any CatalogServicing
-    private let videoID: String
+    let videoID: String
 
     public init(
         videoID: String, catalog: any CatalogServicing, positions: PlaybackPositionStore = PlaybackPositionStore()
@@ -67,6 +67,12 @@ public final class WatchViewModel {
     /// Not played because its channel is blocked on this device: loaded again once it is not, whether or not a page has
     /// shown it as blocked in between (blocked and unblocked in other windows).
     public private(set) var isHeldBack = false
+
+    /// Its channel is on the viewer's list now, also when that changed while it played.
+    var isChannelBlocked: Bool {
+        guard case .loaded(let content) = state else { return false }
+        return ViewerBlockStore.shared.isChannelBlocked(id: content.video.channelID, name: content.video.channelName)
+    }
 
     /// Its channel was blocked: nothing plays.
     public func holdBack() {
@@ -119,13 +125,12 @@ public final class WatchViewModel {
 
     /// What is being reported, while its page is open (Apple TV).
     public private(set) var reportRequest: ViewerReportRequest?
-    private var playsAfterReport = false
+    private var goesOnAfterCover = false
+    private var isCovered = false
 
     /// Opens the page that says where to report; the video does not go on behind it.
     public func report(_ request: ViewerReportRequest) {
-        // Another page over an open one: paused by the first
-        if reportRequest == nil { playsAfterReport = player.player.timeControlStatus != .paused }
-        player.pause()
+        cover()
         reportRequest = request
     }
 
@@ -133,8 +138,24 @@ public final class WatchViewModel {
     public func reportClosed() {
         guard reportRequest != nil else { return }
         reportRequest = nil
-        if playsAfterReport { player.play() }
-        playsAfterReport = false
+        uncover()
+    }
+
+    /// A page opened over the whole video, which waits under it.
+    func cover() {
+        // Another one over an open one: paused by the first
+        guard !isCovered else { return }
+        isCovered = true
+        goesOnAfterCover = player.player.timeControlStatus != .paused
+        player.pause()
+    }
+
+    /// The page is closed: the video goes on if it was playing and is still there.
+    func uncover() {
+        guard isCovered else { return }
+        isCovered = false
+        if goesOnAfterCover, player.item != nil { player.play() }
+        goesOnAfterCover = false
     }
 }
 

@@ -6,18 +6,26 @@ import SwiftUI
 /// The tall player: one Short at a time, going on through the list it was opened from. On a phone the video fills the page
 /// above the bar with everything over it; elsewhere it stands in the middle with its buttons beside it.
 struct ViewerShortsView: View {
-    @Environment(\.l10n) private var l10n
+    @Environment(\.l10n) var l10n
     @Environment(\.viewerSubscriptionSession) private var session
     @Environment(ViewerActions.self) private var actions: ViewerActions?
+    #if os(iOS) || os(macOS)
+        @Environment(ShortSheets.self) private var sheets: ShortSheets?
+    #endif
     #if os(iOS)
         @Environment(\.horizontalSizeClass) private var sizeClass
+        @Environment(\.verticalSizeClass) private var heightClass
+        @Environment(\.hasPhoneBar) private var hasPhoneBar
+        @Environment(\.isPresented) private var isPresented
+        @Environment(\.dismiss) private var dismiss
+        @State private var window = PictureWindow()
     #endif
     @State private var likedIDs: Set<String> = []
     @State private var reactionCounts: [String: Int] = [:]
     @State private var reactionReady = false
-    @State private var feed: ShortsFeedModel
-    /// What plays: made anew for each Short.
-    @State private var playing: WatchViewModel?
+    @State private var stage: ShortsStage
+    /// This player, where another one goes on with the same stage.
+    @State private var id = UUID()
     @State private var profile: ViewerChannelProfile?
     /// A Short read again; it ends with the Short's time on screen.
     @State private var retrying: Task<Void, Never>?
@@ -35,15 +43,17 @@ struct ViewerShortsView: View {
     let search: (() -> Void)?
     let openVideo: (String) -> Void
 
+    var feed: ShortsFeedModel { stage.feed }
+    var playing: WatchViewModel? { stage.playing }
     private var engagement: (any ViewerShortEngagementServing)? { catalog as? any ViewerShortEngagementServing }
 
     /// `queue`: the list the Short was opened from; without it the player starts at the newest. `back` and `search`: the
-    /// page's own buttons, where the bar around it has none.
+    /// page's own buttons, where the bar around it has none. `stage`: kept by the app, to go on with in another layout.
     init(
         service: any ShortsServing, catalog: any CatalogServicing, environment: AppEnvironment, queue: ShortsQueue? = nil,
-        back: (() -> Void)? = nil, search: (() -> Void)? = nil, openVideo: @escaping (String) -> Void
+        stage: ShortsStage? = nil, back: (() -> Void)? = nil, search: (() -> Void)? = nil, openVideo: @escaping (String) -> Void
     ) {
-        _feed = State(initialValue: ShortsFeedModel(service: service, queue: queue))
+        _stage = State(initialValue: stage ?? ShortsStage(service: service, queue: queue))
         self.catalog = catalog
         self.environment = environment
         self.back = back
@@ -51,13 +61,17 @@ struct ViewerShortsView: View {
         self.openVideo = openVideo
     }
 
-    private var fillsThePage: Bool {
+    var fillsThePage: Bool {
         #if os(iOS)
-            sizeClass != .regular
+            hasPhoneBar ?? (sizeClass != .regular)
         #else
             false
         #endif
     }
+
+    #if os(iOS)
+        private var isOnItsSide: Bool { fillsThePage && heightClass == .compact }
+    #endif
 
     var body: some View {
         page
@@ -86,7 +100,24 @@ struct ViewerShortsView: View {
             #endif
             .task(id: session.generation) { await readLikes() }
             .task(id: feed.current?.id) { await play() }
-            .onAppear { feed.read() }
+            .onAppear { stage.appear(id) }
+            .onChange(of: playing?.isChannelBlocked == true, initial: true) { _, isBlocked in
+                guard isBlocked else { return }
+                playing?.holdBack()
+                // Its buttons are gone, and with them what they had open.
+                closeSheets()
+            }
+            // Unblocked here, in another window or on another device.
+            .onChange(of: playing?.isHeldBack == true && playing?.isChannelBlocked == false, initial: true) { _, isFree in
+                if isFree { retry() }
+            }
+            .task(id: spoken) { await say() }
+            #if os(macOS)
+                .onChange(of: VideoWindows.shared.opened) { playing?.player.pause() }
+            #elseif os(tvOS)
+                // Wherever the remote is, also on a button beside the video.
+                .onPlayPauseCommand { if !isCovered { playing?.player.toggleShort() } }
+            #endif
             #if os(iOS) || os(macOS)
                 .task(id: playing?.playedID) {
                     if let actions, let playing, let video = playing.shortOnScreen {
@@ -96,8 +127,7 @@ struct ViewerShortsView: View {
             #endif
             .onDisappear {
                 retrying?.cancel()
-                feed.close()
-                playing?.player.stop()
+                if stage.disappear(id) { closeSheets() }
             }
     }
 
@@ -106,7 +136,7 @@ struct ViewerShortsView: View {
         private func press(_ action: () -> Void) -> KeyPress.Result {
             if isCovered { return .ignored }
             #if os(macOS)
-                if WatchView.isTyping { return .ignored }
+                if WatchView.isTyping || WatchView.isUnderWindow { return .ignored }
             #endif
             action()
             return .handled
@@ -134,7 +164,7 @@ struct ViewerShortsView: View {
             ZStack {
                 Color.black
                 ZStack {
-                    if let playing { ShortSurface(playing: playing) }
+                    if let playing { ShortSurface(playing: playing, window: window) }
                     ShortTouch(player: playing?.player, next: next, previous: previous)
                 }
                 // Under the status bar too, as the bar at the top is only its buttons.
@@ -142,12 +172,44 @@ struct ViewerShortsView: View {
                 notice.padding(.horizontal, FanousScale.spacingXl).modifier(OnBlack())
                 if playing != nil { listNote.padding(FanousScale.spacingXl).modifier(OnBlack()) }
                 if let video { controls(video) }
+                if isOnItsSide { topButtons }
             }
             .background { Color.black.ignoresSafeArea() }
+            // On its side the buttons stand where the bar was.
+            .toolbar(isOnItsSide ? .hidden : .automatic, for: .navigationBar)
+            .toolbarBackground(Color.black, for: .tabBar)
+            .toolbarBackground(.visible, for: .tabBar)
+            .toolbarColorScheme(.dark, for: .tabBar)
+        }
+
+        /// Back and Search, with the space between them for the Short's buttons.
+        private var topButtons: some View {
+            HStack {
+                if let goBack = back ?? (isPresented ? { dismiss() } : nil) {
+                    Button(action: goBack) {
+                        ShortButtonLabel(icon: "chevron.backward", title: l10n("viewer.short.back"), isOverVideo: true)
+                    }
+                    .accessibilityIdentifier("viewer-short-back")
+                }
+                Spacer(minLength: 0)
+                if let search {
+                    Button(action: search) {
+                        ShortButtonLabel(icon: "magnifyingglass", title: l10n("viewer.search.title"), isOverVideo: true)
+                    }
+                    .accessibilityIdentifier("search-button")
+                }
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, FanousScale.spacingLg)
+            .padding(.top, FanousScale.spacingSm)
+            .frame(maxHeight: .infinity, alignment: .top)
         }
 
         private func controls(_ video: Video) -> some View {
-            HStack(alignment: .bottom, spacing: FanousScale.spacingMd) {
+            ShortOverlay(
+                spacing: FanousScale.spacingMd, isOnItsSide: isOnItsSide,
+                besideSearch: search == nil ? 0 : ShortButtonLabel.overVideo + FanousScale.spacingMd
+            ) {
                 VStack(alignment: .leading, spacing: FanousScale.spacingSm) {
                     if let playing { SubtitleOverlay(controller: playing.player) }
                     Text(video.displayTitle(l10n.language))
@@ -156,20 +218,31 @@ struct ViewerShortsView: View {
                         .accessibilityIdentifier("viewer-short-title")
                     channel(video, .overVideo)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .modifier(OnBlack())
                 column(video, isOverVideo: true)
+                filmBar(video)
             }
             .foregroundStyle(.white)
             .padding(.horizontal, FanousScale.spacingLg)
-            .padding(.bottom, FanousScale.spacingMd)
+            .padding(.top, FanousScale.spacingSm)
             .background(alignment: .bottom) {
                 LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 220)
+                    .frame(height: isOnItsSide ? 150 : 260)
                     .allowsHitTesting(false)
             }
             // Larger text grows to 200%; more would leave no video.
             .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        }
+
+        /// The timeline, AirPlay and the small window. Large text would leave no timeline.
+        @ViewBuilder private func filmBar(_ video: Video) -> some View {
+            ZStack {
+                if let playing {
+                    FilmBar(controller: playing.player, knownDuration: video.durationSeconds, window: window)
+                }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .modifier(OnBlack())
         }
     #endif
 
@@ -219,7 +292,11 @@ struct ViewerShortsView: View {
     private func video(frame playing: WatchViewModel?) -> some View {
         ZStack {
             Color.black
-            if let playing { ShortSurface(playing: playing) }
+            #if os(iOS)
+                if let playing { ShortSurface(playing: playing, window: window) }
+            #else
+                if let playing { ShortSurface(playing: playing) }
+            #endif
             #if os(iOS)
                 ShortTouch(player: playing?.player, next: next, previous: previous)
             #elseif os(macOS)
@@ -229,7 +306,19 @@ struct ViewerShortsView: View {
                     Color.clear.frame(height: 130).allowsHitTesting(false)
                 }
             #endif
-            #if !os(macOS)
+            #if os(iOS)
+                if let playing { SubtitleOverlay(controller: playing.player).padding(.bottom, 48) }
+                if let video {
+                    filmBar(video)
+                        .padding(.horizontal, FanousScale.spacingMd)
+                        .background(alignment: .bottom) {
+                            LinearGradient(colors: [.clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom)
+                                .frame(height: 100)
+                                .allowsHitTesting(false)
+                        }
+                        .frame(maxHeight: .infinity, alignment: .bottom)
+                }
+            #elseif os(tvOS)
                 if let playing { SubtitleOverlay(controller: playing.player) }
             #endif
             notice.padding().modifier(OnBlack())
@@ -255,15 +344,20 @@ struct ViewerShortsView: View {
     /// The Short on screen, once it is read and may be shown.
     private var video: Video? { playing?.shortOnScreen.flatMap { isBlocked($0) ? nil : $0 } }
 
-    private func isBlocked(_ video: Video) -> Bool {
+    func isBlocked(_ video: Video) -> Bool {
         ViewerBlockStore.shared.isChannelBlocked(id: video.channelID, name: video.channelName)
     }
 
     private func column(_ video: Video, isOverVideo: Bool) -> some View {
-        ShortButtons(
+        #if os(iOS)
+            let isRow = isOnItsSide
+        #else
+            let isRow = false
+        #endif
+        return ShortButtons(
             video: video, player: playing?.player, engagement: engagement, environment: environment,
             liked: likedIDs.contains(video.id), likesCount: reactionCounts[video.id], reactionReady: reactionReady,
-            isOverVideo: isOverVideo,
+            isOverVideo: isOverVideo, isRow: isRow,
             onReaction: { liked, count in
                 if liked { likedIDs.insert(video.id) } else { likedIDs.remove(video.id) }
                 reactionCounts[video.id] = count
@@ -271,6 +365,10 @@ struct ViewerShortsView: View {
             onCover: { covers in
                 isCovered = covers
                 if covers { feed.stay() } else { takeKeys() }
+                #if os(tvOS)
+                    // There it covers the whole video.
+                    if covers { playing?.cover() } else { playing?.uncover() }
+                #endif
             }
         ) {
             if !isOverVideo { channel(video, .buttons) }
@@ -341,13 +439,15 @@ struct ViewerShortsView: View {
             .accessibilityIdentifier("viewer-short-back")
         }
     #endif
+}
 
-    // MARK: What it does
+// MARK: What it does
 
+extension ViewerShortsView {
     private func previous() { feed.previous() }
-    private func next() { feed.next() }
+    func next() { feed.next() }
 
-    private func retry() {
+    func retry() {
         guard let playing else { return }
         retrying?.cancel()
         retrying = Task { await load(playing) }
@@ -355,16 +455,25 @@ struct ViewerShortsView: View {
 
     private func play() async {
         retrying?.cancel()
-        isCovered = false
-        playing?.player.stop()
         profile = nil
-        guard let id = feed.current?.id else { return playing = nil }
-        let model = WatchViewModel(videoID: id, catalog: catalog)
-        playing = model
+        guard let id = feed.current?.id else { return stage.end() }
+        guard let model = stage.start(id, catalog: catalog) else {
+            // Taken over from the other layout, as it plays.
+            if let playing { await readProfile(playing) }
+            return
+        }
+        isCovered = false
         takeKeys()
         await load(model)
         // A window that has just opened gives them to its menu in the meantime.
         if !Task.isCancelled { takeKeys() }
+    }
+
+    private func closeSheets() {
+        isCovered = false
+        #if os(iOS) || os(macOS)
+            sheets?.open = nil
+        #endif
     }
 
     private func takeKeys() {
@@ -377,7 +486,11 @@ struct ViewerShortsView: View {
         await model.load(language: l10n.language, includeRecommendations: false, resume: false)
         guard !Task.isCancelled, playing === model, case .loaded(let content) = model.state else { return }
         feed.learn(content.video)
-        if let id = content.video.channelID, let collections = catalog as? any ViewerCollectionsServing {
+        await readProfile(model)
+    }
+
+    private func readProfile(_ model: WatchViewModel) async {
+        if let id = model.shortOnScreen?.channelID, let collections = catalog as? any ViewerCollectionsServing {
             let read = try? await collections.channelProfile(id: id)
             if playing === model { profile = read }
         }
@@ -396,122 +509,6 @@ struct ViewerShortsView: View {
         guard !Task.isCancelled else { return }
         if let liked { likedIDs = liked }
         reactionReady = true
-    }
-}
-
-// MARK: What it says
-
-extension ViewerShortsView {
-    /// What stands in the video's place: it loads, it failed, its channel is blocked, or there is none.
-    @ViewBuilder fileprivate var notice: some View {
-        if let playing {
-            switch playing.state {
-            case .loading: ProgressView()
-            case .failed: failure
-            case .loaded(let content):
-                if isBlocked(content.video) {
-                    BlockedChannelCard(
-                        channelDisplayName: content.video.displayChannelName(l10n.language)
-                            ?? l10n("safety.blockedList.kind.channel"),
-                        cardIdentifier: "short-channel-blocked", unblockIdentifier: "short-unblock-channel"
-                    ) {
-                        ViewerBlockStore.shared.unblockChannel(id: content.video.channelID, name: content.video.channelName)
-                        retry()
-                    }
-                } else if didNotLoad {
-                    failure
-                }
-            }
-        } else if feed.failed {
-            #if os(tvOS)
-                ShortProblem(message: l10n("common.error.load"))
-            #else
-                ErrorStateView { feed.next() }
-            #endif
-        } else if feed.saysNothingNew {
-            nothingNew
-        } else if feed.current == nil, !feed.hasMore {
-            Text(l10n("viewer.search.empty")).foregroundStyle(.white)
-        } else {
-            ProgressView()
-        }
-    }
-
-    /// The Short was not read, is gone, or does not play.
-    private var didNotLoad: Bool {
-        guard let playing else { return false }
-        return switch playing.state {
-        case .loading: false
-        case .failed: true
-        case .loaded(let content):
-            !isBlocked(content.video) && (!content.video.isPlayable || playing.player.phase == .failed)
-        }
-    }
-
-    #if os(tvOS)
-        /// What select does where the video's place says that something did not load.
-        private var tryAgain: (() -> Void)? {
-            if didNotLoad { return retry }
-            if playing == nil, feed.failed { return next }
-            return nil
-        }
-    #endif
-
-    /// The Short was read but is not ready to play yet.
-    private var isBeingProcessed: Bool {
-        guard case .loaded(let content)? = playing?.state else { return false }
-        return content.video.isBeingProcessed
-    }
-
-    private var failure: some View {
-        let message = l10n(isBeingProcessed ? "watch.notReady" : "viewer.short.failed")
-        let icon = isBeingProcessed ? "clock" : "exclamationmark.triangle"
-        #if os(tvOS)
-            return ShortProblem(message: message, icon: icon)
-        #else
-            return ErrorStateView(message: message, icon: icon, retryTitle: l10n("viewer.short.retry"), retry: retry)
-        #endif
-    }
-
-    /// After Next at the end of what is read: the next Short is looked for, or none was found yet.
-    @ViewBuilder private var listNote: some View {
-        if feed.current != nil, feed.awaitsNext {
-            Group {
-                if feed.saysNothingNew {
-                    nothingNew
-                } else if feed.failed {
-                    note(l10n("common.error.load"))
-                } else {
-                    ProgressView()
-                }
-            }
-            .frame(maxHeight: .infinity, alignment: .top)
-            .padding(.top, fillsThePage ? 64 : 0)
-            .allowsHitTesting(false)
-        }
-    }
-
-    private var nothingNew: some View {
-        #if os(iOS)
-            note(l10n("viewer.short.nothingNew.swipe"))
-        #else
-            note(l10n("viewer.short.nothingNew"))
-        #endif
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text)
-            #if os(tvOS)
-                // Read from across the room, as the title under the video.
-                .font(.body)
-            #else
-                .fanousFont(.body)
-            #endif
-            .foregroundStyle(.white)
-            .multilineTextAlignment(.center)
-            .padding(FanousScale.spacingMd)
-            .background(FanousShape.rounded(12).fill(.black.opacity(0.7)))
-            .accessibilityIdentifier("viewer-short-note")
     }
 }
 

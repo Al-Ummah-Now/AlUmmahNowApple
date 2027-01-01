@@ -174,6 +174,12 @@
             /// belong to the text.
             static var isTyping: Bool { NSApp.keyWindow?.firstResponder is NSTextView }
 
+            /// A sheet or a popover is open over the window with the keyboard: its keys are not the page's.
+            static var isUnderWindow: Bool {
+                guard let window = NSApp.keyWindow else { return false }
+                return window.sheetParent != nil || window.attachedSheet != nil || window.parent != nil
+            }
+
             private func skip(isRightArrow: Bool) -> KeyPress.Result {
                 if Self.isTyping { return .ignored }
                 model.player.skip(by: SkipKey.delta(isRightArrow: isRightArrow))

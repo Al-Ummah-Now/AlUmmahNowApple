@@ -109,6 +109,7 @@ struct ViewerIOSApp: App {
     var body: some Scene {
         WindowGroup {
             ViewerRootView(core: core, session: session)
+                .modifier(AutomationNarrow())
                 .fanousRoot(settings, siteTheme: siteTheme)
                 .environment(settings)
                 // Registers for pushes once signed in, and again after every sign-in or sign-out.
