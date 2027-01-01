@@ -60,6 +60,31 @@ final class TVFocusTests: XCTestCase {
             app.debugDescription)
     }
 
+    /// Play/Pause works with the remote on a button beside the Short, which waits behind a page that covers it.
+    @MainActor
+    func testPlayPauseWorksFromTheButtonsOfAShort() {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-AUNUseFixtures", "YES", "-AUNFixturePlayable", "YES", "-AUNLanguage", "en", "-AUNOpenShort", "fixture-5",
+        ]
+        app.launch()
+        let player = app.descendants(matching: .any)["viewer-short-player"].firstMatch
+        XCTAssertTrue(player.waitForExistence(timeout: 40), app.debugDescription)
+        let says = { (label: String) in
+            let holds = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", label), object: player)
+            XCTAssertEqual(XCTWaiter().wait(for: [holds], timeout: 20), .completed, "\(label): \(app.debugDescription)")
+        }
+        says("Pause")
+        waitForFocus(player)
+        XCUIRemote.shared.press(.right)
+        let left = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasFocus == false"), object: player)
+        XCTAssertEqual(XCTWaiter().wait(for: [left], timeout: 10), .completed)
+        XCUIRemote.shared.press(.playPause)
+        says("Play")
+        XCUIRemote.shared.press(.playPause)
+        says("Pause")
+    }
+
     @MainActor
     func testEnglishRailMovesRight() {
         moveThroughRail(app: launch("en"), next: .right)
