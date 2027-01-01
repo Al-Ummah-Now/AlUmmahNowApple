@@ -4,18 +4,21 @@
     "viewer-ios": {
       "tracking": false,
       "dataCollected": true,
-      "summary": "Signing in is optional. Signed in: Data Linked to You (email, name, user ID; watch history, likes and subscriptions as product interaction; comments, chat messages, poll votes, playlists and reports as other user content) for App Functionality only. Signed out or in: Data Not Linked to You, a random per-view live-viewer id held in server memory up to ~75 s. No tracking, no third-party sharing for advertising.",
+      "summary": "Signing in is optional. Signed in: Data Linked to You (email, name, user ID, the notification token and install id as device ID; watch history, likes and subscriptions as product interaction; comments, chat messages, poll votes, playlists and reports as other user content) for App Functionality only. Signed out or in: a random per-view live-viewer id held in server memory up to ~75 s, under the same Device ID answer. No tracking, no third-party sharing for advertising.",
       "collected": [
         {
           "category": "Identifiers",
           "dataType": "Device ID",
-          "linkedToUser": false,
+          "linkedToUser": true,
           "usedForTracking": false,
           "purposes": [
             "App Functionality"
           ],
-          "why": "While watching a live stream, the viewer sends a random per-view UUID in the live-viewer heartbeat so the server can deduplicate concurrent viewer counts (held in memory up to ~75 s across requests; not linked to an account or device hardware)",
+          "why": "Signed in with notifications allowed: the APNs device token, a random install id, language, platform and app version are saved for the account so notifications can reach the device; removed at sign-out. Also, while watching a live stream, signed in or not, a random per-view UUID in the live-viewer heartbeat lets the server deduplicate concurrent viewer counts (held in memory up to ~75 s, tied to no account or device hardware). App Store Connect has one answer per data type, so the linked one counts",
           "sources": [
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/AppPushController.swift",
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/NotificationsAndEvents.swift",
+            "Apps/ViewerIOS/App.swift",
             "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Live.swift",
             "Packages/AUNFeatures/Sources/AUNFeatures/Live/LiveModels.swift",
             "Packages/AUNFeatures/Sources/AUNFeatures/Live/LiveViews.swift"
@@ -112,8 +115,8 @@
           ]
         },
         {
-          "what": "App Attest / hardware device identifiers",
-          "answer": "none: no App Attest, IDFV, or IDFA in the viewer",
+          "what": "App Attest, IDFV, IDFA",
+          "answer": "none in the viewer; its only device IDs are the notification token and install id, and the live-viewer id (Device ID above)",
           "sources": [
             "Packages/AUNFeatures/Sources/AUNFeatures/ViewerBootstrap.swift"
           ]
@@ -248,18 +251,21 @@
     "viewer-mac": {
       "tracking": false,
       "dataCollected": true,
-      "summary": "Signing in is optional. Signed in: Data Linked to You (email, name, user ID; watch history, likes and subscriptions as product interaction; comments, chat messages, poll votes, playlists and reports as other user content) for App Functionality only. Signed out or in: Data Not Linked to You, a random per-view live-viewer id held in server memory up to ~75 s. No tracking, no third-party sharing for advertising.",
+      "summary": "Signing in is optional. Signed in: Data Linked to You (email, name, user ID, the notification token and install id as device ID; watch history, likes and subscriptions as product interaction; comments, chat messages, poll votes, playlists and reports as other user content) for App Functionality only. Signed out or in: a random per-view live-viewer id held in server memory up to ~75 s, under the same Device ID answer. No tracking, no third-party sharing for advertising.",
       "collected": [
         {
           "category": "Identifiers",
           "dataType": "Device ID",
-          "linkedToUser": false,
+          "linkedToUser": true,
           "usedForTracking": false,
           "purposes": [
             "App Functionality"
           ],
-          "why": "While watching a live stream, the viewer sends a random per-view UUID in the live-viewer heartbeat so the server can deduplicate concurrent viewer counts (held in memory up to ~75 s across requests; not linked to an account or device hardware)",
+          "why": "Signed in with notifications allowed: the APNs device token, a random install id, language, platform and app version are saved for the account so notifications can reach the device; removed at sign-out. Also, while watching a live stream, signed in or not, a random per-view UUID in the live-viewer heartbeat lets the server deduplicate concurrent viewer counts (held in memory up to ~75 s, tied to no account or device hardware). App Store Connect has one answer per data type, so the linked one counts",
           "sources": [
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/AppPushController.swift",
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/NotificationsAndEvents.swift",
+            "Apps/ViewerMac/ViewerMacPush.swift",
             "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Live.swift",
             "Packages/AUNFeatures/Sources/AUNFeatures/Live/LiveModels.swift",
             "Packages/AUNFeatures/Sources/AUNFeatures/Live/LiveViews.swift"
@@ -356,8 +362,8 @@
           ]
         },
         {
-          "what": "App Attest / hardware device identifiers",
-          "answer": "none: no App Attest, IDFV, or IDFA in the viewer",
+          "what": "App Attest, IDFV, IDFA",
+          "answer": "none in the viewer; its only device IDs are the notification token and install id, and the live-viewer id (Device ID above)",
           "sources": [
             "Packages/AUNFeatures/Sources/AUNFeatures/ViewerBootstrap.swift"
           ]
@@ -499,8 +505,11 @@
           "purposes": [
             "App Functionality"
           ],
-          "why": "Only when videos admin turns Apple attestation on: an App Attest key id and assertions prove writes come from the genuine app (fraud prevention); the proof is bound to the signed-in account",
+          "why": "Signed in with notifications allowed: the APNs device token, a random install id, language, platform and app version are saved for the account so notifications can reach the device; removed at sign-out. Also, only when videos admin turns Apple attestation on: an App Attest key id and assertions prove writes come from the genuine app (fraud prevention); the proof is bound to the signed-in account",
           "sources": [
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/AppPushController.swift",
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/NotificationsAndEvents.swift",
+            "Apps/StudioIOS/App.swift",
             "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Attestation.swift",
             "Packages/AUNCoreKit/Sources/AUNCoreKit/StudioBootstrap.swift"
           ]
@@ -642,6 +651,21 @@
             "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Studio/UploadModels.swift",
             "Packages/AUNCoreBridge/Sources/AUNCoreBridge/Studio/ContentModels.swift"
           ]
+        },
+        {
+          "category": "Identifiers",
+          "dataType": "Device ID",
+          "linkedToUser": true,
+          "usedForTracking": false,
+          "purposes": [
+            "App Functionality"
+          ],
+          "why": "Signed in with notifications allowed: the APNs device token, a random install id, language, platform and app version are saved for the account so notifications can reach the device; removed at sign-out",
+          "sources": [
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/AppPushController.swift",
+            "Packages/AUNCoreBridge/Sources/AUNCoreBridge/NotificationsAndEvents.swift",
+            "Apps/StudioMac/App.swift"
+          ]
         }
       ],
       "notCollected": [
@@ -660,8 +684,8 @@
           ]
         },
         {
-          "what": "Device identifiers",
-          "answer": "none on the Mac: no App Attest",
+          "what": "App Attest, hardware device identifiers",
+          "answer": "none on the Mac; its only device ID is the notification token and install id (Device ID above)",
           "sources": [
             "Packages/AUNCoreKit/Sources/AUNCoreKit/StudioBootstrap.swift"
           ]
