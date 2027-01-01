@@ -117,7 +117,7 @@
                 .sheet(item: $blockingAuthor) { post in
                     ViewerBlockConfirmSheet(
                         title: l10n("safety.block.channelTitle", post.displayChannelName(l10n.language)),
-                        message: l10n("safety.block.channelMessage")
+                        message: l10n(ViewerBlockStore.shared.text("safety.block.channelMessage"))
                     ) {
                         blockStore.blockChannel(id: post.channelID, name: post.displayChannelName(l10n.language))
                     }

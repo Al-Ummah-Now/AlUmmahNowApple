@@ -243,7 +243,7 @@
                         ScrollView {
                             EmptyStateView(
                                 title: l10n("home.empty"),
-                                message: rails.isEmpty ? nil : l10n("safety.blocked.homeEmpty")
+                                message: rails.isEmpty ? nil : l10n(ViewerBlockStore.shared.text("safety.blocked.homeEmpty"))
                             )
                             .padding(.top, 80)
                         }

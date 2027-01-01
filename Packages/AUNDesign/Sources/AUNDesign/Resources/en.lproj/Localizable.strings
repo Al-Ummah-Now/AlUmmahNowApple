@@ -64,6 +64,7 @@
 "player.error" = "This video can’t play right now. Check your connection and try again.";
 "watch.upNext" = "Up next";
 "player.position" = "Position";
+"player.pictureInPicture" = "Picture in picture";
 "player.time" = "%1$@ / %2$@";
 "studio.upload.title" = "Upload";
 "studio.upload.add" = "Add videos";
@@ -897,16 +898,21 @@
 "safety.block.confirm" = "Block";
 "safety.block.channelTitle" = "Block %@?";
 "safety.block.channelMessage" = "Videos and live streams from this channel will be hidden on this device. You can unblock it any time in Settings.";
+"safety.block.channelMessage.account" = "You won’t see videos, Shorts, live streams, posts or comments from this channel on any device where you’re signed in. If you’re subscribed, you’ll be unsubscribed. You can unblock it any time in Settings.";
 "safety.block.userTitle" = "Block %@?";
 "safety.block.userMessage" = "Their live chat messages and comments will be hidden on this device. You can unblock them any time in Settings.";
+"safety.block.userMessage.account" = "Their live chat messages and comments will be hidden on every device where you’re signed in. You can unblock them any time in Settings.";
 "safety.block.fullGuest" = "This device keeps up to 50 blocks. Sign in to block more.";
 "safety.block.full" = "Your block list is full. Unblock one to block another.";
 "safety.block.own" = "You can’t block yourself or a channel you manage.";
 "safety.blocked.channelBanner" = "Videos from %@ are hidden on this device.";
+"safety.blocked.channelBanner.account" = "You blocked %@. Its videos are hidden for you.";
 "safety.blocked.homeEmpty" = "Videos from channels you blocked are hidden on this device. You can unblock them in Settings.";
+"safety.blocked.homeEmpty.account" = "Videos from channels you blocked are hidden for you. You can unblock them in Settings.";
 "safety.blockedList.title" = "Blocked channels and users";
 "safety.blockedList.emptyTitle" = "Nothing blocked";
 "safety.blockedList.emptyMessage" = "Channels and live chat users you block on this device appear here.";
+"safety.blockedList.emptyMessage.account" = "Channels and people you block appear here, on every device where you’re signed in.";
 "safety.blockedList.kind.channel" = "Channel";
 "safety.blockedList.kind.user" = "Live chat user";
 "safety.unblock" = "Unblock";
@@ -1854,6 +1860,7 @@
 "viewer.short.retry" = "Try again";
 "viewer.short.nothingNew" = "Nothing new yet. Press Next to keep looking.";
 "viewer.short.nothingNew.swipe" = "Nothing new yet. Swipe up to keep looking.";
+"viewer.short.nothingNew.remote" = "Nothing new yet. Press down to keep looking.";
 "viewer.more.studio" = "Studio";
 "viewer.more.invites" = "Channel invitations (%@)";
 "viewer.search.prompt" = "Search for videos, channels or playlists";
@@ -2023,6 +2030,7 @@
 "viewer.chat.subscribersOnly" = "Only subscribers can chat here.";
 "viewer.comments.block" = "Block this person";
 "viewer.comments.blockMessage" = "Their comments and live chat messages will be hidden on this device. You can unblock them any time in Settings.";
+"viewer.comments.blockMessage.account" = "Their comments and live chat messages will be hidden on every device where you’re signed in. You can unblock them any time in Settings.";
 "viewer.comments.delete" = "Delete";
 "viewer.comments.deleteMessage" = "It will be removed for everyone, with its replies.";
 "viewer.comments.deleteTitle" = "Delete your comment?";

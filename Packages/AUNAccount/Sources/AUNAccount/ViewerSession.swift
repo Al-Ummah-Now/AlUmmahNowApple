@@ -14,6 +14,8 @@ public final class ViewerSession {
         get { phaseState.value }
         set { phaseState.value = newValue }
     }
+    /// The device's account could not be read: the app acts as for a guest, but nobody signed out.
+    public private(set) var isUnread = false
     public private(set) var account: StudioAccount?
     public private(set) var isSigningIn = false
     public var isDeletingAccount = false
@@ -166,12 +168,14 @@ public final class ViewerSession {
     }
 
     private func activeAccount() async -> StudioAccount? {
+        isUnread = false
         do {
             guard let active = try await services.accounts.activeAccount() else { return nil }
             let deleted = Set(((try? services.deletionRecords.all()) ?? []).filter { $0.stage == .deleted }.map(\.accountID))
             return deleted.contains(active.id) ? nil : active
         } catch {
             AUNLog.network.error("Reading the viewer account failed: \(error)")
+            isUnread = true
             return nil
         }
     }
