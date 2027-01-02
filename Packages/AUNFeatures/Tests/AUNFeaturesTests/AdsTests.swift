@@ -25,7 +25,12 @@
         var counted: [AdCount] { lock.withLock { messages } }
         func answer(_ ads: [SponsorAd]) { lock.withLock { held = ads } }
 
+        func turn(_ isOn: Bool) { lock.withLock { on = isOn } }
+
         var wasOn: Bool { lock.withLock { on } }
+        func mayHave(_ surface: AdSurface, hidden: Set<String>) -> Bool {
+            lock.withLock { on && held.contains { !hidden.contains($0.id) } }
+        }
         func isOn() async -> Bool { wasOn }
         func ads(_ surface: AdSurface, platform: AdPlatform, language: AppLanguage) async -> [SponsorAd] {
             lock.withLock { asks.append("\(surface.rawValue) \(platform.rawValue) \(language.rawValue)") }
@@ -122,14 +127,21 @@
             model.moved(card: slot(at: 300), viewport: screen)
             await model.open(opening())
             #expect(model.shown?.id == "a" && !model.isHolding)
-            // No ad: "Up next" comes at once.
-            let empty = self.model(Ads([]), .watch)
+            // No ad after all: "Up next" comes at once.
+            let none = Ads([ad("a")])
+            let empty = self.model(none, .watch)
+            #expect(empty.isHolding)
+            none.answer([])
             await empty.open(opening())
             #expect(empty.shown == nil && !empty.isHolding)
             // Ads are off, or this is Home: nothing ever waits.
             #expect(!self.model(Ads(on: false, []), .watch).isHolding)
             #expect(!self.model(nil, .watch).isHolding)
             #expect(!self.model(Ads([ad("a")]), .home).isHolding)
+            // Ads are on, but the last list is known to have none, or only hidden ones.
+            #expect(!self.model(Ads([]), .watch).isHolding)
+            hidden.hide("a")
+            #expect(!self.model(Ads([ad("a")]), .watch).isHolding)
         }
 
         @Test func aSlowAnswerComesTooLateForAPlaceOnTheScreen() async {
@@ -161,6 +173,56 @@
             #expect(ads.asked.count == 4)
             await model.open(opening(.ar, account: 1, ready: false))
             #expect(model.shown == nil)
+        }
+
+        /// The card is counted once, however long the app was away.
+        @Test func aDrawnCardStaysUntilThePageIsLeft() async {
+            let ads = Ads([ad("a")])
+            let model = model(ads)
+            await model.open(opening())
+            model.moved(card: card(at: 300), viewport: screen)
+            model.wasSeen()
+            ads.answer([ad("b")])
+            model.isAway = true
+            clock.now += 7_200
+            model.isAway = false
+            await model.open(opening())
+            model.wasSeen()
+            await ads.waitForCounts(1)
+            try? await Task.sleep(for: .milliseconds(50))
+            #expect(model.shown?.id == "a" && ads.asked.count == 1 && ads.counted.count == 1)
+            // To another page and back much later: another opening.
+            model.isCovered = true
+            clock.now += 7_200
+            model.isCovered = false
+            await model.open(opening())
+            #expect(ads.asked.count == 2)
+        }
+
+        @Test func nothingIsAskedWhileTheAppIsAway() async {
+            let ads = Ads([ad("a")])
+            let model = model(ads, .watch)
+            model.isAway = true
+            await model.open(opening())
+            #expect(ads.asked.isEmpty && model.shown == nil)
+            model.isAway = false
+            await model.open(opening())
+            #expect(ads.asked.count == 1 && model.shown?.id == "a")
+        }
+
+        /// Another page's check said no, or the person left the app: a card nobody has seen does not come.
+        @Test func aNoReachesACardThatWaits() async {
+            for isInPlace in [true, false] {
+                let ads = Ads([ad("a")])
+                let model = model(ads)
+                if !isInPlace { model.moved(card: slot(at: 300), viewport: screen) }
+                await model.open(opening())
+                #expect((model.shown != nil) == isInPlace)
+                ads.turn(false)
+                model.moved(card: isInPlace ? card(at: 1_200) : slot(at: 900), viewport: screen)
+                try? await Task.sleep(for: .milliseconds(50))
+                #expect(model.shown == nil && ads.asked.count == 1, "\(isInPlace)")
+            }
         }
 
         @Test func anOldAnswerIsNeverShown() async {
