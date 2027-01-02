@@ -155,10 +155,12 @@ final class ViewerAdFrames: XCTestCase {
             #endif
         }
 
-        /// Every text of the card has a place of its own, and all of them are inside the card.
+        /// Every text of the card has a place of its own, and all of them are inside the card. Its edges are taken from its
+        /// picture, its menu and its link, the last line: the card's own frame grows with a text that runs out of it.
         @MainActor static func checkCard(_ app: XCUIApplication, _ place: String) {
             // Neighbours may touch, and the link's touch area is a little larger than its text.
-            let whole = card(app).frame.insetBy(dx: -1, dy: -1)
+            let whole = ["ad-picture", "ad-menu", "ad-open"]
+                .map { element(app, $0).frame }.reduce(CGRect.null) { $0.union($1) }
             let texts = ["ad-label", "ad-sponsor", "ad-headline", "ad-body", "ad-open"]
                 .filter { $0 != "ad-body" || element(app, $0).exists }
                 .map { id in (id: id, frame: element(app, id).frame.insetBy(dx: 2, dy: id == "ad-open" ? 5 : 2)) }
