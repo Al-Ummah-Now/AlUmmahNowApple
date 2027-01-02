@@ -21,8 +21,6 @@
         @Environment(\.fanous) private var theme
         @Environment(\.openURL) private var openURL
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-        /// 100 at the default text size: the label's own scale, for the space it takes in the name's first line.
-        @ScaledMetric(relativeTo: .caption) private var labelScale: CGFloat = 100
         @State private var showsAbout = false
         @State private var hidesAfterAbout = false
         let ad: SponsorAd
@@ -99,15 +97,7 @@
 
         private var texts: some View {
             VStack(alignment: .leading, spacing: 0) {
-                if isStacked {
-                    // Under the picture, which has no even ground for the menu.
-                    HStack(alignment: .top, spacing: 0) {
-                        sponsor.frame(maxWidth: .infinity, alignment: .leading)
-                        menu
-                    }
-                } else {
-                    sponsor.padding(.trailing, menuRoom)
-                }
+                sponsor.padding(.trailing, menuRoom)
                 Text(ad.headline)
                     .fanousFont(layout == .side ? .label : .body)
                     .fontWeight(.bold)
@@ -132,31 +122,46 @@
             .multilineTextAlignment(.leading)
         }
 
-        /// The label and the name. The contract gives the name two lines, and three in a narrow card; a wide one never needs
-        /// the third. Its second line starts under the label. VoiceOver and About this ad always have it whole.
+        /// The label with the name beside it, or under it at the full width of the texts when they don't fit in one line. The
+        /// name is always whole, and the card grows with it. In the accessibility text sizes the menu stands in the label's
+        /// row: the picture above has no even ground for it.
         private var sponsor: some View {
-            ZStack(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
-                AdChip()
-                Text("\(labelSpace)\(Text(verbatim: isolated(ad.sponsor)))")
-                    .fanousFont(.label)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Fanous.textPrimary)
-                    .lineLimit(isStacked ? nil : 3)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel(ad.sponsor)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: isStacked ? .top : .firstTextBaseline, spacing: FanousScale.spacingSm) {
+                    label
+                    name.fixedSize()
+                    if isStacked {
+                        Spacer(minLength: 0)
+                        menu
+                    }
+                }
+                VStack(alignment: .leading, spacing: FanousScale.spacingXs) {
+                    HStack(alignment: .top, spacing: 0) {
+                        label
+                        if isStacked {
+                            Spacer(minLength: 0)
+                            menu
+                        }
+                    }
+                    name.fixedSize(horizontal: false, vertical: true)
+                }
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("ad-sponsor")
-            .accessibilitySortPriority(6)
         }
 
-        /// As wide as the label with the gap after it: its own word unseen, then its padding. Known without measuring, so the
-        /// name never wraps anew once it is on the screen.
-        private var labelSpace: Text {
-            let font = theme.font(.caption, arabic: l10n.language.isRTL, scale: labelScale / 100)
-            let word = Text(verbatim: l10n("ads.label")).font(font).fontWeight(.bold).foregroundStyle(.clear)
-            let gap = Image(size: CGSize(width: 2 * AdChip.padding + FanousScale.spacingSm, height: 1)) { _ in }
-            return Text("\(word)\(gap)")
+        /// Read first, then the name.
+        private var label: some View {
+            AdChip()
+                .accessibilityIdentifier("ad-label")
+                .accessibilitySortPriority(7)
+        }
+
+        private var name: some View {
+            Text(ad.sponsor)
+                .fanousFont(.label)
+                .fontWeight(.semibold)
+                .foregroundStyle(Fanous.textPrimary)
+                .accessibilityIdentifier("ad-sponsor")
+                .accessibilitySortPriority(6)
         }
 
         private var link: some View {
@@ -228,7 +233,6 @@
 
     /// The label every ad starts with, our own too.
     private struct AdChip: View {
-        static let padding = FanousScale.spacingSm
         @Environment(\.l10n) private var l10n
         @Environment(\.fanous) private var theme
 
@@ -239,9 +243,8 @@
                 .foregroundStyle(Fanous.textPrimary)
                 .lineLimit(1)
                 .fixedSize()
-                .padding(.horizontal, Self.padding)
+                .padding(.horizontal, FanousScale.spacingSm)
                 .overlay { FanousShape.rounded(theme.radius.sm).stroke(Color(theme.colors.textSecondary), lineWidth: 1) }
-                .layoutPriority(1)
         }
     }
 

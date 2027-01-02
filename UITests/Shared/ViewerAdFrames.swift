@@ -18,6 +18,7 @@ final class ViewerAdFrames: XCTestCase {
     #if !os(tvOS)
         @MainActor private static func record(_ test: XCTestCase, language: String, theme: String) {
             func shoot(_ app: XCUIApplication, _ index: Int, _ name: String, wholeScreen: Bool = false) {
+                if name != "ad-menu", !name.hasPrefix("ad-about") { checkCard(app, "\(language) \(index) \(name)") }
                 StoreScreenshot.capture(
                     app, test, .init(language: language, theme: theme, index: index, name: name), wholeScreen: wholeScreen,
                     checksEdges: false)
@@ -143,6 +144,24 @@ final class ViewerAdFrames: XCTestCase {
             #endif
         }
 
+        /// Every text of the card has a place of its own, and all of them are inside the card.
+        @MainActor static func checkCard(_ app: XCUIApplication, _ place: String) {
+            // Neighbours may touch, and the link's touch area is a little larger than its text.
+            let whole = card(app).frame.insetBy(dx: -1, dy: -1)
+            let texts = ["ad-label", "ad-sponsor", "ad-headline", "ad-body", "ad-open"]
+                .filter { $0 != "ad-body" || element(app, $0).exists }
+                .map { id in (id: id, frame: element(app, id).frame.insetBy(dx: 2, dy: id == "ad-open" ? 5 : 2)) }
+            for (index, text) in texts.enumerated() {
+                XCTAssertFalse(text.frame.isEmpty, "\(place): \(text.id) has no size")
+                XCTAssertTrue(whole.contains(text.frame), "\(place): \(text.id) \(text.frame) leaves the card \(whole)")
+                for other in texts[(index + 1)...] {
+                    XCTAssertFalse(
+                        text.frame.intersects(other.frame),
+                        "\(place): \(text.id) \(text.frame) lies on \(other.id) \(other.frame)")
+                }
+            }
+        }
+
         /// Scrolls the page until the whole card shows, above the phone's floating bar. The card only comes while its place
         /// is off the screen, so it is not there before.
         @MainActor static func scroll(_ app: XCUIApplication, to card: XCUIElement) {
@@ -162,8 +181,11 @@ final class ViewerAdFrames: XCTestCase {
                 #if os(macOS)
                     area.coordinate(withNormalizedOffset: .init(dx: across, dy: 0.7)).scroll(byDeltaX: 0, deltaY: -140)
                 #else
-                    let start = area.coordinate(withNormalizedOffset: .init(dx: across, dy: 0.75))
-                    let end = area.coordinate(withNormalizedOffset: .init(dx: across, dy: 0.57))
+                    // On an iPad on its side the player fills the page down to here, and its time bar keeps a drag.
+                    let isUnderPlayer = app.launchArguments.contains("-AUNOpenVideo") && area.frame.width > area.frame.height
+                    let (from, to) = isUnderPlayer ? (0.93, 0.78) : (0.75, 0.57)
+                    let start = area.coordinate(withNormalizedOffset: .init(dx: across, dy: from))
+                    let end = area.coordinate(withNormalizedOffset: .init(dx: across, dy: to))
                     start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
                 #endif
             }
