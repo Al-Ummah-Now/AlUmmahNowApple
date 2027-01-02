@@ -19,6 +19,8 @@
 
         private let defaults: UserDefaults?
         private(set) var ids: [String]
+        /// The ad each place had last, so equal ones take turns. Forgotten when the app closes.
+        fileprivate var last: [AdSurface: String] = [:]
         /// The pages that may show one of them: another window, or the page behind this one.
         private let pages = NSHashTable<PageAdModel>.weakObjects()
 
@@ -224,7 +226,9 @@
             askedAt = now()
             let ads = await service.ads(surface, platform: platform, language: opening.language)
             guard !Task.isCancelled else { return }
-            let ad = AdRules.pick(from: ads, hidden: Set(hidden.ids), now: now(), random: random)
+            let ad = AdRules.pick(
+                from: ads, hidden: Set(hidden.ids), now: now(), after: hidden.last[surface], random: random)
+            if let ad { hidden.last[surface] = ad.id }
             finish(opening, ad)
         }
 

@@ -1,6 +1,6 @@
 import XCTest
 
-/// Our own ads, for review: the card on Home and on the video page, its menu and About this ad, in English and Arabic, dark
+/// Direct ads, for review: the card on Home and on the video page, its menu and About this ad, in English and Arabic, dark
 /// and light.
 final class ViewerAdFrames: XCTestCase {
     @MainActor func testAds() throws {
@@ -23,7 +23,8 @@ final class ViewerAdFrames: XCTestCase {
                     app, test, .init(language: language, theme: theme, index: index, name: name), wholeScreen: wholeScreen,
                     checksEdges: false)
             }
-            let home = launch(language, theme, ad: "sponsor")
+            let video = ["-AUNOpenVideo", "fixture-ads"]
+            let home = launch(language, theme, ad: "simple")
             scroll(home, to: card(home))
             shoot(home, 140, "ad-home")
             press(element(home, "ad-menu"))
@@ -33,28 +34,28 @@ final class ViewerAdFrames: XCTestCase {
             XCTAssertTrue(element(home, "ad-about-title").waitForExistence(timeout: 10))
             shoot(home, 142, "ad-about")
             home.terminate()
-            let watch = launch(language, theme, ad: "sponsor", ["-AUNOpenVideo", "fixture-ads"])
+            let watch = launch(language, theme, ad: "simple", video)
             scroll(watch, to: card(watch))
             shoot(watch, 143, "ad-watch")
             watch.terminate()
             // A long name and address, whole in the narrowest card; on iPhone and iPad also in a very large text size.
             guard theme == "light" else { return }
-            let long = launch(language, theme, ad: "long", ["-AUNOpenVideo", "fixture-ads"])
-            scroll(long, to: card(long))
-            shoot(long, 144, "ad-long")
-            long.terminate()
-            let name = launch(language, theme, ad: "long")
-            scroll(name, to: card(name))
-            shoot(name, 147, "ad-long-home")
-            name.terminate()
+            for (index, name, ad, more) in [
+                (144, "ad-long", "long", video), (147, "ad-long-home", "long", []),
+                (154, "ad-long-domain", "longDomain", video),
+            ] as [(Int, String, String, [String])] {
+                let long = launch(language, theme, ad: ad, more)
+                scroll(long, to: card(long))
+                shoot(long, index, name)
+                long.terminate()
+            }
             #if os(macOS)
                 // The smallest windows.
                 let home900 = launch(language, theme, ad: "long", window: .init(width: 900, height: 572))
                 scroll(home900, to: card(home900))
                 shoot(home900, 152, "ad-home-small")
                 home900.terminate()
-                let watch860 = launch(
-                    language, theme, ad: "long", ["-AUNOpenVideo", "fixture-ads"], window: .init(width: 860, height: 532))
+                let watch860 = launch(language, theme, ad: "long", video, window: .init(width: 860, height: 532))
                 scroll(watch860, to: card(watch860))
                 shoot(watch860, 153, "ad-watch-small")
                 watch860.terminate()
@@ -76,15 +77,13 @@ final class ViewerAdFrames: XCTestCase {
                 shoot(large, 149, "ad-about-large-text-side")
                 large.terminate()
                 XCUIDevice.shared.orientation = .portrait
-                let largeWatch = launch(language, theme, ad: "long", size + ["-AUNOpenVideo", "fixture-ads"])
+                let largeWatch = launch(language, theme, ad: "long", size + video)
                 scroll(largeWatch, to: element(largeWatch, "ad-open"))
                 shoot(largeWatch, 148, "ad-watch-large-text")
                 largeWatch.terminate()
                 guard UIDevice.current.userInterfaceIdiom == .pad else { return }
                 // As wide as the narrowest part of a split screen.
-                for (index, page, more) in [(152, "home", []), (153, "watch", ["-AUNOpenVideo", "fixture-ads"])]
-                    as [(Int, String, [String])]
-                {
+                for (index, page, more) in [(152, "home", []), (153, "watch", video)] as [(Int, String, [String])] {
                     let narrow = launch(
                         language, theme, ad: "long", more + ["-AUNNarrowUpright", "YES", "-AUNNarrowWidth", "320"])
                     scroll(narrow, to: card(narrow))
@@ -92,9 +91,7 @@ final class ViewerAdFrames: XCTestCase {
                     narrow.terminate()
                 }
                 XCUIDevice.shared.orientation = .landscapeLeft
-                for (index, page, more) in [(150, "home", []), (151, "watch", ["-AUNOpenVideo", "fixture-ads"])]
-                    as [(Int, String, [String])]
-                {
+                for (index, page, more) in [(150, "home", []), (151, "watch", video)] as [(Int, String, [String])] {
                     let side = launch(language, theme, ad: "long", more)
                     scroll(side, to: card(side))
                     shoot(side, index, "ad-\(page)-side")
@@ -162,7 +159,7 @@ final class ViewerAdFrames: XCTestCase {
             let whole = ["ad-picture", "ad-menu", "ad-open"]
                 .map { element(app, $0).frame }.reduce(CGRect.null) { $0.union($1) }
             let texts = ["ad-label", "ad-sponsor", "ad-headline", "ad-body", "ad-open"]
-                .filter { $0 != "ad-body" || element(app, $0).exists }
+                .filter { !["ad-headline", "ad-body"].contains($0) || element(app, $0).exists }
                 .map { id in (id: id, frame: element(app, id).frame.insetBy(dx: 2, dy: id == "ad-open" ? 5 : 2)) }
             for (index, text) in texts.enumerated() {
                 XCTAssertFalse(text.frame.isEmpty, "\(place): \(text.id) has no size")

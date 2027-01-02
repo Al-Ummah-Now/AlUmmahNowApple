@@ -99,6 +99,19 @@
             #expect(ads.asked == ["home ios ar"])
         }
 
+        @Test func equalAdsTakeTurnsOnEachPage() async {
+            let ads = Ads([ad("a"), ad("b")])
+            for surface in [AdSurface.home, .watch] {
+                var turns: [String?] = []
+                for _ in 0..<4 {
+                    let model = model(ads, surface)
+                    await model.open(opening())
+                    turns.append(model.shown?.id)
+                }
+                #expect(turns == ["a", "b", "a", "b"])
+            }
+        }
+
         @Test func everyReasonForNoCard() async {
             for (why, service, platform, readiness) in [
                 ("no service", nil, AdPlatform.ios, .allowed), ("no platform", Ads([ad("a")]), nil, .allowed),

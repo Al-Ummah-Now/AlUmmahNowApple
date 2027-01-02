@@ -1,4 +1,4 @@
-# Our own ads in the viewer
+# Direct ads in the viewer
 
 Quiet cards on Home and the video page, placed by our team in the videos admin. No ad network, no advertising SDK, no
 advertising identifier and no App Tracking prompt. The contract is `docs/features/ads.md` in AlUmmahNow; this page is what
@@ -30,6 +30,14 @@ the Apple apps add to it.
   loses its beginning (`AdCard.shownDomain`), and lines break only after a dot or a hyphen. In the accessibility text sizes the
   menu stands in the label's row, under the picture. In About this ad the title and ✕ stay while the text scrolls.
   `ViewerAdFrames.checkCard` fails when two texts of the card share a place or one leaves the card.
+- **An ad is a picture and a link.** The server sends the link's domain as the name and as the headline: a headline that
+  equals the name, or an empty text, is left out without a gap. Fields the app does not know are ignored, also inside an ad,
+  and so is `sponsor.kind`. A video ad comes with a still picture in `image`.
+- **Priority:** `weight` 3, 2 and 1 are high, normal and low. The highest one that can show is shown, a lower one only when
+  the person hid every higher one or its dates are over. Equal ones take turns, a page opening each; the first after the app
+  starts is any of them (`AdRules.pick`).
+- **About this ad** names the advertiser, and who paid only where `paidBy` is there. It names no dates: an ad may have no
+  last day, which comes as a date far away.
 - **Hide** moves VoiceOver to the page's own content: the heading beside the card's place, or the video's title.
 - **The requests** for ads and for counting use a session of their own, without cookies, credentials or a cache, and with a
   fixed `User-Agent` and `Accept-Language`. Never add `X-AUN-Client` or a token to them.
@@ -42,7 +50,7 @@ the Apple apps add to it.
   stands over the page, and, on a Mac, something of the window is on the screen.
 - **Our website inside the app:** the app opens no Home or video page of the website inside itself. If it ever does, it must add
   `?inapp=1` to the address, so the page shows no ads of its own there.
-- **Fixtures:** `-AUNFixtureAds sponsor|paidBy|own|long|turns|none|off`, `off` without it; `turns` has another sponsor for
+- **Fixtures:** `-AUNFixtureAds simple|longDomain|paidBy|long|turns|none|off`, `off` without it; `turns` has another name for
   each request. The video whose page may have
   one is `-AUNOpenVideo fixture-ads`. Review frames: CI → Run workflow with `review_frames` = `ViewerAdFrames`.
 
@@ -73,8 +81,8 @@ them, in one pull request:
 2. `store/apple/age-rating.json` and `.md`: `advertising` is `true` for `viewer-ios` and `viewer-mac`. Not for `viewer-tv`,
    `studio-ios`, `studio-mac` or Admin.
 3. `store/apple/app-privacy.json` and `.md`, for `viewer-ios` and `viewer-mac`: Usage Data → Advertising Data (how many times an
-   ad was shown and opened), **not** linked to the person, **not** used for tracking, for Third-Party Advertising and Developer's
-   Advertising or Marketing. Check the sentences there that say the apps have no ads.
+   ad was shown and opened), **not** linked to the person, **not** used for tracking, for Third-Party Advertising.
+   Check the sentences there that say the apps have no ads.
 4. The same in `PrivacyInfo.xcprivacy` of both apps: `NSPrivacyCollectedDataTypeAdvertisingData`. `NSPrivacyTracking` stays
    `false` and the tracking domains stay empty.
 5. Read the store descriptions in both languages again for words such as "no ads".

@@ -67,45 +67,32 @@
 
     @Suite struct AboutAdTests {
         private func text(
-            _ mode: FixtureAdsService.Mode, _ language: AppLanguage, _ platform: AdPlatform = .ios,
-            to end: TimeInterval = 1_801_803_600
+            _ mode: FixtureAdsService.Mode, _ language: AppLanguage, _ platform: AdPlatform = .ios
         ) -> AboutAd {
-            var ad = FixtureAdsService.ad(mode, language: language)
-            // January 5 to February 4, 2027 in New York.
-            ad.startsAt = Date(timeIntervalSince1970: 1_799_125_200)
-            ad.endsAt = Date(timeIntervalSince1970: end)
-            return AboutAd(ad, platform: platform, L10n(language))
+            AboutAd(FixtureAdsService.ad(mode, language: language), platform: platform, L10n(language))
         }
 
         private func plain(_ text: String) -> String { text.filter { !("\u{2066}"..."\u{2069}").contains($0) } }
 
-        @Test func itSaysWhoItIsFromAndWhoPaid() {
-            #expect(plain(text(.sponsor, .en).from) == "Dalw Water Trust. It paid for this ad.")
-            #expect(plain(text(.paidBy, .en).from) == "Dalw Water Trust. Paid for by Suqya Foundation.")
-            #expect(plain(text(.own, .en).from) == "Dalw Water Trust. It is our own ad.")
-            #expect(plain(text(.paidBy, .ar).from) == "أمانة دلو للمياه. والجهة التي دفعت ثمنه: مؤسسة سقيا.")
+        @Test func itSaysWhoItIsFrom() {
+            #expect(plain(text(.simple, .en).from) == "dalw.example")
+            #expect(plain(text(.simple, .ar).from) == "dalw.example")
+            #expect(plain(text(.paidBy, .en).from) == "dalw.example. Paid for by Suqya Foundation.")
+            #expect(plain(text(.paidBy, .ar).from) == "dalw.example. والجهة التي دفعت ثمنه: مؤسسة سقيا.")
         }
 
-        @Test func theLastDayIsTheDayBeforeItEnds() {
-            #expect(
-                text(.sponsor, .en).why
-                    == "It is shown to everyone who uses Al Ummah Now on iPhone and iPad in English, from January 5 to February 4."
-            )
-            #expect(text(.sponsor, .en, .macos).why.contains("Al Ummah Now on Mac in English"))
-            #expect(plain(text(.sponsor, .ar).why).contains("من ٥ يناير إلى ٤ فبراير."))
-            // The years only where they differ.
-            let long = text(.sponsor, .en, to: 1_833_339_600).why
-            #expect(long.contains("January 5, 2027") && long.contains("February 4, 2028"))
+        @Test func itSaysWhoSeesItAndNoDates() {
+            #expect(text(.simple, .en).why == "It is shown to everyone who uses Al Ummah Now on iPhone and iPad in English.")
+            #expect(text(.simple, .en, .macos).why == "It is shown to everyone who uses Al Ummah Now on Mac in English.")
+            #expect(text(.simple, .ar).why.hasSuffix("على آيفون وآيباد بالعربية."))
+            #expect(text(.simple, .ar, .macos).why.hasSuffix("على ماك بالعربية."))
         }
 
         @Test func itSaysWhatIsNotUsed() {
-            #expect(plain(text(.sponsor, .en).unused).contains("Dalw Water Trust only gets totals"))
-            #expect(text(.own, .en).unused.contains("We only count totals"))
-            for mode in [FixtureAdsService.Mode.sponsor, .own] {
-                let (english, arabic) = (text(mode, .en).unused, text(mode, .ar).unused)
-                #expect(english.hasPrefix("Your account, your watch history, your searches and your location. "))
-                #expect(arabic.hasPrefix("حسابك وسجل مشاهدتك وعمليات بحثك وموقعك. "))
-            }
+            let (english, arabic) = (text(.simple, .en).unused, text(.simple, .ar).unused)
+            #expect(english.hasPrefix("Your account, your watch history, your searches and your location. "))
+            #expect(plain(english).contains("dalw.example only gets totals"))
+            #expect(arabic.hasPrefix("حسابك وسجل مشاهدتك وعمليات بحثك وموقعك. "))
         }
     }
 #endif
