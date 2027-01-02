@@ -435,7 +435,7 @@
                     == "It is shown to everyone who uses Al Ummah Now on iPhone and iPad in English, from January 5 to February 4."
             )
             #expect(text(.sponsor, .en, .macos).why.contains("Al Ummah Now on Mac in English"))
-            #expect(text(.sponsor, .ar).why.contains("من ٥ يناير إلى ٤ فبراير."))
+            #expect(plain(text(.sponsor, .ar).why).contains("من ٥ يناير إلى ٤ فبراير."))
             // The years only where they differ.
             let long = text(.sponsor, .en, to: 1_833_339_600).why
             #expect(long.contains("January 5, 2027") && long.contains("February 4, 2028"))
