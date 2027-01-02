@@ -54,11 +54,6 @@
         /// How long "Up next" waits for the ad that goes before it.
         static let longestHold: Duration = .seconds(1)
 
-        private struct Found {
-            let ad: SponsorAd
-            let askedAt: Date
-        }
-
         private(set) var shown: SponsorAd?
         /// The height a card left behind when it went while its place was in view: closing it would move the page.
         private(set) var space: CGFloat = 0
@@ -75,11 +70,13 @@
 
         @ObservationIgnored private var opening: Opening?
         @ObservationIgnored private var askedAt: Date?
-        @ObservationIgnored private var waiting: Found?
+        @ObservationIgnored private var waiting: SponsorAd?
         @ObservationIgnored private var asking: Task<Void, Never>?
         @ObservationIgnored private var sent: Set<AdCount.Event> = []
         @ObservationIgnored private(set) var place: Place?
         @ObservationIgnored private var nothingUnder = false
+        /// The card has been on the screen. Until then it is checked again: it can wait under the screen for long.
+        @ObservationIgnored private var isDrawn = false
         @ObservationIgnored private var cardHeight: CGFloat = 0
 
         init(
@@ -103,6 +100,9 @@
             let age = now().timeIntervalSince(moment)
             return age >= 0 && age < AdRules.freshFor
         }
+
+        /// Whether the ad of the last answer may be drawn now.
+        private func isGood(_ ad: SponsorAd) -> Bool { askedAt.map(isFresh) == true && ad.isOpen(at: now()) }
 
         // MARK: Openings
 
@@ -133,15 +133,14 @@
             let isOn = await service.isOn()
             guard !Task.isCancelled else { return }
             guard isOn else { return finish(opening, nil) }
-            let moment = now()
-            askedAt = moment
+            askedAt = now()
             let ads = await service.ads(surface, platform: platform, language: opening.language)
             guard !Task.isCancelled else { return }
             let ad = AdRules.pick(from: ads, hidden: Set(hidden.ids), now: now(), random: random)
-            finish(opening, ad.map { Found(ad: $0, askedAt: moment) })
+            finish(opening, ad)
         }
 
-        private func finish(_ opening: Opening, _ found: Found?) {
+        private func finish(_ opening: Opening, _ found: SponsorAd?) {
             guard opening == self.opening else { return }
             waiting = found
             settle()
@@ -160,6 +159,15 @@
                 place = card.maxY <= viewport.minY ? .above : .inView
             }
             if shown != nil { cardHeight = card.height }
+            // A screen ahead, so another card can be there before the person is.
+            let isNear = viewport.height > 0 && card.minY < viewport.maxY + viewport.height
+            if let shown, !isDrawn, isNear {
+                guard isGood(shown) else {
+                    withdraw()
+                    return askAgain()
+                }
+                isDrawn = place == .inView
+            }
             settle()
         }
 
@@ -176,14 +184,14 @@
         private func settle() {
             if let waiting, isFree || space > 0 {
                 self.waiting = nil
-                guard isFresh(waiting.askedAt), waiting.ad.isOpen(at: now()) else { return askAgain() }
-                shown = waiting.ad
+                guard isGood(waiting) else { return askAgain() }
+                shown = waiting
             } else if space > 0, isFree {
                 space = 0
             }
         }
 
-        /// The place came free only after the answer was too old.
+        /// The answer was too old, or the ad over, before anyone saw the card.
         private func askAgain() {
             guard let opening else { return }
             askedAt = nil
@@ -194,6 +202,7 @@
             guard shown != nil else { return }
             space = isFree ? 0 : max(space, cardHeight)
             shown = nil
+            isDrawn = false
         }
 
         // MARK: What the person does
@@ -203,6 +212,7 @@
             guard let shown else { return }
             hidden.hide(shown.id)
             self.shown = nil
+            isDrawn = false
             waiting = nil
             space = 0
         }
@@ -306,6 +316,8 @@
         var gapAbove: CGFloat = 0
         var gapBelow: CGFloat = 0
         var sides: CGFloat = 0
+        /// Moves VoiceOver to the page's own content: after Hide the card it was on is gone.
+        let focusContent: () -> Void
 
         private var isSeen: Bool {
             model.shown != nil && scenePhase == .active
@@ -320,6 +332,7 @@
                         openURL(ad.link)
                     } hide: {
                         model.hide()
+                        focusContent()
                     }
                     .id(ad.id)
                     .frame(minHeight: model.space > 0 ? model.space : nil, alignment: .top)
@@ -346,6 +359,16 @@
         private func move(to frame: CGRect) {
             self.frame = frame
             model.moved(card: frame, viewport: viewport)
+        }
+    }
+
+    extension AccessibilityFocusState<Bool> {
+        /// Once the menu or the sheet that hid the ad has closed: it gives the focus back first.
+        @MainActor func takeAfterHide() {
+            Task {
+                try? await Task.sleep(for: .milliseconds(600))
+                wrappedValue = true
+            }
         }
     }
 

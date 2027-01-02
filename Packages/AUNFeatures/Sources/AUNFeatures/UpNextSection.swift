@@ -11,12 +11,15 @@
         var collections: (any ViewerCollectionsServing)?
         @Environment(\.openViewerDestination) private var openDestination
         let openVideo: (String) -> Void
+        /// Set to move VoiceOver to the heading.
+        var headingFocus: AccessibilityFocusState<Bool>.Binding?
 
         var body: some View {
             VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
                 Text(l10n("watch.upNext")).fanousFont(.title).fontWeight(.bold).foregroundStyle(Fanous.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused(optional: headingFocus)
                 LazyVGrid(
                     columns: [GridItem(.adaptive(minimum: 220), spacing: FanousScale.spacingLg, alignment: .top)],
                     alignment: .leading, spacing: FanousScale.spacingLg

@@ -89,6 +89,12 @@ struct VideoCardButtonStyle: ButtonStyle {
     }
 }
 
+extension View {
+    @ViewBuilder func accessibilityFocused(optional binding: AccessibilityFocusState<Bool>.Binding?) -> some View {
+        if let binding { accessibilityFocused(binding) } else { self }
+    }
+}
+
 struct RailHeader: View {
     @Environment(\.l10n) private var l10n
     let rail: HomeRail

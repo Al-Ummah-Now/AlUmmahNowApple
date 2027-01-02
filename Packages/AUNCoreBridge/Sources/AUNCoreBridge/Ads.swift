@@ -354,10 +354,12 @@ public final class NativeAdsService: AdsServicing {
 
 // MARK: - Fixtures
 
-/// An invented sponsor for UI tests and screenshots. `-AUNFixtureAds sponsor|paidBy|own|none|off`; without it ads are off.
+/// An invented sponsor for UI tests and screenshots. `-AUNFixtureAds sponsor|paidBy|own|long|none|off`; without it ads are off.
 public struct FixtureAdsService: AdsServicing {
     public enum Mode: String, Sendable {
         case off, none, sponsor, paidBy, own
+        /// A sponsor and an address that need two lines.
+        case long
 
         public static func launched(_ defaults: UserDefaults = .standard) -> Mode {
             defaults.string(forKey: "AUNFixtureAds").flatMap(Mode.init) ?? .off
@@ -380,9 +382,17 @@ public struct FixtureAdsService: AdsServicing {
     public static func ad(_ mode: Mode = .sponsor, language: AppLanguage) -> SponsorAd {
         let arabic = language == .ar
         let picture = Bundle.module.url(forResource: "ad-well", withExtension: "jpg", subdirectory: "thumbs")
+        let domain = mode == .long ? "clean-water-for-villages.dalw.example" : "dalw.example"
+        let sponsor =
+            switch (mode == .long, arabic) {
+            case (false, false): "Dalw Water Trust"
+            case (false, true): "أمانة دلو للمياه"
+            case (true, false): "Dalw Trust for Drinking Water in Villages"
+            case (true, true): "أمانة دلو لتوفير مياه الشرب النظيفة في القرى"
+            }
         return SponsorAd(
             id: "adc_" + String(repeating: arabic ? "a" : "e", count: 32),
-            sponsor: arabic ? "أمانة دلو للمياه" : "Dalw Water Trust", kind: mode == .own ? .own : .sponsor,
+            sponsor: sponsor, kind: mode == .own ? .own : .sponsor,
             paidBy: mode == .paidBy ? (arabic ? "مؤسسة سقيا" : "Suqya Foundation") : nil,
             headline: arabic ? "ماء نظيف لاثنتي عشرة قرية هذا الشتاء" : "Clean water for 12 villages this winter",
             body: arabic
@@ -390,7 +400,7 @@ public struct FixtureAdsService: AdsServicing {
                 : "Dalw drills and repairs wells, and publishes what each one cost.",
             imageURL: picture ?? URL(filePath: "/dev/null"),
             imageAlt: arabic ? "بئر حجرية تحت سقف خشبي" : "A stone well under a wooden roof",
-            link: URL(string: "https://dalw.example/wells")!, domain: "dalw.example",
+            link: URL(string: "https://\(domain)/wells")!, domain: domain,
             startsAt: .now.addingTimeInterval(-10 * 86_400), endsAt: .now.addingTimeInterval(20 * 86_400))
     }
 }

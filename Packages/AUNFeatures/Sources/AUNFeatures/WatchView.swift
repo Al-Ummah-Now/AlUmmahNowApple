@@ -26,6 +26,7 @@
         @Environment(\.viewerSubscriptionSession) private var session
         @State private var model: WatchViewModel
         @State private var ad: PageAdModel
+        @AccessibilityFocusState private var contentFocused: Bool
         @State private var listenMode = ListenModeManager()
         private let webBaseURL: URL
         private let siteOrigin: URL
@@ -308,7 +309,8 @@
             let share: (() -> URL?)? = video.isPlayable && !video.isPrivate ? { shareURL(for: video) } : nil
             return WatchDetails(
                 content: content, webBaseURL: webBaseURL, share: share, showsChapters: showsChapters,
-                collections: collections, openVideo: openVideo
+                collections: collections, openVideo: openVideo,
+                titleFocus: content.upNext.isEmpty ? $contentFocused : nil
             ) {
                 model.player.seek(to: $0.startTime)
             }
@@ -384,11 +386,13 @@
                         AdPlace(
                             model: ad, layout: layout, webBaseURL: webBaseURL,
                             gapBelow: content.upNext.isEmpty ? 0 : FanousScale.spacingXl
-                        )
+                        ) { _contentFocused.takeAfterHide() }
                         .onAppear { ad.setNothingUnder(content.upNext.isEmpty) }
                     }
                     if showsVideos {
-                        UpNextSection(videos: content.upNext, collections: collections, openVideo: openVideo)
+                        UpNextSection(
+                            videos: content.upNext, collections: collections, openVideo: openVideo,
+                            headingFocus: $contentFocused)
                     }
                 }
             }

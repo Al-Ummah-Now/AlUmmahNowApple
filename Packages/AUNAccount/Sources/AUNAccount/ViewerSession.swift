@@ -38,13 +38,15 @@ public final class ViewerSession {
     /// Before the account's refresh token is revoked (sign-out, deletion): the push registration leaves with it.
     public var onBeforeSignOut: ((_ bearerToken: String?) async -> Void)?
     private let authenticator: any WebAuthenticating
+    private let endedSignIn: EndedSignIn
     @ObservationIgnored public private(set) lazy var deletion = AccountDeletion(
         records: services.deletionRecords, service: services.deletion, device: self)
 
-    public init(services: ViewerAccountServices, authenticator: any WebAuthenticating) {
+    public init(services: ViewerAccountServices, authenticator: any WebAuthenticating, endedSignIn: EndedSignIn = EndedSignIn()) {
+        self.endedSignIn = endedSignIn
         self.services = services
         self.authenticator = authenticator
-        auth = AccountAuthSession(accounts: services.accounts)
+        auth = AccountAuthSession(accounts: services.accounts, endedSignIn: endedSignIn)
         profileGate = VideosProfileGate(service: services.videosProfile)
     }
 
@@ -164,6 +166,7 @@ public final class ViewerSession {
     /// The refresh token was refused (deleted elsewhere, revoked by staff): the app shows signed out.
     public func sessionEnded() async {
         guard let id = account?.id else { return }
+        endedSignIn.isSet = true
         try? await services.accounts.signOut(id)
         showSignedOut()
         notice = "viewer.account.sessionEnded"
@@ -217,6 +220,7 @@ public final class ViewerSession {
 
     /// A sign-in of the account just worked, so it exists: a finished deletion of it belongs to the past.
     private func accountIsLive(_ accountID: String) {
+        endedSignIn.isSet = false
         guard let record = try? services.deletionRecords.all().first(where: { $0.accountID == accountID }),
             record.stage >= .deleteSent
         else { return }
