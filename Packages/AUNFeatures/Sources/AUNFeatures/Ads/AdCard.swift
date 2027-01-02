@@ -21,6 +21,8 @@
         @Environment(\.fanous) private var theme
         @Environment(\.openURL) private var openURL
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+        /// 100 at the default text size: the label's own scale, for the space it takes in the name's first line.
+        @ScaledMetric(relativeTo: .caption) private var labelScale: CGFloat = 100
         @State private var showsAbout = false
         @State private var hidesAfterAbout = false
         let ad: SponsorAd
@@ -131,35 +133,44 @@
         }
 
         /// The label and the name. The contract gives the name two lines, and three in a narrow card; a wide one never needs
-        /// the third. VoiceOver and About this ad always have it whole.
+        /// the third. Its second line starts under the label. VoiceOver and About this ad always have it whole.
         private var sponsor: some View {
-            HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
+            ZStack(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
                 AdChip()
-                Text(ad.sponsor)
+                Text("\(labelSpace)\(Text(verbatim: isolated(ad.sponsor)))")
                     .fanousFont(.label)
                     .fontWeight(.semibold)
                     .foregroundStyle(Fanous.textPrimary)
                     .lineLimit(isStacked ? nil : 3)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(ad.sponsor)
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("ad-sponsor")
             .accessibilitySortPriority(6)
         }
 
+        /// As wide as the label with the gap after it: its own word unseen, then its padding. Known without measuring, so the
+        /// name never wraps anew once it is on the screen.
+        private var labelSpace: Text {
+            let font = theme.font(.caption, arabic: l10n.language.isRTL, scale: labelScale / 100)
+            let word = Text(verbatim: l10n("ads.label")).font(font).fontWeight(.bold).foregroundStyle(.clear)
+            let gap = Image(size: CGSize(width: 2 * AdChip.padding + FanousScale.spacingSm, height: 1)) { _ in }
+            return Text("\(word)\(gap)")
+        }
+
         private var link: some View {
             Button(action: open) {
-                HStack(spacing: FanousScale.spacingXs) {
-                    // The address reads left to right, in Arabic too.
-                    Text(l10n("ads.open", "\u{2066}\(Self.shownDomain(ad.domain))\u{2069}"))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Image(systemName: "arrow.up.forward").imageScale(.small).accessibilityHidden(true)
-                }
-                .fanousFont(.label)
-                .fontWeight(.semibold)
-                .foregroundStyle(Fanous.link)
-                .frame(minHeight: 36)
-                .contentShape(Rectangle().inset(by: -4))
+                // The address reads left to right, in Arabic too. The arrow is part of the text, so it follows the address's
+                // end on the last line, and a space that doesn't break keeps it there.
+                Text("\(Text(verbatim: linkText))\u{00A0}\(Image(systemName: arrow))")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .imageScale(.small)
+                    .fanousFont(.label)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Fanous.link)
+                    .frame(minHeight: 36)
+                    .contentShape(Rectangle().inset(by: -4))
             }
             .buttonStyle(.plain)
             .accessibilityLabel(l10n("ads.open", "\u{2066}\(ad.domain)\u{2069}"))
@@ -168,6 +179,9 @@
             .accessibilityIdentifier("ad-open")
             .accessibilitySortPriority(3)
         }
+
+        private var arrow: String { l10n.language.isRTL ? "arrow.up.left" : "arrow.up.right" }
+        private var linkText: String { l10n("ads.open", "\u{2066}\(Self.shownDomain(ad.domain))\u{2069}") }
 
         /// The end of a domain says whose page the link opens, so a long one loses its beginning, from 31 letters on as on the
         /// website. Lines break after a dot or a hyphen, not inside a word.
@@ -214,6 +228,7 @@
 
     /// The label every ad starts with, our own too.
     private struct AdChip: View {
+        static let padding = FanousScale.spacingSm
         @Environment(\.l10n) private var l10n
         @Environment(\.fanous) private var theme
 
@@ -224,7 +239,7 @@
                 .foregroundStyle(Fanous.textPrimary)
                 .lineLimit(1)
                 .fixedSize()
-                .padding(.horizontal, FanousScale.spacingSm)
+                .padding(.horizontal, Self.padding)
                 .overlay { FanousShape.rounded(theme.radius.sm).stroke(Color(theme.colors.textSecondary), lineWidth: 1) }
                 .layoutPriority(1)
         }
@@ -269,59 +284,101 @@
         @Environment(\.l10n) private var l10n
         @Environment(\.dismiss) private var dismiss
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-        @State private var contentHeight: CGFloat = 420
+        #if os(iOS)
+            @Environment(\.verticalSizeClass) private var verticalSizeClass
+        #endif
+        @State private var headerHeight: CGFloat = 76
+        @State private var textHeight: CGFloat = 344
+        /// What the text has to show itself in.
+        @State private var room: CGFloat = .infinity
         let ad: SponsorAd
         var platform: AdPlatform = .current ?? .ios
         let report: () -> Void
         let hide: () -> Void
 
         var body: some View {
-            Group {
+            VStack(spacing: 0) {
+                header
                 #if os(macOS)
                     page.fanousSheetHeight()
                 #else
                     ScrollView { page }
+                        .scrollBounceBehavior(.basedOnSize)
+                        .onGeometryChange(for: CGFloat.self) {
+                            $0.size.height
+                        } action: {
+                            room = $0
+                        }
                 #endif
             }
-            .scrollBounceBehavior(.basedOnSize)
             #if !os(macOS)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             #endif
             .fanousPage()
             .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
             #if os(iOS)
-                .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(contentHeight)])
+                .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(headerHeight + textHeight)])
                 .presentationBackground { FanousSurfaceKind(kind: .page, shape: .rect) }
             #else
                 .frame(width: 460)
             #endif
         }
 
+        /// A phone on its side: little height.
+        private var isLow: Bool {
+            #if os(iOS)
+                verticalSizeClass == .compact
+            #else
+                false
+            #endif
+        }
+
+        /// The title and ✕ stay while the text scrolls. So that the text keeps its room, the title grows with the person's text
+        /// size only so far, as the system's own bars do.
+        private var header: some View {
+            HStack(alignment: .firstTextBaseline) {
+                Text(l10n("ads.about"))
+                    .fanousFont(.title)
+                    .fontWeight(.bold)
+                    .foregroundStyle(Fanous.textPrimary)
+                    .lineLimit(isLow ? 1 : 2)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("ad-about-title")
+                Spacer(minLength: FanousScale.spacingSm)
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(Fanous.textSecondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityLabel(l10n("common.dismiss"))
+                .accessibilityIdentifier("ad-about-close")
+            }
+            .dynamicTypeSize(...(isLow ? DynamicTypeSize.xxLarge : .accessibility2))
+            .padding(.horizontal, FanousScale.spacingXl)
+            .padding(.top, isLow ? FanousScale.spacingSm : FanousScale.spacingXl)
+            .padding(.bottom, FanousScale.spacingXs)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .bottom) { if textHeight > room + 1 { Divider() } }
+            #if os(iOS)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: { height in
+                    if height > 0 { headerHeight = ceil(height) }
+                }
+            #endif
+        }
+
         private var page: some View {
             let about = AboutAd(ad, platform: platform, l10n)
             return VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(l10n("ads.about"))
-                        .fanousFont(.title)
-                        .fontWeight(.bold)
-                        .foregroundStyle(Fanous.textPrimary)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("ad-about-title")
-                    Spacer(minLength: FanousScale.spacingSm)
-                    Button {
-                        dismiss()
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(Fanous.textSecondary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .keyboardShortcut(.cancelAction)
-                    .accessibilityLabel(l10n("common.dismiss"))
-                    .accessibilityIdentifier("ad-about-close")
-                }
                 part("ads.about.from", about.from, id: "ad-about-from")
                 part("ads.about.why", about.why, id: "ad-about-why")
                 part("ads.about.unused", about.unused, id: "ad-about-unused")
@@ -333,14 +390,15 @@
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .padding(FanousScale.spacingXl)
+            .padding([.horizontal, .bottom], FanousScale.spacingXl)
+            .padding(.top, FanousScale.spacingLg - FanousScale.spacingXs)
             .frame(maxWidth: 560, alignment: .leading)
             .frame(maxWidth: .infinity)
             #if os(iOS)
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.height
                 } action: { height in
-                    if height > 0 { contentHeight = ceil(height) }
+                    if height > 0 { textHeight = ceil(height) }
                 }
             #endif
         }

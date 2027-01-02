@@ -81,15 +81,16 @@ public enum AutomationWindow {
     import SwiftUI
 
     /// UI automation (`-AUNNarrowUpright YES`): an iPad window is narrow while it is upright, as one made smaller is. A test
-    /// turns the device, as it cannot drag a window's edge.
+    /// turns the device, as it cannot drag a window's edge. `-AUNNarrowWidth <points>` also draws the app that wide.
     public struct AutomationNarrow: ViewModifier {
         private static let isOn = UserDefaults.standard.bool(forKey: "AUNNarrowUpright")
+        private static let width = UserDefaults.standard.double(forKey: "AUNNarrowWidth")
 
         public init() {}
 
         public func body(content: Content) -> some View {
             if Self.isOn {
-                content.onGeometryChange(for: Bool.self) {
+                content.frame(width: Self.width > 0 ? Self.width : nil).onGeometryChange(for: Bool.self) {
                     $0.size.width + $0.safeAreaInsets.leading + $0.safeAreaInsets.trailing
                         < $0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom
                 } action: { isUpright in

@@ -6,6 +6,8 @@
 
     #if os(iOS)
         import UIKit
+    #else
+        import AppKit
     #endif
 
     /// The ads hidden on this device: their ids, the newest 200. They are never sent.
@@ -49,8 +51,23 @@
             var language: AppLanguage
             /// The sign-in (`ViewerSubscriptionSession.generation`).
             var account: Int
-            /// The page's own content is there, the sign-in is known, and this page may have an ad.
-            var isReady: Bool
+        }
+
+        /// Whether the page may have an ad now. Not part of the opening: a page that loads again is still the same one.
+        enum Readiness: Equatable {
+            /// The page's own content is not there: loading, or it failed.
+            case noPage
+            /// The page is there, but something the answer depends on is not known yet.
+            case unknown
+            /// Never an ad here.
+            case refused
+            case allowed
+
+            /// What the page says, for this person.
+            func forPerson(isKnown: Bool, isKidsMode: Bool) -> Readiness {
+                if isKidsMode { return .refused }
+                return self == .allowed && !isKnown ? .unknown : self
+            }
         }
 
         /// Where the ad's place is, seen from the part of the page on the screen.
@@ -72,11 +89,14 @@
         private let hidden: HiddenAds
         private let now: () -> Date
         private let random: () -> Double
+        private let pause: (Duration) async throws -> Void
 
         @ObservationIgnored private var opening: Opening?
         @ObservationIgnored private var askedAt: Date?
         @ObservationIgnored private var waiting: SponsorAd?
         @ObservationIgnored private var asking: Task<Void, Never>?
+        @ObservationIgnored private var isAsking = false
+        @ObservationIgnored private var checking: Task<Bool?, Never>?
         @ObservationIgnored private var sent: Set<AdCount.Event> = []
         @ObservationIgnored private(set) var place: Place?
         @ObservationIgnored private var nothingUnder = false
@@ -92,7 +112,8 @@
 
         init(
             _ surface: AdSurface, service: (any AdsServicing)?, platform: AdPlatform? = .current, hidden: HiddenAds = .shared,
-            now: @escaping () -> Date = Date.init, random: @escaping () -> Double = { .random(in: 0..<1) }
+            now: @escaping () -> Date = Date.init, random: @escaping () -> Double = { .random(in: 0..<1) },
+            pause: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
         ) {
             self.surface = surface
             self.service = service
@@ -100,6 +121,7 @@
             self.hidden = hidden
             self.now = now
             self.random = random
+            self.pause = pause
             // Home's place is under what is on the screen, so nothing there waits.
             isHolding = surface == .watch && platform != nil && service?.mayHave(surface, hidden: Set(hidden.ids)) == true
         }
@@ -122,33 +144,75 @@
 
         /// The page was opened, came back, or changed. Coming back soon is the same opening, with the same card. An answer
         /// older than 5 minutes ends it, but not under a card the person has seen and not left.
-        func open(_ opening: Opening) async {
+        func open(_ opening: Opening, _ readiness: Readiness = .allowed) async {
             guard !isAway else { return }
+            switch readiness {
+            case .noPage, .unknown:
+                // Coming back, the video page loads again: the same opening, and its card waits.
+                if let old = self.opening, old != opening { end() }
+                if readiness == .noPage {
+                    // Nothing of the page is on the screen, so an empty space has nothing to hold in place.
+                    place = nil
+                    space = 0
+                }
+                return
+            case .refused:
+                return end()
+            case .allowed: break
+            }
             if opening == self.opening {
-                if isDrawn, !wasLeft { return }
-                if let askedAt, isFresh(askedAt) {
+                if isDrawn, !wasLeft { return await checkAgain(opening) }
+                if isAsking || askedAt.map(isFresh) == true {
                     wasLeft = false
-                    return await asking?.value ?? ()
+                    await asking?.value
+                    return await checkAgain(opening)
                 }
             }
+            end()
             wasLeft = false
             self.opening = opening
             hidden.tell(self)
-            asking?.cancel()
-            askedAt = nil
-            waiting = nil
-            sent = []
-            withdraw()
-            guard opening.isReady, isOffered else { return }
+            guard isOffered else { return }
             if isHolding {
                 Task {
                     try? await Task.sleep(for: Self.longestHold)
                     isHolding = false
                 }
             }
-            let task = Task { await ask(opening) }
+            await start(opening).value
+        }
+
+        private func end() {
+            asking?.cancel()
+            isAsking = false
+            opening = nil
+            askedAt = nil
+            waiting = nil
+            sent = []
+            withdraw()
+        }
+
+        /// The person may have become a paying member meanwhile: a clear no takes the card away even after it was seen, and its
+        /// space stays. Without a clear answer the card stays.
+        private func checkAgain(_ opening: Opening) async {
+            guard isDrawn, let service else { return }
+            let check = checking ?? Task { await service.check() }
+            checking = check
+            let isOn = await check.value
+            checking = nil
+            guard isOn == false, opening == self.opening, isDrawn else { return }
+            askedAt = nil
+            withdraw()
+        }
+
+        @discardableResult private func start(_ opening: Opening) -> Task<Void, Never> {
+            isAsking = true
+            let task = Task {
+                await ask(opening)
+                if !Task.isCancelled { isAsking = false }
+            }
             asking = task
-            await task.value
+            return task
         }
 
         private func ask(_ opening: Opening) async {
@@ -219,7 +283,7 @@
             askedAt = nil
             // `open` asks when the app is back.
             guard let opening, !isAway else { return }
-            asking = Task { await ask(opening) }
+            start(opening)
         }
 
         private func withdraw() {
@@ -247,10 +311,20 @@
             if shown?.id == id { withdraw() }
         }
 
-        /// Half of the card was on the screen for a second.
+        /// Counted once half of the card has been on the screen for a second without a break: the task ends when it leaves.
+        func look(isSeen: Bool) async {
+            guard isSeen, (try? await pause(AdRules.shownFor)) != nil, !Task.isCancelled else { return }
+            wasSeen()
+        }
+
         func wasSeen() { count(.shown) }
 
-        func wasOpened() { count(.opened) }
+        /// The sponsor's page, letter for letter as the address was sent.
+        func openLink(_ open: (URL) -> Void) {
+            guard let shown else { return }
+            count(.opened)
+            open(shown.link)
+        }
 
         /// Each once per opening, sent and forgotten.
         private func count(_ event: AdCount.Event) {
@@ -274,6 +348,11 @@
             #endif
         }
 
+        /// Whether the person can see enough of the card. `isHidden`: something stands over the whole page.
+        nonisolated static func isSeen(_ card: CGRect, in viewport: CGRect, isActive: Bool, isHidden: Bool) -> Bool {
+            isActive && !isHidden && visiblePart(of: card, in: viewport) >= AdRules.shownPart
+        }
+
         /// The part of `card` inside `viewport`, 0 to 1.
         nonisolated static func visiblePart(of card: CGRect, in viewport: CGRect) -> Double {
             guard card.width > 0, card.height > 0 else { return 0 }
@@ -285,13 +364,17 @@
     // MARK: - In a page
 
     extension View {
-        /// On the scrolling page an ad is in: when to ask, and what part of the page shows.
-        func pageAd(_ model: PageAdModel, isReady: Bool) -> some View { modifier(PageAdModifier(model: model, isReady: isReady)) }
+        /// On the scrolling page an ad is in: when to ask, and whether something stands over the page (the full-screen player).
+        func pageAd(_ model: PageAdModel, _ readiness: PageAdModel.Readiness, isHidden: Bool = false) -> some View {
+            modifier(PageAdModifier(model: model, page: readiness, isHidden: isHidden))
+        }
     }
 
     extension EnvironmentValues {
         /// The part of the window the page around an ad scrolls in.
         @Entry fileprivate var adViewport = CGRect.zero
+        /// Something stands over the whole page.
+        @Entry fileprivate var isAdHidden = false
     }
 
     private struct PageAdModifier: ViewModifier {
@@ -299,29 +382,79 @@
         @Environment(\.scenePhase) private var scenePhase
         @Environment(\.viewerSubscriptionSession) private var session
         @Environment(\.isKidsMode) private var isKidsMode
+        /// A window wholly behind others, or minimised, still counts as active on a Mac.
+        @State private var isWindowHidden = false
         let model: PageAdModel
-        let isReady: Bool
+        let page: PageAdModel.Readiness
+        let isHidden: Bool
 
-        private var opening: PageAdModel.Opening {
+        private struct Now: Equatable {
+            let opening: PageAdModel.Opening
+            let readiness: PageAdModel.Readiness
+        }
+
+        private var now: Now {
             .init(
-                language: l10n.language, account: session.generation, isReady: isReady && !session.loading && !isKidsMode)
+                opening: .init(language: l10n.language, account: session.generation),
+                readiness: page.forPerson(isKnown: !session.loading, isKidsMode: isKidsMode))
         }
 
         func body(content: Content) -> some View {
             content
+                .environment(\.isAdHidden, isHidden || isWindowHidden)
+                #if os(macOS)
+                    .background { WindowWatcher { isWindowHidden = $0 } }
+                #endif
                 // Also each time the page comes back.
-                .task(id: opening) {
+                .task(id: now) {
                     model.isAway = scenePhase == .background
-                    await model.open(opening)
+                    await model.open(now.opening, now.readiness)
                 }
                 .onAppear { model.isCovered = false }
                 .onDisappear { model.isCovered = true }
                 .onChange(of: scenePhase) { old, phase in
                     model.isAway = phase == .background
-                    if phase == .active || old == .background { Task { await model.open(opening) } }
+                    if phase == .active || old == .background {
+                        Task { await model.open(now.opening, now.readiness) }
+                    }
                 }
         }
     }
+
+    #if os(macOS)
+        /// Says when nothing of the window is on the screen, and when something is again.
+        private struct WindowWatcher: NSViewRepresentable {
+            let changed: @MainActor (Bool) -> Void
+
+            func makeNSView(context: Context) -> Watcher { Watcher(changed) }
+            func updateNSView(_ view: Watcher, context: Context) {}
+
+            final class Watcher: NSView {
+                private let changed: @MainActor (Bool) -> Void
+
+                init(_ changed: @escaping @MainActor (Bool) -> Void) {
+                    self.changed = changed
+                    super.init(frame: .zero)
+                }
+
+                @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+                override func viewDidMoveToWindow() {
+                    super.viewDidMoveToWindow()
+                    let center = NotificationCenter.default
+                    center.removeObserver(self)
+                    guard let window else { return }
+                    center.addObserver(
+                        self, selector: #selector(look), name: NSWindow.didChangeOcclusionStateNotification, object: window)
+                }
+
+                @objc private func look() {
+                    guard let window else { return }
+                    changed(!window.occlusionState.contains(.visible))
+                }
+            }
+        }
+    #endif
 
     /// The scrolling part of a page with a place for an ad in it.
     struct AdScrollArea<Content: View>: View {
@@ -342,6 +475,7 @@
     /// The ad's place: the card, or nothing at all.
     struct AdPlace: View {
         @Environment(\.adViewport) private var viewport
+        @Environment(\.isAdHidden) private var isHidden
         @Environment(\.scenePhase) private var scenePhase
         @Environment(\.openURL) private var openURL
         @State private var frame = CGRect.zero
@@ -356,16 +490,15 @@
         let focusContent: () -> Void
 
         private var isSeen: Bool {
-            model.shown != nil && scenePhase == .active
-                && PageAdModel.visiblePart(of: frame, in: viewport) >= AdRules.shownPart
+            model.shown != nil
+                && PageAdModel.isSeen(frame, in: viewport, isActive: scenePhase == .active, isHidden: isHidden)
         }
 
         var body: some View {
             VStack(spacing: 0) {
                 if let ad = model.shown {
                     AdCard(ad: ad, layout: layout, surface: model.surface, webBaseURL: webBaseURL) {
-                        model.wasOpened()
-                        openURL(ad.link)
+                        model.openLink { openURL($0) }
                     } hide: {
                         model.hide()
                         focusContent()
@@ -386,10 +519,7 @@
                 }
             }
             .onChange(of: viewport) { _, viewport in model.moved(card: frame, viewport: viewport) }
-            .task(id: isSeen) {
-                guard isSeen, (try? await Task.sleep(for: AdRules.shownFor)) != nil else { return }
-                model.wasSeen()
-            }
+            .task(id: isSeen) { await model.look(isSeen: isSeen) }
         }
 
         private func move(to frame: CGRect) {

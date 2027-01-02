@@ -102,6 +102,8 @@ public final class PlayerController {
     /// Private media (the Admin app's review videos): no Now Playing info, no AirPlay or external playback and no
     /// picture in picture, so nothing about the item leaves this window.
     public let isPrivateMedia: Bool
+    /// The system's full-screen player stands over the page (iPhone and iPad).
+    public internal(set) var isFullScreen = false
 
     /// Seconds between two saves of the position while playing.
     nonisolated static let saveInterval: Double = 5

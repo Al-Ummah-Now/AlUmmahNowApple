@@ -5,7 +5,8 @@
 # (keychain, downloads, background tasks, pushes, crash reports) ran for the first time at App Review, which refused
 # the iPhone app for crashing at launch (2026-12-24). This builds the QA configuration (optimised like Release, on the
 # QA hosts, never production) and opens it with no launch arguments: a first run, a trip to the background and back,
-# and a second run. The app must stay alive all through; a crash report is printed when it does not.
+# and a second run. The viewer also opens Home and a video page with one of our ads, on fixtures: ads are off on QA, and
+# their card is one more view on the same stack. The app must stay alive all through; a crash report is printed when it does not.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -40,8 +41,8 @@ alive() { # pid what
   step "$SCHEME: $2, still open after ${STAY} s"
 }
 
-opened() { # udid bundle: the pid of the app, once it is told to open
-  bounded 180 xcrun simctl launch "$1" "$2" | awk '{print $NF}'
+opened() { # udid bundle [arguments]: the pid of the app, once it is told to open
+  bounded 180 xcrun simctl launch "$@" | awk '{print $NF}'
 }
 # simctl did not open the app: a crash when the app left a report, otherwise the simulator stopped answering (it did on
 # the iPad on 2026-12-24), and the whole round starts again once on a fresh boot.
@@ -61,6 +62,19 @@ simulator() { # device platform version home-app [udid]
   if ((status != 0)); then
     echo "::error title=$SCHEME simulator::The simulator did not answer twice, so $SCHEME was not checked on $1"
     exit 1
+  fi
+}
+with_ad() { # udid bundle what arguments
+  local udid=$1 bundle=$2 what=$3 pid
+  shift 3
+  bounded 60 xcrun simctl terminate "$udid" "$bundle" || { stuck "$udid" "closing it before $what"; return; }
+  pid=$(opened "$udid" "$bundle" -AUNUseFixtures YES -AUNFixturePlayable YES -AUNFixtureAds long "$@") \
+    || { stuck "$udid" "opening $what"; return; }
+  alive "$pid" "$what"
+  # The picture says whether the card was really there.
+  if [[ -n "${AUN_SIM_EVIDENCE:-}" ]]; then
+    mkdir -p "$AUN_SIM_EVIDENCE"
+    bounded 60 xcrun simctl io "$udid" screenshot "$AUN_SIM_EVIDENCE/${what// /-}.png" >/dev/null 2>&1 || true
   fi
 }
 round() { # as simulator
@@ -88,6 +102,10 @@ round() { # as simulator
   bounded 60 xcrun simctl terminate "$udid" "$bundle" || { stuck "$udid" "closing it on $1"; return; }
   again=$(opened "$udid" "$bundle") || { stuck "$udid" "it could not be opened a second time on $1"; return; }
   alive "$again" "second run on $1"
+  if [[ "$SCHEME" == ViewerIOS ]]; then
+    with_ad "$udid" "$bundle" "Home with an ad on $1" -AUNScrollTo home-hero+500 || return
+    with_ad "$udid" "$bundle" "a video with an ad on $1" -AUNOpenVideo fixture-ads || return
+  fi
   # Everything is proven by now, so a simulator that is slow to close the app does not start the round again.
   bounded 60 xcrun simctl terminate "$udid" "$bundle" || true
 }

@@ -22,18 +22,28 @@ the Apple apps add to it.
 - **Hide takes the ad from every page that shows it:** on a Mac, Home and the video page are two windows, and elsewhere Home
   stands behind the video. The page where the person pressed Hide closes the space at once; another one that is on the screen
   keeps it until the place is out of view.
-- **Long texts:** the sponsor's name has up to three lines beside the picture, then "…"; VoiceOver and About this ad have it
-  whole. A domain from 31 letters on loses its beginning (`AdCard.shownDomain`), and lines break only after a dot or a hyphen.
-  In the accessibility text sizes nothing is cut but that, and the menu stands in the label's row, under the picture.
+- **The picture** is wide where the page is at least 600 pt wide (`AdCard.wideFrom`), on Home as it is after the
+  sidebar: an upright iPad with its sidebar open has the phone's square picture there. The video page on iPad always has
+  the wide one, and the column beside the player a small one.
+- **Long texts:** the sponsor's name has up to three lines beside the picture, from the second on under the label, then
+  "…"; VoiceOver and About this ad have it whole. A domain from 31 letters on loses its beginning
+  (`AdCard.shownDomain`), and lines break only after a dot or a hyphen. In the accessibility text sizes nothing is cut
+  but that, and the menu stands in the label's row, under the picture. In About this ad the title and ✕ stay while the
+  text scrolls.
 - **Hide** moves VoiceOver to the page's own content: the heading beside the card's place, or the video's title.
 - **The requests** for ads and for counting use a session of their own, without cookies, credentials or a cache, and with a
   fixed `User-Agent` and `Accept-Language`. Never add `X-AUN-Client` or a token to them.
-- **The card is checked when it is first drawn,** not only when the answer comes: it can wait far under the screen. For an
-  answer older than 5 minutes, or an ad that is over, the page asks again a screen before the person gets there. Once drawn,
-  the card stays.
+- **The card is checked when it is first drawn,** not only when the answer comes: it can wait far under the screen. For
+  an answer older than 5 minutes, or an ad that is over, the page asks again a screen before the person gets there. Once
+  drawn, the card stays, except after a clear no: when the person comes back to the app or the page, "does this person
+  get ads" is asked for a drawn card too, and a no takes the card and keeps its space. Without a clear answer the card
+  stays.
+- **Counted as shown** is half of the card for a second without a break, while the app is active, no full-screen player
+  stands over the page, and, on a Mac, something of the window is on the screen.
 - **Our website inside the app:** the app opens no Home or video page of the website inside itself. If it ever does, it must add
   `?inapp=1` to the address, so the page shows no ads of its own there.
-- **Fixtures:** `-AUNFixtureAds sponsor|paidBy|own|long|none|off`, `off` without it. The video whose page may have
+- **Fixtures:** `-AUNFixtureAds sponsor|paidBy|own|long|turns|none|off`, `off` without it; `turns` has another sponsor for
+  each request. The video whose page may have
   one is `-AUNOpenVideo fixture-ads`. Review frames: CI → Run workflow with `review_frames` = `ViewerAdFrames`.
 
 ## Where the apps differ from the contract
@@ -46,9 +56,10 @@ Accepted on 2027-01-01:
    the screen.
 2. **The video page reserves no empty place.** "Up next" waits for the card instead, a second at most, only for people who
    get ads, and not while the last list is known to have none for them.
-3. **A page opening.** Coming back to a page, or to the app, within 5 minutes is the same opening, with the same card and no
-   second count. Later, or after a change of language or account, the page asks again. A card the person has seen stays as long
-   as they don't go to another page, however long the app was away, and is counted once.
+3. **A page opening.** Coming back to a page, or to the app, within 5 minutes is the same opening, with the same card
+   and no second count, also while the video page loads again. Later, or after a change of language or account, the page
+   asks again. A card the person has seen stays as long as they don't go to another page, however long the app was away,
+   and is counted once; only a clear no to "does this person get ads" takes it.
 4. **Video details that allow ads** are kept for one minute instead of five, so turning ads off for a video reaches its next
    opening.
 

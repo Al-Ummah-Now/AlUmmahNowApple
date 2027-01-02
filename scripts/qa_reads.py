@@ -58,7 +58,7 @@ NOT_CHECKED = {
         "NativeAttestationService": "*",
     },
     "an answer it can't read is no ad and no error, so a check would see nothing; AdsTests reads the contract's example": {
-        "NativeAdsService": "ads isOn",
+        "NativeAdsService": "ads check",
     },
     "part of deleting the account": {"AccountDeletion": "*", "DeletionDevice": "*", "NativeDeletionService": "*"},
     "part of a passkey sign-in, which needs a device": {"NativePasskeyService": "*"},

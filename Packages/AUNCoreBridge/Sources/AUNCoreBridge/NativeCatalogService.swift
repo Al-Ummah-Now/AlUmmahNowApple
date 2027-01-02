@@ -364,18 +364,18 @@ public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHom
 }
 
 /// Short-lived, because detail records carry signed URLs and live counters.
-private actor DetailCache {
+actor DetailCache {
     private var entries: [String: (video: Video, stored: Date)] = [:]
     private let lifetime: TimeInterval = 300
     /// Ads are turned off for a video within about a minute, so its answer is not kept longer.
     private let lifetimeWithAds: TimeInterval = 60
 
-    func value(for id: String) -> Video? {
+    func value(for id: String, at now: Date = Date()) -> Video? {
         guard let entry = entries[id],
-            Date().timeIntervalSince(entry.stored) < (entry.video.adsAllowed ? lifetimeWithAds : lifetime)
+            now.timeIntervalSince(entry.stored) < (entry.video.adsAllowed ? lifetimeWithAds : lifetime)
         else { return nil }
         return entry.video
     }
 
-    func store(_ video: Video) { entries[video.id] = (video, Date()) }
+    func store(_ video: Video, at now: Date = Date()) { entries[video.id] = (video, now) }
 }

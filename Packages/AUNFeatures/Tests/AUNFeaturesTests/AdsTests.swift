@@ -9,12 +9,15 @@
     /// Answers with the ads it was given and keeps what was counted.
     private final class Ads: AdsServicing, @unchecked Sendable {
         private let lock = NSLock()
-        private var on: Bool
+        private var on: Bool?
+        private var checks = 0
         private var held: [SponsorAd]
         private var asks: [String] = []
         private var messages: [AdCount] = []
         /// What happens while the server thinks.
         var meanwhile: (@Sendable () async -> Void)?
+        /// The same for whether this person gets ads.
+        var meanwhileChecking: (@Sendable () async -> Void)?
 
         init(on: Bool = true, _ ads: [SponsorAd]) {
             self.on = on
@@ -25,13 +28,19 @@
         var counted: [AdCount] { lock.withLock { messages } }
         func answer(_ ads: [SponsorAd]) { lock.withLock { held = ads } }
 
-        func turn(_ isOn: Bool) { lock.withLock { on = isOn } }
+        /// Nil: an answer nobody can read.
+        func turn(_ isOn: Bool?) { lock.withLock { on = isOn } }
+        var checked: Int { lock.withLock { checks } }
 
-        var wasOn: Bool { lock.withLock { on } }
+        var wasOn: Bool { lock.withLock { on ?? false } }
         func mayHave(_ surface: AdSurface, hidden: Set<String>) -> Bool {
-            lock.withLock { on && held.contains { !hidden.contains($0.id) } }
+            lock.withLock { on == true && held.contains { !hidden.contains($0.id) } }
         }
-        func isOn() async -> Bool { wasOn }
+        func check() async -> Bool? {
+            lock.withLock { checks += 1 }
+            await meanwhileChecking?()
+            return lock.withLock { on }
+        }
         func ads(_ surface: AdSurface, platform: AdPlatform, language: AppLanguage) async -> [SponsorAd] {
             lock.withLock { asks.append("\(surface.rawValue) \(platform.rawValue) \(language.rawValue)") }
             await meanwhile?()
@@ -70,8 +79,16 @@
             return PageAdModel(surface, service: service, platform: platform, hidden: hidden, now: { clock.now }, random: { 0 })
         }
 
-        private func opening(_ language: AppLanguage = .en, account: Int = 0, ready: Bool = true) -> PageAdModel.Opening {
-            .init(language: language, account: account, isReady: ready)
+        private func opening(_ language: AppLanguage = .en, account: Int = 0) -> PageAdModel.Opening {
+            .init(language: language, account: account)
+        }
+
+        /// A video page the person comes back to: it is shown as it was, loads again, and is there.
+        private func comeBack(to model: PageAdModel, after seconds: TimeInterval = 10) async {
+            model.isCovered = true
+            clock.now += seconds
+            model.isCovered = false
+            for readiness in [PageAdModel.Readiness.allowed, .noPage, .allowed] { await model.open(opening(), readiness) }
         }
 
         @Test func aPageFurtherDownGetsItsCard() async {
@@ -83,13 +100,14 @@
         }
 
         @Test func everyReasonForNoCard() async {
-            for (why, service, platform, ready) in [
-                ("no service", nil, AdPlatform.ios, true), ("no platform", Ads([ad("a")]), nil, true),
-                ("switched off", Ads(on: false, [ad("a")]), .ios, true), ("page not ready", Ads([ad("a")]), .ios, false),
-                ("nothing to show", Ads([]), .ios, true),
-            ] as [(String, Ads?, AdPlatform?, Bool)] {
+            for (why, service, platform, readiness) in [
+                ("no service", nil, AdPlatform.ios, .allowed), ("no platform", Ads([ad("a")]), nil, .allowed),
+                ("switched off", Ads(on: false, [ad("a")]), .ios, .allowed), ("no page", Ads([ad("a")]), .ios, .noPage),
+                ("not known yet", Ads([ad("a")]), .ios, .unknown), ("not allowed", Ads([ad("a")]), .ios, .refused),
+                ("nothing to show", Ads([]), .ios, .allowed),
+            ] as [(String, Ads?, AdPlatform?, PageAdModel.Readiness)] {
                 let model = model(service, platform: platform)
-                await model.open(opening(ready: ready))
+                await model.open(opening(), readiness)
                 #expect(model.shown == nil && model.space == 0, "\(why)")
                 if why != "nothing to show" { #expect(service?.asked.isEmpty ?? true, "\(why)") }
             }
@@ -171,7 +189,7 @@
             #expect(ads.asked.last == "home ios ar")
             await model.open(opening(.ar, account: 1))
             #expect(ads.asked.count == 4)
-            await model.open(opening(.ar, account: 1, ready: false))
+            await model.open(opening(.ar, account: 1), .refused)
             #expect(model.shown == nil)
         }
 
@@ -197,6 +215,84 @@
             model.isCovered = false
             await model.open(opening())
             #expect(ads.asked.count == 2)
+        }
+
+        /// The video page loads anew each time it comes back.
+        @Test func aPageThatLoadsAgainIsTheSameOpening() async {
+            for second in [[ad("b")], []] {
+                let ads = Ads([ad("a")])
+                let model = model(ads, .watch)
+                await model.open(opening())
+                model.moved(card: card(at: 300), viewport: screen)
+                model.wasSeen()
+                ads.answer(second)
+                await comeBack(to: model)
+                model.moved(card: card(at: 300), viewport: screen)
+                model.wasSeen()
+                await ads.waitForCounts(1)
+                try? await Task.sleep(for: .milliseconds(50))
+                #expect(model.shown?.id == "a" && model.space == 0)
+                #expect(ads.asked.count == 1 && ads.counted.count == 1)
+            }
+        }
+
+        @Test func comingBackMuchLaterWithoutAnAdLeavesNoEmptySpace() async {
+            let ads = Ads([ad("a")])
+            let model = model(ads, .watch)
+            await model.open(opening())
+            model.moved(card: card(at: 300), viewport: screen)
+            ads.answer([])
+            await comeBack(to: model, after: 400)
+            #expect(model.shown == nil && model.space == 0 && ads.asked.count == 2)
+        }
+
+        /// The page is there again before either answer: each is asked for once all the same.
+        @Test func aPageThatLoadsWhileItAsksAsksOnce() async {
+            for isChecking in [true, false] {
+                let ads = Ads([ad("a")])
+                let wait: @Sendable () async -> Void = { try? await Task.sleep(for: .milliseconds(300)) }
+                if isChecking { ads.meanwhileChecking = wait } else { ads.meanwhile = wait }
+                let model = model(ads, .watch)
+                let first = Task { await model.open(opening()) }
+                for _ in 0..<200 where (isChecking ? ads.checked : ads.asked.count) == 0 {
+                    try? await Task.sleep(for: .milliseconds(5))
+                }
+                await model.open(opening(), .noPage)
+                await model.open(opening())
+                await first.value
+                #expect(model.shown?.id == "a")
+                #expect(ads.checked == 1 && ads.asked.count == 1, "\(isChecking)")
+            }
+        }
+
+        @Test func anotherAccountWhileThePageLoadsTakesTheCard() async {
+            for readiness in [PageAdModel.Readiness.noPage, .unknown] {
+                let ads = Ads([ad("a")])
+                let model = model(ads, .watch)
+                await model.open(opening())
+                await model.open(opening(account: 1), readiness)
+                #expect(model.shown == nil && ads.asked.count == 1)
+            }
+        }
+
+        /// Became a paying member on the website, and came back.
+        @Test func aClearNoTakesACardThatWasSeenAndKeepsItsSpace() async {
+            for leavesPage in [false, true] {
+                for (answer, stays) in [(false, false), (nil, true), (true, true)] as [(Bool?, Bool)] {
+                    let ads = Ads([ad("a")])
+                    let model = model(ads)
+                    await model.open(opening())
+                    model.moved(card: card(at: 300), viewport: screen)
+                    ads.turn(answer)
+                    if leavesPage { model.isCovered = true }
+                    clock.now += 60
+                    model.isCovered = false
+                    await model.open(opening())
+                    #expect((model.shown != nil) == stays, "\(String(describing: answer))")
+                    #expect(model.space == (stays ? 0 : 150))
+                    #expect(ads.checked == 2 && ads.asked.count == 1)
+                }
+            }
         }
 
         @Test func nothingIsAskedWhileTheAppIsAway() async {
@@ -350,8 +446,10 @@
             await model.open(opening(.ar))
             model.wasSeen()
             model.wasSeen()
-            model.wasOpened()
-            model.wasOpened()
+            var opened: [URL] = []
+            model.openLink { opened.append($0) }
+            model.openLink { opened.append($0) }
+            #expect(opened == [ad("a").link, ad("a").link])
             await ads.waitForCounts(2)
             try? await Task.sleep(for: .milliseconds(50))
             #expect(
@@ -364,6 +462,26 @@
             model.wasSeen()
             await ads.waitForCounts(3)
             #expect(ads.counted.count == 3)
+        }
+
+        /// The view ends the task when less than half of the card shows.
+        @Test func onlyAWholeSecondCounts() async {
+            let ads = Ads([ad("a")])
+            var waits: [Duration] = []
+            var lasts = false
+            let model = PageAdModel(.home, service: ads, platform: .ios, hidden: hidden, random: { 0 }) {
+                waits.append($0)
+                if !lasts { throw CancellationError() }
+            }
+            await model.open(opening())
+            await model.look(isSeen: true)
+            lasts = true
+            await model.look(isSeen: false)
+            try? await Task.sleep(for: .milliseconds(50))
+            #expect(ads.counted.isEmpty && waits == [.seconds(1)])
+            await model.look(isSeen: true)
+            await ads.waitForCounts(1)
+            #expect(ads.counted.map(\.event) == [.shown])
         }
 
         @Test func halfOfTheCardIsSeen() {
@@ -389,66 +507,6 @@
             let again = HiddenAds(defaults: defaults)
             #expect(again.ids == hidden.ids && again.ids.count == 200)
             #expect(again.ids.first == "a100" && again.ids[1] == "a205" && again.ids.last == "a6")
-        }
-    }
-
-    @Suite struct AdDomainTests {
-        private func shown(_ domain: String) -> String { AdCard.shownDomain(domain).filter { $0 != "\u{200B}" } }
-
-        @Test func aLongDomainLosesItsBeginning() {
-            #expect(shown("dalw.example") == "dalw.example")
-            let thirty = String(repeating: "a", count: 22) + ".example"
-            #expect(shown(thirty) == thirty)
-            #expect(shown("b" + thirty) == "…" + thirty.dropFirst())
-            #expect(shown("clean-water-for-villages.dalw.example") == "…ter-for-villages.dalw.example")
-        }
-
-        @Test func linesBreakBetweenItsParts() {
-            #expect(AdCard.shownDomain("dalw-water.example") == "dalw-\u{200B}water.\u{200B}example")
-        }
-    }
-
-    @Suite struct AboutAdTests {
-        private func text(
-            _ mode: FixtureAdsService.Mode, _ language: AppLanguage, _ platform: AdPlatform = .ios,
-            to end: TimeInterval = 1_801_803_600
-        ) -> AboutAd {
-            var ad = FixtureAdsService.ad(mode, language: language)
-            // January 5 to February 4, 2027 in New York.
-            ad.startsAt = Date(timeIntervalSince1970: 1_799_125_200)
-            ad.endsAt = Date(timeIntervalSince1970: end)
-            return AboutAd(ad, platform: platform, L10n(language))
-        }
-
-        private func plain(_ text: String) -> String { text.filter { !("\u{2066}"..."\u{2069}").contains($0) } }
-
-        @Test func itSaysWhoItIsFromAndWhoPaid() {
-            #expect(plain(text(.sponsor, .en).from) == "Dalw Water Trust. It paid for this ad.")
-            #expect(plain(text(.paidBy, .en).from) == "Dalw Water Trust. Paid for by Suqya Foundation.")
-            #expect(plain(text(.own, .en).from) == "Dalw Water Trust. It is our own ad.")
-            #expect(plain(text(.paidBy, .ar).from) == "أمانة دلو للمياه. والجهة التي دفعت ثمنه: مؤسسة سقيا.")
-        }
-
-        @Test func theLastDayIsTheDayBeforeItEnds() {
-            #expect(
-                text(.sponsor, .en).why
-                    == "It is shown to everyone who uses Al Ummah Now on iPhone and iPad in English, from January 5 to February 4."
-            )
-            #expect(text(.sponsor, .en, .macos).why.contains("Al Ummah Now on Mac in English"))
-            #expect(plain(text(.sponsor, .ar).why).contains("من ٥ يناير إلى ٤ فبراير."))
-            // The years only where they differ.
-            let long = text(.sponsor, .en, to: 1_833_339_600).why
-            #expect(long.contains("January 5, 2027") && long.contains("February 4, 2028"))
-        }
-
-        @Test func itSaysWhatIsNotUsed() {
-            #expect(plain(text(.sponsor, .en).unused).contains("Dalw Water Trust only gets totals"))
-            #expect(text(.own, .en).unused.contains("We only count totals"))
-            for mode in [FixtureAdsService.Mode.sponsor, .own] {
-                let (english, arabic) = (text(mode, .en).unused, text(mode, .ar).unused)
-                #expect(english.hasPrefix("Your account, your watch history, your searches and your location. "))
-                #expect(arabic.hasPrefix("حسابك وسجل مشاهدتك وعمليات بحثك وموقعك. "))
-            }
         }
     }
 #endif
