@@ -176,6 +176,7 @@ import SwiftUI
                 }
 
                 func detach() {
+                    controller.isFullScreen = false
                     for token in tokens { NotificationCenter.default.removeObserver(token) }
                     tokens.removeAll()
                 }
@@ -200,6 +201,31 @@ import SwiftUI
 
             nonisolated public func playerViewControllerDidStopPictureInPicture(_ view: AVPlayerViewController) {
                 MainActor.assumeIsolated { setPictureInPicture(false) }
+            }
+
+            /// The page lies under the full-screen player as if nothing had changed, so only AVKit tells.
+            nonisolated public func playerViewController(
+                _ view: AVPlayerViewController,
+                willBeginFullScreenPresentationWithAnimationCoordinator coordinator: any UIViewControllerTransitionCoordinator
+            ) {
+                MainActor.assumeIsolated {
+                    controller.isFullScreen = true
+                    coordinator.animate(alongsideTransition: nil) { [controller] in
+                        if $0.isCancelled { controller.isFullScreen = false }
+                    }
+                }
+            }
+
+            /// A swipe down can stop halfway: the page is back only when the move is complete.
+            nonisolated public func playerViewController(
+                _ view: AVPlayerViewController,
+                willEndFullScreenPresentationWithAnimationCoordinator coordinator: any UIViewControllerTransitionCoordinator
+            ) {
+                MainActor.assumeIsolated {
+                    _ = coordinator.animate(alongsideTransition: nil) { [controller] in
+                        if !$0.isCancelled { controller.isFullScreen = false }
+                    }
+                }
             }
 
             private func setPictureInPicture(_ active: Bool) { isInPictureInPicture = active }

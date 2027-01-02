@@ -151,7 +151,7 @@
                 }
             }
             .task(id: watchedVideoID) { await recordHistory() }
-            .pageAd(ad, isReady: mayHaveAd)
+            .pageAd(ad, adReadiness, isHidden: model.player.isFullScreen)
             .overlay(alignment: .bottom) { if let actions { ViewerActionToast(actions: actions) } }
             .onDisappear {
                 listenMode.cancelSleepTimer()
@@ -368,17 +368,22 @@
                 isPrivate: video.isPrivate, startSeconds: time)
         }
 
-        /// Only the server says which videos may have an ad.
-        private var mayHaveAd: Bool {
-            guard case .loaded(let content) = model.state else { return false }
-            return content.video.adsAllowed && !isChannelBlocked(content) && !effectiveKidsMode && !session.loading
+        private func mayHaveAd(_ content: WatchContent) -> Bool {
+            Self.mayHaveAd(content.video, isBlocked: isChannelBlocked(content), isKidsMode: effectiveKidsMode)
+        }
+
+        private var adReadiness: PageAdModel.Readiness {
+            guard case .loaded(let content) = model.state else { return .noPage }
+            return mayHaveAd(content) ? .allowed : .refused
         }
 
         /// The ad's place, then "Up next".
         @ViewBuilder
         private func upNext(_ content: WatchContent, ad layout: AdCard.Layout) -> some View {
-            // "Up next" comes a moment later where an ad may go before it, so the card never pushes it down.
-            let showsVideos = !content.upNext.isEmpty && !(mayHaveAd && ad.isHolding)
+            let mayHaveAd = mayHaveAd(content)
+            // Until the sign-in is known nothing is asked, so nothing waits either.
+            let showsVideos = Self.showsUpNext(
+                content.upNext, mayHaveAd: mayHaveAd && !session.loading, isHolding: ad.isHolding)
             let hasPlace = mayHaveAd && ad.isOffered
             if hasPlace || !content.upNext.isEmpty {
                 VStack(spacing: 0) {
@@ -461,6 +466,18 @@
                 }
                 .frame(width: 340)
             }
+        }
+    }
+
+    extension WatchView {
+        /// Only the server says which videos may have an ad.
+        nonisolated static func mayHaveAd(_ video: Video, isBlocked: Bool, isKidsMode: Bool) -> Bool {
+            video.adsAllowed && !isBlocked && !isKidsMode
+        }
+
+        /// "Up next" comes a moment later where an ad may go before it, so the card never pushes it down.
+        nonisolated static func showsUpNext(_ videos: [Video], mayHaveAd: Bool, isHolding: Bool) -> Bool {
+            !videos.isEmpty && !(mayHaveAd && isHolding)
         }
     }
 #endif

@@ -307,16 +307,16 @@
             }
             // Again after every sign-in and sign-out: an account's blocks are the server's to leave out.
             .task(id: session.generation) { await shorts.keepFresh(account: session.generation) }
-            .pageAd(ad, isReady: isLoaded)
+            .pageAd(ad, adReadiness)
             .onChange(of: ViewerBlockStore.shared.entries) { _, _ in
                 updateHasLive()
             }
         }
 
         /// The videos and the Shorts are there: the ad comes after them.
-        private var isLoaded: Bool {
-            guard case .loaded(let rails) = model.state else { return false }
-            return !rails.isEmpty && shorts.state != .loading
+        private var adReadiness: PageAdModel.Readiness {
+            guard case .loaded(let rails) = model.state, !rails.isEmpty else { return .noPage }
+            return shorts.state == .loading ? .unknown : .allowed
         }
 
         private func refresh() async {

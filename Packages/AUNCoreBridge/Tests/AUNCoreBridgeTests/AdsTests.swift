@@ -287,7 +287,43 @@ private final class Scene: AuthSessionProviding, @unchecked Sendable {
         _ = await service.ads(.watch, platform: .ios, language: .en)
         #expect(!service.mayHave(.watch, hidden: []) && service.mayHave(.home, hidden: []))
         scene.wait(301)
+        // The list is too old to know, and so is the yes: only with a new one a page waits again.
+        #expect(!service.mayHave(.watch, hidden: []))
+        _ = await service.isOn()
         #expect(service.mayHave(.watch, hidden: []))
+    }
+
+    @Test func aYesLastsFiveMinutes() async {
+        let scene = Scene()
+        let service = service(scene, features("true"))
+        #expect(await service.isOn())
+        scene.wait(299)
+        #expect(service.wasOn && service.mayHave(.home, hidden: []))
+        scene.wait(1)
+        #expect(!service.wasOn && !service.mayHave(.home, hidden: []))
+    }
+
+    /// A card the person has seen goes only after a clear no.
+    @Test func onlyAReadableAnswerIsClear() async {
+        #expect(await service(Scene(), features("true")).check() == true)
+        #expect(await service(Scene(), features("false")).check() == false)
+        #expect(await service(Scene(), status: 500, features("false")).check() == nil)
+        #expect(await service(Scene(), Data("no".utf8)).check() == nil)
+        let scene = Scene()
+        scene.become(.noToken)
+        #expect(await service(scene, features("true")).check() == nil)
+    }
+
+    @Test func aVideoThatAllowsAdsIsKeptAMinute() async throws {
+        var video = try #require(FixtureCatalogService.videos.first)
+        let start = Date()
+        for (allows, lasts) in [(true, 60), (false, 300)] as [(Bool, TimeInterval)] {
+            video.adsAllowed = allows
+            let cache = DetailCache()
+            await cache.store(video, at: start)
+            #expect(await cache.value(for: video.id, at: start + lasts - 1) != nil)
+            #expect(await cache.value(for: video.id, at: start + lasts) == nil)
+        }
     }
 
     @Test func aListWithOnlyHiddenAdsHasNothing() async {

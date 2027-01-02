@@ -42,6 +42,22 @@ final class ViewerAdFrames: XCTestCase {
             scroll(long, to: card(long))
             shoot(long, 144, "ad-long")
             long.terminate()
+            let name = launch(language, theme, ad: "long")
+            scroll(name, to: card(name))
+            shoot(name, 147, "ad-long-home")
+            name.terminate()
+            #if os(macOS)
+                // The smallest windows.
+                let home900 = launch(language, theme, ad: "long", window: .init(width: 900, height: 572))
+                scroll(home900, to: card(home900))
+                shoot(home900, 152, "ad-home-small")
+                home900.terminate()
+                let watch860 = launch(
+                    language, theme, ad: "long", ["-AUNOpenVideo", "fixture-ads"], window: .init(width: 860, height: 532))
+                scroll(watch860, to: card(watch860))
+                shoot(watch860, 153, "ad-watch-small")
+                watch860.terminate()
+            #endif
             #if os(iOS)
                 let size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"]
                 let large = launch(language, theme, ad: "long", size)
@@ -53,17 +69,48 @@ final class ViewerAdFrames: XCTestCase {
                 for _ in 0..<4 where !element(large, "ad-about-hide").isHittable { large.swipeUp(velocity: .slow) }
                 large.swipeUp(velocity: .slow)
                 shoot(large, 146, "ad-about-large-text")
+                // The same on its side.
+                XCUIDevice.shared.orientation = .landscapeLeft
+                defer { XCUIDevice.shared.orientation = .portrait }
+                shoot(large, 149, "ad-about-large-text-side")
                 large.terminate()
+                XCUIDevice.shared.orientation = .portrait
+                let largeWatch = launch(language, theme, ad: "long", size + ["-AUNOpenVideo", "fixture-ads"])
+                scroll(largeWatch, to: element(largeWatch, "ad-open"))
+                shoot(largeWatch, 148, "ad-watch-large-text")
+                largeWatch.terminate()
+                guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+                // As wide as the narrowest part of a split screen.
+                for (index, page, more) in [(152, "home", []), (153, "watch", ["-AUNOpenVideo", "fixture-ads"])]
+                    as [(Int, String, [String])]
+                {
+                    let narrow = launch(
+                        language, theme, ad: "long", more + ["-AUNNarrowUpright", "YES", "-AUNNarrowWidth", "320"])
+                    scroll(narrow, to: card(narrow))
+                    shoot(narrow, index, "ad-\(page)-narrow")
+                    narrow.terminate()
+                }
+                XCUIDevice.shared.orientation = .landscapeLeft
+                for (index, page, more) in [(150, "home", []), (151, "watch", ["-AUNOpenVideo", "fixture-ads"])]
+                    as [(Int, String, [String])]
+                {
+                    let side = launch(language, theme, ad: "long", more)
+                    scroll(side, to: card(side))
+                    shoot(side, index, "ad-\(page)-side")
+                    side.terminate()
+                }
             #endif
         }
 
         @MainActor static func launch(
-            _ language: String, _ theme: String, ad: String?, _ more: [String] = []
+            _ language: String, _ theme: String, ad: String?, _ more: [String] = [],
+            window: CGSize = .init(width: 1280, height: 840)
         ) -> XCUIApplication {
             var extra = ViewerShortsFrames.arguments + more
             if let ad { extra += ["-AUNFixtureAds", ad] }
             #if os(macOS)
-                extra += ["-AUNWindowHeight", "840", "-AUNWindowWidth", "1280", "-AUNWatchWindowHeight", "840"]
+                let (width, height) = ("\(Int(window.width))", "\(Int(window.height))")
+                extra += ["-AUNWindowHeight", height, "-AUNWindowWidth", width, "-AUNWatchWindowHeight", height]
             #endif
             let app = StoreScreenshot.launch(language, theme, extra: extra)
             #if os(macOS)
@@ -107,10 +154,11 @@ final class ViewerAdFrames: XCTestCase {
                 // The app itself: on iPad the first window of the video page is an empty one without a size.
                 let area = app
             #endif
-            for _ in 0..<16 {
+            for _ in 0..<30 {
                 if card.exists, card.frame.height > 0, card.frame.maxY < area.frame.maxY - 90 { return }
                 // Over the details, which on a wide screen are a column at the end.
-                let across = app.launchArguments.contains("ar") ? 0.15 : 0.85
+                let isNarrow = app.launchArguments.contains("-AUNNarrowWidth")
+                let across = isNarrow ? 0.5 : app.launchArguments.contains("ar") ? 0.15 : 0.85
                 #if os(macOS)
                     area.coordinate(withNormalizedOffset: .init(dx: across, dy: 0.7)).scroll(byDeltaX: 0, deltaY: -140)
                 #else
