@@ -78,13 +78,18 @@
             Ads.press(Ads.item(app, "ad-hide"))
             // On a Mac Home is open in a window of its own, with the same ad: it goes there too.
             XCTAssertTrue(card.waitForNonExistence(timeout: 10))
+            XCTAssertTrue(app.descendants(matching: .any)["ad-card"].firstMatch.waitForNonExistence(timeout: 10))
         }
 
-        /// Ads are on, and this video is a recitation: the server allows none beside it.
+        /// Ads are on, and the server allows none on this video. The same look at a video that allows them finds its card, so
+        /// a card here would be found too.
         @MainActor func testAVideoThatAllowsNoAdsHasNone() {
-            let app = Ads.launch("en", "dark", ad: "sponsor", ["-AUNOpenVideo", "fixture-1"])
-            Ads.scroll(app, to: Ads.element(app, "watch-up-next"))
-            XCTAssertFalse(Ads.card(app).waitForExistence(timeout: 3))
+            for (video, hasAd) in [("fixture-ads", true), ("fixture-1", false)] {
+                let app = Ads.launch("en", "dark", ad: "sponsor", ["-AUNOpenVideo", video])
+                Ads.scroll(app, to: Ads.element(app, hasAd ? "ad-card" : "watch-up-next"))
+                XCTAssertEqual(Ads.card(app).waitForExistence(timeout: 3), hasAd, video)
+                app.terminate()
+            }
         }
 
         #if os(iOS)
