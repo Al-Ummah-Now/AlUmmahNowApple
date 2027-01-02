@@ -339,7 +339,7 @@
                     WatchView(
                         videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL,
                         siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads,
-                        auth: core.auth, openVideo: openVideo, openShort: { play(ShortsQueue($0)) })
+                        auth: core.auth, ads: core.ads, openVideo: openVideo, openShort: { play(ShortsQueue($0)) })
                 }
             case .short(let queue): player(queue, back: { dismiss() })
             case .channel(let id): ViewerChannelScreen(id: id, posts: false, core: core, openVideo: openVideo)

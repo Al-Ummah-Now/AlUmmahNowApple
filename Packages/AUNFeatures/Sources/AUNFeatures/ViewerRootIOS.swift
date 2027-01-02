@@ -485,6 +485,7 @@
                 WatchView(
                     videoID: id, catalog: core.catalog, webBaseURL: core.environment.webBaseURL,
                     siteOrigin: core.environment.apiBaseURL, offlineDownloads: core.offlineDownloads, auth: core.auth,
+                    ads: core.ads,
                     openVideo: { path.append(ViewerDestination.video($0)) },
                     openShort: { video in
                         if !path.isEmpty { path.removeLast() }

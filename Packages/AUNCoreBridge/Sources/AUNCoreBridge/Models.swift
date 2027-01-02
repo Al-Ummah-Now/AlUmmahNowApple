@@ -96,12 +96,14 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
     public var collaborators: [VideoCollaborator] = []
     /// Made for kids: channels are names only, without links, counts or Subscribe.
     public var madeForKids: Bool = false
+    /// The server's word that this video's page may have one of our ads. Only the page's own read carries it.
+    public var adsAllowed = false
 
     enum CodingKeys: String, CodingKey {
         case id, title, titleLocalized, description, descriptionLocalized, channelName, channelNameLocalized, views, category
         case likesCount, commentsCount
         case dateCreated, publishedAt, availableResolutions, uploadStatus, isLive, isShort, isPublic, isUnlisted
-        case collaborators, madeForKids
+        case collaborators, madeForKids, adsAllowed
         case thumbnailURL = "thumbnailUrl"
         case playURL = "playUrl"
         case channelID = "channelId"
@@ -167,6 +169,7 @@ public struct Video: Identifiable, Hashable, Sendable, Decodable {
         isPrivate = isPublic == false && isUnlisted != true
         collaborators = (try c.decodeIfPresent(VideoCredits.self, forKey: .collaborators))?.channels ?? []
         madeForKids = (try? c.decodeIfPresent(Bool.self, forKey: .madeForKids)) ?? false
+        adsAllowed = (try? c.decodeIfPresent(Bool.self, forKey: .adsAllowed)) ?? false
     }
 
     public var isPlayable: Bool { uploadStatus == "ready" && playURL != nil }

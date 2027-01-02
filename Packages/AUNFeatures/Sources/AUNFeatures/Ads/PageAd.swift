@@ -1,0 +1,361 @@
+#if os(iOS) || os(macOS)
+    import AUNCoreBridge
+    import AUNDesign
+    import Observation
+    import SwiftUI
+
+    #if os(iOS)
+        import UIKit
+    #endif
+
+    /// The ads hidden on this device: their ids, the newest 200. They are never sent.
+    @MainActor
+    final class HiddenAds {
+        static let shared = HiddenAds()
+        static let key = "AUNHiddenAds"
+        static let most = 200
+
+        private let defaults: UserDefaults?
+        private(set) var ids: [String]
+
+        /// Under fixtures nothing is kept, so one test's Hide is not the next one's.
+        convenience init() {
+            let isFixture = UserDefaults.standard.bool(forKey: "AUNUseFixtures")
+            self.init(defaults: isFixture ? nil : .standard)
+        }
+
+        init(defaults: UserDefaults?) {
+            self.defaults = defaults
+            ids = defaults?.stringArray(forKey: Self.key) ?? []
+        }
+
+        func hide(_ id: String) {
+            ids = Array(([id] + ids.filter { $0 != id }).prefix(Self.most))
+            defaults?.set(ids, forKey: Self.key)
+        }
+    }
+
+    /// The one ad of a page opening: asked for after the page's content, and shown only where that moves nothing the person
+    /// is looking at.
+    @MainActor @Observable
+    final class PageAdModel {
+        /// What makes it another opening of the page: another language or account.
+        struct Opening: Equatable {
+            var language: AppLanguage
+            /// The sign-in (`ViewerSubscriptionSession.generation`).
+            var account: Int
+            /// The page's own content is there, the sign-in is known, and this page may have an ad.
+            var isReady: Bool
+        }
+
+        /// Where the ad's place is, seen from the part of the page on the screen.
+        enum Place { case above, inView, below }
+
+        /// How long "Up next" waits for the ad that goes before it.
+        static let longestHold: Duration = .seconds(1)
+
+        private struct Found {
+            let ad: SponsorAd
+            let askedAt: Date
+        }
+
+        private(set) var shown: SponsorAd?
+        /// The height a card left behind when it went while its place was in view: closing it would move the page.
+        private(set) var space: CGFloat = 0
+        /// "Up next" waits for the card before it, a second at most, so nothing moves. Only where ads are on for this person:
+        /// a page without ads never waits.
+        private(set) var isHolding: Bool
+
+        let surface: AdSurface
+        private let service: (any AdsServicing)?
+        private let platform: AdPlatform?
+        private let hidden: HiddenAds
+        private let now: () -> Date
+        private let random: () -> Double
+
+        @ObservationIgnored private var opening: Opening?
+        @ObservationIgnored private var askedAt: Date?
+        @ObservationIgnored private var waiting: Found?
+        @ObservationIgnored private var asking: Task<Void, Never>?
+        @ObservationIgnored private var sent: Set<AdCount.Event> = []
+        @ObservationIgnored private(set) var place: Place?
+        @ObservationIgnored private var nothingUnder = false
+        @ObservationIgnored private var cardHeight: CGFloat = 0
+
+        init(
+            _ surface: AdSurface, service: (any AdsServicing)?, platform: AdPlatform? = .current, hidden: HiddenAds = .shared,
+            now: @escaping () -> Date = Date.init, random: @escaping () -> Double = { .random(in: 0..<1) }
+        ) {
+            self.surface = surface
+            self.service = service
+            self.platform = platform
+            self.hidden = hidden
+            self.now = now
+            self.random = random
+            // Home's place is under what is on the screen, so nothing there waits.
+            isHolding = surface == .watch && service?.wasOn == true && platform != nil
+        }
+
+        /// Whether ads can come at all; without it the page has no place for one.
+        var isOffered: Bool { service != nil && platform != nil }
+
+        private func isFresh(_ moment: Date) -> Bool {
+            let age = now().timeIntervalSince(moment)
+            return age >= 0 && age < AdRules.freshFor
+        }
+
+        // MARK: Openings
+
+        /// The page was opened, came back, or changed. Coming back soon is the same opening, with the same card. An answer
+        /// older than 5 minutes ends it.
+        func open(_ opening: Opening) async {
+            if opening == self.opening, let askedAt, isFresh(askedAt) { return await asking?.value ?? () }
+            self.opening = opening
+            asking?.cancel()
+            askedAt = nil
+            waiting = nil
+            sent = []
+            withdraw()
+            guard opening.isReady, isOffered else { return }
+            if isHolding {
+                Task {
+                    try? await Task.sleep(for: Self.longestHold)
+                    isHolding = false
+                }
+            }
+            let task = Task { await ask(opening) }
+            asking = task
+            await task.value
+        }
+
+        private func ask(_ opening: Opening) async {
+            guard let service, let platform else { return }
+            let isOn = await service.isOn()
+            guard !Task.isCancelled else { return }
+            guard isOn else { return finish(opening, nil) }
+            let moment = now()
+            askedAt = moment
+            let ads = await service.ads(surface, platform: platform, language: opening.language)
+            guard !Task.isCancelled else { return }
+            let ad = AdRules.pick(from: ads, hidden: Set(hidden.ids), now: now(), random: random)
+            finish(opening, ad.map { Found(ad: $0, askedAt: moment) })
+        }
+
+        private func finish(_ opening: Opening, _ found: Found?) {
+            guard opening == self.opening else { return }
+            waiting = found
+            settle()
+            isHolding = false
+        }
+
+        // MARK: The place
+
+        /// `card` is the place on the screen, `viewport` the part of the page that shows.
+        func moved(card: CGRect, viewport: CGRect) {
+            if viewport.height <= 0 {
+                place = .inView
+            } else if card.minY >= viewport.maxY {
+                place = .below
+            } else {
+                place = card.maxY <= viewport.minY ? .above : .inView
+            }
+            if shown != nil { cardHeight = card.height }
+            settle()
+        }
+
+        /// The page ends with the ad's place, so a card there moves nothing.
+        func setNothingUnder(_ isLast: Bool) {
+            guard isLast != nothingUnder else { return }
+            nothingUnder = isLast
+            settle()
+        }
+
+        /// Nothing the person sees moves when a card comes or goes. A place not laid out yet is further down a lazy page.
+        private var isFree: Bool { place == nil || place == .below || nothingUnder || isHolding }
+
+        private func settle() {
+            if let waiting, isFree || space > 0 {
+                self.waiting = nil
+                guard isFresh(waiting.askedAt), waiting.ad.isOpen(at: now()) else { return askAgain() }
+                shown = waiting.ad
+            } else if space > 0, isFree {
+                space = 0
+            }
+        }
+
+        /// The place came free only after the answer was too old.
+        private func askAgain() {
+            guard let opening else { return }
+            askedAt = nil
+            asking = Task { await ask(opening) }
+        }
+
+        private func withdraw() {
+            guard shown != nil else { return }
+            space = isFree ? 0 : max(space, cardHeight)
+            shown = nil
+        }
+
+        // MARK: What the person does
+
+        /// The space closes at once: the person asked for it.
+        func hide() {
+            guard let shown else { return }
+            hidden.hide(shown.id)
+            self.shown = nil
+            waiting = nil
+            space = 0
+        }
+
+        /// Half of the card was on the screen for a second.
+        func wasSeen() { count(.shown) }
+
+        func wasOpened() { count(.opened) }
+
+        /// Each once per opening, sent and forgotten.
+        private func count(_ event: AdCount.Event) {
+            guard let shown, let service, let platform, let opening, sent.insert(event).inserted else { return }
+            let message = AdCount(
+                creative: shown.id, surface: surface, platform: platform, language: opening.language, event: event)
+            Self.inBackground { await service.count(message) }
+        }
+
+        /// The link leaves the app, which would stop the message on its way.
+        private static func inBackground(_ work: @escaping @Sendable () async -> Void) {
+            #if os(iOS)
+                let application = UIApplication.shared
+                let id = application.beginBackgroundTask()
+                Task {
+                    await work()
+                    application.endBackgroundTask(id)
+                }
+            #else
+                Task { await work() }
+            #endif
+        }
+
+        /// The part of `card` inside `viewport`, 0 to 1.
+        nonisolated static func visiblePart(of card: CGRect, in viewport: CGRect) -> Double {
+            guard card.width > 0, card.height > 0 else { return 0 }
+            let seen = card.intersection(viewport)
+            return seen.isNull ? 0 : (seen.width * seen.height) / (card.width * card.height)
+        }
+    }
+
+    // MARK: - In a page
+
+    extension View {
+        /// On the scrolling page an ad is in: when to ask, and what part of the page shows.
+        func pageAd(_ model: PageAdModel, isReady: Bool) -> some View { modifier(PageAdModifier(model: model, isReady: isReady)) }
+    }
+
+    extension EnvironmentValues {
+        /// The part of the window the page around an ad scrolls in.
+        @Entry fileprivate var adViewport = CGRect.zero
+    }
+
+    private struct PageAdModifier: ViewModifier {
+        @Environment(\.l10n) private var l10n
+        @Environment(\.scenePhase) private var scenePhase
+        @Environment(\.viewerSubscriptionSession) private var session
+        @Environment(\.isKidsMode) private var isKidsMode
+        let model: PageAdModel
+        let isReady: Bool
+
+        private var opening: PageAdModel.Opening {
+            .init(
+                language: l10n.language, account: session.generation, isReady: isReady && !session.loading && !isKidsMode)
+        }
+
+        func body(content: Content) -> some View {
+            content
+                // Also each time the page comes back.
+                .task(id: opening) { await model.open(opening) }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { Task { await model.open(opening) } }
+                }
+        }
+    }
+
+    /// The scrolling part of a page with a place for an ad in it.
+    struct AdScrollArea<Content: View>: View {
+        @State private var viewport = CGRect.zero
+        @ViewBuilder let content: Content
+
+        var body: some View {
+            content
+                .environment(\.adViewport, viewport)
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .global)
+                } action: {
+                    viewport = $0
+                }
+        }
+    }
+
+    /// The ad's place: the card, or nothing at all.
+    struct AdPlace: View {
+        @Environment(\.adViewport) private var viewport
+        @Environment(\.scenePhase) private var scenePhase
+        @Environment(\.openURL) private var openURL
+        @State private var frame = CGRect.zero
+        let model: PageAdModel
+        let layout: AdCard.Layout
+        let webBaseURL: URL
+        /// The gap before the card; without a card there is none.
+        var gapAbove: CGFloat = 0
+        var gapBelow: CGFloat = 0
+        var sides: CGFloat = 0
+
+        private var isSeen: Bool {
+            model.shown != nil && scenePhase == .active
+                && PageAdModel.visiblePart(of: frame, in: viewport) >= AdRules.shownPart
+        }
+
+        var body: some View {
+            VStack(spacing: 0) {
+                if let ad = model.shown {
+                    AdCard(ad: ad, layout: layout, surface: model.surface, webBaseURL: webBaseURL) {
+                        model.wasOpened()
+                        openURL(ad.link)
+                    } hide: {
+                        model.hide()
+                    }
+                    .id(ad.id)
+                    .frame(minHeight: model.space > 0 ? model.space : nil, alignment: .top)
+                    .measured { move(to: $0) }
+                    .padding(.top, gapAbove)
+                    .padding(.bottom, gapBelow)
+                    .padding(.horizontal, sides)
+                } else {
+                    Color.clear
+                        .frame(height: model.space)
+                        .measured { move(to: $0) }
+                        .padding(.top, model.space > 0 ? gapAbove : 0)
+                        .padding(.bottom, model.space > 0 ? gapBelow : 0)
+                        .accessibilityHidden(true)
+                }
+            }
+            .onChange(of: viewport) { _, viewport in model.moved(card: frame, viewport: viewport) }
+            .task(id: isSeen) {
+                guard isSeen, (try? await Task.sleep(for: AdRules.shownFor)) != nil else { return }
+                model.wasSeen()
+            }
+        }
+
+        private func move(to frame: CGRect) {
+            self.frame = frame
+            model.moved(card: frame, viewport: viewport)
+        }
+    }
+
+    extension View {
+        fileprivate func measured(_ action: @escaping (CGRect) -> Void) -> some View {
+            onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: {
+                action($0)
+            }
+        }
+    }
+#endif
