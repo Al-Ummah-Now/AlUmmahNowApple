@@ -32,12 +32,10 @@
                 let card = Ads.card(app)
                 Ads.scroll(app, to: card)
                 XCTAssertEqual(plain(card.label), region)
-                // VoiceOver reads the label first, then the whole name, once.
-                let sponsor = Ads.element(app, "ad-sponsor")
-                let read = plain(sponsor.label.isEmpty ? sponsor.value as? String ?? "" : sponsor.label)
-                XCTAssertTrue(read.hasPrefix(language == "en" ? "Ad" : "إعلان"), read)
-                let name = language == "en" ? "Dalw Water Trust" : "أمانة دلو للمياه"
-                XCTAssertEqual(read.components(separatedBy: name).count, 2, read)
+                // The label, then the whole name.
+                XCTAssertEqual(text(app, "ad-label"), language == "en" ? "Ad" : "إعلان")
+                XCTAssertEqual(text(app, "ad-sponsor"), language == "en" ? "Dalw Water Trust" : "أمانة دلو للمياه")
+                Ads.checkCard(app, language)
                 let link = Ads.element(app, "ad-open")
                 XCTAssertEqual(plain(link.label), open)
                 // The picture is at the start of the line: left in English, right in Arabic.
@@ -49,6 +47,23 @@
                 Ads.press(Ads.element(app, "ad-about-hide"))
                 XCTAssertTrue(card.waitForNonExistence(timeout: 10))
                 app.terminate()
+            }
+        }
+
+        /// A long name once lay on the headline: each text has its own place, on both pages and in a very large text size.
+        @MainActor func testNoTextOfALongAdLiesOnAnother() {
+            var pages: [(String, [String])] = [("home", []), ("watch", ["-AUNOpenVideo", "fixture-ads"])]
+            #if os(iOS)
+                pages.append(
+                    ("large text", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"]))
+            #endif
+            for language in ["en", "ar"] {
+                for (page, more) in pages {
+                    let app = Ads.launch(language, "light", ad: "long", more)
+                    Ads.scroll(app, to: page == "large text" ? Ads.element(app, "ad-open") : Ads.card(app))
+                    Ads.checkCard(app, "\(language) \(page)")
+                    app.terminate()
+                }
             }
         }
 

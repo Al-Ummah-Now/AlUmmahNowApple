@@ -25,11 +25,11 @@ the Apple apps add to it.
 - **The picture** is wide where the page is at least 600 pt wide (`AdCard.wideFrom`), on Home as it is after the
   sidebar: an upright iPad with its sidebar open has the phone's square picture there. The video page on iPad always has
   the wide one, and the column beside the player a small one.
-- **Long texts:** the sponsor's name has up to three lines beside the picture, from the second on under the label, then
-  "…"; VoiceOver and About this ad have it whole. A domain from 31 letters on loses its beginning
-  (`AdCard.shownDomain`), and lines break only after a dot or a hyphen. In the accessibility text sizes nothing is cut
-  but that, and the menu stands in the label's row, under the picture. In About this ad the title and ✕ stay while the
-  text scrolls.
+- **Long texts:** the sponsor's name stands beside the label, or under it at the full width of the texts when the two don't
+  fit in one line. It is always whole, in every layout and text size, and the card grows with it. A domain from 31 letters on
+  loses its beginning (`AdCard.shownDomain`), and lines break only after a dot or a hyphen. In the accessibility text sizes the
+  menu stands in the label's row, under the picture. In About this ad the title and ✕ stay while the text scrolls.
+  `ViewerAdFrames.checkCard` fails when two texts of the card share a place or one leaves the card.
 - **Hide** moves VoiceOver to the page's own content: the heading beside the card's place, or the video's title.
 - **The requests** for ads and for counting use a session of their own, without cookies, credentials or a cache, and with a
   fixed `User-Agent` and `Accept-Language`. Never add `X-AUN-Client` or a token to them.
@@ -62,6 +62,7 @@ Accepted on 2027-01-01:
    and is counted once; only a clear no to "does this person get ads" takes it.
 4. **Video details that allow ads** are kept for one minute instead of five, so turning ads off for a video reaches its next
    opening.
+5. **The sponsor's name is never cut** (2027-01-02), where the contract ends it with "…" after two or three lines.
 
 ## Before the first release that shows ads
 
