@@ -25,6 +25,8 @@
         /// Opens the channel's page from the channel row; nil where the catalog has no channel pages.
         var collections: (any ViewerCollectionsServing)?
         var openVideo: (String) -> Void = { _ in }
+        /// Set to move VoiceOver to the title.
+        var titleFocus: AccessibilityFocusState<Bool>.Binding?
         let seek: (Chapter) -> Void
 
         private var blockStore: ViewerBlockStore { .shared }
@@ -49,6 +51,7 @@
                             .fanousFont(.title)
                             .fontWeight(.bold)
                             .foregroundStyle(Fanous.textPrimary)
+                            .accessibilityFocused(optional: titleFocus)
                             .accessibilityIdentifier("watch-title")
                         // The channel has its own row below.
                         VideoStatsText(video: content.video)

@@ -47,7 +47,7 @@
         }
 
         @MainActor func testTheCardOnTheVideoPageComesBeforeUpNext() {
-            let app = Ads.launch("en", "dark", ad: "own", ["-AUNOpenVideo", "fixture-7"])
+            let app = Ads.launch("en", "dark", ad: "own", ["-AUNOpenVideo", "fixture-ads"])
             let card = Ads.card(app)
             Ads.scroll(app, to: card)
             // Our own ads carry the same label.
@@ -59,7 +59,7 @@
         }
 
         @MainActor func testWithoutAdsThePagesHaveNoPlaceForOne() {
-            for (ad, more) in [("off", []), ("none", []), ("off", ["-AUNOpenVideo", "fixture-7"])] as [(String, [String])] {
+            for (ad, more) in [("off", []), ("none", []), ("off", ["-AUNOpenVideo", "fixture-ads"])] as [(String, [String])] {
                 let app = Ads.launch("en", "dark", ad: ad, more)
                 if more.isEmpty {
                     ViewerShortsFrames.scroll(app, to: app.buttons["short-card-fixture-5"].firstMatch)

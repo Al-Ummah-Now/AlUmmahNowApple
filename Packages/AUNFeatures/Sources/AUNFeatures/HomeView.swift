@@ -89,6 +89,7 @@
         @Environment(\.l10n) private var l10n
         /// The width of a row: how many of its cards are in one line.
         @State private var gridWidth: CGFloat?
+        @AccessibilityFocusState private var contentFocused: Bool
 
         /// Where `-AUNScrollTo` can land: the hero and each rail.
         private var sections: [String] { ["home-hero"] + rails.map { "rail-\($0.id)" } }
@@ -101,7 +102,7 @@
 
         private var shortsRow: some View {
             VStack(spacing: 0) {
-                ShortsRow(state: shorts, open: openShort, seeAll: seeAllShorts)
+                ShortsRow(state: shorts, headingFocus: $contentFocused, open: openShort, seeAll: seeAllShorts)
                 adPlace
             }
         }
@@ -111,7 +112,8 @@
             if let ad {
                 AdPlace(
                     model: ad, layout: (gridWidth ?? 0) >= AdCard.wideFrom ? .wide : .compact, webBaseURL: webBaseURL,
-                    gapAbove: FanousScale.spacingXl, sides: FanousScale.spacingLg)
+                    gapAbove: FanousScale.spacingXl, sides: FanousScale.spacingLg
+                ) { _contentFocused.takeAfterHide() }
             }
         }
 
@@ -132,9 +134,11 @@
             }
         }
 
-        private func section(_ rail: HomeRail, _ videos: [Video]) -> some View {
+        private func section(
+            _ rail: HomeRail, _ videos: [Video], focus: AccessibilityFocusState<Bool>.Binding? = nil
+        ) -> some View {
             VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
-                RailHeader(rail: rail)
+                RailHeader(rail: rail).accessibilityFocused(optional: focus)
                 grid(videos, of: rail)
                     .onGeometryChange(for: CGFloat.self) {
                         $0.size.width
@@ -159,7 +163,7 @@
                 }
             } else if place == nil, shorts == .hidden, rail.id == rails.first(where: { !rails.cards(of: $0).isEmpty })?.id {
                 VStack(spacing: 0) {
-                    section(rail, videos)
+                    section(rail, videos, focus: $contentFocused)
                     adPlace
                 }
             } else {

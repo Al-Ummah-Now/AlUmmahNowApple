@@ -8,6 +8,8 @@ struct ShortsRow: View {
     @State private var width: CGFloat = 0
     let state: ShortsRowState
     var size: ShortCardSize = .device
+    /// Set to move VoiceOver to the heading.
+    var headingFocus: AccessibilityFocusState<Bool>.Binding?
     let open: (ShortsQueue) -> Void
     let seeAll: () -> Void
 
@@ -68,6 +70,7 @@ struct ShortsRow: View {
                 .foregroundStyle(Fanous.textPrimary)
                 .fanousSizedText(size.heading, weight: .bold, relativeTo: .title3)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused(optional: headingFocus)
             Spacer()
             if case .loaded = state {
                 Button(action: seeAll) {

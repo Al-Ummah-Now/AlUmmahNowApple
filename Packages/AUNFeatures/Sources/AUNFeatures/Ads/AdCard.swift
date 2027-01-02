@@ -22,6 +22,7 @@
         @Environment(\.openURL) private var openURL
         @Environment(\.dynamicTypeSize) private var dynamicTypeSize
         @State private var showsAbout = false
+        @State private var hidesAfterAbout = false
         let ad: SponsorAd
         let layout: Layout
         let surface: AdSurface
@@ -52,7 +53,12 @@
             .accessibilityElement(children: .contain)
             .accessibilityLabel(l10n("ads.region", isolated(ad.sponsor)))
             .accessibilityIdentifier("ad-card")
-            .sheet(isPresented: $showsAbout) { AboutAdSheet(ad: ad, report: report, hide: hide) }
+            // Hidden once the sheet is gone: the card holds the sheet.
+            .sheet(isPresented: $showsAbout) {
+                if hidesAfterAbout { hide() }
+            } content: {
+                AboutAdSheet(ad: ad, report: report) { hidesAfterAbout = true }
+            }
         }
 
         private var gap: CGFloat { layout == .side ? FanousScale.spacingSm : FanousScale.spacingMd }
@@ -87,13 +93,14 @@
 
         private var texts: some View {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: FanousScale.spacingSm) {
+                HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
                     AdChip()
                     Text(ad.sponsor)
                         .fanousFont(.label)
                         .fontWeight(.semibold)
                         .foregroundStyle(Fanous.textPrimary)
-                        .lineLimit(isStacked ? nil : 1)
+                        .lineLimit(isStacked ? nil : 2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.trailing, isStacked ? 36 : 0)
                 .accessibilityElement(children: .combine)
@@ -125,10 +132,9 @@
         private var link: some View {
             Button(action: open) {
                 HStack(spacing: FanousScale.spacingXs) {
-                    // The address reads left to right, in Arabic too.
+                    // The address reads left to right, in Arabic too. It is always whole, on as many lines as it takes.
                     Text(l10n("ads.open", "\u{2066}\(ad.domain)\u{2069}"))
-                        .lineLimit(isStacked ? nil : 1)
-                        .truncationMode(.middle)
+                        .fixedSize(horizontal: false, vertical: true)
                     Image(systemName: "arrow.up.forward").imageScale(.small).accessibilityHidden(true)
                 }
                 .fanousFont(.label)
@@ -328,8 +334,8 @@
             .buttonStyle(FanousButtonStyle(.secondary))
             .accessibilityIdentifier("ad-about-report")
             Button {
-                dismiss()
                 hide()
+                dismiss()
             } label: {
                 Text(l10n("ads.hide"))
                     .fanousFont(.label)

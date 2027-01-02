@@ -176,6 +176,50 @@
             #expect(model.shown?.id == "b" && ads.asked.count == 2)
         }
 
+        /// The card is in the page, far under the screen, until the person comes to it.
+        @Test func aCardNobodyHasSeenIsCheckedWhenItIsFirstDrawn() async {
+            for (why, wait, ends) in [("too old", 300, 9_000), ("over", 60, 30)] as [(String, TimeInterval, TimeInterval)] {
+                var first = ad("a")
+                first.endsAt = clock.now + ends
+                let ads = Ads([first])
+                let model = model(ads)
+                await model.open(opening())
+                model.moved(card: card(at: 5_000), viewport: screen)
+                #expect(model.shown?.id == "a")
+                clock.now += wait
+                ads.answer([ad("b")])
+                // Half a screen away: it goes, and another is asked for.
+                model.moved(card: card(at: 1_200), viewport: screen)
+                #expect(model.shown == nil && model.space == 0, "\(why)")
+                for _ in 0..<200 where model.shown == nil { try? await Task.sleep(for: .milliseconds(10)) }
+                #expect(model.shown?.id == "b" && ads.asked.count == 2, "\(why)")
+                model.moved(card: card(at: 500), viewport: screen)
+                #expect(model.shown?.id == "b", "\(why)")
+            }
+        }
+
+        @Test func anOldCardThatJumpsOntoTheScreenGoesAndNothingMoves() async {
+            let ads = Ads([ad("a")])
+            let model = model(ads)
+            await model.open(opening())
+            clock.now += 300
+            ads.answer([])
+            model.moved(card: card(at: 400), viewport: screen)
+            #expect(model.shown == nil && model.space == 150)
+        }
+
+        @Test func onceDrawnACardStays() async {
+            var first = ad("a")
+            first.endsAt = clock.now + 60
+            let ads = Ads([first])
+            let model = model(ads)
+            await model.open(opening())
+            model.moved(card: card(at: 700), viewport: screen)
+            clock.now += 3_000
+            for y in [CGFloat(300), -400, 900, 200] { model.moved(card: card(at: y), viewport: screen) }
+            #expect(model.shown?.id == "a" && ads.asked.count == 1)
+        }
+
         @Test func aCardThatLeavesTheScreenItIsOnKeepsItsSpaceUntilNobodySeesIt() async {
             let ads = Ads([ad("a")])
             let model = model(ads)
@@ -284,6 +328,11 @@
         @Test func itSaysWhatIsNotUsed() {
             #expect(plain(text(.sponsor, .en).unused).contains("Dalw Water Trust only gets totals"))
             #expect(text(.own, .en).unused.contains("We only count totals"))
+            for mode in [FixtureAdsService.Mode.sponsor, .own] {
+                let (english, arabic) = (text(mode, .en).unused, text(mode, .ar).unused)
+                #expect(english.hasPrefix("Your account, your watch history, your searches and your location. "))
+                #expect(arabic.hasPrefix("حسابك وسجل مشاهدتك وعمليات بحثك وموقعك. "))
+            }
         }
     }
 #endif

@@ -32,10 +32,23 @@ final class ViewerAdFrames: XCTestCase {
             XCTAssertTrue(element(home, "ad-about-title").waitForExistence(timeout: 10))
             shoot(home, 142, "ad-about")
             home.terminate()
-            let watch = launch(language, theme, ad: "sponsor", ["-AUNOpenVideo", "fixture-7"])
+            let watch = launch(language, theme, ad: "sponsor", ["-AUNOpenVideo", "fixture-ads"])
             scroll(watch, to: card(watch))
             shoot(watch, 143, "ad-watch")
             watch.terminate()
+            // A long name and address, whole in the narrowest card; on iPhone and iPad also in a very large text size.
+            guard theme == "light" else { return }
+            let long = launch(language, theme, ad: "long", ["-AUNOpenVideo", "fixture-ads"])
+            scroll(long, to: card(long))
+            shoot(long, 144, "ad-long")
+            long.terminate()
+            #if os(iOS)
+                let size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"]
+                let large = launch(language, theme, ad: "long", size)
+                scroll(large, to: element(large, "ad-open"))
+                shoot(large, 145, "ad-large-text")
+                large.terminate()
+            #endif
         }
 
         @MainActor static func launch(

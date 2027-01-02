@@ -17,12 +17,14 @@ public struct FixtureCatalogService: CatalogServicing {
     public static var playableClip: URL? { Bundle.module.url(forResource: "fixture-video", withExtension: "mp4") }
 
     private func served(_ video: Video) -> Video {
+        guard playable, let clip = Self.playableClip else { return video }
         var copy = video
-        copy.adsAllowed = FixtureAdsService.Mode.launched() != .off
-        guard playable, let clip = Self.playableClip else { return copy }
         copy.playURL = clip
         return copy
     }
+
+    /// A talk as an ordinary video whose page may have one of our ads (`-AUNOpenVideo fixture-ads`).
+    public static let adsVideoID = "fixture-ads"
 
     /// The first video under an id as long as real ones (`-AUNOpenVideo`), for addresses that carry it. The rails
     /// still list that video under its own id, so a page opened by this id finds it again in Up next: open
@@ -92,6 +94,12 @@ public struct FixtureCatalogService: CatalogServicing {
             video.uploadStatus = "processing"
             return video
         }
+        // The library's long videos are recitations, tafsir and a khutbah, which never have an ad.
+        if id == Self.adsVideoID, var video = Self.videos.first(where: { $0.id == "fixture-4" }) {
+            video.id = id
+            video.adsAllowed = true
+            return served(video)
+        }
         if id == Self.longID {
             var video = Self.videos[0]
             video.id = id
@@ -101,7 +109,6 @@ public struct FixtureCatalogService: CatalogServicing {
         if playable, let name = Self.titleCardClips[id] {
             let file = FixtureLibrary.prefersArabic() ? name : "\(name)-en"
             video.playURL = Bundle.module.url(forResource: file, withExtension: "mp4", subdirectory: "videos")
-            video.adsAllowed = FixtureAdsService.Mode.launched() != .off
             return video
         }
         return served(video)

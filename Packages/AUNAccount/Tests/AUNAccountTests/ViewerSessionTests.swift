@@ -123,6 +123,33 @@ struct ViewerSessionTests {
         #expect(session.notice == "viewer.account.sessionEnded")
     }
 
+    /// The app shows signed out, but this is not a person without an account: no ads until the next sign-in.
+    @Test func aSignInThatEndedIsNotAGuest() async throws {
+        let name = "AUNEndedSignIn.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        func start(_ signedIn: [StudioAccount]) async -> ViewerSession {
+            let session = ViewerSession(
+                services: ViewerAccountServices(
+                    environment: .qa, accounts: FixtureAccountService(signedIn: signedIn), deletion: FixtureDeletionService()),
+                authenticator: FixtureWebAuthenticator(), endedSignIn: EndedSignIn(defaults: defaults))
+            await session.start()
+            return session
+        }
+        #expect(await start([]).auth.standing() == .guest)
+        let session = await start([viewer])
+        await session.sessionEnded()
+        #expect(session.phase == .signedOut)
+        #expect(await session.auth.standing() == .noToken)
+        // Also after the app was closed.
+        let next = await start([])
+        #expect(await next.auth.standing() == .noToken)
+        await next.signIn()
+        #expect(next.isSignedIn)
+        await next.signOut()
+        #expect(await next.auth.standing() == .guest)
+    }
+
     @Test func deletingTheAccountSignsOutAndSaysSo() async throws {
         let records = MemoryDeletionRecords()
         let accounts = FixtureAccountService(signedIn: [viewer])

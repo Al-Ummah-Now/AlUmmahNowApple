@@ -59,12 +59,30 @@ public struct ViewerAccountServices: Sendable {
     }
 }
 
+/// The last sign-in on this device ended by itself (revoked, expired), and nobody signed in or out since. The app shows
+/// signed out then, but the person is not one without an account.
+public final class EndedSignIn: @unchecked Sendable {
+    static let key = "AUNSignInEnded"
+    private let defaults: UserDefaults
+
+    public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+
+    public var isSet: Bool {
+        get { defaults.bool(forKey: Self.key) }
+        set { if newValue { defaults.set(true, forKey: Self.key) } else { defaults.removeObject(forKey: Self.key) } }
+    }
+}
+
 /// `AuthSessionProviding` on the signed-in account: every viewer service asks it for the bearer token. Signed out, or
 /// with a refresh token the server refused, it answers nil and the services act as for a guest.
 public struct AccountAuthSession: AuthSessionProviding {
     private let accounts: any AccountServicing
+    private let endedSignIn: EndedSignIn?
 
-    public init(accounts: any AccountServicing) { self.accounts = accounts }
+    public init(accounts: any AccountServicing, endedSignIn: EndedSignIn? = nil) {
+        self.accounts = accounts
+        self.endedSignIn = endedSignIn
+    }
 
     public func accessToken() async throws -> String? {
         do {
@@ -84,7 +102,7 @@ public struct AccountAuthSession: AuthSessionProviding {
     /// An account whose sign-in ended answers `accessToken` like a guest, so the account itself is asked for.
     public func standing() async -> ViewerStanding {
         do {
-            guard try await accounts.activeAccount() != nil else { return .guest }
+            guard try await accounts.activeAccount() != nil else { return endedSignIn?.isSet == true ? .noToken : .guest }
             guard let token = try await accounts.accessToken(), !token.isEmpty else { return .noToken }
             return .signedIn(token: token)
         } catch {
