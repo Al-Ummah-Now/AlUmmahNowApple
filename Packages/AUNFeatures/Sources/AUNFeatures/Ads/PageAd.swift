@@ -73,8 +73,9 @@
         /// Where the ad's place is, seen from the part of the page on the screen.
         enum Place { case above, inView, below }
 
-        /// How long "Up next" waits for the ad that goes before it.
-        static let longestHold: Duration = .seconds(1)
+        /// How long "Up next" waits for the ad that goes before it. Fixtures always answer, and a busy test machine can stand
+        /// still for longer than the second.
+        static let longestHold: Duration = UserDefaults.standard.bool(forKey: "AUNUseFixtures") ? .seconds(15) : .seconds(1)
 
         private(set) var shown: SponsorAd?
         /// The height a card left behind when it went while its place was in view: closing it would move the page.

@@ -140,6 +140,7 @@
         }
 
         @Test func upNextWaitsForTheCardAndThenNoLonger() async {
+            #expect(PageAdModel.longestHold == .seconds(1))
             let model = model(Ads([ad("a")]), .watch)
             #expect(model.isHolding)
             model.moved(card: slot(at: 300), viewport: screen)
