@@ -46,6 +46,16 @@ public enum ViewerReportURL {
         )
     }
 
+    /// An ad: its id and where it was seen, nothing else.
+    public static func ad(id: String, surface: AdSurface, language: String, webBaseURL: URL) -> URL {
+        build(
+            webBaseURL: webBaseURL, language: language,
+            queryItems: [
+                URLQueryItem(name: "type", value: "ad"), URLQueryItem(name: "id", value: id),
+                URLQueryItem(name: "surface", value: surface.rawValue),
+            ])
+    }
+
     public static func liveStream(id: String, language: String, webBaseURL: URL) -> URL {
         build(
             webBaseURL: webBaseURL, language: language,

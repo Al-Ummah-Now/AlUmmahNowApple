@@ -29,6 +29,10 @@ struct ViewerSafetyTests {
                 == "https://videos.alummahnow.net/ar/report?type=livestream&id=s1"
         )
         #expect(
+            ViewerReportURL.ad(id: "adc_1", surface: .watch, language: "ar", webBaseURL: prodWeb).absoluteString
+                == "https://videos.alummahnow.net/ar/report?type=ad&id=adc_1&surface=watch"
+        )
+        #expect(
             ViewerReportURL.liveChat(streamID: "s1", messageID: "m9", language: "ar", webBaseURL: prodWeb).absoluteString
                 == "https://videos.alummahnow.net/ar/report?type=live_chat&stream=s1&message=m9"
         )

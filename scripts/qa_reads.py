@@ -25,6 +25,7 @@ NOT_CHECKED = {
             "decide decideAccess decideApproval decideCategory decideKids decideMessage send",
         "NativeAdminPeople": "change",
         "NativeAdminWork": "ask close retry",
+        "NativeAdsService": "count",
         "NativeAppPushService": "register unregister",
         "NativeCatalogService": "setChannelSubscription setVideoLike",
         "NativeCommunityService": "createPost deletePost editPost setLiked vote",
@@ -55,6 +56,9 @@ NOT_CHECKED = {
         "NativeVideosProfileService": "create",
         "NativeViewerBlocks": "block merge unblock",
         "NativeAttestationService": "*",
+    },
+    "an answer it can't read is no ad and no error, so a check would see nothing; AdsTests reads the contract's example": {
+        "NativeAdsService": "ads isOn",
     },
     "part of deleting the account": {"AccountDeletion": "*", "DeletionDevice": "*", "NativeDeletionService": "*"},
     "part of a passkey sign-in, which needs a device": {"NativePasskeyService": "*"},

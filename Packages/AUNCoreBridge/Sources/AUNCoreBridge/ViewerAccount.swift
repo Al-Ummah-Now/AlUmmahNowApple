@@ -81,6 +81,17 @@ public struct AccountAuthSession: AuthSessionProviding {
         return try await ViewerCredentials(token: accounts.accessToken(for: account.id), channelID: account.activeChannelID)
     }
 
+    /// An account whose sign-in ended answers `accessToken` like a guest, so the account itself is asked for.
+    public func standing() async -> ViewerStanding {
+        do {
+            guard try await accounts.activeAccount() != nil else { return .guest }
+            guard let token = try await accounts.accessToken(), !token.isEmpty else { return .noToken }
+            return .signedIn(token: token)
+        } catch {
+            return .noToken
+        }
+    }
+
     public func currentUserID() async throws -> String? {
         guard try await accessToken() != nil else { return nil }
         return try await accounts.activeAccount()?.id

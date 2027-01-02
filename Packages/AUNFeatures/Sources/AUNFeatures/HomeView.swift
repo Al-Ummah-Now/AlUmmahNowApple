@@ -80,6 +80,9 @@
         var shorts: ShortsRowState = .hidden
         var openShort: (ShortsQueue) -> Void = { _ in }
         var seeAllShorts: () -> Void = {}
+        /// Our own ad, after the Shorts.
+        var ad: PageAdModel?
+        var webBaseURL: URL = AppEnvironment.qa.webBaseURL
         /// Explore, at the end of Home on a phone, whose bar has no button for it.
         var openExplore: (() -> Void)?
         let open: (Video) -> Void
@@ -96,7 +99,21 @@
             return ShortsPlacement(rails: rails, columns: columns)
         }
 
-        private var shortsRow: some View { ShortsRow(state: shorts, open: openShort, seeAll: seeAllShorts) }
+        private var shortsRow: some View {
+            VStack(spacing: 0) {
+                ShortsRow(state: shorts, open: openShort, seeAll: seeAllShorts)
+                adPlace
+            }
+        }
+
+        /// After the Shorts, or after the first row of videos where there are none.
+        @ViewBuilder private var adPlace: some View {
+            if let ad {
+                AdPlace(
+                    model: ad, layout: (gridWidth ?? 0) >= AdCard.wideFrom ? .wide : .compact, webBaseURL: webBaseURL,
+                    gapAbove: FanousScale.spacingXl, sides: FanousScale.spacingLg)
+            }
+        }
 
         private func grid(_ videos: [Video], of rail: HomeRail) -> some View {
             LazyVGrid(
@@ -140,6 +157,11 @@
                         grid(Array(videos.dropFirst(place.cards)), of: rail).padding(.horizontal)
                     }
                 }
+            } else if place == nil, shorts == .hidden, rail.id == rails.first(where: { !rails.cards(of: $0).isEmpty })?.id {
+                VStack(spacing: 0) {
+                    section(rail, videos)
+                    adPlace
+                }
             } else {
                 section(rail, videos)
             }
@@ -148,34 +170,36 @@
         var body: some View {
             let place = place
             ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: FanousScale.spacingXl) {
-                        if let featured = rails.first?.videos.first {
-                            HomeHero(video: featured) { open(featured) }.padding(.horizontal)
-                                // The top of home, for a review frame that starts a set distance down it
-                                // (`-AUNScrollTo home-hero+<points>`). Always built, so the lazy stack knows the id.
-                                .scrollSection("home-hero")
+                AdScrollArea {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: FanousScale.spacingXl) {
+                            if let featured = rails.first?.videos.first {
+                                HomeHero(video: featured) { open(featured) }.padding(.horizontal)
+                                    // The top of home, for a review frame that starts a set distance down it
+                                    // (`-AUNScrollTo home-hero+<points>`). Always built, so the lazy stack knows the id.
+                                    .scrollSection("home-hero")
+                            }
+                            if !live.isEmpty {
+                                LiveRail(streams: live, cardWidth: cardWidth, open: openLive, seeAll: seeAllLive)
+                            }
+                            // No row of videos: the Shorts are right after the featured one.
+                            if place == nil, shorts != .hidden, !rails.isEmpty { shortsRow }
+                            // Each rail as a grid of whole cards: one full-width column on a phone, as many as fit on iPad and
+                            // Mac. No card is ever cut by the screen or window edge, in either reading direction.
+                            ForEach(rails) { rail in
+                                row(rail, place).id("rail-\(rail.id)")
+                            }
+                            if let openExplore {
+                                Button(action: openExplore) { Label(l10n("viewer.explore.title"), systemImage: "safari") }
+                                    .buttonStyle(FanousButtonStyle(.secondary))
+                                    .frame(maxWidth: .infinity)
+                                    .accessibilityIdentifier("home-explore")
+                            }
+                            ScrollTargetRoom(among: sections)
                         }
-                        if !live.isEmpty {
-                            LiveRail(streams: live, cardWidth: cardWidth, open: openLive, seeAll: seeAllLive)
-                        }
-                        // No row of videos: the Shorts are right after the featured one.
-                        if place == nil, shorts != .hidden, !rails.isEmpty { shortsRow }
-                        // Each rail as a grid of whole cards: one full-width column on a phone, as many as fit on iPad and
-                        // Mac. No card is ever cut by the screen or window edge, in either reading direction.
-                        ForEach(rails) { rail in
-                            row(rail, place).id("rail-\(rail.id)")
-                        }
-                        if let openExplore {
-                            Button(action: openExplore) { Label(l10n("viewer.explore.title"), systemImage: "safari") }
-                                .buttonStyle(FanousButtonStyle(.secondary))
-                                .frame(maxWidth: .infinity)
-                                .accessibilityIdentifier("home-explore")
-                        }
-                        ScrollTargetRoom(among: sections)
+                        .padding(.vertical)
+                        .clickCheckRow()
                     }
-                    .padding(.vertical)
-                    .clickCheckRow()
                 }
                 .scrollsToRequestedSection(proxy, among: sections, ready: !rails.isEmpty)
             }
@@ -211,6 +235,8 @@
         @State private var model: HomeViewModel
         @State private var live: LiveListModel
         @State private var shorts: ShortsRowModel
+        @State private var ad: PageAdModel
+        private let webBaseURL: URL
         @Environment(\.viewerSubscriptionSession) private var session
         @Binding private var hasLive: Bool
         private let openExplore: (() -> Void)?
@@ -223,6 +249,8 @@
             _model = State(initialValue: HomeViewModel(catalog: core.catalog))
             _live = State(initialValue: LiveListModel(live: core.live))
             _shorts = State(initialValue: ShortsRowModel(catalog: core.catalog))
+            _ad = State(initialValue: PageAdModel(.home, service: core.ads))
+            webBaseURL = core.environment.webBaseURL
             _hasLive = hasLive
             self.openExplore = openExplore
             self.open = open
@@ -257,7 +285,8 @@
                             openLive: { open(.live($0.id)) },
                             seeAllLive: { open(.liveList) },
                             shorts: shorts.shown(blockStore), openShort: { open(.short($0)) },
-                            seeAllShorts: { open(.shortsList) }, openExplore: openExplore, open: { open(ViewerDestination($0)) }
+                            seeAllShorts: { open(.shortsList) }, ad: ad.isOffered ? ad : nil, webBaseURL: webBaseURL,
+                            openExplore: openExplore, open: { open(ViewerDestination($0)) }
                         )
                         .refreshable {
                             await refresh()
@@ -274,9 +303,16 @@
             }
             // Again after every sign-in and sign-out: an account's blocks are the server's to leave out.
             .task(id: session.generation) { await shorts.keepFresh(account: session.generation) }
+            .pageAd(ad, isReady: isLoaded)
             .onChange(of: ViewerBlockStore.shared.entries) { _, _ in
                 updateHasLive()
             }
+        }
+
+        /// The videos and the Shorts are there: the ad comes after them.
+        private var isLoaded: Bool {
+            guard case .loaded(let rails) = model.state else { return false }
+            return !rails.isEmpty && shorts.state != .loading
         }
 
         private func refresh() async {

@@ -367,9 +367,13 @@ public struct NativeCatalogService: CatalogServicing, ViewerExploring, RankedHom
 private actor DetailCache {
     private var entries: [String: (video: Video, stored: Date)] = [:]
     private let lifetime: TimeInterval = 300
+    /// Ads are turned off for a video within about a minute, so its answer is not kept longer.
+    private let lifetimeWithAds: TimeInterval = 60
 
     func value(for id: String) -> Video? {
-        guard let entry = entries[id], Date().timeIntervalSince(entry.stored) < lifetime else { return nil }
+        guard let entry = entries[id],
+            Date().timeIntervalSince(entry.stored) < (entry.video.adsAllowed ? lifetimeWithAds : lifetime)
+        else { return nil }
         return entry.video
     }
 

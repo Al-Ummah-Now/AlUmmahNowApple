@@ -23,7 +23,9 @@
         #if os(iOS)
             @Environment(\.horizontalSizeClass) private var sizeClass
         #endif
+        @Environment(\.viewerSubscriptionSession) private var session
         @State private var model: WatchViewModel
+        @State private var ad: PageAdModel
         @State private var listenMode = ListenModeManager()
         private let webBaseURL: URL
         private let siteOrigin: URL
@@ -38,10 +40,11 @@
         public init(
             videoID: String, catalog: any CatalogServicing, webBaseURL: URL, siteOrigin: URL? = nil,
             offlineDownloads: (any OfflineDownloadsServicing)? = nil, auth: (any AuthSessionProviding)? = nil,
-            isKidsMode: Bool = false, openVideo: @escaping (String) -> Void = { _ in },
+            ads: (any AdsServicing)? = nil, isKidsMode: Bool = false, openVideo: @escaping (String) -> Void = { _ in },
             openShort: ((Video) -> Void)? = nil
         ) {
             _model = State(initialValue: WatchViewModel(videoID: videoID, catalog: catalog))
+            _ad = State(initialValue: PageAdModel(.watch, service: ads))
             self.webBaseURL = webBaseURL
             self.siteOrigin = siteOrigin ?? webBaseURL
             self.offlineDownloads = offlineDownloads
@@ -147,6 +150,7 @@
                 }
             }
             .task(id: watchedVideoID) { await recordHistory() }
+            .pageAd(ad, isReady: mayHaveAd)
             .overlay(alignment: .bottom) { if let actions { ViewerActionToast(actions: actions) } }
             .onDisappear {
                 listenMode.cancelSleepTimer()
@@ -362,10 +366,31 @@
                 isPrivate: video.isPrivate, startSeconds: time)
         }
 
+        /// Only the server says which videos may have an ad.
+        private var mayHaveAd: Bool {
+            guard case .loaded(let content) = model.state else { return false }
+            return content.video.adsAllowed && !isChannelBlocked(content) && !effectiveKidsMode && !session.loading
+        }
+
+        /// The ad's place, then "Up next".
         @ViewBuilder
-        private func upNext(_ content: WatchContent) -> some View {
-            if !content.upNext.isEmpty {
-                UpNextSection(videos: content.upNext, collections: collections, openVideo: openVideo)
+        private func upNext(_ content: WatchContent, ad layout: AdCard.Layout) -> some View {
+            // "Up next" comes a moment later where an ad may go before it, so the card never pushes it down.
+            let showsVideos = !content.upNext.isEmpty && !(mayHaveAd && ad.isHolding)
+            let hasPlace = mayHaveAd && ad.isOffered
+            if hasPlace || !content.upNext.isEmpty {
+                VStack(spacing: 0) {
+                    if hasPlace {
+                        AdPlace(
+                            model: ad, layout: layout, webBaseURL: webBaseURL,
+                            gapBelow: content.upNext.isEmpty ? 0 : FanousScale.spacingXl
+                        )
+                        .onAppear { ad.setNothingUnder(content.upNext.isEmpty) }
+                    }
+                    if showsVideos {
+                        UpNextSection(videos: content.upNext, collections: collections, openVideo: openVideo)
+                    }
+                }
             }
         }
 
@@ -376,28 +401,32 @@
                     // top edge (UITests FrameEdges).
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("watch-pinned-player")
-                ScrollView {
-                    VStack(spacing: FanousScale.spacingXl) {
-                        details(content)
-                        upNext(content)
+                AdScrollArea {
+                    ScrollView {
+                        VStack(spacing: FanousScale.spacingXl) {
+                            details(content)
+                            upNext(content, ad: .compact)
+                        }
+                        .padding()
                     }
-                    .padding()
                 }
             }
         }
 
         /// iPad in portrait: the player right under the header, then the details and "Up next", in one scrolling page.
         private func stacked(_ content: WatchContent) -> some View {
-            ScrollView {
-                VStack(spacing: FanousScale.spacingMd) {
-                    playerArea(content)
-                    VStack(spacing: FanousScale.spacingXl) {
-                        details(content)
-                        upNext(content)
+            AdScrollArea {
+                ScrollView {
+                    VStack(spacing: FanousScale.spacingMd) {
+                        playerArea(content)
+                        VStack(spacing: FanousScale.spacingXl) {
+                            details(content)
+                            upNext(content, ad: .wide)
+                        }
+                        .padding(.horizontal)
                     }
-                    .padding(.horizontal)
+                    .padding(.bottom)
                 }
-                .padding(.bottom)
             }
         }
 
@@ -417,12 +446,14 @@
                     .padding(.bottom)
                 }
                 .frame(maxWidth: .infinity)
-                ScrollView {
-                    VStack(spacing: FanousScale.spacingXl) {
-                        details(content, showsChapters: false)
-                        upNext(content)
+                AdScrollArea {
+                    ScrollView {
+                        VStack(spacing: FanousScale.spacingXl) {
+                            details(content, showsChapters: false)
+                            upNext(content, ad: .side)
+                        }
+                        .padding()
                     }
-                    .padding()
                 }
                 .frame(width: 340)
             }

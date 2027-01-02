@@ -144,6 +144,8 @@ public protocol AuthSessionProviding: Sendable {
     func accessToken() async throws -> String?
     /// The signed-in viewer's account id (`properties.id`), or nil when signed out.
     func currentUserID() async throws -> String?
+    /// Whether nobody is signed in, or someone is and there is no token to send now (`Ads.swift`).
+    func standing() async -> ViewerStanding
 }
 
 extension AuthSessionProviding {
@@ -190,6 +192,8 @@ public struct CoreBridge: Sendable {
     public var liveChat: any LiveChatWriting
     /// The account's blocked channels and people; without it blocks stay on the device.
     public var viewerBlocks: (any ViewerBlocksServing)?
+    /// Our own ads, in the viewer apps with a card for them.
+    public var ads: (any AdsServicing)?
     public var duplicates: (any DuplicateServicing)?
     public var duplicateLibrary: (any ViewerDuplicateLibraryServicing)?
 
@@ -251,6 +255,7 @@ public struct CoreBridge: Sendable {
         )
         bridge.commentReviews = NativeCommentReviews(url: environment.realtimeURL, auth: auth, session: session)
         bridge.subscriptions = NativeSubscriptionFeed(baseURL: environment.apiBaseURL, auth: auth, session: session)
+        bridge.ads = NativeAdsService(baseURL: environment.apiBaseURL, auth: auth, session: session)
         bridge.viewerBlocks = NativeViewerBlocks(baseURL: environment.apiBaseURL, auth: auth, session: session)
         return bridge
     }

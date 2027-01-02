@@ -659,6 +659,7 @@ targets:
       - UITests/ViewerIOS/ViewerDraftQuestionTests.swift
       - UITests/ViewerIOS/ViewerTooOftenTests.swift
       - UITests/ViewerIOS/ViewerShortsRowTests.swift
+      - UITests/ViewerIOS/ViewerAdTests.swift
       - UITests/Shared
     settings: {base: {GENERATE_INFOPLIST_FILE: YES, TEST_TARGET_NAME: ViewerMac}}
     dependencies: [{target: ViewerMac}]

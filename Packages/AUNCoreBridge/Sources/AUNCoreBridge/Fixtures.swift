@@ -17,8 +17,9 @@ public struct FixtureCatalogService: CatalogServicing {
     public static var playableClip: URL? { Bundle.module.url(forResource: "fixture-video", withExtension: "mp4") }
 
     private func served(_ video: Video) -> Video {
-        guard playable, let clip = Self.playableClip else { return video }
         var copy = video
+        copy.adsAllowed = FixtureAdsService.Mode.launched() != .off
+        guard playable, let clip = Self.playableClip else { return copy }
         copy.playURL = clip
         return copy
     }
@@ -100,6 +101,7 @@ public struct FixtureCatalogService: CatalogServicing {
         if playable, let name = Self.titleCardClips[id] {
             let file = FixtureLibrary.prefersArabic() ? name : "\(name)-en"
             video.playURL = Bundle.module.url(forResource: file, withExtension: "mp4", subdirectory: "videos")
+            video.adsAllowed = FixtureAdsService.Mode.launched() != .off
             return video
         }
         return served(video)

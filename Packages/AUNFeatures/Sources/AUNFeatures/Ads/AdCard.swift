@@ -1,0 +1,345 @@
+#if os(iOS) || os(macOS)
+    import AUNCoreBridge
+    import AUNDesign
+    import SwiftUI
+
+    /// One of our own ads. Only its link opens the sponsor's page; nothing on it moves, sounds or takes the focus.
+    struct AdCard: View {
+        enum Layout {
+            /// A phone: a square picture beside all the texts.
+            case compact
+            /// Home and the video page on iPad and Mac: a wide picture.
+            case wide
+            /// The column beside the player: smaller, without the body.
+            case side
+        }
+
+        /// A page at least this wide has room for the wide card.
+        static let wideFrom: CGFloat = 600
+
+        @Environment(\.l10n) private var l10n
+        @Environment(\.fanous) private var theme
+        @Environment(\.openURL) private var openURL
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+        @State private var showsAbout = false
+        let ad: SponsorAd
+        let layout: Layout
+        let surface: AdSurface
+        let webBaseURL: URL
+        let open: () -> Void
+        let hide: () -> Void
+
+        private var isStacked: Bool { dynamicTypeSize.isAccessibilitySize }
+
+        var body: some View {
+            Group {
+                if isStacked {
+                    VStack(alignment: .leading, spacing: FanousScale.spacingMd) {
+                        picture.aspectRatio(16 / 9, contentMode: .fit)
+                        texts
+                    }
+                } else {
+                    HStack(alignment: layout == .wide ? .center : .top, spacing: gap) {
+                        picture.frame(width: pictureSize.width, height: pictureSize.height)
+                        texts.padding(.trailing, 32)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(layout == .side ? 8 : 10)
+            .overlay(alignment: .topTrailing) { menu }
+            .fanousMaterial(.card) { .rounded($0.lg) }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(l10n("ads.region", isolated(ad.sponsor)))
+            .accessibilityIdentifier("ad-card")
+            .sheet(isPresented: $showsAbout) { AboutAdSheet(ad: ad, report: report, hide: hide) }
+        }
+
+        private var gap: CGFloat { layout == .side ? FanousScale.spacingSm : FanousScale.spacingMd }
+
+        private var pictureSize: CGSize {
+            switch layout {
+            case .compact: CGSize(width: 104, height: 104)
+            case .wide: CGSize(width: 224, height: 126)
+            case .side: CGSize(width: 96, height: 54)
+            }
+        }
+
+        private var picture: some View {
+            Color(theme.colors.surfaceRaised)
+                .overlay {
+                    // No placeholder that moves: the space is there from the start.
+                    if let local = LocalImage.load(ad.imageURL) {
+                        local.resizable().scaledToFill()
+                    } else {
+                        AsyncImage(url: ad.imageURL) { phase in
+                            if case .success(let image) = phase { image.resizable().scaledToFill() }
+                        }
+                    }
+                }
+                .clipShape(FanousShape.rounded(theme.radius.md))
+                .accessibilityElement()
+                .accessibilityLabel(ad.imageAlt)
+                .accessibilityAddTraits(.isImage)
+                .accessibilityIdentifier("ad-picture")
+                .accessibilitySortPriority(2)
+        }
+
+        private var texts: some View {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: FanousScale.spacingSm) {
+                    AdChip()
+                    Text(ad.sponsor)
+                        .fanousFont(.label)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Fanous.textPrimary)
+                        .lineLimit(isStacked ? nil : 1)
+                }
+                .padding(.trailing, isStacked ? 36 : 0)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("ad-sponsor")
+                .accessibilitySortPriority(6)
+                Text(ad.headline)
+                    .fanousFont(layout == .side ? .label : .body)
+                    .fontWeight(.bold)
+                    .foregroundStyle(Fanous.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, FanousScale.spacingXs)
+                    .accessibilityIdentifier("ad-headline")
+                    .accessibilitySortPriority(5)
+                if let body = ad.body, layout != .side {
+                    Text(body)
+                        .fanousFont(.label)
+                        .fontWeight(.regular)
+                        .foregroundStyle(Fanous.textSecondary)
+                        .lineLimit(isStacked ? nil : 2)
+                        .padding(.top, 2)
+                        .accessibilityIdentifier("ad-body")
+                        .accessibilitySortPriority(4)
+                }
+                link
+            }
+            .multilineTextAlignment(.leading)
+        }
+
+        private var link: some View {
+            Button(action: open) {
+                HStack(spacing: FanousScale.spacingXs) {
+                    // The address reads left to right, in Arabic too.
+                    Text(l10n("ads.open", "\u{2066}\(ad.domain)\u{2069}"))
+                        .lineLimit(isStacked ? nil : 1)
+                        .truncationMode(.middle)
+                    Image(systemName: "arrow.up.forward").imageScale(.small).accessibilityHidden(true)
+                }
+                .fanousFont(.label)
+                .fontWeight(.semibold)
+                .foregroundStyle(Fanous.link)
+                .frame(minHeight: 36)
+                .contentShape(Rectangle().inset(by: -4))
+            }
+            .buttonStyle(.plain)
+            .accessibilityRemoveTraits(.isButton)
+            .accessibilityAddTraits(.isLink)
+            .accessibilityIdentifier("ad-open")
+            .accessibilitySortPriority(3)
+        }
+
+        private var menu: some View {
+            Menu {
+                Button {
+                    showsAbout = true
+                } label: {
+                    Label(l10n("ads.about"), systemImage: "info.circle")
+                }
+                .accessibilityIdentifier("ad-about")
+                Button(action: report) { Label(l10n("ads.report"), systemImage: "flag") }
+                    .accessibilityIdentifier("ad-report")
+                Button(action: hide) { Label(l10n("ads.hide"), systemImage: "eye.slash") }
+                    .accessibilityIdentifier("ad-hide")
+            } label: {
+                Image(systemName: "ellipsis")
+                    .rotationEffect(.degrees(90))
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Fanous.textPrimary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel(l10n("ads.options"))
+            }
+            .menuIndicator(.hidden)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ad-menu")
+            .accessibilitySortPriority(1)
+        }
+
+        /// The website's report page, in the system browser, as for videos.
+        private func report() {
+            openURL(
+                ViewerReportURL.ad(
+                    id: ad.id, surface: surface, language: l10n.language.rawValue, webBaseURL: webBaseURL))
+        }
+    }
+
+    /// The label every ad starts with, our own too.
+    private struct AdChip: View {
+        @Environment(\.l10n) private var l10n
+        @Environment(\.fanous) private var theme
+
+        var body: some View {
+            Text(l10n("ads.label"))
+                .fanousFont(.caption)
+                .fontWeight(.bold)
+                .foregroundStyle(Fanous.textPrimary)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, FanousScale.spacingSm)
+                .overlay { FanousShape.rounded(theme.radius.sm).stroke(Color(theme.colors.textSecondary), lineWidth: 1) }
+                .layoutPriority(1)
+        }
+    }
+
+    /// A name inside a sentence of the other direction keeps its own.
+    func isolated(_ name: String) -> String { "\u{2068}\(name)\u{2069}" }
+
+    // MARK: - About this ad
+
+    /// What About this ad says.
+    struct AboutAd {
+        let from: String
+        let why: String
+        let unused: String
+
+        init(_ ad: SponsorAd, platform: AdPlatform, _ l10n: L10n) {
+            let sponsor = isolated(ad.sponsor)
+            if let paidBy = ad.paidBy {
+                from = l10n("ads.about.from.paidBy", sponsor, isolated(paidBy))
+            } else {
+                from = l10n(ad.kind == .own ? "ads.about.from.own" : "ads.about.from.sponsor", sponsor)
+            }
+            let days = Self.days(ad, l10n.language)
+            why = l10n("ads.about.why.\(platform.rawValue)", days.first, days.last)
+            unused = ad.kind == .own ? l10n("ads.about.unused.own") : l10n("ads.about.unused.sponsor", sponsor)
+        }
+
+        /// US Eastern days, as our team set them. The year only where the two differ.
+        private static func days(_ ad: SponsorAd, _ language: AppLanguage) -> (first: String, last: String) {
+            var calendar = DisplayFormat.gregorian
+            calendar.timeZone = SponsorAd.timeZone
+            let days = ad.days
+            let sameYear = calendar.component(.year, from: days.first) == calendar.component(.year, from: days.last)
+            let style = Date.FormatStyle(timeZone: SponsorAd.timeZone).day().month(.wide)
+            let text = { DisplayFormat.date($0, sameYear ? style : style.year(), language) }
+            return (text(days.first), text(days.last))
+        }
+    }
+
+    struct AboutAdSheet: View {
+        @Environment(\.l10n) private var l10n
+        @Environment(\.dismiss) private var dismiss
+        @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+        @State private var contentHeight: CGFloat = 420
+        let ad: SponsorAd
+        var platform: AdPlatform = .current ?? .ios
+        let report: () -> Void
+        let hide: () -> Void
+
+        var body: some View {
+            Group {
+                #if os(macOS)
+                    page.fanousSheetHeight()
+                #else
+                    ScrollView { page }
+                #endif
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            #if !os(macOS)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            #endif
+            .fanousPage()
+            .environment(\.layoutDirection, l10n.language.isRTL ? .rightToLeft : .leftToRight)
+            #if os(iOS)
+                .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.height(contentHeight)])
+                .presentationBackground { FanousSurfaceKind(kind: .page, shape: .rect) }
+            #else
+                .frame(width: 460)
+            #endif
+        }
+
+        private var page: some View {
+            let about = AboutAd(ad, platform: platform, l10n)
+            return VStack(alignment: .leading, spacing: FanousScale.spacingLg) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(l10n("ads.about"))
+                        .fanousFont(.title)
+                        .fontWeight(.bold)
+                        .foregroundStyle(Fanous.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("ad-about-title")
+                    Spacer(minLength: FanousScale.spacingSm)
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(Fanous.textSecondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityLabel(l10n("common.dismiss"))
+                    .accessibilityIdentifier("ad-about-close")
+                }
+                part("ads.about.from", about.from, id: "ad-about-from")
+                part("ads.about.why", about.why, id: "ad-about-why")
+                part("ads.about.unused", about.unused, id: "ad-about-unused")
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: FanousScale.spacingLg) { buttons }
+                    VStack(alignment: .leading, spacing: FanousScale.spacingSm) { buttons }
+                }
+            }
+            .padding(FanousScale.spacingXl)
+            .frame(maxWidth: 560, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            #if os(iOS)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: { height in
+                    if height > 0 { contentHeight = ceil(height) }
+                }
+            #endif
+        }
+
+        private func part(_ key: String, _ text: String, id: String) -> some View {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(l10n(key)).fanousFont(.label).fontWeight(.regular).foregroundStyle(Fanous.textSecondary)
+                Text(text).fanousFont(.body).foregroundStyle(Fanous.textPrimary)
+                    .accessibilityIdentifier(id)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+
+        @ViewBuilder private var buttons: some View {
+            Button {
+                dismiss()
+                report()
+            } label: {
+                Label(l10n("ads.report"), systemImage: "flag")
+            }
+            .buttonStyle(FanousButtonStyle(.secondary))
+            .accessibilityIdentifier("ad-about-report")
+            Button {
+                dismiss()
+                hide()
+            } label: {
+                Text(l10n("ads.hide"))
+                    .fanousFont(.label)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Fanous.link)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("ad-about-hide")
+        }
+    }
+#endif
