@@ -14,6 +14,11 @@ the Apple apps add to it.
 - **Signed in, but no token:** `AuthSessionProviding.standing()` tells an account whose sign-in ended from a guest.
   `accessToken()` answers nil for both, so never use it to decide about ads. When the server ends a sign-in the app shows
   signed out; `EndedSignIn` remembers that on the device, and there are no ads until the person signs in again.
+- **The answer to "does this person get ads"** is kept 5 minutes, a no as well as a yes, and forgotten when the person leaves
+  the app (the Mac app: switches to another one) or signs in or out. A check that was on its way then is asked again. Memberships
+  are bought on the website, so leaving the app is also how a purchase reaches it. A card nobody has seen yet goes when a
+  later check says no.
+- **Nothing is asked while the app is away,** also when its video plays on in picture in picture and the next one starts.
 - **Hide takes the ad from every page that shows it:** on a Mac, Home and the video page are two windows, and elsewhere Home
   stands behind the video. The page where the person pressed Hide closes the space at once; another one that is on the screen
   keeps it until the place is out of view.
@@ -39,10 +44,11 @@ Accepted on 2027-01-01:
    its place is under the screen's edge, or while nothing stands under it. If the place on Home is already in view, the card
    waits until it is under the edge again. A card that has to go while it is in view leaves its space until the place is off
    the screen.
-2. **The video page reserves no empty place.** "Up next" waits for the card instead, a second at most and only for people who
-   get ads.
+2. **The video page reserves no empty place.** "Up next" waits for the card instead, a second at most, only for people who
+   get ads, and not while the last list is known to have none for them.
 3. **A page opening.** Coming back to a page, or to the app, within 5 minutes is the same opening, with the same card and no
-   second count. Later, or after a change of language or account, the page asks again, also when it stayed open behind.
+   second count. Later, or after a change of language or account, the page asks again. A card the person has seen stays as long
+   as they don't go to another page, however long the app was away, and is counted once.
 4. **Video details that allow ads** are kept for one minute instead of five, so turning ads off for a video reaches its next
    opening.
 

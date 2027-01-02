@@ -211,6 +211,100 @@ private final class Scene: AuthSessionProviding, @unchecked Sendable {
         #expect(scene.requests.count == 1)
     }
 
+    /// A "no" too, so a page does not ask each time it opens.
+    @Test func aNoIsRememberedAsLongAsAYes() async {
+        let scene = Scene()
+        let service = service(scene, features("false"))
+        for _ in 0..<3 { #expect(await !service.isOn()) }
+        #expect(scene.requests.count == 1)
+        scene.wait(301)
+        _ = await service.isOn()
+        #expect(scene.requests.count == 2)
+    }
+
+    /// A service with a center of its own; `during` runs while the server thinks, with the request's number.
+    private func service(
+        _ scene: Scene, _ center: NotificationCenter, _ during: @escaping @Sendable (Int) -> String
+    ) -> NativeAdsService {
+        let session = StubURLProtocol.session { request in
+            scene.take(request)
+            return (200, [:], Data("{\"version\":1,\"features\":{\"ads\":\(during(scene.requests.count))}}".utf8))
+        }
+        return NativeAdsService(baseURL: base, auth: scene, session: session, plain: session, center: center) { scene.now }
+    }
+
+    #if os(iOS) || os(macOS)
+        @Test func leavingTheAppForgetsTheAnswer() async {
+            #expect(!NativeAdsService.leaving.isEmpty)
+            for name in NativeAdsService.leaving {
+                let (scene, center) = (Scene(), NotificationCenter())
+                // Became a paying member on the website meanwhile.
+                let service = service(scene, center) { $0 == 1 ? "true" : "false" }
+                #expect(await service.isOn())
+                center.post(name: name, object: nil)
+                #expect(!service.wasOn && !service.mayHave(.watch, hidden: []))
+                #expect(await !service.isOn())
+                #expect(scene.requests.count == 2)
+            }
+        }
+
+        @Test func aCheckFromBeforeLeavingIsNotUsed() async {
+            for name in NativeAdsService.leaving {
+                let scene = Scene()
+                let center = NotificationCenter()
+                let service = service(scene, center) { number in
+                    if number == 1 { center.post(name: name, object: nil) }
+                    return number == 1 ? "true" : "false"
+                }
+                #expect(await !service.isOn())
+                #expect(!service.wasOn && scene.requests.count == 2)
+            }
+        }
+    #endif
+
+    @Test func aCheckFromBeforeASignInIsNotUsed() async {
+        let scene = Scene()
+        let service = service(scene, NotificationCenter()) { number in
+            if number == 1 { scene.become(.signedIn(token: "t1")) }
+            return number == 1 ? "true" : "false"
+        }
+        #expect(await !service.isOn())
+        #expect(!service.wasOn)
+        #expect(await !service.isOn())
+        #expect(scene.requests.count == 2)
+    }
+
+    @Test func nobodyWaitsForAListKnownToHaveNothing() async {
+        let scene = Scene()
+        let session = StubURLProtocol.session { request in
+            let isList = request.url?.path() == "/api/v1/ads"
+            return (200, [:], isList ? answer([]) : Data("{\"version\":1,\"features\":{\"ads\":true}}".utf8))
+        }
+        let service = NativeAdsService(baseURL: base, auth: scene, session: session, plain: session) { scene.now }
+        #expect(!service.mayHave(.watch, hidden: []))
+        _ = await service.isOn()
+        #expect(service.mayHave(.watch, hidden: []))
+        _ = await service.ads(.watch, platform: .ios, language: .en)
+        #expect(!service.mayHave(.watch, hidden: []) && service.mayHave(.home, hidden: []))
+        scene.wait(301)
+        #expect(service.mayHave(.watch, hidden: []))
+    }
+
+    @Test func aListWithOnlyHiddenAdsHasNothing() async {
+        let scene = Scene()
+        // January 11, 2027, while the contract's example runs.
+        scene.wait(1_799_643_600)
+        let session = StubURLProtocol.session { request in
+            let isList = request.url?.path() == "/api/v1/ads"
+            return (200, [:], isList ? answer([example()]) : Data("{\"version\":1,\"features\":{\"ads\":true}}".utf8))
+        }
+        let service = NativeAdsService(baseURL: base, auth: scene, session: session, plain: session) { scene.now }
+        _ = await service.isOn()
+        _ = await service.ads(.watch, platform: .ios, language: .en)
+        #expect(service.mayHave(.watch, hidden: []))
+        #expect(!service.mayHave(.watch, hidden: ["adc_0f3c5a7e9b1d4f6082a4c6e8f0b2d4f6"]))
+    }
+
     @Test func anAccountIsNeverTakenForAGuest() async {
         func standing(_ account: Account) async -> ViewerStanding { await AccountAuthSession(accounts: account).standing() }
         #expect(await standing(Account(token: .success("t"))) == .signedIn(token: "t"))

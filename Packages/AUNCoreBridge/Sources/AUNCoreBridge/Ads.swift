@@ -1,6 +1,12 @@
 import Foundation
 import os
 
+#if os(iOS)
+    import UIKit
+#elseif os(macOS)
+    import AppKit
+#endif
+
 // Our own ads: quiet cards on Home and the video page, placed by our team. No ad network, no SDK, no advertising
 // identifier. The contract is docs/features/ads.md in AlUmmahNow; the rules here copy packages/shared-types/src/ads.ts.
 
@@ -220,8 +226,10 @@ public struct AdCount: Codable, Equatable, Sendable {
 public protocol AdsServicing: Sendable {
     /// Whether this person gets ads (`features.ads`). Anything but a readable `true` is no.
     func isOn() async -> Bool
-    /// What `isOn` last answered, for a page that is being drawn.
+    /// What `isOn` last answered, for a page that is being drawn. No once the person left the app.
     var wasOn: Bool { get }
+    /// Whether waiting a moment for an ad makes sense: no where the last list had none for this person.
+    func mayHave(_ surface: AdSurface, hidden: Set<String>) -> Bool
     /// The ads for a place, the same for everyone. Empty when there are none, or no answer.
     func ads(_ surface: AdSurface, platform: AdPlatform, language: AppLanguage) async -> [SponsorAd]
     /// Sends one message, once. What becomes of it is never known.
@@ -256,18 +264,49 @@ public final class NativeAdsService: AdsServicing {
         let at: Date
     }
 
+    private struct State {
+        var answer: Answer?
+        /// Goes up each time the answer is forgotten, so a check that was on its way then is not used.
+        var clearings = 0
+        /// The last list for each place. Only to know whether waiting makes sense: a page always asks for its own.
+        var lists: [AdSurface: (ads: [SponsorAd], at: Date)] = [:]
+    }
+
+    /// Stops listening when the service goes.
+    private final class Listening: @unchecked Sendable {
+        private let center: NotificationCenter
+        private let tokens: [any NSObjectProtocol]
+
+        init(_ center: NotificationCenter, _ names: [Notification.Name], _ action: @escaping @Sendable () -> Void) {
+            self.center = center
+            tokens = names.map { center.addObserver(forName: $0, object: nil, queue: nil) { _ in action() } }
+        }
+
+        deinit { for token in tokens { center.removeObserver(token) } }
+    }
+
     private let client: APITransport
     private let auth: any AuthSessionProviding
     private let baseURL: URL
     private let plain: URLSession
     private let now: @Sendable () -> Date
-    private let last = OSAllocatedUnfairLock<Answer?>(initialState: nil)
+    private let state: OSAllocatedUnfairLock<State>
+    private let listening: Listening
 
     /// `session` carries the account's token, for the features. `plain` asks for ads and counts them.
     public init(
         baseURL: URL, auth: any AuthSessionProviding, session: URLSession = .shared,
-        plain: URLSession = NativeAdsService.plainSession(), now: @escaping @Sendable () -> Date = { .now }
+        plain: URLSession = NativeAdsService.plainSession(), center: NotificationCenter = .default,
+        now: @escaping @Sendable () -> Date = { .now }
     ) {
+        let state = OSAllocatedUnfairLock(uncheckedState: State())
+        self.state = state
+        listening = Listening(center, Self.leaving) {
+            state.withLock {
+                $0.answer = nil
+                $0.clearings += 1
+            }
+        }
         client = APITransport(baseURL: baseURL, session: session)
         self.auth = auth
         self.baseURL = baseURL
@@ -291,16 +330,39 @@ public final class NativeAdsService: AdsServicing {
         return URLSession(configuration: configuration)
     }
 
-    public var wasOn: Bool { last.withLock { $0?.isOn ?? false } }
+    /// The person may become a paying member on the website meanwhile. On iPhone and iPad also on the way back, for a check
+    /// that began behind.
+    static var leaving: [Notification.Name] {
+        #if os(iOS)
+            [UIApplication.didEnterBackgroundNotification, UIApplication.willEnterForegroundNotification]
+        #elseif os(macOS)
+            [NSApplication.didResignActiveNotification]
+        #else
+            []
+        #endif
+    }
+
+    public var wasOn: Bool { state.withLock { $0.answer?.isOn ?? false } }
+
+    public func mayHave(_ surface: AdSurface, hidden: Set<String>) -> Bool {
+        let moment = now()
+        return state.withLock { state in
+            guard state.answer?.isOn == true else { return false }
+            guard let list = state.lists[surface], moment.timeIntervalSince(list.at) < AdRules.freshFor else { return true }
+            return AdRules.pick(from: list.ads, hidden: hidden, now: moment) != nil
+        }
+    }
 
     public func isOn() async -> Bool {
         let standing = await auth.standing()
         let moment = now()
-        let known = last.withLock { answer -> Bool? in
+        let (known, clearings) = state.withLock { state -> (Bool?, Int) in
             // Another person, or the same one signed in or out: read again.
-            if answer?.standing != standing { answer = nil }
-            guard let answer, moment.timeIntervalSince(answer.at) < AdRules.freshFor else { return nil }
-            return answer.isOn
+            if state.answer?.standing != standing { state.answer = nil }
+            guard let answer = state.answer, moment.timeIntervalSince(answer.at) < AdRules.freshFor else {
+                return (nil, state.clearings)
+            }
+            return (answer.isOn, state.clearings)
         }
         if let known { return known }
         let token: String?
@@ -314,11 +376,26 @@ public final class NativeAdsService: AdsServicing {
         let isOn = features?.isOn(.ads) ?? false
         // Signed in or out while it was asked: the answer is about someone else.
         guard await auth.standing() == standing else { return false }
-        last.withLock { $0 = features == nil ? nil : Answer(standing: standing, isOn: isOn, at: moment) }
-        return isOn
+        let used = state.withLock { state -> Bool? in
+            guard state.clearings == clearings else { return nil }
+            // A check that began later has answered already.
+            if let newer = state.answer, newer.standing == standing, newer.at > moment { return newer.isOn }
+            state.answer = features == nil ? nil : Answer(standing: standing, isOn: isOn, at: moment)
+            return isOn
+        }
+        if let used { return used }
+        // The person left the app meanwhile: ask anew, unless the page no longer waits.
+        return Task.isCancelled ? false : await self.isOn()
     }
 
     public func ads(_ surface: AdSurface, platform: AdPlatform, language: AppLanguage) async -> [SponsorAd] {
+        let moment = now()
+        let ads = await asked(surface, platform, language)
+        if !Task.isCancelled { state.withLock { $0.lists[surface] = (ads, moment) } }
+        return ads
+    }
+
+    private func asked(_ surface: AdSurface, _ platform: AdPlatform, _ language: AppLanguage) async -> [SponsorAd] {
         let query = [
             URLQueryItem(name: "surface", value: surface.rawValue), URLQueryItem(name: "platform", value: platform.rawValue),
             URLQueryItem(name: "lang", value: language.rawValue),
@@ -371,6 +448,7 @@ public struct FixtureAdsService: AdsServicing {
     public init(_ mode: Mode = .off) { self.mode = mode }
 
     public var wasOn: Bool { mode != .off }
+    public func mayHave(_ surface: AdSurface, hidden: Set<String>) -> Bool { ![.off, .none].contains(mode) }
     public func isOn() async -> Bool { mode != .off }
     public func count(_ message: AdCount) async {}
 

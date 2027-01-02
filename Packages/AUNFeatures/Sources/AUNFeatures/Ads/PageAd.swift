@@ -81,7 +81,11 @@
         @ObservationIgnored private(set) var place: Place?
         @ObservationIgnored private var nothingUnder = false
         /// Another page stands in front of this one.
-        @ObservationIgnored var isCovered = false
+        @ObservationIgnored var isCovered = false { didSet { if isCovered { wasLeft = true } } }
+        /// The person was on another page since this opening was last looked at.
+        @ObservationIgnored private var wasLeft = false
+        /// The app is not on the screen, also while its video plays on in a window of its own: nothing is asked for.
+        @ObservationIgnored var isAway = false
         /// The card has been on the screen. Until then it is checked again: it can wait under the screen for long.
         @ObservationIgnored private var isDrawn = false
         @ObservationIgnored private var cardHeight: CGFloat = 0
@@ -97,7 +101,7 @@
             self.now = now
             self.random = random
             // Home's place is under what is on the screen, so nothing there waits.
-            isHolding = surface == .watch && service?.wasOn == true && platform != nil
+            isHolding = surface == .watch && platform != nil && service?.mayHave(surface, hidden: Set(hidden.ids)) == true
         }
 
         /// Whether ads can come at all; without it the page has no place for one.
@@ -108,15 +112,26 @@
             return age >= 0 && age < AdRules.freshFor
         }
 
-        /// Whether the ad of the last answer may be drawn now.
-        private func isGood(_ ad: SponsorAd) -> Bool { askedAt.map(isFresh) == true && ad.isOpen(at: now()) }
+        /// Whether the ad of the last answer may be drawn now. Not after another page heard "no ads", or the person left the
+        /// app.
+        private func isGood(_ ad: SponsorAd) -> Bool {
+            askedAt.map(isFresh) == true && ad.isOpen(at: now()) && service?.wasOn == true
+        }
 
         // MARK: Openings
 
         /// The page was opened, came back, or changed. Coming back soon is the same opening, with the same card. An answer
-        /// older than 5 minutes ends it.
+        /// older than 5 minutes ends it, but not under a card the person has seen and not left.
         func open(_ opening: Opening) async {
-            if opening == self.opening, let askedAt, isFresh(askedAt) { return await asking?.value ?? () }
+            guard !isAway else { return }
+            if opening == self.opening {
+                if isDrawn, !wasLeft { return }
+                if let askedAt, isFresh(askedAt) {
+                    wasLeft = false
+                    return await asking?.value ?? ()
+                }
+            }
+            wasLeft = false
             self.opening = opening
             hidden.tell(self)
             asking?.cancel()
@@ -201,8 +216,9 @@
 
         /// The answer was too old, or the ad over, before anyone saw the card.
         private func askAgain() {
-            guard let opening else { return }
             askedAt = nil
+            // `open` asks when the app is back.
+            guard let opening, !isAway else { return }
             asking = Task { await ask(opening) }
         }
 
@@ -294,11 +310,15 @@
         func body(content: Content) -> some View {
             content
                 // Also each time the page comes back.
-                .task(id: opening) { await model.open(opening) }
+                .task(id: opening) {
+                    model.isAway = scenePhase == .background
+                    await model.open(opening)
+                }
                 .onAppear { model.isCovered = false }
                 .onDisappear { model.isCovered = true }
-                .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { Task { await model.open(opening) } }
+                .onChange(of: scenePhase) { old, phase in
+                    model.isAway = phase == .background
+                    if phase == .active || old == .background { Task { await model.open(opening) } }
                 }
         }
     }
