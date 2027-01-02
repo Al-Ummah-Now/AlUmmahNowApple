@@ -3831,12 +3831,9 @@
 "ads.report" = "Report this ad";
 "ads.hide" = "Hide this ad";
 "ads.about.from" = "Who it is from";
-"ads.about.from.sponsor" = "%@. It paid for this ad.";
 "ads.about.from.paidBy" = "%1$@. Paid for by %2$@.";
-"ads.about.from.own" = "%@. It is our own ad.";
 "ads.about.why" = "Why you see it";
-"ads.about.why.ios" = "It is shown to everyone who uses {brand} on iPhone and iPad in English, from %1$@ to %2$@.";
-"ads.about.why.macos" = "It is shown to everyone who uses {brand} on Mac in English, from %1$@ to %2$@.";
+"ads.about.why.ios" = "It is shown to everyone who uses {brand} on iPhone and iPad in English.";
+"ads.about.why.macos" = "It is shown to everyone who uses {brand} on Mac in English.";
 "ads.about.unused" = "What we don’t use";
 "ads.about.unused.sponsor" = "Your account, your watch history, your searches and your location. %@ only gets totals: how many times the ad was shown and opened.";
-"ads.about.unused.own" = "Your account, your watch history, your searches and your location. We only count totals: how many times the ad was shown and opened.";

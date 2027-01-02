@@ -192,7 +192,7 @@ public struct CoreBridge: Sendable {
     public var liveChat: any LiveChatWriting
     /// The account's blocked channels and people; without it blocks stay on the device.
     public var viewerBlocks: (any ViewerBlocksServing)?
-    /// Our own ads, in the viewer apps with a card for them.
+    /// Direct ads, in the viewer apps with a card for them.
     public var ads: (any AdsServicing)?
     public var duplicates: (any DuplicateServicing)?
     public var duplicateLibrary: (any ViewerDuplicateLibraryServicing)?

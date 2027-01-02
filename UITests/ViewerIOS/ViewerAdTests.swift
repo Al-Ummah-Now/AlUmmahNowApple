@@ -1,7 +1,7 @@
 #if os(iOS) || os(macOS)
     import XCTest
 
-    /// Our own ads as a viewer meets them, in English and Arabic.
+    /// Direct ads as a viewer meets them, in English and Arabic.
     final class ViewerAdTests: XCTestCase {
         private typealias Ads = ViewerAdFrames
 
@@ -21,20 +21,18 @@
         }
 
         @MainActor func testTheCardOnHomeSaysItIsAnAdAndHides() {
-            for (language, region, open, from) in [
-                ("en", "Ad from Dalw Water Trust", "Open dalw.example", "Dalw Water Trust. It paid for this ad."),
-                (
-                    "ar", "إعلان من أمانة دلو للمياه", "فتح dalw.example",
-                    "أمانة دلو للمياه، وهي الجهة التي دفعت ثمن هذا الإعلان."
-                ),
+            for (language, region, open) in [
+                ("en", "Ad from dalw.example", "Open dalw.example"), ("ar", "إعلان من dalw.example", "فتح dalw.example"),
             ] {
-                let app = Ads.launch(language, "dark", ad: "sponsor")
+                let app = Ads.launch(language, "dark", ad: "simple")
                 let card = Ads.card(app)
                 Ads.scroll(app, to: card)
                 XCTAssertEqual(plain(card.label), region)
                 // The label, then the whole name.
                 XCTAssertEqual(text(app, "ad-label"), language == "en" ? "Ad" : "إعلان")
-                XCTAssertEqual(text(app, "ad-sponsor"), language == "en" ? "Dalw Water Trust" : "أمانة دلو للمياه")
+                XCTAssertEqual(text(app, "ad-sponsor"), "dalw.example")
+                // The headline would only repeat the name, and there is no text.
+                for id in ["ad-headline", "ad-body"] { XCTAssertFalse(Ads.element(app, id).exists, id) }
                 Ads.checkCard(app, language)
                 let link = Ads.element(app, "ad-open")
                 XCTAssertEqual(plain(link.label), open)
@@ -43,7 +41,7 @@
                 XCTAssertEqual(picture.frame.midX < link.frame.midX, language == "en")
                 Ads.press(Ads.element(app, "ad-menu"))
                 Ads.press(Ads.item(app, "ad-about"))
-                XCTAssertEqual(text(app, "ad-about-from"), from)
+                XCTAssertEqual(text(app, "ad-about-from"), "dalw.example")
                 Ads.press(Ads.element(app, "ad-about-hide"))
                 XCTAssertTrue(card.waitForNonExistence(timeout: 10))
                 app.terminate()
@@ -61,6 +59,7 @@
                 for (page, more) in pages {
                     let app = Ads.launch(language, "light", ad: "long", more)
                     Ads.scroll(app, to: page == "large text" ? Ads.element(app, "ad-open") : Ads.card(app))
+                    XCTAssertTrue(Ads.element(app, "ad-headline").exists)
                     Ads.checkCard(app, "\(language) \(page)")
                     app.terminate()
                 }
@@ -68,11 +67,10 @@
         }
 
         @MainActor func testTheCardOnTheVideoPageComesBeforeUpNext() {
-            let app = Ads.launch("en", "dark", ad: "own", ["-AUNOpenVideo", "fixture-ads"])
+            let app = Ads.launch("en", "dark", ad: "simple", ["-AUNOpenVideo", "fixture-ads"])
             let card = Ads.card(app)
             Ads.scroll(app, to: card)
-            // Our own ads carry the same label.
-            XCTAssertEqual(plain(card.label), "Ad from Dalw Water Trust")
+            XCTAssertEqual(plain(card.label), "Ad from dalw.example")
             XCTAssertGreaterThan(card.frame.minY, Ads.element(app, "watch-title").frame.maxY)
             Ads.press(Ads.element(app, "ad-menu"))
             Ads.press(Ads.item(app, "ad-hide"))
@@ -85,7 +83,7 @@
         /// a card here would be found too.
         @MainActor func testAVideoThatAllowsNoAdsHasNone() {
             for (video, hasAd) in [("fixture-ads", true), ("fixture-1", false)] {
-                let app = Ads.launch("en", "dark", ad: "sponsor", ["-AUNOpenVideo", video])
+                let app = Ads.launch("en", "dark", ad: "simple", ["-AUNOpenVideo", video])
                 Ads.scroll(app, to: Ads.element(app, hasAd ? "ad-card" : "watch-up-next"))
                 XCTAssertEqual(Ads.card(app).waitForExistence(timeout: 3), hasAd, video)
                 app.terminate()
@@ -98,7 +96,7 @@
                 let app = Ads.launch("en", "dark", ad: "turns", ["-AUNOpenVideo", "fixture-ads"])
                 let card = Ads.card(app)
                 Ads.scroll(app, to: card)
-                XCTAssertEqual(plain(card.label), "Ad from Dalw Water Trust 1")
+                XCTAssertEqual(plain(card.label), "Ad from dalw.example 1")
                 let channel = Ads.element(app, "watch-channel-link")
                 for _ in 0..<6 where !channel.isHittable { app.swipeDown(velocity: .slow) }
                 channel.tap()
@@ -107,7 +105,7 @@
                 XCTAssertTrue(back.waitForExistence(timeout: 15))
                 back.tap()
                 Ads.scroll(app, to: card)
-                XCTAssertEqual(plain(card.label), "Ad from Dalw Water Trust 1")
+                XCTAssertEqual(plain(card.label), "Ad from dalw.example 1")
             }
 
             @MainActor func testAboutKeepsItsTitleAndCloseAtTheLargestTextSize() {

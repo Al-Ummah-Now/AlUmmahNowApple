@@ -3,7 +3,7 @@
     import AUNDesign
     import SwiftUI
 
-    /// One of our own ads. Only its link opens the sponsor's page; nothing on it moves, sounds or takes the focus.
+    /// One direct ad. Only its link opens the sponsor's page; nothing on it moves, sounds or takes the focus.
     struct AdCard: View {
         enum Layout {
             /// A phone: a square picture beside all the texts.
@@ -98,15 +98,17 @@
         private var texts: some View {
             VStack(alignment: .leading, spacing: 0) {
                 sponsor.padding(.trailing, menuRoom)
-                Text(ad.headline)
-                    .fanousFont(layout == .side ? .label : .body)
-                    .fontWeight(.bold)
-                    .foregroundStyle(Fanous.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, FanousScale.spacingXs)
-                    .padding(.trailing, menuRoom)
-                    .accessibilityIdentifier("ad-headline")
-                    .accessibilitySortPriority(5)
+                if let headline = ad.headline {
+                    Text(headline)
+                        .fanousFont(layout == .side ? .label : .body)
+                        .fontWeight(.bold)
+                        .foregroundStyle(Fanous.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, FanousScale.spacingXs)
+                        .padding(.trailing, menuRoom)
+                        .accessibilityIdentifier("ad-headline")
+                        .accessibilitySortPriority(5)
+                }
                 if let body = ad.body, layout != .side {
                     Text(body)
                         .fanousFont(.label)
@@ -156,7 +158,8 @@
         }
 
         private var name: some View {
-            Text(ad.sponsor)
+            Text(ad.sponsor == ad.domain ? Self.breakable(ad.sponsor) : ad.sponsor)
+                .accessibilityLabel(ad.sponsor)
                 .fanousFont(.label)
                 .fontWeight(.semibold)
                 .foregroundStyle(Fanous.textPrimary)
@@ -192,8 +195,11 @@
         /// website. Lines break after a dot or a hyphen, not inside a word.
         nonisolated static func shownDomain(_ domain: String) -> String {
             let most = 30
-            let shown = domain.count > most ? "…" + domain.suffix(most - 1) : domain
-            return shown.replacing(/[.-]/) { "\($0.output)\u{200B}" }
+            return breakable(domain.count > most ? "…" + domain.suffix(most - 1) : domain)
+        }
+
+        nonisolated private static func breakable(_ domain: String) -> String {
+            domain.replacing(/[.-]/) { "\($0.output)\u{200B}" }
         }
 
         private var menu: some View {
@@ -231,7 +237,7 @@
         }
     }
 
-    /// The label every ad starts with, our own too.
+    /// The label every ad starts with.
     private struct AdChip: View {
         @Environment(\.l10n) private var l10n
         @Environment(\.fanous) private var theme
@@ -261,25 +267,9 @@
 
         init(_ ad: SponsorAd, platform: AdPlatform, _ l10n: L10n) {
             let sponsor = isolated(ad.sponsor)
-            if let paidBy = ad.paidBy {
-                from = l10n("ads.about.from.paidBy", sponsor, isolated(paidBy))
-            } else {
-                from = l10n(ad.kind == .own ? "ads.about.from.own" : "ads.about.from.sponsor", sponsor)
-            }
-            let days = Self.days(ad, l10n.language)
-            why = l10n("ads.about.why.\(platform.rawValue)", days.first, days.last)
-            unused = ad.kind == .own ? l10n("ads.about.unused.own") : l10n("ads.about.unused.sponsor", sponsor)
-        }
-
-        /// US Eastern days, as our team set them. The year only where the two differ.
-        private static func days(_ ad: SponsorAd, _ language: AppLanguage) -> (first: String, last: String) {
-            var calendar = DisplayFormat.gregorian
-            calendar.timeZone = SponsorAd.timeZone
-            let days = ad.days
-            let sameYear = calendar.component(.year, from: days.first) == calendar.component(.year, from: days.last)
-            let style = Date.FormatStyle(timeZone: SponsorAd.timeZone).day().month(.wide)
-            let text = { DisplayFormat.date($0, sameYear ? style : style.year(), language) }
-            return (text(days.first), text(days.last))
+            from = ad.paidBy.map { l10n("ads.about.from.paidBy", sponsor, isolated($0)) } ?? sponsor
+            why = l10n("ads.about.why.\(platform.rawValue)")
+            unused = l10n("ads.about.unused.sponsor", sponsor)
         }
     }
 

@@ -7,7 +7,7 @@ import os
     import AppKit
 #endif
 
-// Our own ads: quiet cards on Home and the video page, placed by our team. No ad network, no SDK, no advertising
+// Direct ads: quiet cards on Home and the video page, placed by our team. No ad network, no SDK, no advertising
 // identifier. The contract is docs/features/ads.md in AlUmmahNow; the rules here copy packages/shared-types/src/ads.ts.
 
 /// The two places an ad can be.
@@ -33,15 +33,13 @@ public enum AdPlatform: String, Codable, Sendable {
 
 /// One ad of `GET /api/v1/ads`: one language of one approved version.
 public struct SponsorAd: Identifiable, Hashable, Sendable {
-    /// `own`: our own apps and pages. They carry the same label.
-    public enum Kind: String, Sendable { case sponsor, own }
-
     public var id: String
+    /// The advertiser's name, or the domain of its link.
     public var sponsor: String
-    public var kind: Kind
-    /// Who paid, only when that is not the sponsor.
+    /// Another party that pays for the ad, when there is one.
     public var paidBy: String?
-    public var headline: String
+    /// Nil when it would only repeat the name.
+    public var headline: String?
     public var body: String?
     public var imageURL: URL
     public var imageAlt: String
@@ -49,19 +47,18 @@ public struct SponsorAd: Identifiable, Hashable, Sendable {
     public var link: URL
     /// What the link says: "Open dalw.example".
     public var domain: String
-    /// 1, 2 or 3: how often it is picked beside the others.
+    /// The priority: 3 is high, 2 normal, 1 low.
     public var weight: Int
     public var startsAt: Date
     /// The first moment it no longer shows.
     public var endsAt: Date
 
     public init(
-        id: String, sponsor: String, kind: Kind = .sponsor, paidBy: String? = nil, headline: String, body: String? = nil,
+        id: String, sponsor: String, paidBy: String? = nil, headline: String? = nil, body: String? = nil,
         imageURL: URL, imageAlt: String, link: URL, domain: String, weight: Int = 1, startsAt: Date, endsAt: Date
     ) {
         self.id = id
         self.sponsor = sponsor
-        self.kind = kind
         self.paidBy = paidBy
         self.headline = headline
         self.body = body
@@ -75,10 +72,6 @@ public struct SponsorAd: Identifiable, Hashable, Sendable {
     }
 
     public func isOpen(at now: Date) -> Bool { startsAt <= now && now < endsAt }
-
-    /// The first and last day it shows, in the US Eastern days our team set: any moment inside each.
-    public var days: (first: Date, last: Date) { (startsAt, endsAt.addingTimeInterval(-0.001)) }
-    public static let timeZone = TimeZone(identifier: "America/New_York") ?? .gmt
 }
 
 // MARK: - Reading and picking
@@ -101,19 +94,11 @@ public enum AdRules {
         return ads.prefix(most).compactMap(ad)
     }
 
-    /// One ad, or nil when it isn't one this build understands. A field it does not know means nil too: the server adds a
-    /// field only when apps without it must not show that ad.
+    /// One ad, or nil when something the card needs is missing. Fields this build does not know are ignored.
     private static func ad(_ part: JSONPart) -> SponsorAd? {
         guard
-            let ad = part.object(
-                only: ["id", "sponsor", "paidBy", "headline", "body", "image", "link", "weight", "startsAt", "endsAt"]),
-            let sponsor = ad["sponsor"]?.object(only: ["name", "kind"]),
-            let image = ad["image"]?.object(only: ["url", "alt"]),
-            let link = ad["link"]?.object(only: ["url", "domain"]),
-            let id = ad["id"]?.filled, let name = sponsor["name"]?.filled,
-            let kind = sponsor["kind"]?.filled.flatMap(SponsorAd.Kind.init(rawValue:)),
-            let headline = ad["headline"]?.filled,
-            let paidBy = ad["paidBy"]?.filledOrNull, let body = ad["body"]?.filledOrNull,
+            let ad = part.object, let image = ad["image"]?.object, let link = ad["link"]?.object,
+            let id = ad["id"]?.filled, let name = ad["sponsor"]?.object?["name"]?.filled,
             let imageURL = image["url"]?.filled.flatMap(https), let alt = image["alt"]?.filled,
             let target = link["url"]?.filled.flatMap(https), let domain = link["domain"]?.filled,
             // The card says where it goes, so an address and a domain that differ are refused.
@@ -122,9 +107,11 @@ public enum AdRules {
             let startsAt = ad["startsAt"]?.filled.flatMap(NativeAttestationService.date),
             let endsAt = ad["endsAt"]?.filled.flatMap(NativeAttestationService.date)
         else { return nil }
+        let headline = ad["headline"]?.filled
         return SponsorAd(
-            id: id, sponsor: name, kind: kind, paidBy: paidBy.text, headline: headline, body: body.text, imageURL: imageURL,
-            imageAlt: alt, link: target, domain: domain, weight: Int(weight), startsAt: startsAt, endsAt: endsAt)
+            id: id, sponsor: name, paidBy: ad["paidBy"]?.filled, headline: headline == name ? nil : headline,
+            body: ad["body"]?.filled, imageURL: imageURL, imageAlt: alt, link: target, domain: domain, weight: Int(weight),
+            startsAt: startsAt, endsAt: endsAt)
     }
 
     /// An https address that can be opened letter for letter as it was sent.
@@ -141,23 +128,24 @@ public enum AdRules {
         return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
     }
 
-    /// The ad for one page opening: one at random by weight, without those hidden on this device and those outside their
-    /// dates. Picked here, so the server never learns who got which ad. `random` is in 0..<1.
+    /// The ad for one page opening: of the highest priority that has one, without those hidden on this device and those
+    /// outside their dates. Equal ones take turns: the next after `last`, the first time any of them. Picked here, so the
+    /// server never learns who got which ad. `random` is in 0..<1.
     public static func pick(
-        from ads: [SponsorAd], hidden: Set<String>, now: Date, random: () -> Double = { Double.random(in: 0..<1) }
+        from ads: [SponsorAd], hidden: Set<String>, now: Date, after last: String? = nil,
+        random: () -> Double = { Double.random(in: 0..<1) }
     ) -> SponsorAd? {
         let open = ads.filter { !hidden.contains($0.id) && $0.isOpen(at: now) }
-        guard !open.isEmpty else { return nil }
-        var at = random() * Double(open.reduce(0) { $0 + $1.weight })
-        for ad in open {
-            at -= Double(ad.weight)
-            if at < 0 { return ad }
-        }
-        return open.last
+        let highest = open.map(\.weight).max()
+        // By id, so the turns stay the same however the answer is sorted.
+        let equal = open.filter { $0.weight == highest }.sorted { $0.id < $1.id }
+        guard !equal.isEmpty else { return nil }
+        if let at = equal.firstIndex(where: { $0.id == last }) { return equal[(at + 1) % equal.count] }
+        return equal[min(Int(random() * Double(equal.count)), equal.count - 1)]
     }
 }
 
-/// JSON as it was sent, so a field this build does not know is seen.
+/// JSON as it was sent, so one unreadable ad does not cost the others.
 private enum JSONPart: Decodable, Equatable {
     case null, bool(Bool), number(Double), string(String), array([JSONPart]), object([String: JSONPart])
 
@@ -178,25 +166,12 @@ private enum JSONPart: Decodable, Equatable {
         }
     }
 
-    struct Optional { let text: String? }
-
     var object: [String: JSONPart]? { if case .object(let fields) = self { fields } else { nil } }
-
-    func object(only keys: Set<String>) -> [String: JSONPart]? {
-        guard let object, keys.isSuperset(of: object.keys) else { return nil }
-        return object
-    }
 
     /// A text with something in it.
     var filled: String? {
         guard case .string(let text) = self, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return text
-    }
-
-    /// A text with something in it, or `null`. Nil for anything else.
-    var filledOrNull: Optional? {
-        if self == .null { return Optional(text: nil) }
-        return filled.map { Optional(text: $0) }
     }
 }
 
@@ -444,13 +419,18 @@ public final class NativeAdsService: AdsServicing {
 
 // MARK: - Fixtures
 
-/// An invented sponsor for UI tests and screenshots. `-AUNFixtureAds sponsor|paidBy|own|long|turns|none|off`; without it ads are off.
+/// An invented ad for UI tests and screenshots. `-AUNFixtureAds simple|longDomain|paidBy|long|turns|none|off`; without it ads are off.
 public struct FixtureAdsService: AdsServicing {
     public enum Mode: String, Sendable {
-        case off, none, sponsor, paidBy, own
-        /// A sponsor and an address that need two lines.
+        case off, none
+        /// What the admin's form makes: a picture and a link, with the link's domain as the name.
+        case simple
+        /// The same with an address that needs two lines.
+        case longDomain
+        case paidBy
+        /// A name and an address that need two lines, with a headline and a text.
         case long
-        /// Another sponsor each time a page asks.
+        /// Another name each time a page asks.
         case turns
 
         public static func launched(_ defaults: UserDefaults = .standard) -> Mode {
@@ -483,25 +463,22 @@ public struct FixtureAdsService: AdsServicing {
     }
 
     /// Ten days in, twenty to go.
-    public static func ad(_ mode: Mode = .sponsor, language: AppLanguage) -> SponsorAd {
+    public static func ad(_ mode: Mode = .simple, language: AppLanguage) -> SponsorAd {
         let arabic = language == .ar
         let picture = Bundle.module.url(forResource: "ad-well", withExtension: "jpg", subdirectory: "thumbs")
-        let domain = mode == .long ? "clean-water-for-villages.dalw.example" : "dalw.example"
-        let sponsor =
-            switch (mode == .long, arabic) {
-            case (false, false): "Dalw Water Trust"
-            case (false, true): "أمانة دلو للمياه"
-            case (true, false): "Dalw Trust for Drinking Water in Villages"
-            case (true, true): "أمانة دلو لتوفير مياه الشرب النظيفة في القرى"
-            }
+        let isLong = mode == .long
+        let domain = isLong || mode == .longDomain ? "clean-water-for-villages.dalw.example" : "dalw.example"
+        let name = arabic ? "أمانة دلو لتوفير مياه الشرب النظيفة في القرى" : "Dalw Trust for Drinking Water in Villages"
+        let headline = arabic ? "ماء نظيف لاثنتي عشرة قرية هذا الشتاء" : "Clean water for 12 villages this winter"
+        let body =
+            arabic
+            ? "تحفر أمانة دلو الآبار وتصلحها، وتنشر كلفة كل بئر."
+            : "Dalw drills and repairs wells, and publishes what each one cost."
         return SponsorAd(
             id: "adc_" + String(repeating: arabic ? "a" : "e", count: 32),
-            sponsor: sponsor, kind: mode == .own ? .own : .sponsor,
+            sponsor: isLong ? name : domain,
             paidBy: mode == .paidBy ? (arabic ? "مؤسسة سقيا" : "Suqya Foundation") : nil,
-            headline: arabic ? "ماء نظيف لاثنتي عشرة قرية هذا الشتاء" : "Clean water for 12 villages this winter",
-            body: arabic
-                ? "تحفر أمانة دلو الآبار وتصلحها، وتنشر كلفة كل بئر."
-                : "Dalw drills and repairs wells, and publishes what each one cost.",
+            headline: isLong ? headline : nil, body: isLong ? body : nil,
             imageURL: picture ?? URL(filePath: "/dev/null"),
             imageAlt: arabic ? "بئر حجرية تحت سقف خشبي" : "A stone well under a wooden roof",
             link: URL(string: "https://\(domain)/wells")!, domain: domain,

@@ -230,7 +230,7 @@ store/apple/age-rating.{md,json}               Age rating answers per record, wi
 store/apple/studio-review-notes.md             What App Review needs to try Studio
 ```
 
-The release that first shows our own ads in the viewer changes the privacy and age rating answers: [ADS.md](ADS.md).
+The release that first shows ads in the viewer changes the privacy and age rating answers: [ADS.md](ADS.md).
 
 `<app>` is `viewer-ios`, `viewer-tv`, `viewer-mac`, `studio-ios`, `studio-mac`. Privacy URL: the
 privacy policy on alummahnow.net (`/en/privacy/`, `/ar/privacy/`). Support: the videos Help Center (`/help`).

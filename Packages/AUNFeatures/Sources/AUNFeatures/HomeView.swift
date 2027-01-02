@@ -80,7 +80,7 @@
         var shorts: ShortsRowState = .hidden
         var openShort: (ShortsQueue) -> Void = { _ in }
         var seeAllShorts: () -> Void = {}
-        /// Our own ad, after the Shorts.
+        /// The ad, after the Shorts.
         var ad: PageAdModel?
         var webBaseURL: URL = AppEnvironment.qa.webBaseURL
         /// Explore, at the end of Home on a phone, whose bar has no button for it.

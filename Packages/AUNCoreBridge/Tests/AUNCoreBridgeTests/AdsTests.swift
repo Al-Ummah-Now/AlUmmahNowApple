@@ -39,7 +39,7 @@ private func count(_ ad: [String: Any]) -> Int { AdRules.read(answer([ad])).coun
     @Test func theContractsExampleIsRead() throws {
         let ad = try #require(AdRules.read(answer([example()])).first)
         #expect(ad.id == "adc_0f3c5a7e9b1d4f6082a4c6e8f0b2d4f6")
-        #expect(ad.sponsor == "Dalw Water Trust" && ad.kind == .sponsor && ad.paidBy == nil)
+        #expect(ad.sponsor == "Dalw Water Trust" && ad.paidBy == nil)
         #expect(ad.headline == "Clean water for 12 villages this winter")
         #expect(ad.body == "Dalw drills and repairs wells, and publishes what each one cost.")
         #expect(ad.imageURL.absoluteString == "https://images.example/ads/well.jpg")
@@ -49,30 +49,53 @@ private func count(_ ad: [String: Any]) -> Int { AdRules.read(answer([ad])).coun
         #expect(ad.endsAt == Date(timeIntervalSince1970: 1_801_803_600))
     }
 
-    @Test func aFieldWeDoNotKnowLeavesThatAdOut() {
-        for path in ["audience", "sponsor.note", "image.credit", "link.kind"] {
-            #expect(count(changed(path, "x")) == 0, "\(path)")
+    /// A video ad comes with its still picture as the image and its film in a field of its own.
+    @Test func aFieldWeDoNotKnowIsIgnored() {
+        let plain = AdRules.read(answer([example()]))
+        #expect(plain.count == 1)
+        for path in ["video", "sponsor.note", "image.credit", "link.kind"] {
+            for value: Any in ["x", 1, NSNull(), ["url": "https://images.example/ads/well.mp4"]] {
+                #expect(AdRules.read(answer([changed(path, value)])) == plain, "\(path)")
+            }
         }
-        #expect(AdRules.read(answer([changed("audience", "x"), example()])).count == 1)
-        // Beside the ads it is ignored.
-        #expect(AdRules.read(answer([example()], ["next": "x"])).count == 1)
+        #expect(AdRules.read(answer([example()], ["next": "x"])) == plain)
+    }
+
+    /// What the admin's form makes: the link's domain is the name and the headline, and there may be no last day.
+    @Test func aHeadlineThatRepeatsTheNameAndAnEmptyTextAreLeftOut() throws {
+        var simple = changed("sponsor.name", "dalw.example")
+        simple["headline"] = "dalw.example"
+        simple["body"] = ""
+        simple["endsAt"] = "9999-12-31T23:59:59.999Z"
+        let ad = try #require(AdRules.read(answer([simple])).first)
+        #expect(ad.sponsor == "dalw.example" && ad.headline == nil && ad.body == nil)
+        #expect(ad.isOpen(at: Date(timeIntervalSince1970: 4_000_000_000)))
+        for value: Any? in [nil, NSNull(), "", " "] {
+            for path in ["headline", "body", "paidBy"] {
+                let ad = try #require(AdRules.read(answer([changed(path, value)])).first, "\(path)")
+                #expect((path == "headline" ? ad.headline : path == "body" ? ad.body : ad.paidBy) == nil)
+            }
+        }
+        #expect(AdRules.read(answer([changed("paidBy", "Suqya Foundation")])).first?.paidBy == "Suqya Foundation")
+    }
+
+    @Test func theKindIsIgnored() {
+        for kind: Any? in [nil, NSNull(), "", "own", "network", 1] {
+            #expect(AdRules.read(answer([changed("sponsor.kind", kind)])) == AdRules.read(answer([example()])))
+        }
     }
 
     @Test func aMissingOrWrongFieldLeavesThatAdOut() {
         for path in [
-            "id", "sponsor", "sponsor.name", "sponsor.kind", "paidBy", "headline", "body", "image", "image.url", "image.alt",
-            "link", "link.url", "link.domain", "weight", "startsAt", "endsAt",
+            "id", "sponsor", "sponsor.name", "image", "image.url", "image.alt", "link", "link.url", "link.domain", "weight",
+            "startsAt", "endsAt",
         ] {
             #expect(count(changed(path, nil)) == 0, "\(path) is missing")
             #expect(count(changed(path, " ")) == 0, "\(path) is blank")
             #expect(count(changed(path, [1])) == 0, "\(path) is a list")
         }
         for weight: Any in [0, 4, 1.5, "1", true] { #expect(count(changed("weight", weight)) == 0, "\(weight)") }
-        #expect(count(changed("sponsor.kind", "network")) == 0)
         #expect(count(changed("startsAt", "soon")) == 0)
-        #expect(count(changed("body", NSNull())) == 1)
-        #expect(count(changed("paidBy", "Suqya Foundation")) == 1)
-        #expect(count(changed("sponsor.kind", "own")) == 1)
     }
 
     @Test func theLinkIsHTTPSAndGoesWhereItSays() {
@@ -107,11 +130,41 @@ private func count(_ ad: [String: Any]) -> Int { AdRules.read(answer([ad])).coun
         return ad
     }
 
-    @Test func weightSaysHowOften() {
-        let ads = [ad("a"), ad("b", weight: 3)]
-        let picked = (0..<8).map { AdRules.pick(from: ads, hidden: [], now: now, random: { [at = Double($0) / 8] in at })?.id }
-        #expect(picked == ["a", "a", "b", "b", "b", "b", "b", "b"])
-        #expect(AdRules.pick(from: ads, hidden: [], now: now, random: { 0.999_999 })?.id == "b")
+    @Test func onlyTheHighestPriorityThatCanShowIsPicked() {
+        let ads = [ad("low"), ad("normal", weight: 2), ad("high", weight: 3)]
+        func picked(hidden: Set<String> = [], _ ads: [SponsorAd]) -> Set<String?> {
+            Set(
+                [0, 0.5, 0.999_999].flatMap { at in
+                    [nil, "low", "normal", "high"].map {
+                        AdRules.pick(from: ads, hidden: hidden, now: now, after: $0, random: { at })?.id
+                    }
+                })
+        }
+        #expect(picked(ads) == ["high"] && picked(ads.reversed()) == ["high"])
+        #expect(picked(hidden: ["high"], ads) == ["normal"])
+        #expect(picked(hidden: ["high", "normal"], ads) == ["low"])
+        // Over, or not begun.
+        #expect(picked([ad("low"), ad("normal", weight: 2, from: 1_001), ad("high", weight: 3, to: 1_000)]) == ["low"])
+    }
+
+    @Test func equalOnesTakeTurns() {
+        let ads = [ad("c", weight: 2), ad("a", weight: 2), ad("low"), ad("b", weight: 2)]
+        var last: String?
+        var turns: [String?] = []
+        for number in 0..<6 {
+            let answer = number % 2 == 0 ? ads : ads.reversed()
+            last = AdRules.pick(from: answer, hidden: [], now: now, after: last, random: { 0 })?.id
+            turns.append(last)
+        }
+        #expect(turns == ["a", "b", "c", "a", "b", "c"])
+        // The first time any of them, also after one that is no longer there.
+        for after in [nil, "gone"] as [String?] {
+            let first = [0, 0.4, 0.999_999].map { at in
+                AdRules.pick(from: ads, hidden: [], now: now, after: after, random: { at })?.id
+            }
+            #expect(first == ["a", "b", "c"])
+        }
+        #expect(AdRules.pick(from: [ad("a")], hidden: [], now: now, after: "a")?.id == "a")
     }
 
     @Test func hiddenAndClosedAdsAreNeverPicked() {
