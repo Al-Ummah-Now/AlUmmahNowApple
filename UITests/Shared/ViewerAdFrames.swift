@@ -120,8 +120,19 @@ final class ViewerAdFrames: XCTestCase {
             return app
         }
 
+        /// Where the test looks. On a Mac a video has a window of its own, and Home stands behind it with its own ad: only the
+        /// video's window counts there.
+        @MainActor static func page(_ app: XCUIApplication) -> XCUIElement {
+            #if os(macOS)
+                if app.launchArguments.contains("-AUNOpenVideo") {
+                    return app.windows.containing(.any, identifier: "watch-title").firstMatch
+                }
+            #endif
+            return app
+        }
+
         @MainActor static func element(_ app: XCUIApplication, _ id: String) -> XCUIElement {
-            app.descendants(matching: .any)[id].firstMatch
+            page(app).descendants(matching: .any)[id].firstMatch
         }
 
         @MainActor static func card(_ app: XCUIApplication) -> XCUIElement { element(app, "ad-card") }
@@ -168,7 +179,7 @@ final class ViewerAdFrames: XCTestCase {
             let first = app.launchArguments.contains("-AUNOpenVideo") ? "watch-title" : "home-hero"
             XCTAssertTrue(element(app, first).waitForExistence(timeout: 30))
             #if os(macOS)
-                let area = app.windows.firstMatch
+                let area = app.launchArguments.contains("-AUNOpenVideo") ? page(app) : app.windows.firstMatch
             #else
                 // The app itself: on iPad the first window of the video page is an empty one without a size.
                 let area = app
