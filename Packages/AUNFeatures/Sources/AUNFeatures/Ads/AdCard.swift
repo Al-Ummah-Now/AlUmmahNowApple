@@ -40,15 +40,16 @@
                         texts
                     }
                 } else {
-                    HStack(alignment: layout == .wide ? .center : .top, spacing: gap) {
+                    HStack(alignment: .top, spacing: gap) {
                         picture.frame(width: pictureSize.width, height: pictureSize.height)
-                        texts.padding(.trailing, 32)
+                        // Beside a wide picture that is taller, the texts are in the middle of it.
+                        texts.frame(minHeight: layout == .wide ? pictureSize.height : nil)
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(layout == .side ? 8 : 10)
-            .overlay(alignment: .topTrailing) { menu }
+            .overlay(alignment: .topTrailing) { if !isStacked { menu } }
             .fanousMaterial(.card) { .rounded($0.lg) }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(l10n("ads.region", isolated(ad.sponsor)))
@@ -91,27 +92,27 @@
                 .accessibilitySortPriority(2)
         }
 
+        /// Beside the picture, the first lines leave room for the menu in the card's corner.
+        private var menuRoom: CGFloat { isStacked ? 0 : 32 }
+
         private var texts: some View {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
-                    AdChip()
-                    Text(ad.sponsor)
-                        .fanousFont(.label)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(Fanous.textPrimary)
-                        .lineLimit(isStacked ? nil : 2)
-                        .fixedSize(horizontal: false, vertical: true)
+                if isStacked {
+                    // Under the picture, which has no even ground for the menu.
+                    HStack(alignment: .top, spacing: 0) {
+                        sponsor.frame(maxWidth: .infinity, alignment: .leading)
+                        menu
+                    }
+                } else {
+                    sponsor.padding(.trailing, menuRoom)
                 }
-                .padding(.trailing, isStacked ? 36 : 0)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("ad-sponsor")
-                .accessibilitySortPriority(6)
                 Text(ad.headline)
                     .fanousFont(layout == .side ? .label : .body)
                     .fontWeight(.bold)
                     .foregroundStyle(Fanous.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, FanousScale.spacingXs)
+                    .padding(.trailing, menuRoom)
                     .accessibilityIdentifier("ad-headline")
                     .accessibilitySortPriority(5)
                 if let body = ad.body, layout != .side {
@@ -129,11 +130,28 @@
             .multilineTextAlignment(.leading)
         }
 
+        /// The label and the name. The contract gives the name two lines, and three in a narrow card; a wide one never needs
+        /// the third. VoiceOver and About this ad always have it whole.
+        private var sponsor: some View {
+            HStack(alignment: .firstTextBaseline, spacing: FanousScale.spacingSm) {
+                AdChip()
+                Text(ad.sponsor)
+                    .fanousFont(.label)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Fanous.textPrimary)
+                    .lineLimit(isStacked ? nil : 3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("ad-sponsor")
+            .accessibilitySortPriority(6)
+        }
+
         private var link: some View {
             Button(action: open) {
                 HStack(spacing: FanousScale.spacingXs) {
-                    // The address reads left to right, in Arabic too. It is always whole, on as many lines as it takes.
-                    Text(l10n("ads.open", "\u{2066}\(ad.domain)\u{2069}"))
+                    // The address reads left to right, in Arabic too.
+                    Text(l10n("ads.open", "\u{2066}\(Self.shownDomain(ad.domain))\u{2069}"))
                         .fixedSize(horizontal: false, vertical: true)
                     Image(systemName: "arrow.up.forward").imageScale(.small).accessibilityHidden(true)
                 }
@@ -144,10 +162,19 @@
                 .contentShape(Rectangle().inset(by: -4))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(l10n("ads.open", "\u{2066}\(ad.domain)\u{2069}"))
             .accessibilityRemoveTraits(.isButton)
             .accessibilityAddTraits(.isLink)
             .accessibilityIdentifier("ad-open")
             .accessibilitySortPriority(3)
+        }
+
+        /// The end of a domain says whose page the link opens, so a long one loses its beginning, from 31 letters on as on the
+        /// website. Lines break after a dot or a hyphen, not inside a word.
+        nonisolated static func shownDomain(_ domain: String) -> String {
+            let most = 30
+            let shown = domain.count > most ? "…" + domain.suffix(most - 1) : domain
+            return shown.replacing(/[.-]/) { "\($0.output)\u{200B}" }
         }
 
         private var menu: some View {
@@ -299,8 +326,11 @@
                 part("ads.about.why", about.why, id: "ad-about-why")
                 part("ads.about.unused", about.unused, id: "ad-about-unused")
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: FanousScale.spacingLg) { buttons }
+                    // At its own width: a row offers each button half, which cuts the longer one.
+                    HStack(spacing: FanousScale.spacingLg) { buttons }.fixedSize()
                     VStack(alignment: .leading, spacing: FanousScale.spacingSm) { buttons }
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .padding(FanousScale.spacingXl)
@@ -329,7 +359,7 @@
                 dismiss()
                 report()
             } label: {
-                Label(l10n("ads.report"), systemImage: "flag")
+                Label(l10n("ads.report"), systemImage: "flag").padding(.vertical, FanousScale.spacingXs)
             }
             .buttonStyle(FanousButtonStyle(.secondary))
             .accessibilityIdentifier("ad-about-report")

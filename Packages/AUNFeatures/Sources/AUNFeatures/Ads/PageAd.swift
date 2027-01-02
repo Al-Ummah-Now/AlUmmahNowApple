@@ -17,6 +17,8 @@
 
         private let defaults: UserDefaults?
         private(set) var ids: [String]
+        /// The pages that may show one of them: another window, or the page behind this one.
+        private let pages = NSHashTable<PageAdModel>.weakObjects()
 
         /// Under fixtures nothing is kept, so one test's Hide is not the next one's.
         convenience init() {
@@ -32,7 +34,10 @@
         func hide(_ id: String) {
             ids = Array(([id] + ids.filter { $0 != id }).prefix(Self.most))
             defaults?.set(ids, forKey: Self.key)
+            for page in pages.allObjects { page.wasHidden(id) }
         }
+
+        fileprivate func tell(_ page: PageAdModel) { pages.add(page) }
     }
 
     /// The one ad of a page opening: asked for after the page's content, and shown only where that moves nothing the person
@@ -75,6 +80,8 @@
         @ObservationIgnored private var sent: Set<AdCount.Event> = []
         @ObservationIgnored private(set) var place: Place?
         @ObservationIgnored private var nothingUnder = false
+        /// Another page stands in front of this one.
+        @ObservationIgnored var isCovered = false
         /// The card has been on the screen. Until then it is checked again: it can wait under the screen for long.
         @ObservationIgnored private var isDrawn = false
         @ObservationIgnored private var cardHeight: CGFloat = 0
@@ -111,6 +118,7 @@
         func open(_ opening: Opening) async {
             if opening == self.opening, let askedAt, isFresh(askedAt) { return await asking?.value ?? () }
             self.opening = opening
+            hidden.tell(self)
             asking?.cancel()
             askedAt = nil
             waiting = nil
@@ -200,7 +208,7 @@
 
         private func withdraw() {
             guard shown != nil else { return }
-            space = isFree ? 0 : max(space, cardHeight)
+            space = isFree || isCovered ? 0 : max(space, cardHeight)
             shown = nil
             isDrawn = false
         }
@@ -210,11 +218,17 @@
         /// The space closes at once: the person asked for it.
         func hide() {
             guard let shown else { return }
-            hidden.hide(shown.id)
             self.shown = nil
             isDrawn = false
             waiting = nil
             space = 0
+            hidden.hide(shown.id)
+        }
+
+        /// Hidden on any page, an ad goes from all of them. Here nobody asked for it, so nothing on the screen moves.
+        fileprivate func wasHidden(_ id: String) {
+            if waiting?.id == id { waiting = nil }
+            if shown?.id == id { withdraw() }
         }
 
         /// Half of the card was on the screen for a second.
@@ -281,6 +295,8 @@
             content
                 // Also each time the page comes back.
                 .task(id: opening) { await model.open(opening) }
+                .onAppear { model.isCovered = false }
+                .onDisappear { model.isCovered = true }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { Task { await model.open(opening) } }
                 }

@@ -55,6 +55,7 @@
             XCTAssertGreaterThan(card.frame.minY, Ads.element(app, "watch-title").frame.maxY)
             Ads.press(Ads.element(app, "ad-menu"))
             Ads.press(Ads.item(app, "ad-hide"))
+            // On a Mac Home is open in a window of its own, with the same ad: it goes there too.
             XCTAssertTrue(card.waitForNonExistence(timeout: 10))
         }
 
