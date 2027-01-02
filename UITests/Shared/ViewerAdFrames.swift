@@ -47,6 +47,12 @@ final class ViewerAdFrames: XCTestCase {
                 let large = launch(language, theme, ad: "long", size)
                 scroll(large, to: element(large, "ad-open"))
                 shoot(large, 145, "ad-large-text")
+                press(element(large, "ad-menu"))
+                press(item(large, "ad-about"))
+                XCTAssertTrue(element(large, "ad-about-title").waitForExistence(timeout: 10))
+                for _ in 0..<4 where !element(large, "ad-about-hide").isHittable { large.swipeUp(velocity: .slow) }
+                large.swipeUp(velocity: .slow)
+                shoot(large, 146, "ad-about-large-text")
                 large.terminate()
             #endif
         }
@@ -93,10 +99,14 @@ final class ViewerAdFrames: XCTestCase {
         /// Scrolls the page until the whole card shows, above the phone's floating bar. The card only comes while its place
         /// is off the screen, so it is not there before.
         @MainActor static func scroll(_ app: XCUIApplication, to card: XCUIElement) {
-            let area = app.windows.firstMatch
-            XCTAssertTrue(area.waitForExistence(timeout: 30))
-            XCTAssertTrue(
-                element(app, "home-hero").waitForExistence(timeout: 30) || element(app, "watch-title").exists)
+            let first = app.launchArguments.contains("-AUNOpenVideo") ? "watch-title" : "home-hero"
+            XCTAssertTrue(element(app, first).waitForExistence(timeout: 30))
+            #if os(macOS)
+                let area = app.windows.firstMatch
+            #else
+                // The app itself: on iPad the first window of the video page is an empty one without a size.
+                let area = app
+            #endif
             for _ in 0..<16 {
                 if card.exists, card.frame.height > 0, card.frame.maxY < area.frame.maxY - 90 { return }
                 // Over the details, which on a wide screen are a column at the end.

@@ -14,6 +14,12 @@ the Apple apps add to it.
 - **Signed in, but no token:** `AuthSessionProviding.standing()` tells an account whose sign-in ended from a guest.
   `accessToken()` answers nil for both, so never use it to decide about ads. When the server ends a sign-in the app shows
   signed out; `EndedSignIn` remembers that on the device, and there are no ads until the person signs in again.
+- **Hide takes the ad from every page that shows it:** on a Mac, Home and the video page are two windows, and elsewhere Home
+  stands behind the video. The page where the person pressed Hide closes the space at once; another one that is on the screen
+  keeps it until the place is out of view.
+- **Long texts:** the sponsor's name has up to three lines beside the picture, then "…"; VoiceOver and About this ad have it
+  whole. A domain from 31 letters on loses its beginning (`AdCard.shownDomain`), and lines break only after a dot or a hyphen.
+  In the accessibility text sizes nothing is cut but that, and the menu stands in the label's row, under the picture.
 - **Hide** moves VoiceOver to the page's own content: the heading beside the card's place, or the video's title.
 - **The requests** for ads and for counting use a session of their own, without cookies, credentials or a cache, and with a
   fixed `User-Agent` and `Accept-Language`. Never add `X-AUN-Client` or a token to them.

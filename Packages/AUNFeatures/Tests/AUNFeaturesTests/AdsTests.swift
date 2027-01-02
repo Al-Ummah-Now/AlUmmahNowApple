@@ -243,6 +243,44 @@
             #expect(model.shown == nil)
         }
 
+        /// Home in one window, the video page in another.
+        @Test func hidingTakesTheAdFromEveryPage() async {
+            for (why, y, covered, space) in [
+                ("under the screen", 900, false, 0), ("on the screen", 300, false, 150), ("behind a page", 300, true, 0),
+            ] as [(String, CGFloat, Bool, CGFloat)] {
+                let hidden = HiddenAds(defaults: nil)
+                let pages = [AdSurface.home, .watch].map {
+                    PageAdModel($0, service: Ads([ad("a")]), platform: .macos, hidden: hidden, random: { 0 })
+                }
+                for page in pages { await page.open(opening()) }
+                pages[0].moved(card: card(at: y), viewport: screen)
+                pages[0].isCovered = covered
+                #expect(pages.allSatisfy { $0.shown?.id == "a" }, "\(why)")
+                pages[1].hide()
+                #expect(pages[1].shown == nil && pages[1].space == 0, "\(why)")
+                #expect(pages[0].shown == nil && pages[0].space == space, "\(why)")
+            }
+        }
+
+        @Test func anAdHiddenElsewhereWhileItWaitsNeverComes() async {
+            let waiting = model(Ads([ad("a")]))
+            waiting.moved(card: slot(at: 300), viewport: screen)
+            await waiting.open(opening())
+            let other = model(Ads([ad("a")]), .watch)
+            await other.open(opening())
+            other.hide()
+            waiting.moved(card: slot(at: 900), viewport: screen)
+            #expect(waiting.shown == nil)
+        }
+
+        @Test func anotherAdStaysWhenOneIsHidden() async {
+            let (one, two) = (model(Ads([ad("a")])), model(Ads([ad("b")]), .watch))
+            await one.open(opening())
+            await two.open(opening())
+            one.hide()
+            #expect(two.shown?.id == "b")
+        }
+
         @Test func eachThingIsCountedOncePerOpening() async {
             let ads = Ads([ad("a")])
             let model = model(ads, .watch, platform: .macos)
@@ -289,6 +327,22 @@
             let again = HiddenAds(defaults: defaults)
             #expect(again.ids == hidden.ids && again.ids.count == 200)
             #expect(again.ids.first == "a100" && again.ids[1] == "a205" && again.ids.last == "a6")
+        }
+    }
+
+    @Suite struct AdDomainTests {
+        private func shown(_ domain: String) -> String { AdCard.shownDomain(domain).filter { $0 != "\u{200B}" } }
+
+        @Test func aLongDomainLosesItsBeginning() {
+            #expect(shown("dalw.example") == "dalw.example")
+            let thirty = String(repeating: "a", count: 22) + ".example"
+            #expect(shown(thirty) == thirty)
+            #expect(shown("b" + thirty) == "…" + thirty.dropFirst())
+            #expect(shown("clean-water-for-villages.dalw.example") == "…ter-for-villages.dalw.example")
+        }
+
+        @Test func linesBreakBetweenItsParts() {
+            #expect(AdCard.shownDomain("dalw-water.example") == "dalw-\u{200B}water.\u{200B}example")
         }
     }
 
